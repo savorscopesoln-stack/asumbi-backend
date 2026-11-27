@@ -5619,7 +5619,7 @@ const recallMarks = async (req, res) => {
   try {
     const items = Array.isArray(req.body?.items) ? req.body.items : [];
     if (!items.length) return res.status(400).json({ message: "No marks selected" });
-    if (items.length > 5000) return res.status(400).json({ message: "Too many marks in one request" });
+    if (items.length > 1000) return res.status(400).json({ message: "Too many marks in one request (max 1000 — the page sends them in batches)" });
 
     let recalled = 0, skipped = 0;
     for (const it of items) {
