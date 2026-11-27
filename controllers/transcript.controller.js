@@ -5,6 +5,7 @@ const { splitGroupKey } = require("../utils/splitPapers");
 const { countedWithoutSplitDuplicates, loadOptionalMatcher, isSessionOver } = require("../utils/examPercentages");
 const { buildGeneralRemarks } = require("../utils/generalRemarks");
 const { buildTranscriptPdf } = require("../utils/transcriptPdf");
+const { resolveReportTheme } = require("../utils/reportThemes");
 const { loadGradingSystem, getGradeForScore, getOverallResultForScore, countFailedSubjects, getOverallResultWithFails, getTotalMarksPossible } = require("../utils/grading");
 
 const toInt = (v) => { const n = parseInt(v, 10); return Number.isNaN(n) ? null : n; };
@@ -40,8 +41,64 @@ const fail = (status, message, code) => ({ ok: false, status, message, code });
 const PHOTO_REQUIRED_MESSAGE = "Kindly upload a clear, official passport photo to your profile before downloading. Your report form and transcript need your photo.";
 const slug = (v) => String(v || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 
-/** Builds the transcript file for a selection. Returns { ok:true, buffer, filename, contentType } or { ok:false, status, message }. */
-const buildTranscripts = async (pool, { scope, className, studentId, examId, separate, requirePhoto, allowedExamIds, selectedExamIds }) => {
+/* ---------- On-screen transcript helpers ----------
+   Everything the browser needs to draw the transcript the way the report card is drawn: the school's header, theme colours,
+   logos, and the officials' signatures / stamps as URLs (the PDF uses disk paths instead). Sent with the link token's tenant,
+   so a public /t/ link always shows the right school. */
+const loadTranscriptBranding = async (pool) => {
+  const institution = await getInstitutionHeader(pool);
+  let urls = {};
+  try {
+    const r = await pool.request().query(`SELECT TOP 1 * FROM SchoolSettings WHERE id = 1`);
+    urls = r.recordset[0] || {};
+  } catch (err) { console.error("TRANSCRIPT BRANDING (settings) ERROR:", err.message); }
+  let rows = [];
+  try {
+    const r = await pool.request().query(`
+      SELECT so.title, so.name, so.teacherId, so.signatureUrl, so.stampUrl, so.isSignatory, t.name AS teacherName
+      FROM SchoolOfficials so LEFT JOIN Teachers t ON t.id = so.teacherId
+      ORDER BY so.sortOrder ASC, so.id ASC`);
+    rows = r.recordset || [];
+  } catch (err) { console.error("TRANSCRIPT BRANDING (officials) ERROR:", err.message); }
+  const person = (o) => ({ title: o.title || "", name: (o.teacherId ? (o.teacherName || o.name) : o.name) || "", signatureUrl: o.signatureUrl || null, stampUrl: o.stampUrl || null });
+  const byTitle = (needle) => rows.find((o) => String(o.title || "").toLowerCase().includes(needle));
+  const firstSignatory = rows.find((o) => o.isSignatory) || rows[rows.length - 1] || null;
+  const theme = resolveReportTheme(institution.reportTheme);
+  return {
+    schoolName: institution.schoolName, address: institution.address, phone: institution.phone, email: institution.email, website: institution.website,
+    motto: urls.motto || "",
+    logoUrl: urls.logoUrl || null, governmentLogoUrl: urls.governmentLogoUrl || null, stampUrl: urls.stampUrl || null,
+    theme: { primary: theme.primary, onPrimary: theme.onPrimary, zebra: theme.zebra, rule: theme.rule },
+    signatories: rows.filter((o) => o.isSignatory).map(person),
+    // Same fallback the PDF uses when nobody is flagged as a signatory: dean, else principal, else the first signatory.
+    fallbackApprover: person(byTitle("dean") || byTitle("principal") || firstSignatory || {}),
+  };
+};
+
+// One student's page, trimmed to what the screen needs (no photo buffers, no internal ids).
+const toViewPage = (page) => ({
+  student: {
+    name: page.student.name, admissionNo: page.student.admissionNo, username: page.student.username, email: page.student.email,
+    studentClass: page.student.studentClass, gender: page.student.gender, assessmentNumber: page.student.assessmentNumber,
+    yearOfStudy: page.student.yearOfStudy, photoUrl: page.student.photoUrl || null,
+  },
+  generalRemarks: page.generalRemarks || "",
+  cumulativeAverage: page.cumulativeAverage,
+  cumulativeResult: page.cumulativeResult,
+  exams: page.exams.map((e) => ({
+    examName: e.examName, academic_year: e.academic_year, term: e.term,
+    average: e.average, overallResult: e.overallResult, totalMarks: e.totalMarks, totalPossible: e.totalPossible, aggregatePoints: e.aggregatePoints,
+    subjects: e.subjects.map((s) => ({
+      subjectCode: s.subjectCode, subjectName: s.subjectName, percentage: s.percentage == null ? null : Number(s.percentage),
+      absent: !!s.absent, optional: !!s.optional, points: s.points, result: s.result,
+    })),
+  })),
+});
+
+/** Builds the transcript file for a selection. Returns { ok:true, buffer, filename, contentType } or { ok:false, status, message }.
+ *  With `view: true` it stops before drawing the PDF and returns { ok:true, view, filename } instead: the SAME numbers as plain
+ *  JSON (plus the school's branding), which the on-screen transcript (frontend TranscriptSheet) renders like a report card. */
+const buildTranscripts = async (pool, { scope, className, studentId, examId, separate, requirePhoto, allowedExamIds, selectedExamIds, view }) => {
   try {
     if (!["all", "class", "student"].includes(scope)) scope = "class";
     if (scope === "class" && !className) return fail(400, "A class is required for a per-class transcript");
@@ -330,8 +387,10 @@ const buildTranscripts = async (pool, { scope, className, studentId, examId, sep
     });
 
     // Profile photo for each transcript (JPEG/PNG buffer, or null → no photo box).
-    for (const page of studentPages) {
-      page.student.photoImage = await loadPdfImage(urlToDiskPath(page.student.photoUrl));
+    if (!view) {
+      for (const page of studentPages) {
+        page.student.photoImage = await loadPdfImage(urlToDiskPath(page.student.photoUrl));
+      }
     }
 
     if (!studentPages.length) {
@@ -349,6 +408,19 @@ const buildTranscripts = async (pool, { scope, className, studentId, examId, sep
     const subtitle = scope === "class" ? `Class: ${className}`
       : scope === "student" ? `Student: ${studentPages[0].student.name}` : "All Students";
     const examSlug = singleExam ? singleExam.name : subsetOfExams ? "selected-exams" : "all-exams";
+
+    // On-screen transcript: hand back the data (no PDF is drawn). Same numbers, same order, same wording as the PDF.
+    if (view) {
+      return {
+        ok: true,
+        filename: `${slug(`Transcripts-${scope === "class" ? className : scope === "student" ? studentPages[0].student.name : "all-students"}-${examSlug}`)}.pdf`,
+        view: {
+          title, subtitle,
+          branding: await loadTranscriptBranding(pool),
+          students: studentPages.map(toViewPage),
+        },
+      };
+    }
 
     // one PDF per student, zipped
     if (separate && scope !== "student" && studentPages.length > 1) {

@@ -318,42 +318,74 @@ router.post("/report-link", async (req, res) => {
    picks the right school database from its `tenant` claim). Returns the PDF.
    Public + rate-limited (shares the report-link limiter above).
 ========================================================= */
+/* Shared by the PDF download and the on-screen view below: rate limit, verify the link token, pick the school's
+   database from it, and apply the open/close window. Sends the error response itself and returns null when it fails. */
+const openTranscriptLink = async (req, res) => {
+  const now = Date.now();
+  const ip = req.ip || req.headers["x-forwarded-for"] || "unknown";
+  const recent = (reportLinkHits.get(ip) || []).filter((t) => now - t < 60_000);
+  if (recent.length >= 30) { res.status(429).json({ message: "Too many attempts. Please wait a minute and try again." }); return null; }
+  recent.push(now);
+  reportLinkHits.set(ip, recent);
+
+  const { verifyTranscriptLink } = require("../utils/reportLink");
+  const header = req.headers.authorization || "";
+  let link;
+  try {
+    link = verifyTranscriptLink(header.startsWith("Bearer ") ? header.slice(7) : "");
+  } catch (e) {
+    const expired = e.name === "TokenExpiredError";
+    res.status(401).json({
+      expired,
+      message: expired ? "This link has expired. Please ask your school for a new one." : "This link is not valid.",
+    });
+    return null;
+  }
+
+  const pool = await getPool(link.tenant || "default");
+  const { checkDownload } = require("../utils/downloadAccess");
+  // A link the school sent for ONE student's transcript obeys the open/close window only (not the "what is offered" button).
+  const gate = await checkDownload(pool, "any");
+  if (!gate.ok) { res.status(gate.status).json({ code: gate.code, message: gate.message }); return null; }
+  return { link, pool, gate };
+};
+
+const transcriptLinkOptions = ({ link, gate }) => ({
+  scope: "student", studentId: Number(link.sid), examId: link.exam || null,
+  requirePhoto: gate.access?.requirePhoto !== false, allowedExamIds: gate.access?.transcriptExamIds,
+});
+const transcriptLinkFailure = (res, result) => res.status(result.status).json({
+  code: result.code,
+  message: result.status === 404 ? "Your transcript isn't available yet — no released marks were found." : result.message,
+});
+
+// The transcript as data — the page draws it on screen like a report card, with the Download button on top.
+// Nothing is logged here: viewing is not downloading (the PDF route below records the download).
+router.get("/transcript-link/view", async (req, res) => {
+  try {
+    const ctx = await openTranscriptLink(req, res);
+    if (!ctx) return;
+    const { buildTranscripts } = require("../controllers/transcript.controller");
+    const result = await buildTranscripts(ctx.pool, { ...transcriptLinkOptions(ctx), view: true });
+    if (!result.ok) return transcriptLinkFailure(res, result);
+    res.setHeader("Cache-Control", "no-store");
+    return res.json({ filename: result.filename, ...result.view });
+  } catch (err) {
+    console.log("TRANSCRIPT LINK VIEW ERROR:", err);
+    return res.status(500).json({ message: "Could not prepare your transcript. Please try again." });
+  }
+});
+
+// The PDF itself (the Download button).
 router.get("/transcript-link", async (req, res) => {
   try {
-    const now = Date.now();
-    const ip = req.ip || req.headers["x-forwarded-for"] || "unknown";
-    const recent = (reportLinkHits.get(ip) || []).filter((t) => now - t < 60_000);
-    if (recent.length >= 30) return res.status(429).json({ message: "Too many attempts. Please wait a minute and try again." });
-    recent.push(now);
-    reportLinkHits.set(ip, recent);
-
-    const { verifyTranscriptLink } = require("../utils/reportLink");
-    const header = req.headers.authorization || "";
-    let link;
-    try {
-      link = verifyTranscriptLink(header.startsWith("Bearer ") ? header.slice(7) : "");
-    } catch (e) {
-      const expired = e.name === "TokenExpiredError";
-      return res.status(401).json({
-        expired,
-        message: expired ? "This link has expired. Please ask your school for a new one." : "This link is not valid.",
-      });
-    }
-
+    const ctx = await openTranscriptLink(req, res);
+    if (!ctx) return;
+    const { link, pool } = ctx;
     const { buildTranscripts } = require("../controllers/transcript.controller");
     const { sendPdfBuffer } = require("../utils/reportExport");
-    const pool = await getPool(link.tenant || "default");
-    const { checkDownload } = require("../utils/downloadAccess");
-    // A link the school sent for ONE student's transcript obeys the open/close window only (not the "what is offered" button).
-    const gate = await checkDownload(pool, "any");
-    if (!gate.ok) return res.status(gate.status).json({ code: gate.code, message: gate.message });
-    const result = await buildTranscripts(pool, { scope: "student", studentId: Number(link.sid), examId: link.exam || null, requirePhoto: gate.access?.requirePhoto !== false, allowedExamIds: gate.access?.transcriptExamIds });
-    if (!result.ok) {
-      return res.status(result.status).json({
-        code: result.code,
-        message: result.status === 404 ? "Your transcript isn't available yet — no released marks were found." : result.message,
-      });
-    }
+    const result = await buildTranscripts(pool, transcriptLinkOptions(ctx));
+    if (!result.ok) return transcriptLinkFailure(res, result);
     try {
       const { logDownload } = require("../utils/downloadAccess");
       const sr = await pool.request().input("id", Number(link.sid)).query(`SELECT id, name, username, studentClass FROM Students WHERE id = @id`);

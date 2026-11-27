@@ -382,33 +382,62 @@ router.get("/transcript-exams", async (req, res) => {
   }
 });
 
+/* Shared by the PDF and the on-screen view: report-only session, active student, open/close window.
+   Sends the error response itself and returns null when it fails. */
+const openTranscriptSession = async (req, res) => {
+  if (tooMany(req)) { res.status(429).json({ message: "Too many attempts. Please wait a minute and try again." }); return null; }
+  const header = req.headers.authorization || "";
+  let session;
+  try { session = verifyReportSession(header.startsWith("Bearer ") ? header.slice(7) : ""); }
+  catch (e) {
+    res.status(401).json({ message: e.name === "TokenExpiredError" ? "Your session timed out. Please open the page again." : "Please open the page again." });
+    return null;
+  }
+  const pool = await getPool(session.tenant || "default");
+  const r = await pool.request().input("id", sql.Int, Number(session.id)).query(`SELECT id, status, name, username, studentClass FROM Students WHERE id = @id`);
+  const student = r.recordset[0];
+  if (!student) { res.status(404).json({ message: "This student record could not be found." }); return null; }
+  if (!isActiveStudent(student.status)) { res.status(403).json({ message: "Your account isn't active. Please contact the school office." }); return null; }
+  const gate = await checkDownload(pool, "transcript");
+  if (!gate.ok) { res.status(gate.status).json({ code: gate.code, message: gate.message }); return null; }
+  return { session, pool, student, gate };
+};
+
+const transcriptSessionOptions = ({ student, gate }, req) => ({
+  scope: "student", studentId: Number(student.id), examId: null,
+  requirePhoto: gate.access?.requirePhoto !== false, allowedExamIds: gate.access?.transcriptExamIds, selectedExamIds: parseExamIds(req.query.examIds),
+});
+const transcriptSessionFailure = (res, result) => res.status(result.status).json({
+  code: result.code,
+  message: result.status === 404 ? "Your transcript isn't available yet — no released marks were found." : result.message,
+});
+
+// The transcript as data, drawn on screen like a report card (nothing is logged: viewing is not downloading).
+router.get("/transcript-view", async (req, res) => {
+  try {
+    const ctx = await openTranscriptSession(req, res);
+    if (!ctx) return;
+    const { buildTranscripts } = require("../controllers/transcript.controller");
+    const result = await buildTranscripts(ctx.pool, { ...transcriptSessionOptions(ctx, req), view: true });
+    if (!result.ok) return transcriptSessionFailure(res, result);
+    res.setHeader("Cache-Control", "no-store");
+    return res.json({ filename: result.filename, ...result.view });
+  } catch (err) {
+    console.log("REPORT ACCESS TRANSCRIPT VIEW ERROR:", err);
+    res.status(500).json({ message: "Could not prepare your transcript. Please try again." });
+  }
+});
+
+// The PDF itself (the Download button) — this is the request that is written to the download history.
 router.get("/transcript", async (req, res) => {
   try {
-    if (tooMany(req)) return res.status(429).json({ message: "Too many attempts. Please wait a minute and try again." });
-    const header = req.headers.authorization || "";
-    let session;
-    try { session = verifyReportSession(header.startsWith("Bearer ") ? header.slice(7) : ""); }
-    catch (e) {
-      return res.status(401).json({ message: e.name === "TokenExpiredError" ? "Your session timed out. Please open the page again." : "Please open the page again." });
-    }
-    const pool = await getPool(session.tenant || "default");
-    const r = await pool.request().input("id", sql.Int, Number(session.id)).query(`SELECT id, status, name, username, studentClass FROM Students WHERE id = @id`);
-    const student = r.recordset[0];
-    if (!student) return res.status(404).json({ message: "This student record could not be found." });
-    if (!isActiveStudent(student.status)) return res.status(403).json({ message: "Your account isn't active. Please contact the school office." });
-
-    const gate = await checkDownload(pool, "transcript");
-    if (!gate.ok) return res.status(gate.status).json({ code: gate.code, message: gate.message });
-
+    const ctx = await openTranscriptSession(req, res);
+    if (!ctx) return;
+    const { pool, student, session } = ctx;
     const { buildTranscripts } = require("../controllers/transcript.controller");
     const { sendPdfBuffer } = require("../utils/reportExport");
-    const result = await buildTranscripts(pool, { scope: "student", studentId: Number(student.id), examId: null, requirePhoto: gate.access?.requirePhoto !== false, allowedExamIds: gate.access?.transcriptExamIds, selectedExamIds: parseExamIds(req.query.examIds) });
-    if (!result.ok) {
-      return res.status(result.status).json({
-        code: result.code,
-        message: result.status === 404 ? "Your transcript isn't available yet — no released marks were found." : result.message,
-      });
-    }
+    const result = await buildTranscripts(pool, transcriptSessionOptions(ctx, req));
+    if (!result.ok) return transcriptSessionFailure(res, result);
     await logDownload(pool, { student, kind: "transcript", method: "transcript-pdf", source: session.src === "link" ? "report-link" : "download-page", req });
     return sendPdfBuffer(res, result.buffer, result.filename);
   } catch (err) {
