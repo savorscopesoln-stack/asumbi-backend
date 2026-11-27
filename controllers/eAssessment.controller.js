@@ -429,7 +429,9 @@ const getEAssessments = async (req, res) => {
         sub.score AS my_score, sub.submitted_at AS my_submitted_at,
         ISNULL(mysess.resit_allowed, 0) AS my_resit_allowed,
         ISNULL(mysess.attempt_no, 1) AS my_attempt_no` : ""}
-        ,${SQL_SCHEDULE_STATE} AS schedule_state
+        ,${SQL_SCHEDULE_STATE} AS schedule_state,
+        CASE WHEN EXISTS (SELECT 1 FROM exam_subject_sessions xs JOIN main_examinations xm ON xm.id = xs.main_examination_id
+                          WHERE xs.e_assessment_id = ea.id AND xm.status = 'archived') THEN 1 ELSE 0 END AS exam_archived
       FROM e_assessments ea
       LEFT JOIN Teachers t ON ea.teacher_id = t.id
       LEFT JOIN Classes c ON ea.class_id = c.id
@@ -5661,6 +5663,105 @@ const recallMarks = async (req, res) => {
 };
 
 /* =========================================================================
+   PAST EXAMS — finished, fully released main examinations filed away
+   GET  /e-assessments/admin/past-exams          every main exam + whether it can be filed away
+   GET  /e-assessments/admin/past-exams/:id      its papers and every submission (the "folder")
+   PUT  /e-assessments/admin/past-exams/:id/archive   file it (only when done and fully released)
+   PUT  /e-assessments/admin/past-exams/:id/restore   bring it back to the active lists
+   Nothing is deleted or moved: filing sets main_examinations.status = 'archived', and the
+   e-assessment lists then leave that exam's papers/submissions out of the active tabs.
+   Released marks stay in the Marks table, so report cards and transcripts are unaffected.
+========================================================================= */
+const PAST_EXAM_STATS_SQL = `
+  SELECT me.id, me.name, me.academic_year, me.term, me.status, me.start_date, me.end_date,
+    (SELECT COUNT(DISTINCT ess.e_assessment_id) FROM exam_subject_sessions ess WHERE ess.main_examination_id = me.id AND ess.e_assessment_id IS NOT NULL) AS paper_count,
+    (SELECT COUNT(*) FROM e_assessment_submissions s WHERE s.e_assessment_id IN (SELECT e_assessment_id FROM exam_subject_sessions WHERE main_examination_id = me.id AND e_assessment_id IS NOT NULL)) AS submission_count,
+    (SELECT COUNT(*) FROM e_assessment_submissions s WHERE s.status = 'released' AND s.e_assessment_id IN (SELECT e_assessment_id FROM exam_subject_sessions WHERE main_examination_id = me.id AND e_assessment_id IS NOT NULL)) AS released_count,
+    (SELECT COUNT(*) FROM exam_subject_sessions ess WHERE ess.main_examination_id = me.id AND ess.status = 'active') AS active_sessions
+  FROM main_examinations me`;
+
+const withEligibility = (r) => {
+  const subs = Number(r.submission_count) || 0, rel = Number(r.released_count) || 0;
+  const archived = r.status === "archived";
+  let reason = null;
+  if (!archived) {
+    if (!Number(r.paper_count)) reason = "No papers";
+    else if (Number(r.active_sessions)) reason = "A paper is still running";
+    else if (!subs) reason = "No submissions yet";
+    else if (rel < subs) reason = `${subs - rel} submission(s) not released yet`;
+  }
+  return { ...r, archived, can_archive: !archived && !reason, blocked_reason: reason };
+};
+
+const getPastExams = async (req, res) => {
+  try {
+    const rows = (await req.pool.request().query(`${PAST_EXAM_STATS_SQL} ORDER BY me.start_date DESC, me.id DESC`)).recordset;
+    res.json(rows.map(withEligibility));
+  } catch (err) {
+    console.error("GET PAST EXAMS ERROR:", err);
+    res.status(500).json({ message: "Failed to load past exams", error: err.message });
+  }
+};
+
+const getPastExamFolder = async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!id) return res.status(400).json({ message: "Invalid exam" });
+    const pool = req.pool;
+    const exam = (await pool.request().input("id", sql.Int, id).query(`${PAST_EXAM_STATS_SQL} WHERE me.id = @id`)).recordset[0];
+    if (!exam) return res.status(404).json({ message: "Exam not found" });
+    const papers = (await pool.request().input("id", sql.Int, id).query(`
+      SELECT DISTINCT ea.id, ea.title, ea.subject, ea.total_marks, c.name AS class_name
+      FROM exam_subject_sessions ess
+      JOIN e_assessments ea ON ea.id = ess.e_assessment_id
+      LEFT JOIN Classes c ON c.id = ea.class_id
+      WHERE ess.main_examination_id = @id
+      ORDER BY ea.subject, ea.title`)).recordset;
+    const submissions = (await pool.request().input("id", sql.Int, id).query(`
+      SELECT s.id, s.e_assessment_id, s.student_id, st.name AS student_name, st.admissionNo,
+             s.score, s.status, s.submitted_at, s.released_at
+      FROM e_assessment_submissions s
+      LEFT JOIN Students st ON st.id = s.student_id
+      WHERE s.e_assessment_id IN (SELECT e_assessment_id FROM exam_subject_sessions WHERE main_examination_id = @id AND e_assessment_id IS NOT NULL)
+      ORDER BY st.name`)).recordset;
+    res.json({ exam: withEligibility(exam), papers: papers.map(fixTotalMarks), submissions });
+  } catch (err) {
+    console.error("GET PAST EXAM FOLDER ERROR:", err);
+    res.status(500).json({ message: "Failed to load the exam folder", error: err.message });
+  }
+};
+
+const setPastExamArchived = (archive) => async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!id) return res.status(400).json({ message: "Invalid exam" });
+    const pool = req.pool;
+    const row = (await pool.request().input("id", sql.Int, id).query(`${PAST_EXAM_STATS_SQL} WHERE me.id = @id`)).recordset[0];
+    if (!row) return res.status(404).json({ message: "Exam not found" });
+    const e = withEligibility(row);
+    if (archive) {
+      if (e.archived) return res.status(400).json({ message: "Already in Past Exams" });
+      if (!e.can_archive) return res.status(400).json({ message: `Can't move to Past Exams yet: ${e.blocked_reason}` });
+    } else if (!e.archived) {
+      return res.status(400).json({ message: "This exam is not in Past Exams" });
+    }
+    await pool.request().input("id", sql.Int, id).input("st", sql.NVarChar, archive ? "archived" : "completed")
+      .query(`UPDATE main_examinations SET status = @st, updatedAt = GETDATE() WHERE id = @id`);
+    logActivity(pool, {
+      actorId: req.user?.id, actorRole: req.user?.role, actorUsername: req.user?.username, portal: "admin",
+      action: archive ? "exam_moved_to_past" : "exam_restored_from_past", ip: req.ip,
+      details: { mainExaminationId: id, name: row.name },
+    });
+    res.json({ success: true });
+  } catch (err) {
+    console.error("PAST EXAM ARCHIVE ERROR:", err);
+    res.status(500).json({ message: err.message });
+  }
+};
+const archivePastExam = setPastExamArchived(true);
+const restorePastExam = setPastExamArchived(false);
+
+/* =========================================================================
    ENSURE ASSESSMENT FOR E-ASSESSMENT  (schema fix — §"Marks labeling")
 
    Marks.assessmentId is meant to always point at Assessments.id — that's
@@ -6220,7 +6321,7 @@ module.exports = {
   requestRemark, getRemarkRequests, reviewRemarkRequest,
 
   // release
-  getReleasedMarks, getMarksTable, recallMarks, releaseMarks, bulkReleaseMarks, getReportCardReleaseStatus, releaseReportCardMarks,
+  getReleasedMarks, getMarksTable, recallMarks, getPastExams, getPastExamFolder, archivePastExam, restorePastExam, releaseMarks, bulkReleaseMarks, getReportCardReleaseStatus, releaseReportCardMarks,
 
   // grading system
   getGradingSystem, updateGradingSystem,
