@@ -57,7 +57,7 @@ const {
   requestRemark, getRemarkRequests, reviewRemarkRequest,
 
   // release
-  getReleasedMarks, releaseMarks, bulkReleaseMarks, getReportCardReleaseStatus, releaseReportCardMarks,
+  getReleasedMarks, getMarksTable, recallMarks, releaseMarks, bulkReleaseMarks, getReportCardReleaseStatus, releaseReportCardMarks,
 
   // grading system
   getGradingSystem, updateGradingSystem,
@@ -202,6 +202,8 @@ router.put("/admin/remark-requests/:id/review", protect, requirePage("E-Assessme
    ADMIN — RELEASE MARKS
 ========================================================================= */
 router.get("/admin/released-marks", protect, requirePage("E-Assessments"), getReleasedMarks);
+router.get("/admin/marks-table", protect, requirePage("E-Assessments"), getMarksTable);
+router.put("/admin/recall-marks", protect, requirePage("E-Assessments"), recallMarks);
 router.put("/admin/release-marks", protect, requirePage("E-Assessments"), releaseMarks);
 router.put("/admin/bulk-release-marks", protect, requirePage("E-Assessments"), bulkReleaseMarks);
 

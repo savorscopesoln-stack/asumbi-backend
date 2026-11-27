@@ -14,7 +14,7 @@ const { getPool, listTenantKeys } = require("../config/db");
 const { persistAttempt, draftToAnswerArray, FINALIZE_GRACE_MINUTES } = require("../utils/examAttempts");
 const { isQueueBusy } = require("../utils/submitQueue");
 const { clockStartSql, secondsLeftSql } = require("../utils/examClock");
-const { queryActivityLog } = require("../utils/eAssessmentActivityLog");
+const { queryActivityLog, logActivity } = require("../utils/eAssessmentActivityLog");
 const { generateAttendancePdf } = require("../utils/eAssessmentAttendance");
 const assignmentEngine = require("../utils/assignmentEngine");
 
@@ -5521,6 +5521,146 @@ ORDER BY s.released_at DESC
 };
 
 /* =========================================================================
+   RELEASED MARKS — recalled from the Marks table, student by student
+   GET /e-assessments/admin/marks-table?examId=&className=&subject=
+   One row per student, one column per subject (raw score, not percentage).
+   Reads the Marks table itself (what release writes into), so it matches the
+   report card / transcript source. Optional filters: main examination,
+   class, subject (name). Columns are per Assessment; when a subject appears
+   under more than one assessment the assessment name is added to the label.
+========================================================================= */
+const getMarksTable = async (req, res) => {
+  try {
+    const pool = req.pool;
+    const examId = Number(req.query.examId) || null;
+    const className = String(req.query.className || "").trim();
+    const subjectQ = String(req.query.subject || "").trim();
+
+    const r = pool.request();
+    let where = "WHERE m.score IS NOT NULL";
+    if (examId) { r.input("examId", sql.Int, examId); where += " AND ess.main_examination_id = @examId"; }
+    if (className) { r.input("className", sql.NVarChar, className); where += " AND st.studentClass = @className"; }
+    if (subjectQ) { r.input("subject", sql.NVarChar, subjectQ); where += " AND LOWER(COALESCE(sub.name, ea.subject, a.name)) = LOWER(@subject)"; }
+
+    const rows = (await r.query(`
+      SELECT m.id AS markId, m.studentId, m.score, m.assessmentId,
+             st.name AS studentName, st.admissionNo, st.studentClass,
+             a.name AS assessmentName, a.totalMarks,
+             COALESCE(sub.name, ea.subject, a.name) AS subjectName,
+             ess.main_examination_id AS examId, me.name AS examName
+      FROM Marks m
+      INNER JOIN Students st ON st.id = m.studentId
+      INNER JOIN Assessments a ON a.id = m.assessmentId
+      LEFT JOIN Subjects sub ON sub.id = m.subjectId
+      LEFT JOIN e_assessments ea ON a.sourceSystem = 'e_assessment' AND ea.id = a.sourceRefId
+      OUTER APPLY (SELECT TOP 1 x.main_examination_id FROM exam_subject_sessions x WHERE x.e_assessment_id = ea.id) ess
+      LEFT JOIN main_examinations me ON me.id = ess.main_examination_id
+      ${where}
+      ORDER BY st.studentClass, st.name, subjectName
+    `)).recordset;
+
+    // Filter dropdown sources (independent of the current filters)
+    const exams = (await pool.request().query(
+      `SELECT id, name FROM main_examinations ORDER BY start_date DESC, id DESC`
+    ).catch(() => ({ recordset: [] }))).recordset;
+
+    // Columns: one per assessment
+    const colMap = new Map();
+    rows.forEach((x) => {
+      if (!colMap.has(x.assessmentId)) {
+        colMap.set(x.assessmentId, {
+          key: String(x.assessmentId), subject: x.subjectName || "Subject",
+          assessment: x.assessmentName || "", total: Number(x.totalMarks) || null,
+        });
+      }
+    });
+    const columns = [...colMap.values()];
+    const subjectCount = columns.reduce((acc, c) => acc.set(c.subject, (acc.get(c.subject) || 0) + 1), new Map());
+    columns.forEach((c) => { c.label = subjectCount.get(c.subject) > 1 && c.assessment ? `${c.subject} (${c.assessment})` : c.subject; });
+    columns.sort((a, b) => a.label.localeCompare(b.label));
+
+    const stuMap = new Map();
+    rows.forEach((x) => {
+      if (!stuMap.has(x.studentId)) {
+        stuMap.set(x.studentId, {
+          id: x.studentId, name: x.studentName, admissionNo: x.admissionNo || "",
+          studentClass: x.studentClass || "", marks: {},
+        });
+      }
+      const st = stuMap.get(x.studentId);
+      const key = String(x.assessmentId);
+      // a student can have more than one row for the same assessment: keep the highest
+      if (st.marks[key] == null || Number(x.score) > st.marks[key]) st.marks[key] = Number(x.score);
+    });
+    const students = [...stuMap.values()].map((s) => ({
+      ...s, total: Object.values(s.marks).reduce((t, v) => t + Number(v), 0),
+    }));
+
+    const allSubjects = [...new Set(columns.map((c) => c.subject))].sort((a, b) => a.localeCompare(b));
+    res.json({ columns, students, exams, subjects: allSubjects });
+  } catch (err) {
+    console.error("GET MARKS TABLE ERROR:", err);
+    res.status(500).json({ message: "Failed to fetch marks from the Marks table", error: err.message });
+  }
+};
+
+/* =========================================================================
+   RECALL RELEASED MARKS — remove them from the Marks table
+   PUT /e-assessments/admin/recall-marks   body: { items: [{ studentId, assessmentId }] }
+   (assessmentId = Assessments.id, as returned by GET /admin/marks-table)
+   For each item, in one transaction: deletes the student's Marks row(s) for
+   that e-assessment and puts the released submission(s) back to 'marked'
+   (released_at cleared), so the mark can be corrected and released again
+   normally. Only marks that came from an e-assessment release are recalled;
+   manually entered marks are never touched.
+========================================================================= */
+const recallMarks = async (req, res) => {
+  const pool = req.pool;
+  try {
+    const items = Array.isArray(req.body?.items) ? req.body.items : [];
+    if (!items.length) return res.status(400).json({ message: "No marks selected" });
+    if (items.length > 5000) return res.status(400).json({ message: "Too many marks in one request" });
+
+    let recalled = 0, skipped = 0;
+    for (const it of items) {
+      const studentId = Number(it?.studentId), assessmentId = Number(it?.assessmentId);
+      if (!studentId || !assessmentId) { skipped++; continue; }
+      const transaction = new sql.Transaction(pool);
+      try {
+        await transaction.begin();
+        const a = (await new sql.Request(transaction).input("id", sql.Int, assessmentId)
+          .query(`SELECT sourceRefId FROM Assessments WHERE id = @id AND sourceSystem = 'e_assessment'`)).recordset[0];
+        if (!a) { await transaction.rollback(); skipped++; continue; }
+
+        const del = await new sql.Request(transaction)
+          .input("sid", sql.Int, studentId).input("aid", sql.Int, assessmentId)
+          .query(`DELETE FROM Marks WHERE studentId = @sid AND assessmentId = @aid`);
+        await new sql.Request(transaction)
+          .input("sid", sql.Int, studentId).input("eid", sql.Int, a.sourceRefId)
+          .query(`UPDATE e_assessment_submissions SET status = 'marked', released_at = NULL
+                  WHERE student_id = @sid AND e_assessment_id = @eid AND status = 'released'`);
+        await transaction.commit();
+        if (del.rowsAffected?.[0] > 0) recalled++; else skipped++;
+
+        logActivity(pool, {
+          actorId: req.user?.id, actorRole: req.user?.role, actorUsername: req.user?.username, portal: "admin",
+          action: "marks_recalled", assessmentId: a.sourceRefId, studentId, ip: req.ip,
+          details: { marksTableAssessmentId: assessmentId },
+        });
+      } catch (innerErr) {
+        try { await transaction.rollback(); } catch (_) {}
+        console.error("RECALL MARKS ITEM ERROR:", innerErr);
+        skipped++;
+      }
+    }
+    res.json({ success: true, recalled_count: recalled, skipped_count: skipped });
+  } catch (err) {
+    console.error("RECALL MARKS ERROR:", err);
+    res.status(500).json({ message: err.message });
+  }
+};
+
+/* =========================================================================
    ENSURE ASSESSMENT FOR E-ASSESSMENT  (schema fix — §"Marks labeling")
 
    Marks.assessmentId is meant to always point at Assessments.id — that's
@@ -6080,7 +6220,7 @@ module.exports = {
   requestRemark, getRemarkRequests, reviewRemarkRequest,
 
   // release
-  getReleasedMarks, releaseMarks, bulkReleaseMarks, getReportCardReleaseStatus, releaseReportCardMarks,
+  getReleasedMarks, getMarksTable, recallMarks, releaseMarks, bulkReleaseMarks, getReportCardReleaseStatus, releaseReportCardMarks,
 
   // grading system
   getGradingSystem, updateGradingSystem,
