@@ -12,6 +12,7 @@
      admin sets one.
 ========================================================================= */
 const { sql } = require("../config/db");
+const { notArchived } = require("../utils/archivedExams");
 
 const ensured = new WeakSet(); // one check per connection pool (= per tenant)
 
@@ -63,6 +64,7 @@ const listMarkingDeadlines = async (req, res) => {
                   ELSE DATEDIFF(SECOND, SYSUTCDATETIME(), d.deadline_utc) END AS seconds_left
       FROM e_assessments ea
       LEFT JOIN marking_deadlines d ON d.assessment_id = ea.id
+      WHERE ${notArchived("ea.id")}
       ORDER BY ea.id DESC`);
     res.json({
       items: r.recordset.map((x) => ({

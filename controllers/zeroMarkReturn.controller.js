@@ -30,6 +30,7 @@
 ========================================================================= */
 const { sql } = require("../config/db");
 const { notifyUsers } = require("../utils/notify");
+const { notArchived } = require("../utils/archivedExams");
 
 const toInt = (v) => {
   const n = parseInt(v, 10);
@@ -53,6 +54,7 @@ const ELIGIBLE = `
   AND a.marked_by IS NOT NULL
   AND ISNULL(q.question_type, 'mcq') IN ('essay', 'descriptive')
   AND ISNULL(s.status, '') <> 'released'
+  AND ${notArchived("s.e_assessment_id")}
   AND ${NON_BLANK}`;
 
 const FROM = `

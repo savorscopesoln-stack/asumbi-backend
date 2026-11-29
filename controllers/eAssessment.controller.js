@@ -17,6 +17,7 @@ const { clockStartSql, secondsLeftSql } = require("../utils/examClock");
 const { queryActivityLog, logActivity } = require("../utils/eAssessmentActivityLog");
 const { generateAttendancePdf } = require("../utils/eAssessmentAttendance");
 const assignmentEngine = require("../utils/assignmentEngine");
+const { notArchived } = require("../utils/archivedExams");
 
 /* A teacher may open a submission when it was assigned to them as a whole OR
    when some of its answered questions were allocated to them (the
@@ -441,7 +442,7 @@ const getEAssessments = async (req, res) => {
       LEFT JOIN e_assessment_exam_sessions mysess
         ON mysess.e_assessment_id = ea.id AND mysess.student_id = @studentId` : ""}
       ${isTeacher ? `
-      WHERE ea.teacher_id = @teacherId
+      WHERE ${notArchived("ea.id")} AND (ea.teacher_id = @teacherId
          OR EXISTS (
               SELECT 1
               FROM e_assessment_submissions s
@@ -456,7 +457,7 @@ const getEAssessments = async (req, res) => {
          OR EXISTS (
               SELECT 1 FROM e_assessment_question_setters qs
               WHERE qs.e_assessment_id = ea.id AND qs.teacher_id = @teacherId
-            )` : isStudent ? `
+            ))` : isStudent ? `
       WHERE NOT EXISTS (SELECT 1 FROM e_assessment_blocked_students dz
                         WHERE dz.student_id = @studentId)
         AND (
@@ -2511,6 +2512,7 @@ const queryExamSessions = async (pool, aid) => {
       LEFT JOIN (SELECT session_id, COUNT(*) AS n FROM e_assessment_violation_photos GROUP BY session_id) vpc ON vpc.session_id = es.id
       LEFT JOIN (SELECT e_assessment_id, COUNT(*) AS n FROM e_assessment_questions GROUP BY e_assessment_id) qc ON qc.e_assessment_id = es.e_assessment_id
       WHERE (es.status IN ('locked','active','issued') OR (es.status = 'ended' AND sub.id IS NOT NULL))
+        AND ${notArchived("es.e_assessment_id")}
         ${aid ? "AND es.e_assessment_id = @aid" : ""}
       ORDER BY CASE es.status WHEN 'locked' THEN 0 WHEN 'active' THEN 1 WHEN 'issued' THEN 2 ELSE 3 END,
                ISNULL(es.last_heartbeat, ISNULL(es.ended_at, es.issued_at)) DESC
@@ -2555,6 +2557,7 @@ const getUnsubmittedSessions = async (req, res) => {
       LEFT JOIN Students st ON st.id = es.student_id
       WHERE es.status = 'ended'
         AND ISNULL(es.resit_allowed, 0) = 0
+        AND ${notArchived("es.e_assessment_id")}
         AND NOT EXISTS (
           SELECT 1 FROM e_assessment_submissions s
           WHERE s.e_assessment_id = es.e_assessment_id AND s.student_id = es.student_id
@@ -3299,8 +3302,10 @@ const reviewAssessment = async (req, res) => {
 // Admin: browse / export the E-Assessment activity log (who did what, when).
 const getActivityLog = async (req, res) => {
   try {
-    const wantsCsv = String(req.query.format || "").toLowerCase() === "csv";
-    const { rows, total, page, limit } = await queryActivityLog(req.pool, req.query, { forCsv: wantsCsv });
+    const fmt = String(req.query.format || "").toLowerCase();
+    const wantsCsv = fmt === "csv";
+    const wantsAll = fmt === "all"; // every matching row as JSON — the admin page builds the letterhead PDF/CSV from it
+    const { rows, total, page, limit } = await queryActivityLog(req.pool, req.query, { forCsv: wantsCsv || wantsAll });
 
     if (!wantsCsv) return res.json({ success: true, rows, total, page, limit });
 
@@ -4072,6 +4077,7 @@ const getDeviceAccess = async (req, res) => {
     if (aid) { request.input("aid", sql.Int, aid); where.push("d.e_assessment_id = @aid"); }
     const platform = String(req.query.platform || "").toLowerCase().replace(/[^a-z]/g, "");
     if (platform) { request.input("platform", sql.NVarChar(30), platform); where.push("d.platform = @platform"); }
+    where.push(notArchived("d.e_assessment_id"));
     const r = await request.query(`
       SELECT TOP 500 d.id, d.e_assessment_id, d.student_id, d.device_key, d.platform, d.user_agent, d.ip, d.reason,
              d.attempts, d.first_seen, d.last_seen, d.status, d.allowed_at,
@@ -4220,6 +4226,7 @@ const getEAssessmentQuickStats = async (req, res) => {
         MIN(score) AS lowest_score
       FROM e_assessment_submissions
       WHERE e_assessment_id = @id
+        AND ${notArchived("e_assessment_id")}
     `);
     const row = result.recordset[0] || {};
 
@@ -4652,6 +4659,7 @@ LEFT JOIN (
          SUM(CASE WHEN question_type <> 'essay' THEN 1 ELSE 0 END) AS mcq_n
   FROM e_assessment_questions GROUP BY e_assessment_id
 ) qt ON qt.e_assessment_id = s.e_assessment_id
+WHERE ${notArchived("s.e_assessment_id")}
 ORDER BY s.submitted_at DESC
     `);
     res.json(result.recordset);
@@ -5435,7 +5443,8 @@ const getRemarkRequests = async (req, res) => {
       LEFT JOIN Students st ON st.id = s.student_id
       LEFT JOIN e_assessment_submission_assignments aa ON aa.submission_id = s.id
       LEFT JOIN Teachers t ON t.id = aa.teacher_id
-      WHERE s.remark_requested = 1 OR s.remark_status IS NOT NULL
+      WHERE (s.remark_requested = 1 OR s.remark_status IS NOT NULL)
+        AND ${notArchived("s.e_assessment_id")}
       ORDER BY s.submitted_at DESC
     `);
     res.status(200).json(result.recordset);
@@ -5513,6 +5522,7 @@ FROM e_assessment_submissions s
 LEFT JOIN e_assessments a ON a.id = s.e_assessment_id
 LEFT JOIN Students st ON st.id = s.student_id
 WHERE s.status = 'released'
+  AND ${notArchived("s.e_assessment_id")}
 ORDER BY s.released_at DESC
     `);
     res.status(200).json(result.recordset.map(fixTotalMarks));
@@ -5752,6 +5762,7 @@ const setPastExamArchived = (archive) => async (req, res) => {
       action: archive ? "exam_moved_to_past" : "exam_restored_from_past", ip: req.ip,
       details: { mainExaminationId: id, name: row.name },
     });
+    examSessionsCache.clear(); // device-lock list is cached for a few seconds — drop it so the change shows at once
     res.json({ success: true });
   } catch (err) {
     console.error("PAST EXAM ARCHIVE ERROR:", err);

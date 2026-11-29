@@ -15,6 +15,7 @@
    left out of speed figures instead of being guessed.
 ========================================================================= */
 const { sql } = require("../config/db");
+const { notArchived } = require("../utils/archivedExams");
 const { backfillMarkersFromSessions } = require("../utils/markingBackfill");
 
 // Sessions change while teachers work, so re-credit them regularly, but not on every request.
@@ -39,7 +40,7 @@ const cache = new Map(); // "tenant:assessment" -> { at, payload, refreshing }
 
 const computeLeaderboard = async (pool, aid, tkey) => {
   {
-    const filter = aid ? "AND s.e_assessment_id = @aid" : "";
+    const filter = `${aid ? "AND s.e_assessment_id = @aid" : ""} AND ${notArchived("s.e_assessment_id")}`;
     const bind = (r) => (aid ? r.input("aid", sql.Int, aid) : r);
 
     // Credit work recorded only in the teachers' marking sessions (marked before tracking existed).
@@ -100,7 +101,7 @@ const computeLeaderboard = async (pool, aid, tkey) => {
       bind(pool.request()).query(`
         SELECT teacher_id, e_assessment_id, createdAt, updatedAt
         FROM e_assessment_marking_sessions
-        WHERE 1 = 1 ${aid ? "AND e_assessment_id = @aid" : ""}
+        WHERE ${notArchived("e_assessment_id")} ${aid ? "AND e_assessment_id = @aid" : ""}
       `).catch(() => ({ recordset: [] })),
     ]);
 
