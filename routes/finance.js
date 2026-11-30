@@ -101,5 +101,13 @@ router.put("/institutions/:tenantKey/modules/:moduleKey", setModule);
 router.get("/institutions/:tenantKey/pages", getPages);
 router.put("/institutions/:tenantKey/pages", setPages);
 
+/* Invoice & receipt details (issuer profile: logo, company, KRA PIN, M-Pesa,
+   bank, signature, wording) — platform-wide, no :tenantKey. Edited from the
+   Finance dashboard's "Invoice & receipt details" page and printed on every
+   invoice / receipt PDF. protect + financeOnly already apply through the
+   router.use() above, so no extra guards are passed here.
+   See routes/financeIssuer.routes.js. */
+require("./financeIssuer.routes")(router);
+
 
 module.exports = router;

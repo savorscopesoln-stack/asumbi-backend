@@ -245,6 +245,11 @@ const LEGACY_UPLOAD_KINDS = new Set(["photos", "website", "website-files", "webs
 app.use("/uploads", (req, res, next) => {
   // L5.2b: student submissions (uploads/<school>/lms-private) are served ONLY by the authenticated LMS route, never as static files.
   if (req.path.toLowerCase().includes("lms-private") || /%/.test(req.path)) return denyPrivateUploads(req, res, next);
+  // Hidden folders/files are never public. Finance keeps its invoice details,
+  // logo and signature in uploads/.finance (FINANCE_STORAGE_DIR) on the Render
+  // disk; they are served only through the authenticated /api/finance routes.
+  // (express.static's default only hides dot-FILES, not files inside dot-folders.)
+  if (path.posix.normalize(req.path).split("/").some((seg) => seg.startsWith("."))) return res.status(404).end();
   if (String(process.env.LEGACY_UPLOADS || "").toLowerCase() === "off") {
     const first = decodeURIComponent(req.path.split("/")[1] || "");
     if (LEGACY_UPLOAD_KINDS.has(first)) return res.status(404).end();
