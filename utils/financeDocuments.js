@@ -7,6 +7,7 @@
      buildInvoicePdf(invoice, { issuer, paidWith })  -> Promise<Buffer>
      buildReceiptPdf(receipt, { issuer, invoice })   -> Promise<Buffer>
      getIssuerProfile()                              -> issuer object
+                                       (saved dashboard details > env > defaults)
 
    Layout (one A4 page each, modern letterhead style):
      • Letterhead  — logo / monogram, company name, tagline, contact block,
@@ -31,9 +32,15 @@ const PDFDocument = require("pdfkit");
 let QRCode = null;
 try { QRCode = require("qrcode"); } catch { QRCode = null; }
 
+// Details saved from the Finance dashboard ("Invoice & receipt details").
+// Optional: without the service the env / defaults below are used.
+let issuerStore = null;
+try { issuerStore = require("../services/issuerProfile.service"); } catch { issuerStore = null; }
+
 /* ───────────────────────── ISSUER (letterhead) ─────────────────────────
-   Edit the defaults below, or override any of them with environment
-   variables (handy per deployment). Empty values are simply not printed. */
+   Precedence: details saved from the Finance dashboard  >  FINANCE_*
+   environment variables  >  the defaults below. Empty values are simply
+   not printed. */
 const ISSUER_DEFAULTS = {
   name: "Doravo Technologies Ltd",
   tagline: "Moving Education Forward",
@@ -53,8 +60,15 @@ const ISSUER_DEFAULTS = {
   mpesa: { paybill: "[Paybill]", accountHint: "Invoice number" },
   signatory: { name: "", title: "Finance Office" },
   logoPath: "", // absolute path, or relative to the backend root, to a PNG/JPG logo
+  signaturePath: "", // PNG/JPG of a signature (transparent PNG works best)
+  logoIncludesName: false, // true when the logo is a wordmark that already spells the name
   primary: "#8B1E2D",
   terms: "Payment is due by the due date shown. Quote the invoice number as your payment reference. Credits are deposited once the payment has been confirmed.",
+  receiptNote: "Thank you for your payment. Examination credits, where applicable, are deposited into your wallet once issued by Doravo Finance.",
+  invoiceFooter: "This is a computer-generated invoice and is valid without a signature.",
+  receiptFooter: "This is a computer-generated receipt and is valid without a signature.",
+  showQr: true,
+  showSignatureLine: true,
 };
 
 const env = (...keys) => {
@@ -65,7 +79,8 @@ const env = (...keys) => {
   return undefined;
 };
 
-function getIssuerProfile() {
+/** Defaults + environment only (what you get before anything is saved). */
+function getBaseIssuerProfile() {
   const d = ISSUER_DEFAULTS;
   const address = env("FINANCE_ISSUER_ADDRESS", "ISSUER_ADDRESS", "COMPANY_ADDRESS");
   return {
@@ -78,25 +93,74 @@ function getIssuerProfile() {
     website: env("FINANCE_ISSUER_WEBSITE", "ISSUER_WEBSITE", "COMPANY_WEBSITE") || d.website,
     taxPin: env("FINANCE_ISSUER_KRA_PIN", "FINANCE_ISSUER_TAX_PIN", "ISSUER_KRA_PIN", "KRA_PIN") || d.taxPin,
     regNo: env("FINANCE_ISSUER_REG_NO", "ISSUER_REG_NO") || d.regNo,
+    vatNo: env("FINANCE_ISSUER_VAT_NO") || "",
     bank: {
       name: env("FINANCE_BANK_NAME", "ISSUER_BANK_NAME") || d.bank.name,
       branch: env("FINANCE_BANK_BRANCH", "ISSUER_BANK_BRANCH") || d.bank.branch,
       accountName: env("FINANCE_BANK_ACCOUNT_NAME", "ISSUER_BANK_ACCOUNT_NAME") || d.bank.accountName,
       accountNumber: env("FINANCE_BANK_ACCOUNT_NUMBER", "ISSUER_BANK_ACCOUNT_NUMBER") || d.bank.accountNumber,
       swift: env("FINANCE_BANK_SWIFT", "ISSUER_BANK_SWIFT") || d.bank.swift,
+      code: env("FINANCE_BANK_CODE") || "",
     },
     mpesa: {
       paybill: env("FINANCE_MPESA_PAYBILL", "MPESA_PAYBILL", "ISSUER_PAYBILL") || d.mpesa.paybill,
       accountHint: env("FINANCE_MPESA_ACCOUNT", "MPESA_ACCOUNT_HINT") || d.mpesa.accountHint,
+      till: env("FINANCE_MPESA_TILL") || "",
     },
     signatory: {
       name: env("FINANCE_SIGNATORY_NAME") || d.signatory.name,
       title: env("FINANCE_SIGNATORY_TITLE") || d.signatory.title,
     },
     logoPath: env("FINANCE_ISSUER_LOGO", "ISSUER_LOGO_PATH") || d.logoPath,
+    signaturePath: env("FINANCE_SIGNATURE_IMAGE") || d.signaturePath,
+    logoIncludesName: d.logoIncludesName,
     primary: env("FINANCE_ISSUER_COLOR") || d.primary,
     terms: env("FINANCE_INVOICE_TERMS") || d.terms,
+    receiptNote: env("FINANCE_RECEIPT_NOTE") || d.receiptNote,
+    invoiceFooter: d.invoiceFooter,
+    receiptFooter: d.receiptFooter,
+    showQr: d.showQr,
+    showSignatureLine: d.showSignatureLine,
   };
+}
+
+const getAt = (obj, key) => key.split(".").reduce((o, k) => (o == null ? undefined : o[k]), obj);
+
+/** Overlay a saved profile (from the dashboard) on top of env / defaults. */
+function applySavedProfile(base, saved, images = {}) {
+  const out = { ...base, bank: { ...base.bank }, mpesa: { ...base.mpesa }, signatory: { ...base.signatory } };
+  if (saved) {
+    const keys = (issuerStore && issuerStore.TEXT_FIELDS ? issuerStore.TEXT_FIELDS.map(([k]) => k) : []);
+    keys.forEach((key) => {
+      const v = getAt(saved, key);
+      if (typeof v !== "string") return;
+      const [a, b] = key.split(".");
+      if (b) out[a] = { ...(out[a] || {}), [b]: v };
+      else out[a] = v;
+    });
+    if (Array.isArray(saved.addressLines)) out.addressLines = saved.addressLines;
+    if (saved.primary) out.primary = saved.primary;
+    ["showQr", "showSignatureLine", "logoIncludesName"].forEach((k) => { if (typeof saved[k] === "boolean") out[k] = saved[k]; });
+    if (!out.name) out.name = base.name;
+  }
+  if (images.logo) out.logoPath = images.logo;
+  if (images.signature) out.signaturePath = images.signature;
+  return out;
+}
+
+/** The issuer used on every PDF: saved dashboard details > env > defaults. */
+function getIssuerProfile() {
+  const base = getBaseIssuerProfile();
+  if (!issuerStore) return base;
+  try {
+    return applySavedProfile(base, issuerStore.readSavedProfile(), {
+      logo: issuerStore.imagePath("logo"),
+      signature: issuerStore.imagePath("signature"),
+    });
+  } catch (err) {
+    console.error("FINANCE ISSUER PROFILE: falling back to defaults —", err.message);
+    return base;
+  }
 }
 
 /* ───────────────────────── helpers ───────────────────────── */
@@ -285,22 +349,54 @@ function drawLetterhead(doc, issuer) {
   const primary = issuer.primary || ISSUER_DEFAULTS.primary;
   const logo = resolveLogo(issuer.logoPath);
   const mark = 44;
+  const nameW = 255; // keeps clear of the 220pt contact block on the right
+  let leftBottom = top + mark;
 
-  if (logo) {
-    try { doc.image(logo, PAGE.m, top, { fit: [mark, mark], align: "center", valign: "center" }); } catch { /* bad image — ignore */ }
+  let img = null;
+  if (logo) { try { img = doc.openImage(logo); } catch { img = null; /* unreadable image — fall back to monogram */ } }
+  const wide = img && img.width / img.height >= 1.6;
+
+  if (img && wide) {
+    // Wordmark / horizontal logo: give it width. If it already spells the
+    // company name, print only the tagline under it; otherwise stack the name.
+    if (issuer.logoIncludesName) {
+      doc.image(img, PAGE.m, top, { fit: [nameW, mark], valign: "center" });
+      leftBottom = top + mark;
+      if (issuer.tagline) {
+        doc.font("Helvetica").fontSize(8.5).fillColor(primary)
+          .text(issuer.tagline, PAGE.m, leftBottom + 4, { width: nameW, characterSpacing: 0.3, lineBreak: false });
+        leftBottom += 15;
+      }
+    } else {
+      doc.image(img, PAGE.m, top, { fit: [nameW, 32], valign: "center" });
+      doc.font("Helvetica-Bold").fontSize(14).fillColor(C.ink)
+        .text(issuer.name || "", PAGE.m, top + 38, { width: nameW, lineBreak: false });
+      leftBottom = top + 55;
+      if (issuer.tagline) {
+        doc.font("Helvetica").fontSize(8.5).fillColor(primary)
+          .text(issuer.tagline, PAGE.m, top + 56, { width: nameW, characterSpacing: 0.3, lineBreak: false });
+        leftBottom = top + 68;
+      }
+    }
   } else {
-    // monogram tile
-    doc.save().roundedRect(PAGE.m, top, mark, mark, 10).fill(primary).restore();
-    doc.font("Helvetica-Bold").fontSize(22).fillColor("#FFFFFF")
-      .text(String(issuer.name || "D").trim().charAt(0).toUpperCase(), PAGE.m, top + 11, { width: mark, align: "center", lineBreak: false });
-  }
-
-  const tx = PAGE.m + mark + 12;
-  doc.font("Helvetica-Bold").fontSize(16).fillColor(C.ink)
-    .text(issuer.name || "", tx, top + 6, { width: 250, lineBreak: false });
-  if (issuer.tagline) {
-    doc.font("Helvetica").fontSize(8.5).fillColor(primary)
-      .text(issuer.tagline, tx, top + 26, { width: 250, characterSpacing: 0.3, lineBreak: false });
+    if (img) {
+      doc.image(img, PAGE.m, top, { fit: [mark, mark], align: "center", valign: "center" });
+    } else {
+      // monogram tile
+      doc.save().roundedRect(PAGE.m, top, mark, mark, 10).fill(primary).restore();
+      doc.font("Helvetica-Bold").fontSize(22).fillColor("#FFFFFF")
+        .text(String(issuer.name || "D").trim().charAt(0).toUpperCase(), PAGE.m, top + 11, { width: mark, align: "center", lineBreak: false });
+    }
+    const tx = PAGE.m + mark + 12;
+    const showName = !(img && issuer.logoIncludesName);
+    if (showName) {
+      doc.font("Helvetica-Bold").fontSize(16).fillColor(C.ink)
+        .text(issuer.name || "", tx, top + 6, { width: nameW - mark - 12, lineBreak: false, ellipsis: true });
+    }
+    if (issuer.tagline) {
+      doc.font("Helvetica").fontSize(8.5).fillColor(primary)
+        .text(issuer.tagline, tx, showName ? top + 26 : top + 17, { width: nameW - mark - 12, characterSpacing: 0.3, lineBreak: false });
+    }
   }
 
   // contact block, right aligned
@@ -317,7 +413,7 @@ function drawLetterhead(doc, issuer) {
     cy += 10.5;
   });
 
-  const y = Math.max(top + mark, cy) + 12;
+  const y = Math.max(leftBottom, cy) + 12;
   rule(doc, y, { color: C.ink, width: 1 });
   return y + 1;
 }
@@ -338,6 +434,7 @@ function drawFooterOn(doc, issuer, note) {
     issuer.name,
     issuer.regNo && `Reg. No. ${issuer.regNo}`,
     issuer.taxPin && `KRA PIN ${issuer.taxPin}`,
+    issuer.vatNo && `VAT No. ${issuer.vatNo}`,
     issuer.website,
   ].filter(Boolean).join("   ·   ");
   doc.font("Helvetica").fontSize(7).fillColor(C.muted)
@@ -548,6 +645,10 @@ async function drawVerification(doc, payload, caption, y) {
 function drawSignature(doc, issuer, y) {
   const w = 190;
   const x = PAGE.w - PAGE.m - w;
+  const sig = resolveLogo(issuer.signaturePath);
+  if (sig) {
+    try { doc.image(sig, x + 25, y + 2, { fit: [w - 50, 40], align: "center", valign: "bottom" }); } catch { /* unreadable image */ }
+  }
   rule(doc, y + 44, { x, w, color: C.body, width: 0.75 });
   doc.font("Helvetica-Bold").fontSize(8.5).fillColor(C.ink)
     .text(issuer.signatory?.name || "Authorised signatory", x, y + 50, { width: w, align: "center", lineBreak: false });
@@ -627,9 +728,13 @@ async function buildInvoicePdf(invoice, { issuer = getIssuerProfile(), paidWith 
         tint: true,
         lines: [
           issuer.mpesa?.paybill && { text: `M-Pesa Paybill ${issuer.mpesa.paybill}  ·  Account: ${number}`, bold: true },
+          issuer.mpesa?.till && { text: `M-Pesa Buy Goods Till ${issuer.mpesa.till}`, bold: !issuer.mpesa?.paybill },
           issuer.bank?.name && { text: `${issuer.bank.name}${issuer.bank.branch ? `, ${issuer.bank.branch}` : ""}` },
           issuer.bank?.accountNumber && { text: `A/C ${issuer.bank.accountNumber}  ·  ${issuer.bank.accountName || issuer.name}` },
-          issuer.bank?.swift && { text: `SWIFT ${issuer.bank.swift}`, muted: true },
+          (issuer.bank?.swift || issuer.bank?.code) && {
+            text: [issuer.bank.swift && `SWIFT ${issuer.bank.swift}`, issuer.bank.code && `Bank code ${issuer.bank.code}`].filter(Boolean).join("  ·  "),
+            muted: true,
+          },
           { text: `Quote ${number} as your payment reference.`, muted: true },
         ].filter(Boolean),
       },
@@ -687,12 +792,14 @@ async function buildInvoicePdf(invoice, { issuer = getIssuerProfile(), paidWith 
     // bottom band: QR + signature (own page only if the content ran into it)
     if (Math.max(y, doc.y) > BODY_LIMIT + 6) { doc.addPage(); drawLetterhead(doc, issuer); }
     const by = PAGE.h - 46 - 92;
-    await drawVerification(doc, {
-      type: "invoice", number, issuer: issuer.name, billTo: billName, total: t.total, currency, status,
-    }, `Scan to check this invoice against ${issuer.name}'s records. Invoice ${number}, ${money(t.total, currency)}.`, by + 6);
-    drawSignature(doc, issuer, by);
+    if (issuer.showQr !== false) {
+      await drawVerification(doc, {
+        type: "invoice", number, issuer: issuer.name, billTo: billName, total: t.total, currency, status,
+      }, `Scan to check this invoice against ${issuer.name}'s records. Invoice ${number}, ${money(t.total, currency)}.`, by + 6);
+    }
+    if (issuer.showSignatureLine !== false) drawSignature(doc, issuer, by);
 
-    drawFooter(doc, issuer, "This is a computer-generated invoice and is valid without a signature.");
+    drawFooter(doc, issuer, issuer.invoiceFooter ?? ISSUER_DEFAULTS.invoiceFooter);
   });
 }
 
@@ -802,20 +909,33 @@ async function buildReceiptPdf(receipt, { issuer = getIssuerProfile(), invoice =
     doc.font("Helvetica-Bold").fontSize(9).fillColor(C.success)
       .text(invoice && Math.max(0, invoiceTotals(invoice, lines).total - amount) > 0.004 ? "Part payment received" : "Paid in full", PAGE.m, ly + 12, { width: lw });
     ly = doc.y + 10;
-    doc.font("Helvetica").fontSize(8).fillColor(C.muted)
-      .text("Thank you for your payment. Examination credits, where applicable, are deposited into your wallet once issued by Doravo Finance.", PAGE.m, ly, { width: lw, lineGap: 1.5 });
+    const thanks = issuer.receiptNote ?? ISSUER_DEFAULTS.receiptNote;
+    if (thanks) {
+      doc.font("Helvetica").fontSize(8).fillColor(C.muted)
+        .text(thanks, PAGE.m, ly, { width: lw, lineGap: 1.5 });
+    }
 
     stamp(doc, "PAID", fmtDate(issued).toUpperCase(), PAGE.w - PAGE.m - 120, Math.min(Math.max(doc.y, y + 60) + 70, PAGE.h - 46 - 130), C.success);
 
     if (doc.y > BODY_LIMIT + 6) { doc.addPage(); drawLetterhead(doc, issuer); }
     const by = PAGE.h - 46 - 92;
-    await drawVerification(doc, {
-      type: "receipt", number, issuer: issuer.name, from, amount, currency, reference, invoice: invNumber || null,
-    }, `Scan to check this receipt against ${issuer.name}'s records. Receipt ${number}, ${money(amount, currency)}.`, by + 6);
-    drawSignature(doc, issuer, by);
+    if (issuer.showQr !== false) {
+      await drawVerification(doc, {
+        type: "receipt", number, issuer: issuer.name, from, amount, currency, reference, invoice: invNumber || null,
+      }, `Scan to check this receipt against ${issuer.name}'s records. Receipt ${number}, ${money(amount, currency)}.`, by + 6);
+    }
+    if (issuer.showSignatureLine !== false) drawSignature(doc, issuer, by);
 
-    drawFooter(doc, issuer, "This is a computer-generated receipt and is valid without a signature.");
+    drawFooter(doc, issuer, issuer.receiptFooter ?? ISSUER_DEFAULTS.receiptFooter);
   });
 }
 
-module.exports = { buildInvoicePdf, buildReceiptPdf, getIssuerProfile, amountInWords };
+module.exports = {
+  buildInvoicePdf,
+  buildReceiptPdf,
+  getIssuerProfile,
+  getBaseIssuerProfile,
+  applySavedProfile,
+  amountInWords,
+  ISSUER_DEFAULTS,
+};
