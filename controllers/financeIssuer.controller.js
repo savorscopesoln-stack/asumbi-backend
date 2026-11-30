@@ -15,8 +15,9 @@ const {
      GET    /finance/issuer-profile/:kind           -> logo | signature image
      POST   /finance/issuer-profile/:kind           -> upload (raw PNG/JPG body)
      DELETE /finance/issuer-profile/:kind           -> remove image
-     POST   /finance/issuer-profile/preview/:type   -> sample invoice | receipt PDF
-                                                       built from unsaved form values
+     GET    /finance/issuer-profile/letterhead      -> Word letterhead (.docx) from the saved details
+     POST   /finance/issuer-profile/preview/:type   -> sample invoice | receipt PDF, or letterhead
+                                                       .docx, built from unsaved form values
 ========================================================================= */
 
 const PLACEHOLDER = /\[[^\]]+\]/; // "[KRA PIN]" etc. from the built-in defaults
@@ -144,6 +145,41 @@ const deleteImage = async (req, res) => {
   }
 };
 
+/* ---------------- Word letterhead ---------------- */
+
+// Loaded lazily so the API still boots if `npm i docx` hasn't been run yet.
+function letterheadLib() {
+  try {
+    return require("../utils/letterheadDocx");
+  } catch (err) {
+    if (err && err.code === "MODULE_NOT_FOUND" && /'docx'/.test(err.message)) {
+      const e = new Error("Word letterheads need the docx package on the server. Run `npm i docx` in the backend and redeploy.");
+      e.statusCode = 501;
+      throw e;
+    }
+    throw err;
+  }
+}
+
+async function sendLetterhead(res, issuer, fileName) {
+  const { buildLetterheadDocx, letterheadFileName } = letterheadLib();
+  const buf = await buildLetterheadDocx(issuer);
+  const name = (fileName || letterheadFileName(issuer)).replace(/[^A-Za-z0-9._-]/g, "_");
+  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+  res.setHeader("Content-Disposition", `attachment; filename="${name}"`);
+  res.setHeader("Content-Length", buf.length);
+  res.setHeader("Cache-Control", "no-store");
+  res.send(buf);
+}
+
+const downloadLetterhead = async (req, res) => {
+  try {
+    await sendLetterhead(res, getIssuerProfile());
+  } catch (err) {
+    fail(res, err, "Server error building the letterhead");
+  }
+};
+
 /* ---------------- sample PDFs (preview before saving) ---------------- */
 
 function sampleDocs() {
@@ -187,12 +223,13 @@ function sampleDocs() {
 const previewPdf = async (req, res) => {
   try {
     const { type } = req.params;
-    if (!["invoice", "receipt"].includes(type)) return res.status(404).json({ success: false, message: "Unknown document type." });
+    if (!["invoice", "receipt", "letterhead"].includes(type)) return res.status(404).json({ success: false, message: "Unknown document type." });
     const draft = store.sanitizeProfile(req.body?.profile || req.body || {});
     const issuer = applySavedProfile(getBaseIssuerProfile(), draft, {
       logo: store.imagePath("logo"),
       signature: store.imagePath("signature"),
     });
+    if (type === "letterhead") return sendLetterhead(res, issuer);
     const { invoice, receipt } = sampleDocs();
     const pdf = type === "invoice"
       ? await buildInvoicePdf(invoice, { issuer })
@@ -206,4 +243,4 @@ const previewPdf = async (req, res) => {
   }
 };
 
-module.exports = { getProfile, updateProfile, getImage, uploadImage, deleteImage, previewPdf };
+module.exports = { getProfile, updateProfile, getImage, uploadImage, deleteImage, previewPdf, downloadLetterhead };

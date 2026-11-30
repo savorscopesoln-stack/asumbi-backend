@@ -28,6 +28,8 @@ function mountIssuerRoutes(router, ...guards) {
   router.get("/issuer-profile", ...guards, issuer.getProfile);
   router.put("/issuer-profile", ...guards, json, issuer.updateProfile);
   router.post("/issuer-profile/preview/:type", ...guards, json, issuer.previewPdf);
+  // fixed path — must stay ABOVE the "/issuer-profile/:kind" routes
+  router.get("/issuer-profile/letterhead", ...guards, issuer.downloadLetterhead);
   router.get("/issuer-profile/:kind", ...guards, kindOk, issuer.getImage);
   router.post("/issuer-profile/:kind", ...guards, kindOk, rawImage, issuer.uploadImage);
   router.delete("/issuer-profile/:kind", ...guards, kindOk, issuer.deleteImage);
