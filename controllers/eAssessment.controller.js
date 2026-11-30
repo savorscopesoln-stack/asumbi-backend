@@ -3302,8 +3302,10 @@ const reviewAssessment = async (req, res) => {
 // Admin: browse / export the E-Assessment activity log (who did what, when).
 const getActivityLog = async (req, res) => {
   try {
-    const wantsCsv = String(req.query.format || "").toLowerCase() === "csv";
-    const { rows, total, page, limit } = await queryActivityLog(req.pool, req.query, { forCsv: wantsCsv });
+    const fmt = String(req.query.format || "").toLowerCase();
+    const wantsCsv = fmt === "csv";
+    const wantsAll = fmt === "all"; // every matching row as JSON — the admin page builds the letterhead PDF/CSV from it
+    const { rows, total, page, limit } = await queryActivityLog(req.pool, req.query, { forCsv: wantsCsv || wantsAll });
 
     if (!wantsCsv) return res.json({ success: true, rows, total, page, limit });
 
