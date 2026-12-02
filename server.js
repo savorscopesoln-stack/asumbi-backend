@@ -21,6 +21,7 @@ const { resolveTenantKey } = require("./config/tenants");
 const { protect, authorize, adminOnly, requirePage } = require("./middleware/authMiddleware");
 const { ensureSchema } = require("./utils/ensureSchema");
 const { photoUrlFor, deletePhotoByUrl, runPhotoUpload } = require("./middleware/photoUpload");
+const { cacheResponse, invalidateOnWrite } = require("./utils/responseCache");
 
 // Idempotent startup check — creates/upgrades the Notifications table
 // and adds leave_outs.leave_type if either is missing. Runs against
@@ -255,7 +256,13 @@ app.use("/uploads", (req, res, next) => {
     if (LEGACY_UPLOAD_KINDS.has(first)) return res.status(404).end();
   }
   next();
-}, express.static(path.join(__dirname, "uploads")));
+}, express.static(path.join(__dirname, "uploads"), {
+  // Every upload gets a unique <timestamp>-<random> filename (see middleware/*Upload.js), so a file
+  // never changes after it is written — browsers can keep photos for a week without re-asking.
+  // (Previously every photo in a student list was re-requested on every visit.)
+  maxAge: "7d",
+  immutable: true,
+}));
 
 if (process.env.NODE_ENV !== "production") {
   app.use((req, res, next) => {
@@ -317,6 +324,10 @@ app.use(async (req, res, next) => {
   }
 });
 
+/* Any write to /api drops that school's cached reads (see utils/responseCache.js). Must come after
+   the DB middleware above (it needs req.tenant) and before every route. */
+app.use("/api", invalidateOnWrite);
+
 /* =========================================================
    SAFE HELPERS
 ========================================================= */
@@ -324,8 +335,15 @@ const toInt = (val) => {
   const n = parseInt(val, 10);
   return isNaN(n) ? null : n;
 };
-app.get("/api/health", (req, res) => {
+app.get("/api/health", async (req, res) => {
+  // ?deep=1 (sent by the frontend while someone is still on the login page) also runs a trivial
+  // query, so a paused Azure SQL Serverless DB starts resuming BEFORE the first real request.
+  let db = undefined;
+  if (req.query.deep) {
+    try { await req.pool.request().query("SELECT 1 AS ok"); db = "ok"; } catch (e) { db = "unavailable"; }
+  }
   res.status(200).json({
+    db,
     status: "ok",
     message: "Doravo Core backend is running",
     timestamp: new Date().toISOString()
@@ -443,7 +461,7 @@ app.get("/api/student-classes", protect, async (req, res) => {
 /* =========================================================
    STUDENTS
 ========================================================= */
-app.get("/api/students", protect, async (req, res) => {
+app.get("/api/students", protect, cacheResponse({ ttl: 30, shared: true }), async (req, res) => {
   try {
     const pool = req.pool;
     const request = pool.request();
@@ -511,7 +529,7 @@ app.get("/api/students-with-meals", protect, async (req, res) => {
 /* =========================================================
    SUBJECTS
 ========================================================= */
-app.get("/api/subjects", protect, async (req, res) => {
+app.get("/api/subjects", protect, cacheResponse({ ttl: 60, shared: true }), async (req, res) => {
   try {
     const pool = req.pool;
     const request = pool.request();
@@ -693,7 +711,7 @@ async function getIdentityColumn(pool, table) {
 }
 
 /* -------- list every table the Data Manager can open -------- */
-app.get("/api/records/tables", protect, adminOnly, async (req, res) => {
+app.get("/api/records/tables", protect, adminOnly, cacheResponse({ ttl: 60, shared: true }), async (req, res) => {
   try {
     const pool = req.pool;
     const tables = await getAllTableNames(pool);
@@ -705,7 +723,7 @@ app.get("/api/records/tables", protect, adminOnly, async (req, res) => {
 });
 
 /* -------- read rows from any table, with optional search -------- */
-app.get("/api/records", protect, adminOnly, async (req, res) => {
+app.get("/api/records", protect, adminOnly, cacheResponse({ ttl: 20, shared: true }), async (req, res) => {
   try {
     const pool = req.pool;
     const requestedTable = req.query.type || req.query.table;
@@ -955,7 +973,7 @@ app.post("/api/update-records/bulk-delete", protect, adminOnly, async (req, res)
 /* =========================================================
    STATS
 ========================================================= */
-app.get("/api/stats", protect, async (req, res) => {
+app.get("/api/stats", protect, cacheResponse({ ttl: 30, shared: true }), async (req, res) => {
   try {
     const pool = req.pool;
 
@@ -982,7 +1000,7 @@ app.get("/api/stats", protect, async (req, res) => {
 /* =========================================================
    GRADUATIONS
 ========================================================= */
-app.get("/api/graduations", protect, async (req, res) => {
+app.get("/api/graduations", protect, cacheResponse({ ttl: 30, shared: true }), async (req, res) => {
   try {
     const pool = req.pool;
     const result = await pool.request().query(`SELECT * FROM Graduations ORDER BY graduationYear DESC`);

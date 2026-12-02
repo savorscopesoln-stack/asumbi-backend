@@ -1,4 +1,5 @@
 const express = require("express");
+const { cacheResponse } = require("../utils/responseCache");
 const router = express.Router();
 const { protect, requirePage } = require("../middleware/authMiddleware");
 const { runWebsiteImageUpload, websiteImageUrlFor, deleteWebsiteImageByUrl } = require("../middleware/websitePhotoUpload");
@@ -72,7 +73,7 @@ module.exports = (poolPromise, sql) => {
      Returns { settings, officials } in one call so every consumer
      (Login page, StudentReport, TeacherReports, reports.jsx, the
      School Settings admin form) needs exactly one fetch. */
-  router.get("/", async (req, res) => {
+  router.get("/", cacheResponse({ ttl: 60, shared: true }), async (req, res) => {
     try {
       const pool = req.pool; // tenant-resolved by server.js DB middleware
 

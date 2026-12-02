@@ -1,4 +1,5 @@
 const express = require("express");
+const { cacheResponse } = require("../utils/responseCache");
 const router = express.Router();
 const { authorize } = require("../middleware/authMiddleware");
 const { getDisabledPages } = require("../utils/tenantPageAccess");
@@ -61,7 +62,7 @@ module.exports = (poolPromise, sql) => {
      Any authenticated user may read this — the student/teacher layout
      needs it just to know what to hide/redirect away from.
   */
-  router.get("/:portal", async (req, res) => {
+  router.get("/:portal", cacheResponse({ ttl: 30, shared: true }), async (req, res) => {
     try {
       const portal = String(req.params.portal || "").toLowerCase();
       if (!VALID_PORTALS.includes(portal)) {

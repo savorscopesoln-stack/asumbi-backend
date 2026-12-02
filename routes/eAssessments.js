@@ -1,4 +1,5 @@
 const express = require("express");
+const { cacheResponse } = require("../utils/responseCache");
 const { getMarkingLeaderboard } = require("../controllers/markingLeaderboard.controller");
 const { getMyMarkingOption, listMarkingOptions, setMarkingOption } = require("../controllers/markingOption.controller");
 const { getMarkingDeadline, listMarkingDeadlines, setMarkingDeadline } = require("../controllers/markingDeadline.controller");
@@ -219,7 +220,7 @@ router.put("/admin/bulk-release-marks", protect, requirePage("E-Assessments"), b
    PUT (Admin → E-Assessments → Grading System tab) is gated by
    requirePage("E-Assessments").
 ========================================================================= */
-router.get("/grading-system", protect, getGradingSystem);
+router.get("/grading-system", protect, cacheResponse({ ttl: 60, shared: true }), getGradingSystem);
 router.put("/admin/grading-system", protect, requirePage("E-Assessments"), updateGradingSystem);
 
 /* =========================================================================
