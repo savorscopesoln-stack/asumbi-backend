@@ -2,7 +2,7 @@
  * QR + face / RFID check-in tables (SQL Server). Idempotent and additive: safe on every boot,
  * never drops or rewrites data. Standalone — the existing Attendance register is not touched.
  *
- *   att_settings  one row per school (location, QR rotation, photo retention)
+ *   att_settings  one row per school (location check on/off, location, QR rotation, photo retention)
  *   att_sessions  a register a teacher/admin opens for one or more classes (or the whole school)
  *   att_checkins  one row per student per session; photo_path is cleared after the retention period
  *   att_cards     RFID card number → student
@@ -25,6 +25,9 @@ const STATEMENTS = [
    )`,
   `IF NOT EXISTS (SELECT 1 FROM dbo.att_settings WHERE id = 1)
    INSERT INTO dbo.att_settings (id) VALUES (1)`,
+  // Location check is opt-in. Off (default): students type the 4-digit passcode shown under the QR.
+  `IF COL_LENGTH(N'dbo.att_settings', N'location_check') IS NULL
+   ALTER TABLE dbo.att_settings ADD location_check BIT NOT NULL CONSTRAINT DF_att_settings_locchk DEFAULT 0`,
 
   `IF OBJECT_ID(N'dbo.att_sessions', N'U') IS NULL
    CREATE TABLE dbo.att_sessions (

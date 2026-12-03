@@ -23,6 +23,7 @@ function settingsRow(r) {
     radius_m: Number(r.radius_m) || 200,
     max_accuracy_m: Number(r.max_accuracy_m) || 250,
     require_location: r.require_location === undefined ? true : !!r.require_location,
+    location_check: !!r.location_check,
     qr_rotate_seconds: Number(r.qr_rotate_seconds) || 20,
     photo_retention_days: Number(r.photo_retention_days) || 7,
     default_late_minutes: r.default_late_minutes === undefined || r.default_late_minutes === null ? 15 : Number(r.default_late_minutes),
@@ -111,12 +112,13 @@ function createRepo(pool) {
         .input("radius", sql.Int, s.radius_m)
         .input("acc", sql.Int, s.max_accuracy_m)
         .input("reqloc", sql.Bit, s.require_location ? 1 : 0)
+        .input("locchk", sql.Bit, s.location_check ? 1 : 0)
         .input("rotate", sql.Int, s.qr_rotate_seconds)
         .input("retention", sql.Int, s.photo_retention_days)
         .input("late", sql.Int, s.default_late_minutes)
         .input("by", sql.NVarChar(100), by || null)
         .query(`UPDATE dbo.att_settings SET school_name = @school_name, school_lat = @lat, school_lng = @lng,
-                  radius_m = @radius, max_accuracy_m = @acc, require_location = @reqloc, qr_rotate_seconds = @rotate,
+                  radius_m = @radius, max_accuracy_m = @acc, require_location = @reqloc, location_check = @locchk, qr_rotate_seconds = @rotate,
                   photo_retention_days = @retention, default_late_minutes = @late, updated_by = @by, updated_at = SYSUTCDATETIME()
                 WHERE id = 1`);
     },

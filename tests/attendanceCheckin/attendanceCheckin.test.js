@@ -25,12 +25,13 @@ const T_OWNER = { role: "teacher", id: 10, name: "Mr Otieno", label: "otieno", i
 const T_OTHER = { role: "teacher", id: 11, name: "Ms Wanjiru", label: "wanjiru", isAdmin: false };
 const T_CLASS = { role: "teacher", id: 12, name: "Mrs Atieno", label: "atieno", isAdmin: false };
 
-function setup() {
+function setup({ location = true } = {}) {
   let t = START;
   const repo = createMemoryRepo({ students: STUDENTS, classTeachers: { 12: ["DTE Year 1"] } });
   repo.db.clock = () => t;
   repo.db.settings.school_lat = SCHOOL.lat;
   repo.db.settings.school_lng = SCHOOL.lng;
+  repo.db.settings.location_check = location; // off is the real default; most older tests exercise the location path
   const files = createMemoryFiles();
   const svc = () => createCheckinService({ repo, files, now: () => t, tenant: "test" });
   return { repo, files, svc, clock: { get: () => t, set: (v) => { t = v; }, add: (ms) => { t += ms; } } };
@@ -52,6 +53,19 @@ async function checkIn(env, session, studentId, opts = {}) {
 }
 
 /* ---------------- util ---------------- */
+test("passcode is 4 digits, fixed within a window and different across windows", () => {
+  const s = { id: 7, secret: "abc" };
+  const seen = new Set();
+  for (let w = 1000; w < 1040; w += 1) {
+    const p = U.passcodeFor(s, w);
+    assert.match(p, /^\d{4}$/);
+    assert.equal(p, U.passcodeFor(s, w));
+    seen.add(p);
+  }
+  assert.ok(seen.size >= 35, "passcodes vary between windows");
+  assert.notEqual(U.passcodeFor(s, 1000), U.passcodeFor({ id: 7, secret: "other" }, 1000) + "x");
+});
+
 test("QR code rotates, accepts the previous window and rejects old or forged codes", () => {
   const s = { id: 7, secret: "abc" };
   const now = Date.parse("2026-12-03T05:00:05Z");
@@ -143,20 +157,108 @@ test("scan is refused for the wrong class, a closed or future register, an expir
   assert.equal((await env.svc().qrFor(later.id, T_OWNER)).state, "scheduled");
 });
 
-test("location: required, too rough, off school grounds; not checked when no school location is set", async () => {
+test("location (switched on): scan first, then location with a pending token; too rough, off grounds; retry without rescanning", async () => {
   const env = setup();
   const s = await openSession(env.svc);
-  const { code } = await env.svc().qrFor(s.id, T_OWNER);
-  await assert.rejects(env.svc().verifyScan(1, { code }), (e) => e.code === "LOCATION_REQUIRED" && e.status === 428);
-  await assert.rejects(env.svc().verifyScan(1, { code, lat: here.lat, lng: here.lng, accuracy: 900 }), (e) => e.code === "LOCATION_IMPRECISE");
-  await assert.rejects(env.svc().verifyScan(1, { code, lat: SCHOOL.lat + 0.02, lng: SCHOOL.lng, accuracy: 15 }), (e) => e.code === "OUTSIDE_SCHOOL" && e.distance > 2000);
-  const ok = await env.svc().verifyScan(1, { code, lat: here.lat, lng: here.lng, accuracy: 140 });
+  const { code, passcode, check } = await env.svc().qrFor(s.id, T_OWNER);
+  assert.equal(check, "location");
+  assert.equal(passcode, null, "no passcode on screen while the location check is on");
+  const first = await env.svc().verifyScan(1, { code });
+  assert.equal(first.need, "location");
+  assert.ok(first.pending && !first.ticket);
+  env.clock.add(60000); // GPS is slow: the QR has moved on, the pending token still works
+  await assert.rejects(env.svc().verifyScan(1, { pending: first.pending, lat: here.lat, lng: here.lng, accuracy: 900 }), (e) => e.code === "LOCATION_IMPRECISE" && e.pending === first.pending);
+  await assert.rejects(env.svc().verifyScan(1, { pending: first.pending, lat: SCHOOL.lat + 0.02, lng: SCHOOL.lng, accuracy: 15 }), (e) => e.code === "OUTSIDE_SCHOOL" && e.distance > 2000);
+  const ok = await env.svc().verifyScan(1, { pending: first.pending, lat: here.lat, lng: here.lng, accuracy: 140 });
   assert.ok(ok.ticket);
+  env.clock.add(61000); // pending tokens last 2 minutes and retries do not extend them
+  await assert.rejects(env.svc().verifyScan(1, { pending: first.pending, ...here }), (e) => e.code === "QR_EXPIRED");
 
   env.repo.db.settings.school_lat = null;
   env.repo.db.settings.school_lng = null;
   const env2svc = () => createCheckinService({ repo: env.repo, files: env.files, now: env.clock.get, tenant: "test" });
-  assert.ok((await env2svc().verifyScan(2, { code })).ticket, "no school point set → no location check");
+  const q2 = await env2svc().qrFor(s.id, T_OWNER);
+  assert.equal(q2.check, "passcode", "no school point set → passcode instead of location");
+  assert.equal((await env2svc().verifyScan(2, { code: q2.code, ...here })).need, "passcode");
+});
+
+/* ---------------- passcode (location check off — the default) ---------------- */
+test("passcode: 4 digits under the QR, changes with the code; scan → passcode → face", async () => {
+  const env = setup({ location: false });
+  const s = await openSession(env.svc);
+  const qr = await env.svc().qrFor(s.id, T_OWNER);
+  assert.equal(qr.check, "passcode");
+  assert.match(qr.passcode, /^\d{4}$/);
+  const list = await env.svc().listSessions({ date: "2026-12-03" }, T_OWNER);
+  assert.equal(list.sessions[0].check, "passcode");
+  assert.equal((await env.svc().studentToday(1)).locationRequired, false);
+
+  // location is never used: sending it changes nothing
+  const v1 = await env.svc().verifyScan(1, { code: qr.code, ...here });
+  assert.equal(v1.need, "passcode");
+  assert.ok(v1.pending && !v1.ticket);
+  assert.ok(v1.expiresIn > 100 && v1.expiresIn <= U.PENDING_SECONDS);
+  // the pending token is not a check-in ticket, and belongs to one student
+  await assert.rejects(env.svc().completeCheckin(1, { ticket: v1.pending, photo: FACE }), (e) => e.code === "TICKET_EXPIRED");
+  await assert.rejects(env.svc().verifyScan(2, { pending: v1.pending, passcode: qr.passcode }), (e) => e.code === "QR_EXPIRED");
+
+  env.clock.add(30000); // typing took a while: the screen now shows a new code and passcode
+  const qr2 = await env.svc().qrFor(s.id, T_OWNER);
+  assert.notEqual(qr2.code, qr.code);
+  const v2 = await env.svc().verifyScan(1, { pending: v1.pending, passcode: qr2.passcode, deviceId: "dev-1" });
+  assert.ok(v2.ticket);
+  assert.equal(v2.check, "passcode");
+  const done = await env.svc().completeCheckin(1, { ticket: v2.ticket, photo: FACE, deviceId: "dev-1" });
+  assert.equal(done.checkin.status, "present");
+  assert.equal(done.checkin.distance_m, null, "no location stored");
+  assert.equal(done.checkin.flag, null);
+
+  // the passcode that was on screen at scan time also works; one call with code + passcode works too
+  const qr3 = await env.svc().qrFor(s.id, T_OWNER);
+  const v3 = await env.svc().verifyScan(2, { code: qr3.code, passcode: qr3.passcode });
+  assert.ok(v3.ticket);
+  const stale = U.passcodeFor({ id: s.id, secret: env.repo.db.sessions[0].secret }, U.windowOf(env.clock.get(), 20) - 30);
+  if (stale !== qr3.passcode) {
+    await assert.rejects(env.svc().verifyScan(3, { code: qr3.code, passcode: stale }), (e) => e.code === "PASSCODE_WRONG");
+    assert.ok((await env.svc().verifyScan(3, { code: qr3.code, passcode: qr3.passcode })).ticket, "a right passcode clears the wrong tries");
+  }
+});
+
+test("passcode: 5 wrong tries lock that student out of the register for 10 minutes", async () => {
+  const env = setup({ location: false });
+  const s = await openSession(env.svc);
+  const qr = await env.svc().qrFor(s.id, T_OWNER);
+  const wrong = qr.passcode === "0000" ? "1111" : "0000";
+  const v = await env.svc().verifyScan(3, { code: qr.code });
+  for (let left = 4; left >= 1; left -= 1) {
+    await assert.rejects(env.svc().verifyScan(3, { pending: v.pending, passcode: wrong }), (e) => e.code === "PASSCODE_WRONG" && e.attemptsLeft === left && e.pending === v.pending);
+  }
+  await assert.rejects(env.svc().verifyScan(3, { pending: v.pending, passcode: wrong }), (e) => e.code === "PASSCODE_LOCKED" && e.status === 429);
+  await assert.rejects(env.svc().verifyScan(3, { pending: v.pending, passcode: qr.passcode }), (e) => e.code === "PASSCODE_LOCKED");
+  await assert.rejects(env.svc().verifyScan(3, { pending: v.pending, passcode: "12" }), (e) => e.code === "PASSCODE_LOCKED");
+  // other students are not affected
+  const q1 = await env.svc().qrFor(s.id, T_OWNER);
+  assert.ok((await env.svc().verifyScan(1, { code: q1.code, passcode: q1.passcode })).ticket);
+  env.clock.add(11 * 60000);
+  const q2 = await env.svc().qrFor(s.id, T_OWNER);
+  assert.ok((await env.svc().verifyScan(3, { code: q2.code, passcode: q2.passcode })).ticket, "unlocked after 10 minutes");
+});
+
+test("location on for the school, off for one register → that register uses the passcode; settings guard", async () => {
+  const env = setup({ location: true });
+  const trip = await openSession(env.svc, T_OWNER, { require_location: false });
+  assert.equal(trip.check, "passcode");
+  const qr = await env.svc().qrFor(trip.id, T_OWNER);
+  assert.match(qr.passcode, /^\d{4}$/);
+  assert.equal((await env.svc().verifyScan(1, { code: qr.code })).need, "passcode");
+  assert.equal((await env.svc().getSettings()).locationActive, true);
+
+  const off = await env.svc().saveSettings({ location_check: false }, ADMIN);
+  assert.equal(off.location_check, false);
+  assert.equal(off.locationActive, false);
+  assert.equal(off.locationReady, true, "the saved school point is kept for later");
+  await env.svc().saveSettings({ school_lat: null, school_lng: null }, ADMIN);
+  await assert.rejects(env.svc().saveSettings({ location_check: true }, ADMIN), /school location before/);
 });
 
 test("face photo is required and must be a JPEG; tickets expire and belong to one student", async () => {
@@ -392,6 +494,25 @@ test("routes: role gates, multipart check-in and photo streaming", async () => {
     const again = await r.json();
     assert.equal(r.status, 409);
     assert.equal(again.code, "ALREADY", "error code reaches the client");
+
+    // location check off → passcode flow over HTTP
+    env.repo.db.settings.location_check = false;
+    r = await fetch(`${base}/sessions/${s.id}/qr`, { headers: as(teacher) });
+    const pq = await r.json();
+    assert.match(pq.passcode, /^\d{4}$/);
+    const stu2 = { role: "student", id: 2, username: "ATT/2024/016" };
+    r = await fetch(`${base}/me/verify`, { method: "POST", headers: as(stu2), body: JSON.stringify({ code: pq.code }) });
+    const p1 = await r.json();
+    assert.equal(r.status, 200);
+    assert.equal(p1.need, "passcode");
+    r = await fetch(`${base}/me/verify`, { method: "POST", headers: as(stu2), body: JSON.stringify({ pending: p1.pending, passcode: pq.passcode === "0000" ? "1111" : "0000" }) });
+    const bad = await r.json();
+    assert.equal(r.status, 400);
+    assert.equal(bad.code, "PASSCODE_WRONG");
+    assert.equal(bad.attemptsLeft, 4);
+    r = await fetch(`${base}/me/verify`, { method: "POST", headers: as(stu2), body: JSON.stringify({ pending: p1.pending, passcode: pq.passcode }) });
+    assert.equal(r.status, 200);
+    assert.ok((await r.json()).ticket);
     r = await fetch(`${base}/photos/${done.checkin.id}`, { headers: as(teacher) });
     assert.equal(r.status, 200);
     assert.equal(r.headers.get("content-type"), "image/jpeg");

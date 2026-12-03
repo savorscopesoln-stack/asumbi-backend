@@ -4,7 +4,7 @@
 function createMemoryRepo({ students = [], classTeachers = {} } = {}) {
   const db = {
     settings: {
-      school_name: "", school_lat: null, school_lng: null, radius_m: 200, max_accuracy_m: 250, require_location: true,
+      school_name: "", school_lat: null, school_lng: null, radius_m: 200, max_accuracy_m: 250, require_location: true, location_check: false,
       qr_rotate_seconds: 20, photo_retention_days: 7, default_late_minutes: 15, updated_by: null, updated_at: null,
     },
     students: students.map((s) => ({ photoUrl: null, status: "active", ...s })),

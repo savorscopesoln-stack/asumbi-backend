@@ -2,8 +2,12 @@
  * QR + face / RFID check-in — business rules. Talks to the database only through `repo`
  * and to the disk only through `files`, so the whole flow is unit-tested in memory.
  *
- * Student flow:   scan rotating QR → verifyScan (code, class, location) → ticket (3 min)
+ * Student flow:   scan rotating QR → verifyScan (code, class) → second check → ticket (3 min)
  *                 → completeCheckin (ticket + live face photo) → present / late
+ *   Second check:  location check OFF (default) → the 4-digit passcode shown under the QR
+ *                  location check ON (Settings) → the phone must be on school grounds
+ *   The scan is accepted first and the student gets a 2-minute "pending" token, so typing the
+ *   passcode or waiting for GPS never makes the 20-second QR expire.
  * Desk flow:      admin scans an RFID card → rfidScan → present / late (optional desk-camera photo)
  * Staff:          open/close registers, mark students by hand, class report with face photos.
  * Photos are deleted after `photo_retention_days` (default 7); the attendance rows stay.
@@ -18,6 +22,24 @@ const METHOD_LABELS = { qr_face: "QR + face", rfid: "ID card", manual: "Marked b
 const STATUS_LABELS = { present: "Present", late: "Late", excused: "Excused", absent: "Absent", open: "Not yet" };
 const MAX_PHOTO_BYTES = 1.5 * 1024 * 1024;
 const MAX_REPORT_DAYS = 92;
+
+/* Wrong-passcode limit per student per register (per server process). A 4-digit code that changes
+   every few seconds plus 5 tries leaves well under a 1% chance of guessing. */
+const PIN_MAX_FAILS = 5;
+const PIN_LOCK_MS = 10 * 60000;
+const pinFails = new Map();
+function pinState(key, t) {
+  const e = pinFails.get(key);
+  if (e && e.until <= t) { pinFails.delete(key); return { n: 0 }; }
+  return e || { n: 0 };
+}
+function pinFail(key, t) {
+  if (pinFails.size > 5000) for (const [k, v] of pinFails) if (v.until <= t) pinFails.delete(k);
+  const e = pinState(key, t);
+  const next = { n: e.n + 1, until: t + PIN_LOCK_MS };
+  pinFails.set(key, next);
+  return next.n;
+}
 
 function diskFiles(tenant) {
   const root = U.storageRoot(tenant);
@@ -46,6 +68,11 @@ function createCheckinService({ repo, tenant = "default", files, now = () => Dat
   let settingsCache = null;
   const settings = async () => (settingsCache = settingsCache || (await repo.getSettings()));
   const rotateOf = (s) => Math.min(Math.max(Number(s.qr_rotate_seconds) || 20, 10), 120);
+  const pointSet = (cfg) => cfg.school_lat !== null && cfg.school_lat !== undefined && cfg.school_lng !== null && cfg.school_lng !== undefined;
+  /** Location check ON in Settings and the school point is saved. */
+  const locationActive = (cfg) => !!cfg.location_check && pointSet(cfg);
+  /** How a register's scans are confirmed: "location" or "passcode". */
+  const checkOf = (s, cfg) => (locationActive(cfg) && s.require_location ? "location" : "passcode");
 
   const todayISO = () => {
     const parts = new Intl.DateTimeFormat("en-CA", { timeZone: U.tz(tenant), year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(now()));
@@ -134,7 +161,7 @@ function createCheckinService({ repo, tenant = "default", files, now = () => Dat
   /* ======================= SETTINGS ======================= */
   async function getSettings() {
     const s = await settings();
-    return { ...s, locationReady: s.school_lat !== null && s.school_lng !== null };
+    return { ...s, locationReady: pointSet(s), locationActive: locationActive(s) };
   }
   async function saveSettings(input = {}, actor) {
     const cur = await repo.getSettings();
@@ -156,10 +183,14 @@ function createCheckinService({ repo, tenant = "default", files, now = () => Dat
       radius_m: input.radius_m === undefined ? cur.radius_m : int(input.radius_m, 30, 5000, cur.radius_m),
       max_accuracy_m: input.max_accuracy_m === undefined ? cur.max_accuracy_m : int(input.max_accuracy_m, 20, 2000, cur.max_accuracy_m),
       require_location: input.require_location === undefined ? cur.require_location : !!input.require_location,
+      location_check: input.location_check === undefined ? !!cur.location_check : !!input.location_check,
       qr_rotate_seconds: input.qr_rotate_seconds === undefined ? cur.qr_rotate_seconds : int(input.qr_rotate_seconds, 10, 120, cur.qr_rotate_seconds),
       photo_retention_days: input.photo_retention_days === undefined ? cur.photo_retention_days : int(input.photo_retention_days, 1, 30, cur.photo_retention_days),
       default_late_minutes: input.default_late_minutes === undefined ? cur.default_late_minutes : int(input.default_late_minutes, 0, 240, cur.default_late_minutes),
     };
+    if (next.location_check && (next.school_lat === null || next.school_lng === null)) {
+      throw U.httpError(400, "Set the school location before turning on the location check.");
+    }
     await repo.saveSettings(next, actor && actor.label);
     settingsCache = null;
     return getSettings();
@@ -199,7 +230,8 @@ function createCheckinService({ repo, tenant = "default", files, now = () => Dat
       created_by_id: actor.id,
       created_by_name: actor.name || actor.label,
     });
-    return publicSession(await repo.getSession(id), { canManage: true });
+    const created = await repo.getSession(id);
+    return publicSession(created, { canManage: true, check: checkOf(created, s) });
   }
 
   async function listSessions({ date, from, to } = {}, actor) {
@@ -208,11 +240,12 @@ function createCheckinService({ repo, tenant = "default", files, now = () => Dat
     const t = U.isIsoDate(to) ? to : U.isIsoDate(date) ? date : f;
     if (Date.parse(t) < Date.parse(f)) throw U.httpError(400, "The end date is before the start date.");
     if ((Date.parse(t) - Date.parse(f)) / 86400000 > MAX_REPORT_DAYS) throw U.httpError(400, `Choose at most ${MAX_REPORT_DAYS} days.`);
-    const [rows, everyone] = await Promise.all([repo.listSessions({ from: f, to: t }), repo.studentsInClasses([U.ALL_CLASSES])]);
+    const [rows, everyone, cfg] = await Promise.all([repo.listSessions({ from: f, to: t }), repo.studentsInClasses([U.ALL_CLASSES]), settings()]);
     return {
       from: f, to: t, today: todayISO(),
       sessions: rows.map((s) => publicSession(s, {
         canManage: canManage(s, ctx),
+        check: checkOf(s, cfg),
         expected: everyone.filter((st) => U.sessionHasClass(s.classes, st.studentClass)).length,
       })),
     };
@@ -233,8 +266,9 @@ function createCheckinService({ repo, tenant = "default", files, now = () => Dat
     }
     const count = (k) => roster.filter((r) => r.checkin && r.checkin.status === k).length;
     const st = stateOf(s);
+    const cfg = await settings();
     return {
-      session: publicSession(s, { canManage: canManage(s, ctx) }),
+      session: publicSession(s, { canManage: canManage(s, ctx), check: checkOf(s, cfg) }),
       roster,
       summary: {
         expected: roster.length,
@@ -245,7 +279,7 @@ function createCheckinService({ repo, tenant = "default", files, now = () => Dat
         flagged: roster.filter((r) => r.checkin && r.checkin.flag).length,
         state: st,
       },
-      settings: { locationReady: (await settings()).school_lat !== null, rotate: rotateOf(await settings()) },
+      settings: { locationReady: pointSet(cfg), locationActive: locationActive(cfg), rotate: rotateOf(cfg) },
     };
   }
 
@@ -253,8 +287,15 @@ function createCheckinService({ repo, tenant = "default", files, now = () => Dat
     const { s } = await loadManaged(id, actor);
     const st = stateOf(s);
     if (st !== "open") return { state: st, opens_at: s.opens_at, closes_at: s.closes_at };
-    const qr = U.makeQrCode(s, rotateOf(await settings()), now());
-    return { state: st, ...qr, closes_at: s.closes_at, serverTime: new Date(now()).toISOString() };
+    const cfg = await settings();
+    const rotate = rotateOf(cfg);
+    const qr = U.makeQrCode(s, rotate, now());
+    const check = checkOf(s, cfg);
+    return {
+      state: st, ...qr, check,
+      passcode: check === "passcode" ? U.passcodeFor(s, U.windowOf(now(), rotate)) : null,
+      closes_at: s.closes_at, serverTime: new Date(now()).toISOString(),
+    };
   }
 
   async function closeSession(id, actor) {
@@ -313,28 +354,48 @@ function createCheckinService({ repo, tenant = "default", files, now = () => Dat
     return {
       student: { id: student.id, name: student.name, admissionNo: student.admissionNo, studentClass: student.studentClass, photoUrl: student.photoUrl },
       today,
-      locationRequired: !!(s.require_location && s.school_lat !== null),
+      locationRequired: locationActive(s),
       sessions: rows
         .sort((a, b) => Date.parse(a.opens_at) - Date.parse(b.opens_at))
         .map((x) => ({
           id: x.id, title: x.title, period: x.period, opens_at: x.opens_at, closes_at: x.closes_at, state: stateOf(x),
-          late_after_minutes: x.late_after_minutes,
+          late_after_minutes: x.late_after_minutes, check: checkOf(x, s),
           checkin: publicCheckin(mine.find((c) => c.session_id === x.id && c.student_id === student.id)),
         })),
     };
   }
 
-  async function verifyScan(studentId, { code, lat, lng, accuracy, deviceId } = {}) {
-    const parsed = U.parseQrCode(code);
-    if (!parsed) throw U.httpError(400, "That is not a class attendance code.", { code: "QR_INVALID" });
-    const s = await repo.getSession(parsed.sessionId);
-    if (!s) throw U.httpError(400, "That is not a class attendance code.", { code: "QR_INVALID" });
+  /**
+   * Step 1 — { code }: checks the QR, the register and the class. If the register needs a second
+   *   check it answers { need: "passcode" | "location", pending, expiresIn } instead of a ticket.
+   * Step 2 — { pending, passcode } or { pending, lat, lng, accuracy }: answers { ticket } for the face photo.
+   * { code, passcode } or { code, lat, lng } in one call also works.
+   */
+  async function verifyScan(studentId, { code, pending, passcode, lat, lng, accuracy, deviceId } = {}) {
     const cfg = await settings();
-    const check = U.checkQrCode(parsed, s, rotateOf(cfg), now());
-    if (!check.ok) {
-      throw check.reason === "expired"
-        ? U.httpError(410, "That code has changed. Scan the code on the screen again.", { code: "QR_EXPIRED" })
-        : U.httpError(400, "That is not a class attendance code.", { code: "QR_INVALID" });
+    const rotate = rotateOf(cfg);
+    let s;
+    let scanWindow;
+    let pend = null;
+    if (pending) {
+      const peek = U.readTicketUnverified(pending);
+      s = peek && peek.s ? await repo.getSession(Number(peek.s)) : null;
+      const p = s && U.verifyTicket(pending, s, now(), "p");
+      if (!p || p.st !== Number(studentId)) throw U.httpError(410, "That took too long. Scan the code on the screen again.", { code: "QR_EXPIRED" });
+      scanWindow = p.w;
+      pend = { token: pending, exp: p.exp };
+    } else {
+      const parsed = U.parseQrCode(code);
+      if (!parsed) throw U.httpError(400, "That is not a class attendance code.", { code: "QR_INVALID" });
+      s = await repo.getSession(parsed.sessionId);
+      if (!s) throw U.httpError(400, "That is not a class attendance code.", { code: "QR_INVALID" });
+      const check = U.checkQrCode(parsed, s, rotate, now());
+      if (!check.ok) {
+        throw check.reason === "expired"
+          ? U.httpError(410, "That code has changed. Scan the code on the screen again.", { code: "QR_EXPIRED" })
+          : U.httpError(400, "That is not a class attendance code.", { code: "QR_INVALID" });
+      }
+      scanWindow = parsed.window;
     }
     const st = stateOf(s);
     if (st === "scheduled") throw U.httpError(409, "This register has not opened yet.", { code: "SESSION_NOT_OPEN" });
@@ -347,40 +408,59 @@ function createCheckinService({ repo, tenant = "default", files, now = () => Dat
     const existing = await repo.getCheckin(s.id, student.id);
     if (existing) throw U.httpError(409, "You are already checked in for this session.", { code: "ALREADY", checkin: publicCheckin(existing) });
 
-    // Location
-    const flags = [];
+    const mode = checkOf(s, cfg);
+    const session = { id: s.id, title: s.title, period: s.period, classes: s.classes, closes_at: s.closes_at };
+    // The pending token keeps its first expiry: retrying never stretches the time allowed.
+    if (!pend) {
+      const token = U.makeTicket(s, { st: student.id, w: scanWindow }, now(), "p", U.PENDING_SECONDS);
+      pend = { token, exp: U.readTicketUnverified(token).exp };
+    }
+    const pendingInfo = () => ({ pending: pend.token, expiresIn: Math.max(1, pend.exp - Math.floor(now() / 1000)) });
+    const dev = String(deviceId || "").slice(0, 64) || null;
+    const ticketFor = (extra) => ({
+      ticket: U.makeTicket(s, { st: student.id, la: null, ln: null, ac: null, di: null, fl: [], dv: dev, ...extra }, now()),
+      expiresIn: U.TICKET_SECONDS, session, willBe: statusFor(s), check: mode,
+    });
+
+    if (mode === "passcode") {
+      const pin = String(passcode === undefined || passcode === null ? "" : passcode).replace(/\D/g, "");
+      if (!pin) return { need: "passcode", ...pendingInfo(), session, willBe: statusFor(s), check: mode };
+      const key = `${tenant}:${s.id}:${student.id}`;
+      if (pinState(key, now()).n >= PIN_MAX_FAILS) {
+        throw U.httpError(429, "Too many wrong passcodes. Wait 10 minutes or ask your teacher to mark you.", { code: "PASSCODE_LOCKED" });
+      }
+      // Accept the passcode of any window from the scan until now (the screen may have moved on while typing).
+      const cur = U.windowOf(now(), rotate);
+      const fromW = Math.max(scanWindow - 1, cur - Math.ceil(U.PENDING_SECONDS / rotate) - 2);
+      let ok = false;
+      if (pin.length === 4) for (let w = fromW; w <= cur + 1; w += 1) if (U.safeEqual(pin, U.passcodeFor(s, w))) ok = true;
+      if (!ok) {
+        const n = pinFail(key, now());
+        const left = PIN_MAX_FAILS - n;
+        if (left <= 0) throw U.httpError(429, "Too many wrong passcodes. Wait 10 minutes or ask your teacher to mark you.", { code: "PASSCODE_LOCKED" });
+        throw U.httpError(400, `That passcode is not right. Type the 4 digits shown under the code now. ${left} ${left === 1 ? "try" : "tries"} left.`, { code: "PASSCODE_WRONG", attemptsLeft: left, ...pendingInfo() });
+      }
+      pinFails.delete(key);
+      return ticketFor({});
+    }
+
+    // Location check (switched on in Settings and the school point is set)
     const la = lat === null || lat === undefined || lat === "" ? null : Number(lat);
     const ln = lng === null || lng === undefined || lng === "" ? null : Number(lng);
     const acc = accuracy === null || accuracy === undefined || accuracy === "" ? null : Math.round(Number(accuracy));
     const hasFix = la !== null && ln !== null && U.isLat(la) && U.isLng(ln);
-    const schoolSet = cfg.school_lat !== null && cfg.school_lng !== null;
-    const enforce = cfg.require_location && s.require_location && schoolSet;
-    let distance = null;
-    if (hasFix && schoolSet) distance = U.distanceMeters(la, ln, cfg.school_lat, cfg.school_lng);
-    if (enforce) {
-      if (!hasFix) throw U.httpError(428, "Allow location so the school can confirm you are on school grounds.", { code: "LOCATION_REQUIRED" });
-      if (acc !== null && acc > cfg.max_accuracy_m) {
-        throw U.httpError(422, `Your location is too rough (about ${acc} m). Turn on precise location or GPS, step near a window and try again.`, { code: "LOCATION_IMPRECISE", accuracy: acc });
-      }
-      const slack = Math.min(acc || 0, 50);
-      if (distance > cfg.radius_m + slack) {
-        throw U.httpError(403, `You appear to be about ${distance >= 1000 ? `${(distance / 1000).toFixed(1)} km` : `${distance} m`} from school. Check in from school grounds.`, { code: "OUTSIDE_SCHOOL", distance });
-      }
-      if (acc !== null && acc > 100) flags.push(`Location approximate (about ${acc} m)`);
-    } else if (distance !== null && distance > cfg.radius_m + 50) {
-      flags.push(`Off school grounds (about ${distance} m)`);
+    if (!hasFix) return { need: "location", ...pendingInfo(), session, willBe: statusFor(s), check: mode };
+    const flags = [];
+    if (acc !== null && acc > cfg.max_accuracy_m) {
+      throw U.httpError(422, `Your location is too rough (about ${acc} m). Turn on precise location or GPS, step near a window and try again.`, { code: "LOCATION_IMPRECISE", accuracy: acc, ...pendingInfo() });
     }
-    const ticket = U.makeTicket(s, {
-      st: student.id,
-      la: hasFix ? Math.round(la * 1e5) / 1e5 : null,
-      ln: hasFix ? Math.round(ln * 1e5) / 1e5 : null,
-      ac: acc, di: distance, fl: flags, dv: String(deviceId || "").slice(0, 64) || null,
-    }, now());
-    return {
-      ticket, expiresIn: U.TICKET_SECONDS,
-      session: { id: s.id, title: s.title, period: s.period, classes: s.classes, closes_at: s.closes_at },
-      willBe: statusFor(s),
-    };
+    const distance = U.distanceMeters(la, ln, cfg.school_lat, cfg.school_lng);
+    const slack = Math.min(acc || 0, 50);
+    if (distance > cfg.radius_m + slack) {
+      throw U.httpError(403, `You appear to be about ${distance >= 1000 ? `${(distance / 1000).toFixed(1)} km` : `${distance} m`} from school. Check in from school grounds.`, { code: "OUTSIDE_SCHOOL", distance, ...pendingInfo() });
+    }
+    if (acc !== null && acc > 100) flags.push(`Location approximate (about ${acc} m)`);
+    return ticketFor({ la: Math.round(la * 1e5) / 1e5, ln: Math.round(ln * 1e5) / 1e5, ac: acc, di: distance, fl: flags });
   }
 
   async function completeCheckin(studentId, { ticket, photo, deviceId } = {}) {

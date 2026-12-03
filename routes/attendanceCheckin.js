@@ -80,7 +80,7 @@ function createAttendanceCheckinRouter(deps = {}) {
   router.get("/me/today", ...student, wrap((req) => svc(req).studentToday(Number(req.user.id))));
   router.get("/me/history", ...student, wrap((req) => svc(req).studentHistory(Number(req.user.id))));
   router.post("/me/verify", ...student, wrap((req) => svc(req).verifyScan(Number(req.user.id), {
-    code: req.body?.code, lat: req.body?.lat, lng: req.body?.lng, accuracy: req.body?.accuracy, deviceId: req.get("x-device-id") || req.body?.deviceId,
+    code: req.body?.code, pending: req.body?.pending, passcode: req.body?.passcode, lat: req.body?.lat, lng: req.body?.lng, accuracy: req.body?.accuracy, deviceId: req.get("x-device-id") || req.body?.deviceId,
   })));
   router.post("/me/checkin", ...student, maybePhoto, wrap((req) => svc(req).completeCheckin(Number(req.user.id), {
     ticket: req.body?.ticket, photo: req.file && req.file.buffer, deviceId: req.get("x-device-id") || req.body?.deviceId,

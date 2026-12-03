@@ -59,14 +59,24 @@ function checkQrCode(parsed, session, rotate, now = Date.now()) {
   return { ok: true };
 }
 
-/* ---------------- check-in tickets ----------------
-   After a valid scan (and location check) the student gets a short-lived ticket; the face photo
-   must be sent with it. Signed with the session secret so it is useless for another session. */
-const TICKET_SECONDS = 180;
+/* ---------------- 4-digit passcode ----------------
+   When the location check is off, the classroom screen shows a 4-digit passcode under the QR.
+   It is derived from the same window as the QR, so it changes together with the code. */
+function passcodeFor(session, w) {
+  return String(hmac(session.secret, `pin:${session.id}:${w}`).readUInt32BE(0) % 10000).padStart(4, "0");
+}
 
-function makeTicket(session, payload, now = Date.now()) {
-  const body = b64u(JSON.stringify({ ...payload, s: session.id, exp: Math.floor(now / 1000) + TICKET_SECONDS }));
-  return `${body}.${b64u(hmac(session.secret, `t:${body}`)).slice(0, 22)}`;
+/* ---------------- check-in tickets ----------------
+   After a valid scan (and passcode or location check) the student gets a short-lived ticket; the
+   face photo must be sent with it. Signed with the session secret so it is useless for another session.
+   kind "p" = a pending scan that still needs the passcode or the phone's location. The signature
+   covers the kind, so a pending token can never be used as a check-in ticket. */
+const TICKET_SECONDS = 180;
+const PENDING_SECONDS = 120;
+
+function makeTicket(session, payload, now = Date.now(), kind = "t", seconds = TICKET_SECONDS) {
+  const body = b64u(JSON.stringify({ ...payload, s: session.id, exp: Math.floor(now / 1000) + seconds }));
+  return `${body}.${b64u(hmac(session.secret, `${kind}:${body}`)).slice(0, 22)}`;
 }
 
 function readTicketUnverified(ticket) {
@@ -74,10 +84,10 @@ function readTicketUnverified(ticket) {
   try { return JSON.parse(fromB64u(body).toString("utf8")); } catch { return null; }
 }
 
-function verifyTicket(ticket, session, now = Date.now()) {
+function verifyTicket(ticket, session, now = Date.now(), kind = "t") {
   const [body, sig] = String(ticket || "").split(".");
   if (!body || !sig || !session) return null;
-  if (!safeEqual(sig, b64u(hmac(session.secret, `t:${body}`)).slice(0, 22))) return null;
+  if (!safeEqual(sig, b64u(hmac(session.secret, `${kind}:${body}`)).slice(0, 22))) return null;
   const p = readTicketUnverified(ticket);
   if (!p || p.s !== session.id || !(p.exp * 1000 > now)) return null;
   return p;
@@ -161,7 +171,7 @@ function fmtDate(d, tenant, opts = { day: "2-digit", month: "short", year: "nume
 module.exports = {
   tenantEnv, httpError, newSecret, b64u, hmac, safeEqual,
   makeQrCode, parseQrCode, checkQrCode, windowOf,
-  makeTicket, verifyTicket, readTicketUnverified, TICKET_SECONDS,
+  makeTicket, verifyTicket, readTicketUnverified, TICKET_SECONDS, PENDING_SECONDS, passcodeFor,
   distanceMeters, isLat, isLng,
   normalizeUid, uidVariants,
   normClass, ALL_CLASSES, sessionHasClass,
