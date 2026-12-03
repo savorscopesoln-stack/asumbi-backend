@@ -5,8 +5,15 @@
  */
 const { createRepo } = require("./repo");
 const { createCheckinService } = require("./service");
+const U = require("./util");
 
 function startAttendancePhotoCleaner(getPool, listTenantKeys) {
+  // One line in the Render logs on every start, so it is easy to confirm photos land on the disk.
+  const where = U.photoBase("default");
+  console.log(`[attendance-checkin] face photos are saved in ${where.dir}/<school> (${where.source})`);
+  if (where.source.startsWith("local") && process.env.RENDER) {
+    console.warn(`[attendance-checkin] WARNING: no disk at ${process.env.UPLOADS_DISK_DIR || U.RENDER_DISK_UPLOADS}. Photos will be lost on the next deploy. Check the disk mount path or set UPLOADS_DISK_DIR.`);
+  }
   if (String(process.env.ATTENDANCE_PHOTO_WORKER || "true").toLowerCase() === "false") return null;
   let running = false;
   const tick = async () => {

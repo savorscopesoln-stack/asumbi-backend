@@ -90,6 +90,28 @@ test("card numbers match across decimal (USB reader) and hex (phone NFC) forms",
   assert.equal(U.normalizeUid(" 0x04-a2 "), "04A2");
 });
 
+test("face photos go to the Render disk when it is mounted, else backend/uploads; env override wins", () => {
+  const os = require("os");
+  const disk = fs.mkdtempSync(path.join(os.tmpdir(), "disk-"));
+  const keep = { d: process.env.UPLOADS_DISK_DIR, a: process.env.ATTENDANCE_STORAGE_DIR };
+  try {
+    delete process.env.ATTENDANCE_STORAGE_DIR;
+    assert.equal(U.RENDER_DISK_UPLOADS, "/opt/render/project/src/uploads");
+    process.env.UPLOADS_DISK_DIR = disk;
+    assert.equal(U.storageRoot("asumbi"), path.join(disk, ".attendance", "asumbi"));
+    assert.equal(U.photoBase("asumbi").source, "Render disk");
+    process.env.UPLOADS_DISK_DIR = path.join(disk, "not-mounted");
+    assert.match(U.photoBase("asumbi").source, /^local/);
+    assert.ok(U.storageRoot("asumbi").endsWith(path.join("uploads", ".attendance", "asumbi")));
+    process.env.ATTENDANCE_STORAGE_DIR = path.join(disk, "custom");
+    assert.equal(U.storageRoot("asumbi"), path.join(disk, "custom", "asumbi"));
+  } finally {
+    if (keep.d === undefined) delete process.env.UPLOADS_DISK_DIR; else process.env.UPLOADS_DISK_DIR = keep.d;
+    if (keep.a === undefined) delete process.env.ATTENDANCE_STORAGE_DIR; else process.env.ATTENDANCE_STORAGE_DIR = keep.a;
+    fs.rmSync(disk, { recursive: true, force: true });
+  }
+});
+
 test("distance is in metres", () => {
   assert.equal(U.distanceMeters(SCHOOL.lat, SCHOOL.lng, SCHOOL.lat, SCHOOL.lng), 0);
   const d = U.distanceMeters(SCHOOL.lat, SCHOOL.lng, SCHOOL.lat + 0.01, SCHOOL.lng);

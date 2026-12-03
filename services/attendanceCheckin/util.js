@@ -2,6 +2,7 @@
  * Shared helpers for QR + face check-in.
  */
 const crypto = require("crypto");
+const fs = require("fs");
 const path = require("path");
 
 /** Per-school env value: KEY_<TENANT> wins over KEY (same convention as the fees module). */
@@ -147,9 +148,26 @@ const sessionHasClass = (classes, studentClass) =>
 // other upload (utils/uploadPaths.js). Dot-folders are never served by the /uploads static route.
 let UPLOADS_ROOT;
 try { ({ UPLOADS_ROOT } = require("../../utils/uploadPaths")); } catch { UPLOADS_ROOT = path.join(process.cwd(), "uploads"); }
+/* Face photos go on the Render persistent disk, so they survive deploys and restarts:
+     <disk>/.attendance/<school>/<yyyy-mm>/<file>.jpg
+   <disk> = UPLOADS_DISK_DIR, default /opt/render/project/src/uploads (where the school's disk is mounted).
+   Off Render (local development) that folder does not exist, so backend/uploads is used instead.
+   ATTENDANCE_STORAGE_DIR still overrides everything. The dot-folder is never served publicly
+   (server.js 404s any /uploads path with a dot segment); photos are streamed only to signed-in staff. */
+const RENDER_DISK_UPLOADS = "/opt/render/project/src/uploads";
+function diskUploadsDir() {
+  const dir = process.env.UPLOADS_DISK_DIR || RENDER_DISK_UPLOADS;
+  try { return fs.statSync(dir).isDirectory() ? dir : null; } catch { return null; }
+}
+function photoBase(tenant) {
+  const env = tenantEnv(tenant, "ATTENDANCE_STORAGE_DIR");
+  if (env) return { dir: env, source: "ATTENDANCE_STORAGE_DIR" };
+  const disk = diskUploadsDir();
+  if (disk) return { dir: path.join(disk, ".attendance"), source: "Render disk" };
+  return { dir: path.join(UPLOADS_ROOT, ".attendance"), source: "local backend/uploads (no Render disk found)" };
+}
 function storageRoot(tenant) {
-  const base = tenantEnv(tenant, "ATTENDANCE_STORAGE_DIR") || path.join(UPLOADS_ROOT, ".attendance");
-  return path.join(base, String(tenant || "default").replace(/[^A-Za-z0-9_-]/g, "_"));
+  return path.join(photoBase(tenant).dir, String(tenant || "default").replace(/[^A-Za-z0-9_-]/g, "_"));
 }
 function isJpeg(buf) {
   return Buffer.isBuffer(buf) && buf.length > 200 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
@@ -175,5 +193,5 @@ module.exports = {
   distanceMeters, isLat, isLng,
   normalizeUid, uidVariants,
   normClass, ALL_CLASSES, sessionHasClass,
-  storageRoot, isJpeg, tz, isIsoDate, fmtTime, fmtDate,
+  storageRoot, photoBase, diskUploadsDir, RENDER_DISK_UPLOADS, isJpeg, tz, isIsoDate, fmtTime, fmtDate,
 };
