@@ -1,0 +1,2117 @@
+require("dotenv").config();
+// Phase 11: in production, refuse to start with a missing/default/short JWT_SECRET (see the file header).
+require("./utils/securityStartupCheck").enforceSecurityConfig();
+const express = require("express");
+const http = require("http");
+const cors = require("cors");
+const { Server } = require("socket.io");
+const multer = require("multer");
+const XLSX = require("xlsx");
+const bcrypt = require("bcrypt");
+const jwt = require("jsonwebtoken");
+
+const path = require("path");
+const { denyPrivateUploads } = require("./utils/privateUploadGuard");
+
+const { runWithTenant } = require("./utils/uploadPaths");
+const { getReportCardSource } = require("./utils/reportCardSource");
+const { applyReportFormSubjects, annotateSplitSubjects, countedSubjectsClause } = require("./utils/reportFormSubjects");
+const { poolPromise, sql, getPool, listTenantKeys, hasTenant } = require("./config/db");
+const { resolveTenantKey } = require("./config/tenants");
+const { protect, authorize, adminOnly, requirePage } = require("./middleware/authMiddleware");
+const { ensureSchema } = require("./utils/ensureSchema");
+const { photoUrlFor, deletePhotoByUrl, runPhotoUpload } = require("./middleware/photoUpload");
+const { cacheResponse, invalidateOnWrite } = require("./utils/responseCache");
+
+// Idempotent startup check — creates/upgrades the Notifications table
+// and adds leave_outs.leave_type if either is missing. Runs against
+// EVERY configured tenant DB (default + anything in DB_TENANTS).
+//
+// IMPORTANT: these promises are awaited before the server starts
+// accepting traffic (see startServer() near the bottom) — otherwise,
+// on a cold Render deploy or a paused Azure SQL Serverless DB, requests
+// can land before a tenant's schema check has actually finished,
+// producing "Invalid object name" errors that look like the DB is
+// broken when it's really just not ready yet. Each tenant's promise
+// still catches its own error, so one bad tenant can't block the
+// others or crash boot.
+// Doravo Finance account lives in the environment (utils/financeAccount.js): log what is missing, never a secret.
+require("./utils/financeAccount").financeWarnings().forEach((w) => console.warn("⚠️  " + w));
+
+const schemaReadyPromises = listTenantKeys().map((tenantKey) =>
+  getPool(tenantKey)
+    .then(async (pool) => {
+      await ensureSchema(pool, sql, tenantKey);
+      // Run even if an earlier schema step logged a failure above — the user
+      // listings below filter on Users.isMaster, so that column must exist.
+      // Trial table (set by Doravo Finance) + protected master admin account/trigger; neither throws.
+      await require("./utils/tenantLicense").ensureTenantLicenseSchema(pool);
+      await require("./utils/tenantModules").ensureTenantModulesSchema(pool);
+      await require("./utils/tenantPageAccess").ensureTenantPageAccessSchema(pool);
+      await require("./utils/lmsSchema").ensureLmsSchema(pool, tenantKey); // LMS tables (additive, versioned; never throws)
+      await require("./utils/masterAdmin").ensureMasterAdmin(pool, sql, tenantKey);
+    })
+    .catch((err) =>
+      console.error(`Schema ensure skipped (tenant "${tenantKey}"):`, err.message)
+    )
+);
+
+// route modules
+const registerRoutes = require("./routes/register");
+const analyticsRoute = require("./routes/analytics");
+const assessmentsRoutes = require("./routes/assessments");
+const authRoutes = require("./routes/auth");
+const practicumRoutes = require("./routes/practicum");
+const leaveOutRoutes = require("./routes/leaveOutRoutes")(poolPromise, sql);
+const portalPagesRoutes = require("./routes/portalPages")(poolPromise, sql);
+const websiteRoutes = require("./routes/website")(poolPromise, sql);
+const schoolSettingsRoutes = require("./routes/schoolSettings")(poolPromise, sql);
+const contactRoutes = require("./routes/contact")(poolPromise, sql);
+const mealRoutes = require("./routes/mealRoutes");
+const gateRoutes = require("./routes/gate");
+const kitchenRoutes = require("./routes/kitchen");
+const attendanceRoutes = require("./routes/attendance");
+const eAssessmentRoutes = require("./routes/eAssessments");
+const mainExamsRoutes = require("./routes/mainExams");
+const financeRoutes = require("./routes/finance");
+const walletRoutes = require("./routes/wallet");
+const mainExamsStudentRoutes = require("./routes/mainExamsStudent");
+const localSyncRoutes = require("./routes/localSync");
+const metaRoutes = require("./routes/meta.routes");
+const feesRoutes = require("./routes/fees");
+const leaveRoutes = require("./routes/leave");
+const searchRoutes = require("./routes/searchRecords");
+const profileChangeRequestsRoutes = require("./routes/profileChangeRequests");
+const notificationsRoutes = require("./routes/notifications");
+const broadcastNotificationsRoutes = require("./routes/broadcastNotifications");
+const notificationSettingsRoutes = require("./routes/notificationSettings");
+const studentCouncilRoutes = require("./routes/studentCouncil");
+const { dispatchBroadcast } = require("./controllers/broadcastNotification.controller");
+const { startNotificationScheduler } = require("./utils/notificationScheduler");
+const { startExamScheduler } = require("./utils/examScheduler");
+
+/* =========================================================
+   APP INIT
+========================================================= */
+const app = express();
+const server = http.createServer(app);
+
+/* =========================================================
+   ALLOWED ORIGINS (env-driven — set FRONTEND_URL / WEBSITE_URL in .env)
+   Comma-separate multiple origins, e.g.:
+   FRONTEND_URL=https://asumbi.vercel.app,http://localhost:5173
+
+   These are TWO separate deployments hitting this same backend:
+   FRONTEND_URL is the admin portal (Vite/React, asumbi_system_fixed/frontend).
+   WEBSITE_URL is the public marketing site (Next.js, asumbi-website),
+   whose ContactForm/newsletter POSTs run client-side in the visitor's
+   browser — unlike its GET /api/website content fetch, which runs
+   server-side and never sends an Origin header, those two DO need an
+   allowed origin here or the browser blocks the response.
+   e.g. WEBSITE_URL=https://asumbittc.ac.ke,http://localhost:3000
+========================================================= */
+const allowedOrigins = `${process.env.FRONTEND_URL || "http://localhost:5173"},${process.env.WEBSITE_URL || "http://localhost:3000"}`
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+
+// Doravo's two production domains — doravocore.co.ke is the app itself
+// (this backend's real FRONTEND_URL: login, dashboards, and the "/"
+// landing page), doravo.co.ke is the shorter marketing-facing domain
+// (WEBSITE_URL). Hardcoded as a fallback the same way the Vercel
+// project URLs below already are, so a misconfigured/missing
+// FRONTEND_URL or WEBSITE_URL env var in a given deployment doesn't
+// silently break login or the contact form for either domain. Update
+// (or remove, once FRONTEND_URL/WEBSITE_URL are reliably set in every
+// deployment's env) if these domains ever change.
+const HARDCODED_PRODUCTION_ORIGINS = [
+  "https://www.doravocore.co.ke",
+  "https://doravocore.co.ke",
+  "https://www.doravo.co.ke",
+  "https://doravo.co.ke",
+];
+
+const corsOptions = {
+  origin: (origin, callback) => {
+    // allow non-browser tools (curl/Postman) which send no origin
+    if (!origin) return callback(null, true);
+
+    // allow explicit origins from FRONTEND_URL / WEBSITE_URL
+    if (allowedOrigins.includes(origin)) return callback(null, true);
+
+    // allow Doravo's own production domains regardless of env config —
+    // see HARDCODED_PRODUCTION_ORIGINS above
+    if (HARDCODED_PRODUCTION_ORIGINS.includes(origin)) return callback(null, true);
+
+    // allow any Vercel preview/production deployment URL for this project
+    // (covers both the admin portal AND the public website when both are
+    // deployed under the same Vercel team/project naming pattern)
+    if (/^https:\/\/asumbi(-[a-z0-9]+)?-savorscopesoln-stacks-projects\.vercel\.app$/.test(origin)) {
+      return callback(null, true);
+    }
+    if (origin === "https://asumbi.vercel.app") return callback(null, true);
+
+    callback(new Error("Not allowed by CORS: " + origin));
+  },
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization", "X-Client-Device", "X-SafeExamBrowser-RequestHash", "X-SafeExamBrowser-ConfigKeyHash"],
+  // Main Examination Excel/PDF exports (Phase 12-13) set Content-Disposition
+  // for the download filename; without exposing it cross-origin, the browser
+  // can still download the file's bytes but the frontend can't read the
+  // server-chosen filename from the response (a cross-origin default, not a
+  // bug in the export code itself) — so the report file downloads would
+  // silently fall back to a generic name in production. Exposed here rather
+  // than only working in dev (where the Vite proxy makes it same-origin).
+  exposedHeaders: ["Content-Disposition"],
+  credentials: true,
+};
+
+/* ================= SOCKET.IO ================= */
+const io = new Server(server, {
+  cors: corsOptions,
+});
+
+app.set("io", io);
+
+/* Every realtime event is delivered only to sockets of the SAME school.
+   A socket proves its school with its login token — sent in the handshake
+   (auth.token) or later via the "auth" event — and joins room tenant:<key>.
+   Sockets with no valid token join nothing and receive no school events. */
+const tenantRoom = (tenant) => `tenant:${String(tenant || "default").toLowerCase()}`;
+app.set("tenantRoom", tenantRoom);
+const joinTenantRoom = (socket, token) => {
+  try {
+    const decoded = jwt.verify(String(token || ""), process.env.JWT_SECRET || "doravo_core_secret");
+    const t = decoded?.tenant || "default";
+    if (!hasTenant(t)) return;
+    for (const r of socket.rooms) if (String(r).startsWith("tenant:")) socket.leave(r);
+    socket.join(tenantRoom(t));
+  } catch { /* invalid token — stays in no tenant room */ }
+};
+
+io.on("connection", (socket) => {
+  console.log("Client connected:", socket.id);
+  if (socket.handshake?.auth?.token) joinTenantRoom(socket, socket.handshake.auth.token);
+  socket.on("auth", (token) => joinTenantRoom(socket, token));
+  socket.on("disconnect", () => {
+    console.log("Client disconnected:", socket.id);
+  });
+});
+
+/* ================= MIDDLEWARE ================= */
+app.use(cors(corsOptions));
+
+// Gzip JSON/text responses (the admin E-Assessments lists are large and
+// compress ~10x). Guarded so the server still boots if the package hasn't
+// been installed yet — run `npm install` after pulling this change.
+try {
+  const compression = require("compression");
+  app.use(compression({ threshold: 1024 }));
+} catch (_) {
+  console.warn("compression package not installed — run `npm install` to enable response gzip");
+}
+app.options("*", cors(corsOptions));
+// The camera-photo upload posts a webcam frame AND a full-screen screenshot
+// as base64 data URLs, which easily exceeds express.json()'s 100kb default
+// (the request used to be rejected with 413 and silently dropped). Give just
+// this one route a bigger limit; it must be registered BEFORE the global
+// parser below, which then skips the already-parsed body.
+app.use("/api/e-assessments/violation-photo", express.json({ limit: "20mb" }));
+// Body limits. The old default (100 KB) rejected larger requests with
+// "PayloadTooLargeError". Answers (autosave + submit) can carry rich text and
+// music-paper drawings (small PNGs), so they get a big limit; everything else
+// gets a comfortable 2 MB instead of 100 KB.
+const defaultJson = express.json({ limit: "2mb" });
+const answersJson = express.json({ limit: "20mb" });
+app.use((req, res, next) => {
+  const isAnswerRoute =
+    (req.method === "POST" && /(^|\/)e-assessments\/(submit|\d+\/autosave|save-marking(\/bulk)?)\/?$/.test(req.path)) ||
+    // marking-session draft autosave carries per-answer HTML for a whole batch
+    (req.method === "PUT" && /(^|\/)e-assessments\/marking-session\/\d+\/?$/.test(req.path));
+  return (isAnswerRoute ? answersJson : defaultJson)(req, res, next);
+});
+app.use(express.urlencoded({ extended: true }));
+
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
+
+/* ================= PROFILE PHOTOS (static) =================
+   Files land on disk via backend/middleware/photoUpload.js under
+   backend/uploads/photos; served back out from here so a stored
+   photoUrl like "/uploads/photos/xyz.jpg" resolves to a real image. */
+// New files live in uploads/<school>/<kind>/... (see utils/uploadPaths.js).
+// Old URLs without a school segment still resolve to the legacy shared
+// folders until scripts/migrateUploadsToTenantFolders.js has been run — then
+// set LEGACY_UPLOADS=off so those shared folders are no longer served.
+const LEGACY_UPLOAD_KINDS = new Set(["photos", "website", "website-files", "website-videos", "cover-pages", "question-images", "violation-photos"]);
+app.use("/uploads", (req, res, next) => {
+  // L5.2b: student submissions (uploads/<school>/lms-private) are served ONLY by the authenticated LMS route, never as static files.
+  if (req.path.toLowerCase().includes("lms-private") || /%/.test(req.path)) return denyPrivateUploads(req, res, next);
+  // Hidden folders/files are never public. Finance keeps its invoice details,
+  // logo and signature in uploads/.finance (FINANCE_STORAGE_DIR) on the Render
+  // disk; they are served only through the authenticated /api/finance routes.
+  // (express.static's default only hides dot-FILES, not files inside dot-folders.)
+  if (path.posix.normalize(req.path).split("/").some((seg) => seg.startsWith("."))) return res.status(404).end();
+  if (String(process.env.LEGACY_UPLOADS || "").toLowerCase() === "off") {
+    const first = decodeURIComponent(req.path.split("/")[1] || "");
+    if (LEGACY_UPLOAD_KINDS.has(first)) return res.status(404).end();
+  }
+  next();
+}, express.static(path.join(__dirname, "uploads"), {
+  // Every upload gets a unique <timestamp>-<random> filename (see middleware/*Upload.js), so a file
+  // never changes after it is written — browsers can keep photos for a week without re-asking.
+  // (Previously every photo in a student list was re-requested on every visit.)
+  maxAge: "7d",
+  immutable: true,
+}));
+
+if (process.env.NODE_ENV !== "production") {
+  app.use((req, res, next) => {
+    console.log("Incoming:", req.method, req.url);
+    next();
+  });
+}
+
+/* ================= DB MIDDLEWARE (multi-tenant) =================
+   Resolves which tenant DB this request belongs to from its JWT's
+   `tenant` claim (stamped in routes/auth.js's POST /login once it finds
+   which database the username actually lives in — see config/db.js
+   for how tenants are declared via DB_TENANTS) and attaches that
+   tenant's pool as req.pool / req.tenant.
+
+   Logged-out requests (login itself, register, public pages) and
+   tokens minted before multi-tenant support existed have no usable
+   tenant claim, so they fall back to the "default" DB — exactly the
+   old single-DB behavior. An invalid/expired token is deliberately
+   NOT rejected here; that's still `protect`'s job on the actual
+   route. This middleware only needs a best-effort tenant hint. */
+app.use(async (req, res, next) => {
+  // No/invalid token (login page, public school-settings, website): use the
+  // X-Db-Tenant header / Origin / Host maps (DB_TENANT_*_MAP) instead of always
+  // falling back to the default (Asumbi) database. A valid token overrides this.
+  let tenant = "default";
+  try { tenant = resolveTenantKey(req) || "default"; } catch { tenant = "default"; }
+
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith("Bearer ")) {
+    try {
+      const decoded = jwt.verify(
+        authHeader.split(" ")[1],
+        process.env.JWT_SECRET || "doravo_core_secret"
+      );
+      if (decoded && decoded.tenant) tenant = decoded.tenant;
+    } catch {
+      // Invalid/expired — keep the header/origin/host guess and let `protect`
+      // reject the request on the route itself.
+    }
+  }
+
+  try {
+    // A token that names a tenant whose DB isn't configured used to fall back
+    // to the default (Asumbi) DB — so a new school's edits were written to the
+    // WRONG database. Refuse instead of guessing.
+    if (tenant !== "default" && !hasTenant(tenant)) {
+      console.error(`TENANT NOT CONFIGURED: "${tenant}" is in the login token but has no DB config (check DB_TENANTS and DB_*_${String(tenant).toUpperCase()} in .env)`);
+      return res.status(503).json({ message: `This school's database ("${tenant}") is not configured on the server.` });
+    }
+    req.tenant = tenant;
+    req.pool = await getPool(tenant);
+    // Everything downstream (uploads, helpers) can ask "which school is this
+    // request for?" without the request object — see utils/uploadPaths.js.
+    runWithTenant(tenant, next);
+  } catch (err) {
+    console.error("DB ERROR:", err.message);
+    res.status(500).json({ message: "DB connection failed" });
+  }
+});
+
+/* Any write to /api drops that school's cached reads (see utils/responseCache.js). Must come after
+   the DB middleware above (it needs req.tenant) and before every route. */
+app.use("/api", invalidateOnWrite);
+
+/* =========================================================
+   SAFE HELPERS
+========================================================= */
+const toInt = (val) => {
+  const n = parseInt(val, 10);
+  return isNaN(n) ? null : n;
+};
+app.get("/api/health", async (req, res) => {
+  // ?deep=1 (sent by the frontend while someone is still on the login page) also runs a trivial
+  // query, so a paused Azure SQL Serverless DB starts resuming BEFORE the first real request.
+  let db = undefined;
+  if (req.query.deep) {
+    try { await req.pool.request().query("SELECT 1 AS ok"); db = "ok"; } catch (e) { db = "unavailable"; }
+  }
+  res.status(200).json({
+    db,
+    status: "ok",
+    message: "Doravo Core backend is running",
+    timestamp: new Date().toISOString()
+  });
+});
+/* =========================================================
+   HEALTH CHECK (unauthenticated, for uptime monitors)
+========================================================= */
+app.get("/", (req, res) => {
+  res.json({ status: "Server running 🚀" });
+});
+
+/* =========================================================
+   ROUTERS (each of these owns its own /api/* subtree)
+========================================================= */
+// Passkeys (fingerprint / face / device-PIN sign-in) — mounted before the general /api/auth router.
+app.use("/api/auth/passkey", require("./routes/passkey"));
+app.use("/api/auth", authRoutes);
+app.use("/api/assessments", protect, assessmentsRoutes);
+app.use("/api/practicum", protect, practicumRoutes);
+app.use("/api/leave-outs", protect, leaveOutRoutes);
+app.use("/api/portal-pages", protect, portalPagesRoutes);
+// Not wrapped in global `protect` — GET /api/website is intentionally
+// public (the separate Next.js marketing site fetches it with no user
+// session). The admin-only read/write routes (GET/PUT /:section) apply
+// protect + requirePage("Website") internally in routes/website.js.
+app.use("/api/website", websiteRoutes);
+// Not wrapped in global `protect` either — GET /api/school-settings backs
+// the Login screen's brand/footer and every portal's report headers
+// before/regardless of role, so it's public read; writes are gated
+// requirePage("School Settings") internally in routes/schoolSettings.js.
+app.use("/api/school-settings", schoolSettingsRoutes);
+// Public "Download report form" page (/report-download): username + password -> (profile step if
+// needed) -> a REPORT-ONLY session. No portal login. Rate-limited and locked out per username inside.
+app.use("/api/report-access", require("./routes/reportAccess"));
+app.use("/api/contact", contactRoutes); // public POSTs (contact form + newsletter); GET/manage routes are protected internally
+app.use("/analytics", protect, analyticsRoute);
+app.use("/api/register", registerRoutes);
+app.use("/api/meals", protect, mealRoutes);
+app.use("/api/gate", protect, gateRoutes);
+app.use("/api/kitchen", protect, kitchenRoutes);
+app.use("/api/attendance", protect, attendanceRoutes);
+// AI-assisted essay marking (teacher). Must be mounted BEFORE the e-assessments router so its fixed
+// paths are not swallowed by that router's "/:id" routes. Protects internally (protect + authorize("teacher")).
+// Jobs and the worker are OFF unless AI_MARKING_JOBS_ENABLED / AI_MARKING_WORKER_ENABLED are "true".
+app.use("/api/e-assessments/ai-marking", require("./routes/aiMarkingTeacher"));
+app.use("/api/e-assessments", eAssessmentRoutes); // already protects internally
+app.use("/api/main-exams", mainExamsRoutes); // already protects internally (protect + requirePage("E-Assessments"))
+app.use("/api/lms-verify", require("./routes/lmsVerify")); // PUBLIC certificate check (L7.5a): the code is the credential; rate limited, uniform 404
+app.use("/api/lms-guardian", require("./routes/lmsGuardian")); // PUBLIC read-only guardian view (L9.5a): the secret in the link is the credential; rate limited, uniform 404
+app.use("/api/lms-feed", require("./routes/lmsFeed")); // PUBLIC calendar subscription (L4.5b): the secret in the link is the credential; rate limited, uniform 404
+app.use("/api/lms", require("./routes/lms")); // LMS (L1.4): protects internally (protect -> requireModule('lms') -> requireLmsPermission)
+require("./utils/lmsNotifications").register(); // LMS in-app notices (L4.4b): licence-gated per event, in-process
+app.use("/api/tenant", require("./routes/tenantLicense")); // trial countdown (read-only; protects internally)
+app.use("/api/finance", financeRoutes); // already protects internally (protect + financeOnly — strict, no admin bypass, see middleware/financeAuth.js)
+app.use("/api/ai-marking-analytics", require("./routes/aiMarkingAnalytics")); // Phase 10, read-only; protects internally (protect + exact role check)
+app.use("/api/wallet", walletRoutes); // already protects internally (protect + requirePage("Wallet"))
+// Deliberately a distinct base path, not "/api/main-exams/student" — the
+// admin router above has a catch-all "/:id" route that would otherwise
+// swallow "/student" as if it were a numeric main-exam id before ever
+// reaching this router.
+app.use("/api/student/main-exams", mainExamsStudentRoutes); // already protects internally (protect + authorize("student"))
+app.use("/api/local-sync", localSyncRoutes); // mounted separately so it can't collide with e-assessments' /:id catch-all; protects internally (JWT for admin routes, X-Sync-Token for device routes)
+app.use("/api/fees", protect, feesRoutes);
+app.use("/api/leave", protect, leaveRoutes);
+app.use("/api/search", protect, searchRoutes);
+app.use("/api/notifications", protect, notificationsRoutes);
+app.use("/api/broadcast-notifications", protect, requirePage("Notifications"), broadcastNotificationsRoutes);
+// API-credential management (SMTP/Twilio) — a level above the
+// "Notifications" broadcast page permission, so this is admin-only
+// even for a sub_admin who was granted that page.
+app.use("/api/notification-settings", protect, adminOnly, notificationSettingsRoutes);
+
+// Student Council Voting System — router applies protect/role checks per-route internally
+app.use("/api/student-council", studentCouncilRoutes);
+
+// Student profile change-request queue — router applies protect/role
+// checks per-route internally (student submit/check vs admin review).
+app.use("/api/student/profile-change-requests", profileChangeRequestsRoutes);
+app.use("/api/meta", protect, metaRoutes);
+
+// Sweeps ScheduledNotifications once a minute for anything due and sends
+// it out over its configured channels (in-app / email / SMS / WhatsApp).
+startNotificationScheduler(getPool, listTenantKeys, io, dispatchBroadcast);
+
+// Sweeps exam_subject_sessions once a minute, auto-activating/ending Main
+// Examination subjects on schedule (§7-§9) — same polling pattern as the
+// notification scheduler above, just a second independent tick function
+// rather than a second scheduling mechanism.
+startExamScheduler(getPool, listTenantKeys, io);
+
+// AI marking background worker — a no-op unless AI_MARKING_WORKER_ENABLED=true.
+const { startAiMarkingWorker } = require("./services/aiMarkingWorker.runner");
+const aiMarkingWorker = startAiMarkingWorker(getPool, listTenantKeys);
+
+/* =========================================================
+   CLASSES
+========================================================= */
+app.get("/api/student-classes", protect, async (req, res) => {
+  try {
+    const pool = req.pool;
+    const result = await pool.request().query(`
+      SELECT DISTINCT studentClass
+      FROM Students
+      WHERE studentClass IS NOT NULL
+      ORDER BY studentClass
+    `);
+    res.json(result.recordset);
+  } catch (err) {
+    console.log("CLASSES ERROR:", err);
+    res.status(500).json({ message: "Failed classes" });
+  }
+});
+
+/* =========================================================
+   STUDENTS
+========================================================= */
+app.get("/api/students", protect, cacheResponse({ ttl: 30, shared: true }), async (req, res) => {
+  try {
+    const pool = req.pool;
+    const request = pool.request();
+
+    let query = `
+      SELECT * FROM Students
+      WHERE status != 'graduated'
+    `;
+
+    // ================= CLASS FILTER (parameterized) =================
+    if (req.query.classLevel && req.query.classLevel !== "ALL") {
+      const classes = req.query.classLevel.split(",").map((c) => c.trim());
+      const paramNames = classes.map((c, i) => {
+        const p = `class${i}`;
+        request.input(p, sql.NVarChar, c);
+        return `@${p}`;
+      });
+      query += ` AND studentClass IN (${paramNames.join(",")})`;
+    }
+
+    // ================= STATUS FILTER (parameterized) =================
+    if (req.query.status && req.query.status !== "ALL") {
+      request.input("status", sql.NVarChar, req.query.status);
+      query += ` AND status = @status`;
+    }
+
+    // ================= SEARCH FILTER (parameterized) =================
+    if (req.query.search) {
+      request.input("search", sql.NVarChar, `%${req.query.search}%`);
+      query += ` AND (name LIKE @search OR admissionNo LIKE @search)`;
+    }
+
+    const result = await request.query(query);
+    res.json(result.recordset || []);
+  } catch (err) {
+    console.log("STUDENTS ERROR:", err);
+    res.status(500).json({ message: "Failed students" });
+  }
+});
+
+/* =========================================================
+   STUDENTS WITH MEALS (previously missing — frontend called
+   /api/students-with-meals but no backend route existed)
+========================================================= */
+app.get("/api/students-with-meals", protect, async (req, res) => {
+  try {
+    const pool = req.pool;
+    const result = await pool.request().query(`
+      SELECT
+        s.id, s.name, s.admissionNo, s.studentClass, s.gender, s.status,
+        mc.id AS mealCardId, mc.card_number, mc.meals_per_day,
+        mc.meals_remaining, mc.status AS mealCardStatus
+      FROM Students s
+      LEFT JOIN meal_cards mc ON mc.student_id = s.id
+      WHERE s.status = 'active'
+      ORDER BY s.name
+    `);
+    res.json(result.recordset || []);
+  } catch (err) {
+    console.log("STUDENTS WITH MEALS ERROR:", err);
+    res.status(500).json([]);
+  }
+});
+
+/* =========================================================
+   SUBJECTS
+========================================================= */
+app.get("/api/subjects", protect, cacheResponse({ ttl: 60, shared: true }), async (req, res) => {
+  try {
+    const pool = req.pool;
+    const request = pool.request();
+
+    let query = `
+      SELECT id, name
+      FROM Subjects
+      WHERE name IS NOT NULL
+    `;
+
+    if (req.query.search) {
+      request.input("search", sql.NVarChar, `%${req.query.search}%`);
+      query += ` AND name LIKE @search`;
+    }
+
+    query += ` ORDER BY name`;
+
+    const result = await request.query(query);
+    res.json(result.recordset || []);
+  } catch (err) {
+    console.log("SUBJECTS ERROR:", err);
+    res.status(500).json({ message: "Failed subjects" });
+  }
+});
+
+/* =========================================================
+   RECORDS (admin only — this drives raw record editing)
+
+   Generalized to work against ANY base table in the DB, not just
+   Students/Teachers/Users. mssql can't parameterize identifiers
+   (table/column names), so every identifier that ends up inside a
+   query string is first checked against a live read of
+   INFORMATION_SCHEMA — the client's string is only ever used to
+   look up a real name, never interpolated directly.
+========================================================= */
+
+// Short aliases kept for backward compatibility with the original
+// three record types (and with the separate bulk-import endpoint,
+// which still expects these exact lowercase strings). Any other
+// real table name can also be passed directly, matched case-
+// insensitively against the live schema.
+const RECORD_TABLE_ALIASES = { teachers: "Teachers", users: "Users", students: "Students" };
+
+// Column NAME patterns that must never reach the client, or be
+// written to, regardless of table.
+const RECORD_SENSITIVE_COLUMN_PATTERN = /password|secret|token|apikey|api_key/i;
+
+// Tables the data manager will never expose, even to an admin —
+// pure internal bookkeeping.
+// tenant_license holds the trial period Doravo Finance sets — a school's own admins must not be able to edit it.
+const RECORD_TABLE_BLOCKLIST = new Set(["sysdiagrams", "tenant_page_access", "lms_guardian_links", "lms_offline_packs", "lms_offline_pack_lessons", "lms_offline_actions", "lms_paths", "lms_path_items", "lms_path_learners", "lms_help_requests", "lms_office_hours", "tenant_license", "tenant_modules", "lms_user_permissions", "lms_audit_log", "lms_schema_migrations", "lms_settings", "lms_courses", "lms_course_staff", "lms_course_sections", "lms_course_events", "lms_course_enrolments", "lms_enrolment_history", "lms_course_templates", "lms_course_approvals", "lms_lessons", "lms_lesson_blocks", "lms_media_files", "lms_lesson_versions", "lms_lesson_progress", "lms_lesson_prerequisites", "lms_learning_outcomes", "lms_outcome_tags", "lms_announcements", "lms_calendar_feeds", "lms_assignments", "lms_submissions", "lms_submission_files", "lms_rubrics", "lms_rubric_criteria", "lms_rubric_levels", "lms_assignment_rubrics", "lms_submission_grades", "lms_submission_rubric_scores", "lms_assignment_releases", "lms_student_releases", "lms_extensions", "lms_questions", "lms_question_versions", "lms_quizzes", "lms_quiz_questions", "lms_quiz_rules", "lms_flashcard_ratings", "lms_grade_categories", "lms_grade_items", "lms_grades", "lms_grade_history", "lms_quiz_attempts", "lms_quiz_answers", "lms_certificates", "lms_badges", "lms_badge_awards", "lms_forums", "lms_threads", "lms_posts", "lms_post_reports", "lms_groups", "lms_group_members", "lms_peer_review_rounds", "lms_peer_reviews", "lms_peer_review_scores"]); // LMS grants/audit/settings are edited only through validated, audited /api/lms endpoints
+
+const TEXT_COLUMN_TYPES = new Set(["char", "varchar", "nchar", "nvarchar", "text", "ntext"]);
+
+// Schema reads are cached for a minute at a time — long enough to
+// avoid hitting INFORMATION_SCHEMA on every request, short enough
+// that a migration run while the server is up is picked up without
+// a restart.
+const SCHEMA_CACHE_TTL_MS = 60_000;
+const recordTablesCache = new Map(); // pool -> { list, expires }
+const recordColumnsCache = new Map(); // "pool|table" -> { columns, expires }
+const primaryKeyCache = new Map(); // "pool|table" -> { pk, expires }
+const identityColumnCache = new Map(); // "pool|table" -> { identity, expires }
+
+async function getAllTableNames(pool) {
+  const cached = recordTablesCache.get(pool);
+  if (cached && Date.now() < cached.expires) return cached.list;
+
+  const result = await pool.request().query(`
+    SELECT TABLE_NAME
+    FROM INFORMATION_SCHEMA.TABLES
+    WHERE TABLE_TYPE = 'BASE TABLE'
+    ORDER BY TABLE_NAME
+  `);
+
+  const list = result.recordset
+    .map((r) => r.TABLE_NAME)
+    .filter((n) => !RECORD_TABLE_BLOCKLIST.has(n.toLowerCase()));
+
+  recordTablesCache.set(pool, { list, expires: Date.now() + SCHEMA_CACHE_TTL_MS });
+  return list;
+}
+
+// Resolves whatever the client sent ("students", "Students", or any
+// other real table name) to the table's exact, canonical name as it
+// exists in the live schema — or null if nothing matches. This is
+// the only place a client-supplied table "name" is allowed to turn
+// into something usable in a query.
+async function resolveTableName(pool, requested) {
+  if (!requested) return null;
+  const alias = RECORD_TABLE_ALIASES[String(requested).toLowerCase()];
+  if (alias) return alias;
+
+  const tables = await getAllTableNames(pool);
+  return tables.find((t) => t.toLowerCase() === String(requested).toLowerCase()) || null;
+}
+
+// Per-table column list + type, discovered from the DB schema itself
+// (via INFORMATION_SCHEMA.COLUMNS) rather than hand-maintained, so a
+// column added to any table later shows up automatically. `table`
+// here is always an already-resolved, real table name.
+async function getRecordColumnInfo(pool, table) {
+  const key = `${table}`;
+  const cached = recordColumnsCache.get(key);
+  if (cached && Date.now() < cached.expires) return cached.columns;
+
+  const result = await pool
+    .request()
+    .input("table", sql.NVarChar, table)
+    .query(`
+      SELECT COLUMN_NAME, DATA_TYPE
+      FROM INFORMATION_SCHEMA.COLUMNS
+      WHERE TABLE_NAME = @table
+      ORDER BY ORDINAL_POSITION
+    `);
+
+  const columns = result.recordset.map((r) => ({ name: r.COLUMN_NAME, type: r.DATA_TYPE }));
+  recordColumnsCache.set(key, { columns, expires: Date.now() + SCHEMA_CACHE_TTL_MS });
+  return columns;
+}
+
+// Column names safe to send to the client / accept edits on for this
+// table (sensitive columns like password hashes are stripped either
+// way).
+async function getRecordColumns(pool, table) {
+  const info = await getRecordColumnInfo(pool, table);
+  return info.filter((c) => !RECORD_SENSITIVE_COLUMN_PATTERN.test(c.name)).map((c) => c.name);
+}
+
+// Discovers the table's single-column primary key so row-level
+// update/delete works generically. Falls back to "id" (the
+// convention every table in this app already follows) when a table
+// has no primary key constraint or a composite one.
+async function getPrimaryKeyColumn(pool, table) {
+  const key = `${table}`;
+  const cached = primaryKeyCache.get(key);
+  if (cached && Date.now() < cached.expires) return cached.pk;
+
+  const result = await pool
+    .request()
+    .input("table", sql.NVarChar, table)
+    .query(`
+      SELECT KU.COLUMN_NAME
+      FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS AS TC
+      JOIN INFORMATION_SCHEMA.KEY_COLUMN_USAGE AS KU
+        ON TC.CONSTRAINT_NAME = KU.CONSTRAINT_NAME
+        AND TC.TABLE_NAME = KU.TABLE_NAME
+      WHERE TC.CONSTRAINT_TYPE = 'PRIMARY KEY' AND TC.TABLE_NAME = @table
+      ORDER BY KU.ORDINAL_POSITION
+    `);
+
+  const pk = result.recordset.length === 1 ? result.recordset[0].COLUMN_NAME : "id";
+  primaryKeyCache.set(key, { pk, expires: Date.now() + SCHEMA_CACHE_TTL_MS });
+  return pk;
+}
+
+// Discovers whether the table has an IDENTITY (auto-increment) column,
+// so the "add record" form knows to leave that column out of the
+// INSERT (and out of the form itself) rather than letting the client
+// supply a value SQL Server will reject.
+async function getIdentityColumn(pool, table) {
+  const key = `${table}`;
+  const cached = identityColumnCache.get(key);
+  if (cached && Date.now() < cached.expires) return cached.identity;
+
+  const result = await pool
+    .request()
+    .input("table", sql.NVarChar, table)
+    .query(`
+      SELECT c.name AS COLUMN_NAME
+      FROM sys.identity_columns c
+      JOIN sys.tables t ON c.object_id = t.object_id
+      WHERE t.name = @table
+    `);
+
+  const identity = result.recordset.length ? result.recordset[0].COLUMN_NAME : null;
+  identityColumnCache.set(key, { identity, expires: Date.now() + SCHEMA_CACHE_TTL_MS });
+  return identity;
+}
+
+/* -------- list every table the Data Manager can open -------- */
+app.get("/api/records/tables", protect, adminOnly, cacheResponse({ ttl: 60, shared: true }), async (req, res) => {
+  try {
+    const pool = req.pool;
+    const tables = await getAllTableNames(pool);
+    res.json({ tables });
+  } catch (err) {
+    console.log("RECORD TABLES ERROR:", err);
+    res.status(500).json({ message: "Failed to list tables" });
+  }
+});
+
+/* -------- read rows from any table, with optional search -------- */
+app.get("/api/records", protect, adminOnly, cacheResponse({ ttl: 20, shared: true }), async (req, res) => {
+  try {
+    const pool = req.pool;
+    const requestedTable = req.query.type || req.query.table;
+    const table = await resolveTableName(pool, requestedTable);
+    if (!table) {
+      return res.status(400).json({ message: `Unknown table "${requestedTable || ""}"` });
+    }
+
+    const columns = await getRecordColumns(pool, table);
+    if (!columns.length) {
+      return res.status(500).json({ message: `No columns found for ${table}` });
+    }
+
+    const pk = await getPrimaryKeyColumn(pool, table);
+    const orderCol = columns.includes(pk) ? pk : columns[0];
+
+    const dbRequest = pool.request();
+    let query = `SELECT ${columns.map((c) => `[${c}]`).join(", ")} FROM [${table}]`;
+    // the protected master admin account is never shown to tenant admins
+    const hideMaster = table === "Users" && columns.includes("isMaster");
+
+    const search = (req.query.search || req.query.q || "").trim();
+    if (search) {
+      const columnInfo = await getRecordColumnInfo(pool, table);
+      const textCols = columnInfo.filter(
+        (c) => !RECORD_SENSITIVE_COLUMN_PATTERN.test(c.name) && TEXT_COLUMN_TYPES.has(c.type.toLowerCase())
+      );
+      if (textCols.length) {
+        dbRequest.input("search", sql.NVarChar, `%${search}%`);
+        query += ` WHERE (` + textCols.map((c) => `[${c.name}] LIKE @search`).join(" OR ") + `)`;
+      }
+    }
+    if (hideMaster) query += query.includes(" WHERE ") ? ` AND ISNULL([isMaster], 0) = 0` : ` WHERE ISNULL([isMaster], 0) = 0`;
+
+    query += ` ORDER BY [${orderCol}]`;
+
+    const page = Math.max(parseInt(req.query.page) || 1, 1);
+    const limit = Math.min(Math.max(parseInt(req.query.limit) || 500, 1), 2000);
+    query += ` OFFSET ${(page - 1) * limit} ROWS FETCH NEXT ${limit} ROWS ONLY`;
+
+    const result = await dbRequest.query(query);
+    const identityColumn = await getIdentityColumn(pool, table);
+    res.json({ records: result.recordset, table, columns, primaryKey: pk, identityColumn });
+  } catch (err) {
+    console.log("RECORDS ERROR:", err);
+    res.status(500).json({ message: "Records failed" });
+  }
+});
+
+/* =========================================================
+   CREATE RECORD (admin only)
+   Generic insert for any table the Data Manager can see — mirrors
+   /api/update-records but builds an INSERT instead of an UPDATE.
+   The table's IDENTITY column (if any) is always left out of the
+   statement so SQL Server assigns it; every other writable column
+   the client actually sent is included, so a partially-filled form
+   still works (unsent columns fall back to the column's own default
+   / NULL).
+========================================================= */
+app.post("/api/records/create", protect, adminOnly, async (req, res) => {
+  try {
+    const pool = req.pool;
+    const requestedTable = req.body.type || req.body.table;
+    const table = await resolveTableName(pool, requestedTable);
+    if (!table) {
+      return res.status(400).json({ message: `Unknown table "${requestedTable || ""}"` });
+    }
+
+    const data = req.body.data && typeof req.body.data === "object" ? req.body.data : {};
+
+    const identityColumn = await getIdentityColumn(pool, table);
+    const columnInfo = await getRecordColumnInfo(pool, table);
+    const writableColumns = new Set(
+      columnInfo
+        .filter((c) => !RECORD_SENSITIVE_COLUMN_PATTERN.test(c.name) && c.name !== identityColumn)
+        .map((c) => c.name)
+    );
+
+    const insertCols = Object.keys(data).filter(
+      (k) => writableColumns.has(k) && data[k] !== "" && data[k] !== undefined
+    );
+
+    if (!insertCols.length) {
+      return res.status(400).json({ message: "No fields to insert" });
+    }
+
+    const dbRequest = pool.request();
+    insertCols.forEach((col, i) => dbRequest.input(`c${i}`, data[col]));
+
+    const colList = insertCols.map((c) => `[${c}]`).join(", ");
+    const valList = insertCols.map((c, i) => `@c${i}`).join(", ");
+
+    const result = await dbRequest.query(`
+      INSERT INTO [${table}] (${colList})
+      OUTPUT INSERTED.*
+      VALUES (${valList})
+    `);
+
+    res.json({ message: "Record created successfully", record: result.recordset?.[0] || null });
+  } catch (err) {
+    console.log("CREATE RECORD ERROR:", err);
+    res.status(500).json({ message: err.message || "Create failed" });
+  }
+});
+
+/* =========================================================
+   UPDATE RECORDS (admin only)
+   Builds the SET clause dynamically from whatever columns are
+   present on each submitted row AND actually exist (and are
+   writable) on the resolved table — so it works for any table's
+   shape without a hand-maintained per-table field list. Only
+   columns the client actually sent are touched; anything the row
+   doesn't mention is left alone in the DB.
+========================================================= */
+app.post("/api/update-records", protect, adminOnly, async (req, res) => {
+  try {
+    const pool = req.pool;
+    const requestedTable = req.body.type || req.body.table;
+    const table = await resolveTableName(pool, requestedTable);
+    if (!table) {
+      return res.status(400).json({ message: `Unknown table "${requestedTable || ""}"` });
+    }
+
+    const { data } = req.body;
+    if (!Array.isArray(data)) {
+      return res.status(400).json({ message: "data must be an array" });
+    }
+
+    const pk = await getPrimaryKeyColumn(pool, table);
+    const columnInfo = await getRecordColumnInfo(pool, table);
+    const writableColumns = new Set(
+      columnInfo
+        .filter((c) => !RECORD_SENSITIVE_COLUMN_PATTERN.test(c.name) && c.name !== pk)
+        .map((c) => c.name)
+    );
+
+    let updated = 0;
+    for (const row of data) {
+      const pkValue = row[pk];
+      if (pkValue === undefined || pkValue === null || pkValue === "") continue;
+
+      const setCols = Object.keys(row).filter((k) => writableColumns.has(k));
+      if (!setCols.length) continue;
+
+      const dbRequest = pool.request();
+      dbRequest.input("pkValue", pkValue);
+      setCols.forEach((col, i) => dbRequest.input(`c${i}`, row[col]));
+
+      const setClause = setCols.map((col, i) => `[${col}] = @c${i}`).join(", ");
+      await dbRequest.query(`UPDATE [${table}] SET ${setClause} WHERE [${pk}] = @pkValue`);
+      updated++;
+    }
+
+    res.json({ message: `Updated ${updated} record${updated === 1 ? "" : "s"} successfully` });
+  } catch (err) {
+    console.log("UPDATE ERROR:", err);
+    res.status(500).json({ message: err.message });
+  }
+});
+
+/* =========================================================
+   DELETE RECORDS (admin only)
+========================================================= */
+app.post("/api/update-records/delete", protect, adminOnly, async (req, res) => {
+  try {
+    const pool = req.pool;
+    const requestedTable = req.body.type || req.body.table;
+    const table = await resolveTableName(pool, requestedTable);
+    if (!table) {
+      return res.status(400).json({ message: `Unknown table "${requestedTable || ""}"` });
+    }
+
+    const { id } = req.body;
+    if (id === undefined || id === null || id === "") {
+      return res.status(400).json({ message: "Invalid id" });
+    }
+
+    const pk = await getPrimaryKeyColumn(pool, table);
+    await pool.request().input("id", id).query(`DELETE FROM [${table}] WHERE [${pk}] = @id`);
+    res.json({ message: "Deleted" });
+  } catch (err) {
+    console.log("DELETE ERROR:", err);
+    res.status(500).json({ message: "Delete failed" });
+  }
+});
+
+/* =========================================================
+   BULK DELETE RECORDS (admin only)
+   Deletes many rows of one table by primary key in a single
+   transaction: either every selected row is deleted or, if any
+   delete fails (e.g. a foreign key still points at one of the
+   rows), none are. Ids are sent in chunks so we never exceed
+   SQL Server's 2100-parameter limit.
+========================================================= */
+app.post("/api/update-records/bulk-delete", protect, adminOnly, async (req, res) => {
+  let transaction = null;
+  try {
+    const pool = req.pool;
+    const requestedTable = req.body.type || req.body.table;
+    const table = await resolveTableName(pool, requestedTable);
+    if (!table) {
+      return res.status(400).json({ message: `Unknown table "${requestedTable || ""}"` });
+    }
+
+    let ids = Array.isArray(req.body.ids) ? req.body.ids : [];
+    ids = [...new Set(ids.filter((v) => v !== undefined && v !== null && v !== "").map((v) => String(v)))];
+    if (!ids.length) return res.status(400).json({ message: "No records selected" });
+    if (ids.length > 5000) {
+      return res.status(400).json({ message: "Too many records at once (max 5000). Select fewer rows." });
+    }
+
+    // Never let an admin delete the account they're logged in with.
+    if (table.toLowerCase() === "users" && req.user?.id != null && ids.includes(String(req.user.id))) {
+      return res.status(400).json({ message: "You can't delete your own account. Unselect it and try again." });
+    }
+
+    const pk = await getPrimaryKeyColumn(pool, table);
+
+    transaction = pool.transaction();
+    await transaction.begin();
+    let deleted = 0;
+    const CHUNK = 1000;
+    for (let i = 0; i < ids.length; i += CHUNK) {
+      const chunk = ids.slice(i, i + CHUNK);
+      const dbRequest = transaction.request();
+      chunk.forEach((v, j) => dbRequest.input(`id${j}`, v));
+      const result = await dbRequest.query(
+        `DELETE FROM [${table}] WHERE [${pk}] IN (${chunk.map((_, j) => `@id${j}`).join(", ")})`
+      );
+      deleted += (result.rowsAffected || []).reduce((a, b) => a + b, 0);
+    }
+    await transaction.commit();
+
+    res.json({ message: `Deleted ${deleted} record${deleted === 1 ? "" : "s"}`, deleted });
+  } catch (err) {
+    console.log("BULK DELETE ERROR:", err);
+    if (transaction) { try { await transaction.rollback(); } catch { /* already rolled back */ } }
+    const fk = /REFERENCE constraint|FOREIGN KEY/i.test(err.message || "");
+    res.status(fk ? 409 : 500).json({
+      message: fk
+        ? "Nothing was deleted: some of the selected records are still used by other data (e.g. linked results or submissions). Remove or reassign that data first."
+        : "Bulk delete failed — nothing was deleted.",
+    });
+  }
+});
+
+/* =========================================================
+   STATS
+========================================================= */
+app.get("/api/stats", protect, cacheResponse({ ttl: 30, shared: true }), async (req, res) => {
+  try {
+    const pool = req.pool;
+
+    const students = await pool.request().query(`SELECT COUNT(*) c FROM Students`);
+    const teachers = await pool.request().query(`SELECT COUNT(*) c FROM Teachers`);
+    const users = await pool.request().query(`SELECT COUNT(*) c FROM Users WHERE ISNULL(isMaster, 0) = 0`);
+    const active = await pool.request().query(`SELECT COUNT(*) c FROM Students WHERE status='active'`);
+    const grads = await pool.request().query(`SELECT COUNT(*) c FROM Graduations`);
+
+    res.json({
+      students: students.recordset[0].c,
+      teachers: teachers.recordset[0].c,
+      users: users.recordset[0].c,
+      activeStudents: active.recordset[0].c,
+      graduates: grads.recordset[0].c,
+      roles: [],
+    });
+  } catch (err) {
+    console.log("STATS ERROR:", err);
+    res.status(500).json({ message: "Stats failed" });
+  }
+});
+
+/* =========================================================
+   GRADUATIONS
+========================================================= */
+app.get("/api/graduations", protect, cacheResponse({ ttl: 30, shared: true }), async (req, res) => {
+  try {
+    const pool = req.pool;
+    const result = await pool.request().query(`SELECT * FROM Graduations ORDER BY graduationYear DESC`);
+    res.json({ data: result.recordset });
+  } catch (err) {
+    console.log("GRADUATIONS ERROR:", err);
+    res.status(500).json({ message: "Graduations failed" });
+  }
+});
+
+/* =========================================================
+   PROMOTE YEARS (admin only, destructive-ish bulk op)
+========================================================= */
+app.post("/api/promote-years", protect, adminOnly, async (req, res) => {
+  try {
+    const pool = req.pool;
+
+    const grads = await pool.request().query(`SELECT * FROM Students WHERE yearOfStudy = 3`);
+
+    for (const s of grads.recordset) {
+      const exists = await pool
+        .request()
+        .input("studentId", sql.Int, s.id)
+        .query(`SELECT TOP 1 id FROM Graduations WHERE studentId = @studentId`);
+
+      if (exists.recordset.length === 0) {
+        await pool
+          .request()
+          .input("studentId", sql.Int, s.id)
+          .input("name", sql.NVarChar, s.name)
+          .input("admissionNo", sql.NVarChar, s.admissionNo)
+          .input("studentClass", sql.NVarChar, s.studentClass)
+          .input("graduationYear", sql.Int, new Date().getFullYear())
+          .query(`
+            INSERT INTO Graduations (studentId, name, admissionNo, studentClass, graduationYear)
+            VALUES (@studentId, @name, @admissionNo, @studentClass, @graduationYear)
+          `);
+      }
+
+      await pool
+        .request()
+        .input("id", sql.Int, s.id)
+        .query(`UPDATE Students SET status = 'graduated' WHERE id = @id`);
+    }
+
+    res.json({ message: "Promotion complete", promoted: grads.recordset.length });
+  } catch (err) {
+    console.log("PROMOTE YEARS ERROR:", err);
+    res.status(500).json({ message: "Promotion failed" });
+  }
+});
+
+/* =========================================================
+   UPLOAD (admin only — bulk-inserts accounts with default password)
+========================================================= */
+app.use("/api/upload/preview", protect, adminOnly, require("./routes/users")); // L11.6 dry run, no DB
+app.post("/api/upload", protect, adminOnly, upload.single("file"), async (req, res) => {
+  try {
+    const pool = req.pool;
+    const type = req.body.type;
+
+    if (!req.file) {
+      return res.status(400).json({ message: "No file uploaded" });
+    }
+
+    let rows;
+    try {
+      rows = require("./utils/safeSpreadsheet").firstSheetRows(req.file.buffer);
+    } catch (e) {
+      return res.status(e.status || 400).json({ code: e.code || "BAD_FILE", message: e.message });
+    }
+
+    if (type === "students") {
+      for (const row of rows) {
+        const name = (row.name || "").toString().trim();
+        const admissionNo = (row.admissionNo || "").toString().trim();
+        if (!name || !admissionNo) continue;
+
+        const studentClass = (row.studentClass || row.class || "A").toString().toUpperCase();
+        const gender = (row.gender || "Unknown").toString();
+        const status = (row.status || "active").toString().toLowerCase();
+        const yearOfStudy = parseInt(row.yearOfStudy) || 1;
+        const username = admissionNo;
+        const password = await bcrypt.hash("1234", 10);
+
+        await pool
+          .request()
+          .input("name", sql.NVarChar, name)
+          .input("admissionNo", sql.NVarChar, admissionNo)
+          .input("studentClass", sql.NVarChar, studentClass)
+          .input("gender", sql.NVarChar, gender)
+          .input("status", sql.NVarChar, status)
+          .input("yearOfStudy", sql.Int, yearOfStudy)
+          .input("username", sql.NVarChar, username)
+          .input("password", sql.NVarChar, password)
+          .input("role", sql.NVarChar, "student")
+          .input("assessmentNumber", sql.NVarChar, row.assessmentNumber || null)
+          .input("Phone", sql.NVarChar, (row.phone || "").toString().trim())
+          .query(`
+            INSERT INTO Students
+            (name, admissionNo, studentClass, gender, status, yearOfStudy, username, password, role, Phone, mustChangePassword)
+            VALUES
+            (@name, @admissionNo, @studentClass, @gender, @status, @yearOfStudy, @username, @password, @role, @Phone, 1)
+          `);
+      }
+    }
+
+    if (type === "teachers") {
+      for (const row of rows) {
+        const name = (row.name || "").toString().trim();
+        const staffId = (row.staffId || "").toString().trim();
+        const subject = (row.subject || "General").toString();
+        const phone = (row.phone || "").toString().trim();
+        const email = row.email || null;
+        if (!name || !staffId) continue;
+
+        const cleanPhone = phone.startsWith("07") ? "+254" + phone.substring(1) : phone;
+        const username = staffId;
+        const password = await bcrypt.hash("1234", 10);
+
+        await pool
+          .request()
+          .input("name", sql.NVarChar, name)
+          .input("staffId", sql.NVarChar, staffId)
+          .input("subject", sql.NVarChar, subject)
+          .input("phone", sql.NVarChar, cleanPhone)
+          .input("email", sql.NVarChar, email)
+          .input("username", sql.NVarChar, username)
+          .input("password", sql.NVarChar, password)
+          .input("role", sql.NVarChar, "teacher")
+          .query(`
+            INSERT INTO Teachers (name, staffId, subject, phone, email, username, password, role, mustChangePassword)
+            VALUES (@name, @staffId, @subject, @phone, @email, @username, @password, @role, 1)
+          `);
+      }
+    }
+
+    if (type === "users") {
+      for (const row of rows) {
+        const hashedPassword = await bcrypt.hash(row.password || "1234", 10);
+        await pool
+          .request()
+          .input("username", sql.NVarChar, row.username || "")
+          .input("role", sql.NVarChar, row.role || "user")
+          .input("email", sql.NVarChar, row.email || "")
+          .input("password", sql.NVarChar, hashedPassword)
+          .query(`
+            INSERT INTO Users (username, role, email, password, mustChangePassword)
+            VALUES (@username, @role, @email, @password, 1)
+          `);
+      }
+    }
+
+    res.json({ message: "Upload successful", type, inserted: rows.length });
+  } catch (err) {
+    console.log("UPLOAD ERROR:", err);
+    res.status(500).json({ message: "Upload failed", error: err.message });
+  }
+});
+
+/* =========================================================
+   MARKS
+========================================================= */
+app.get("/api/marks/:assessmentId", protect, async (req, res) => {
+  try {
+    const pool = req.pool;
+    const assessmentId = toInt(req.params.assessmentId);
+    const subjectId = toInt(req.query.subjectId);
+    if (!assessmentId) return res.json([]);
+
+    let query = `
+      SELECT studentId, subjectId, score, percentage, grade
+      FROM Marks
+      WHERE assessmentId = @assessmentId
+    `;
+    const request = pool.request().input("assessmentId", sql.Int, assessmentId);
+
+    if (subjectId) {
+      query += ` AND subjectId = @subjectId`;
+      request.input("subjectId", sql.Int, subjectId);
+    }
+
+    const result = await request.query(query);
+    res.json(result.recordset || []);
+  } catch (err) {
+    console.log("MARKS FETCH ERROR:", err);
+    res.status(500).json([]);
+  }
+});
+
+/* What the report card may show right now: { mode: none|assessment|exam, id, name, subjects[] } */
+app.get("/api/report-card-source", protect, async (req, res) => {
+  try {
+    // + the admin's "Report Form Subjects" list (which subjects show, which are optional)
+    const src = await applyReportFormSubjects(req.pool, await getReportCardSource(req.pool));
+    // ?studentId= : is this student registered for the picked exam? (a registered student with no marks still gets a report card: AB / ABSENT / CRNM)
+    if (req.query.studentId) src.registered = await require("./utils/reportCardSource").isStudentRegistered(req.pool, src, req.query.studentId);
+    res.json(src);
+  } catch (err) {
+    console.log("REPORT CARD SOURCE ERROR:", err.message);
+    res.status(500).json({ mode: "none", id: null, name: null, subjects: [] });
+  }
+});
+
+app.get("/api/student/marks", protect, async (req, res) => {
+  try {
+    const pool = req.pool;
+    const studentId = toInt(req.query.studentId);
+    if (!studentId) return res.status(400).json({ message: "studentId required" });
+
+    // The REPORT CARD asks with ?reportCard=1 and may only see what the admin
+    // picked under E-Assessments → "Report card marks": nothing (blank), one
+    // e-assessment, or one main examination. Everything else (dashboard,
+    // results page) keeps getting every mark as before.
+    if (String(req.query.reportCard) === "1") {
+      const source = await getReportCardSource(pool);
+      if (source.mode === "none") return res.json([]);
+      const scope = source.mode === "assessment"
+        ? "a.sourceRefId = @sourceId"
+        : `a.sourceRefId IN (SELECT ess.e_assessment_id FROM exam_subject_sessions ess
+                              WHERE ess.main_examination_id = @sourceId AND ess.e_assessment_id IS NOT NULL)`;
+      const scoped = await pool.request()
+        .input("studentId", sql.Int, studentId)
+        .input("sourceId", sql.Int, source.id)
+        .input("examName", sql.NVarChar, source.name)
+        .query(`
+          SELECT m.studentId, m.subjectId, s.name AS subjectName, s.code AS subjectCode,
+                 m.assessmentId, m.score, m.percentage, m.grade, m.createdAt, @examName AS examName
+          FROM Marks m
+          JOIN Subjects s ON s.id = m.subjectId
+          JOIN Assessments a ON a.id = m.assessmentId AND a.sourceSystem = 'e_assessment' AND ${scope}
+          WHERE m.studentId = @studentId
+          ORDER BY m.createdAt DESC
+        `);
+      return res.json(scoped.recordset);
+    }
+
+    const result = await pool
+      .request()
+      .input("studentId", sql.Int, studentId)
+      .query(`
+        SELECT s.name AS subjectName, m.score, m.percentage, m.grade
+        FROM Marks m
+        JOIN Subjects s ON s.id = m.subjectId
+        WHERE m.studentId = @studentId
+      `);
+
+    res.json(result.recordset);
+  } catch (err) {
+    console.log("STUDENT MARKS ERROR:", err);
+    res.status(500).json([]);
+  }
+});
+
+/* =========================================================
+   STUDENT REPORT-CARD POSITIONS
+   Calculates rankings from marks belonging to ALL students in the
+   currently selected report-card source. The student marks endpoint
+   above intentionally returns only one student's marks, so it must
+   not be used to rank the rest of the cohort.
+   Ties share the same competition rank (1, 1, 3).
+========================================================= */
+app.get("/api/student/positions", protect, async (req, res) => {
+  try {
+    const pool = req.pool;
+    const studentId = toInt(req.query.studentId);
+    if (!studentId) {
+      return res.status(400).json({ success: false, message: "studentId required" });
+    }
+
+    const source = await getReportCardSource(pool);
+    if (source.mode === "none") {
+      return res.json({
+        success: true,
+        classPosition: null,
+        overallPosition: null,
+        classRankedCount: 0,
+        overallRankedCount: 0,
+      });
+    }
+
+    const scope = source.mode === "assessment"
+      ? "a.sourceRefId = @sourceId"
+      : `a.sourceRefId IN (
+           SELECT ess.e_assessment_id
+           FROM exam_subject_sessions ess
+           WHERE ess.main_examination_id = @sourceId
+             AND ess.e_assessment_id IS NOT NULL
+         )`;
+
+    // Report Form Subjects: optional subjects (and subjects not on the report
+    // form) never count toward the average the positions are ranked on, so a
+    // student's position always matches the average printed on their report.
+    const countedClause = await countedSubjectsClause(pool, source, "m.subjectId");
+
+    // Split / concurrent papers: a split subject (e.g. 9819 + 9820) counts ONCE in the
+    // average the positions are ranked on — the paper the student sat (highest if both).
+    // The averages are therefore built here from the marks, not by a SQL AVG().
+    const annotated = await annotateSplitSubjects(pool, source);
+    const groupBySubjectId = new Map();
+    (annotated.subjects || []).forEach((s) => { if (s.id != null && s.split_group) groupBySubjectId.set(Number(s.id), s.split_group); });
+
+    const marksResult = await pool.request()
+      .input("sourceId", sql.Int, source.id)
+      .query(`
+        SELECT st.id AS studentId, st.studentClass, m.subjectId, m.percentage
+        FROM Students st
+        INNER JOIN Marks m ON m.studentId = st.id
+        INNER JOIN Assessments a
+          ON a.id = m.assessmentId
+         AND a.sourceSystem = 'e_assessment'
+         AND ${scope}
+        WHERE ISNULL(st.status, '') <> 'graduated'
+          AND m.percentage IS NOT NULL
+          ${countedClause}
+      `);
+    const examPct = require("./utils/examPercentages");
+    const perStudent = new Map();
+    marksResult.recordset.forEach((r) => {
+      if (!perStudent.has(r.studentId)) perStudent.set(r.studentId, { studentId: r.studentId, studentClass: r.studentClass, items: [] });
+      perStudent.get(r.studentId).items.push({ percentage: Number(r.percentage), group: groupBySubjectId.get(Number(r.subjectId)) || null, sat: true });
+    });
+    const averages = [...perStudent.values()].map((st) => {
+      const counted = examPct.countedWithoutSplitDuplicates(st.items);
+      return { studentId: st.studentId, studentClass: st.studentClass, averageScore: counted.length ? counted.reduce((a, x) => a + x.percentage, 0) / counted.length : null };
+    }).filter((x) => x.averageScore != null);
+    // competition ranking (ties share a rank: 1, 1, 3)
+    const rankOf = (list, value) => 1 + list.filter((x) => x.averageScore > value).length;
+    const mine = averages.find((x) => Number(x.studentId) === Number(studentId));
+    const sameClass = mine ? averages.filter((x) => x.studentClass === mine.studentClass) : [];
+    const result = {
+      recordset: mine ? [{
+        averageScore: mine.averageScore,
+        classPosition: rankOf(sameClass, mine.averageScore),
+        overallPosition: rankOf(averages, mine.averageScore),
+        classRankedCount: sameClass.length,
+        overallRankedCount: averages.length,
+      }] : [],
+    };
+
+    const row = result.recordset?.[0];
+    return res.json({
+      success: true,
+      classPosition: row ? Number(row.classPosition) : null,
+      overallPosition: row ? Number(row.overallPosition) : null,
+      classRankedCount: row ? Number(row.classRankedCount) : 0,
+      overallRankedCount: row ? Number(row.overallRankedCount) : 0,
+      averageScore: row ? Number(row.averageScore) : null,
+    });
+  } catch (err) {
+    console.error("STUDENT REPORT-CARD POSITIONS ERROR:", err);
+    return res.status(500).json({
+      success: false,
+      message: "Could not calculate student positions",
+    });
+  }
+});
+
+/* =========================================================
+   STUDENT PROFILE — CLASS LIST
+   The classes a student can pick from on the "complete your profile"
+   screen. Lives under /api/student/profile on purpose: authMiddleware
+   lets a profile-incomplete student through ONLY on that path, so the
+   general /api/e-assessments/classes route would 403 them straight
+   back to /complete-profile in a loop. Reads the real Classes table.
+========================================================= */
+app.get("/api/student/profile/classes", protect, async (req, res) => {
+  try {
+    const result = await req.pool
+      .request()
+      .query(`SELECT id, name FROM Classes ORDER BY name ASC`);
+    res.json(
+      result.recordset.map((c) => ({
+        id: c.id,
+        name: c.name,
+        class_id: c.id,
+        class_name: c.name,
+      }))
+    );
+  } catch (err) {
+    console.log("STUDENT PROFILE CLASSES ERROR:", err);
+    res.status(500).json([]);
+  }
+});
+
+app.get("/api/student/profile", protect, async (req, res) => {
+  try {
+    const pool = req.pool;
+    // A logged-in student's own id from their token is the normal case;
+    // ?studentId= stays supported for an admin/teacher looking someone up.
+    const studentId = toInt(req.query.studentId) || req.user.id;
+
+    const result = await pool
+      .request()
+      .input("studentId", sql.Int, studentId)
+      .query(`
+        SELECT id, name, admissionNo, studentClass, gender, yearOfStudy, status,
+               email, phone, assessmentNumber, photoUrl, profileCompleted
+        FROM Students
+        WHERE id = @studentId
+      `);
+
+    res.json(result.recordset[0] || {});
+  } catch (err) {
+    console.log("STUDENT PROFILE ERROR:", err);
+    res.status(500).json({});
+  }
+});
+
+/* =========================================================
+   STUDENT PROFILE — SELF-SERVICE UPDATE (FIRST TIME ONLY)
+   A student can fill in every column on their own Students row
+   EXCEPT name and admissionNo (those stay staff-managed, set at
+   registration) — but only the very first time, right after their
+   forced password change. Always acts on the logged-in student's
+   own id from the token — never a studentId in the body — so one
+   student can never edit another's record through this endpoint.
+
+   Any save AFTER the first one is rejected here (409) and must go
+   through POST /api/student/profile-change-requests instead, which
+   queues it for admin approval rather than applying it directly —
+   see routes/profileChangeRequests.js.
+
+   This first save is also what flips profileCompleted to 1, which
+   clears the "complete your profile" step enforced right after a
+   student's first password change (see authMiddleware.js) — and
+   from that point on is exactly the flag that routes every future
+   save into the approval queue above.
+========================================================= */
+app.put("/api/student/profile", protect, authorize("student"), async (req, res) => {
+  try {
+    const pool = req.pool;
+    const studentId = req.user.id;
+
+    const existing = await pool
+      .request()
+      .input("id", sql.Int, studentId)
+      .query(`SELECT profileCompleted FROM Students WHERE id = @id`);
+
+    if (existing.recordset[0]?.profileCompleted) {
+      return res.status(409).json({
+        code: "PROFILE_ALREADY_COMPLETED",
+        message:
+          "Your profile is already set up. Further changes need admin approval — submit a change request instead.",
+      });
+    }
+
+    let { studentClass, gender, email, phone, assessmentNumber } = req.body;
+
+    studentClass = (studentClass || "").toString().trim();
+    gender = (gender || "").toString().trim();
+    email = (email || "").toString().trim();
+    phone = (phone || "").toString().trim();
+    assessmentNumber = (assessmentNumber || "").toString().trim();
+
+    if (!studentClass || !gender || !email || !phone || !assessmentNumber) {
+      return res.status(400).json({
+        message: "Class, gender, email, phone, and assessment number are required",
+      });
+    }
+
+    // Class and gender are pick-lists on the form, so enforce that here
+    // too — a hand-crafted request can't save a free-typed value.
+    if (!["Male", "Female"].includes(gender)) {
+      return res.status(400).json({ message: "Please select a valid gender" });
+    }
+
+    const classRows = await pool.request().query(`SELECT name FROM Classes`);
+    if (
+      classRows.recordset.length > 0 &&
+      !classRows.recordset.some((c) => c.name === studentClass)
+    ) {
+      return res.status(400).json({
+        message: "Please select a class from the list",
+      });
+    }
+
+    // Same "0xxxxxxxxx" -> "+254xxxxxxxxx" normalization used
+    // everywhere else students'/teachers' phone numbers are saved.
+    let cleanPhone = phone;
+    if (cleanPhone.startsWith("0")) {
+      cleanPhone = "+254" + cleanPhone.substring(1);
+    }
+
+    await pool
+      .request()
+      .input("id", sql.Int, studentId)
+      .input("studentClass", sql.NVarChar, studentClass)
+      .input("gender", sql.NVarChar, gender)
+      .input("email", sql.NVarChar, email)
+      .input("phone", sql.NVarChar, cleanPhone)
+      .input("assessmentNumber", sql.NVarChar, assessmentNumber)
+      .query(`
+        UPDATE Students
+        SET studentClass = @studentClass,
+            gender = @gender,
+            email = @email,
+            phone = @phone,
+            assessmentNumber = @assessmentNumber,
+            profileCompleted = 1
+        WHERE id = @id
+      `);
+
+    const updated = await pool
+      .request()
+      .input("id", sql.Int, studentId)
+      .query(`
+        SELECT id, name, admissionNo, studentClass, gender, yearOfStudy, status,
+               email, phone, assessmentNumber, photoUrl, profileCompleted
+        FROM Students
+        WHERE id = @id
+      `);
+
+    const profile = updated.recordset[0] || {};
+
+    /* ================= REISSUE TOKEN =================
+       Same reasoning as change-password: the token the student is
+       currently using still has profileIncomplete: true baked in
+       from login, and `protect` reads that straight off the token —
+       so a fresh one (with the flag cleared) has to go back to the
+       frontend for every route to unblock immediately. */
+    const newToken = jwt.sign(
+      {
+        id: profile.id,
+        username: req.user.username,
+        role: req.user.role,
+        permissions: req.user.permissions,
+        source: req.user.source,
+        mustChangePassword: false,
+        profileIncomplete: false,
+      },
+      process.env.JWT_SECRET || "doravo_core_secret",
+      { expiresIn: "1d" }
+    );
+
+    res.json({
+      message: "Profile updated",
+      token: newToken,
+      profile,
+      user: {
+        id: profile.id,
+        username: req.user.username,
+        name: profile.name || "",
+        role: req.user.role,
+        permissions: req.user.permissions,
+        source: req.user.source,
+        photoUrl: profile.photoUrl || null,
+        mustChangePassword: false,
+        profileIncomplete: false,
+      },
+    });
+  } catch (err) {
+    console.log("STUDENT PROFILE UPDATE ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+});
+
+/* =========================================================
+   TEACHER PROFILE (mirrors /api/student/profile above)
+========================================================= */
+app.get("/api/teacher/profile", protect, async (req, res) => {
+  try {
+    const pool = req.pool;
+    const teacherId = toInt(req.query.teacherId) || req.user.id;
+
+    const result = await pool
+      .request()
+      .input("teacherId", sql.Int, teacherId)
+      .query(`
+        SELECT id, name, staffId, subject, phone, email, status, photoUrl
+        FROM Teachers
+        WHERE id = @teacherId
+      `);
+
+    res.json(result.recordset[0] || {});
+  } catch (err) {
+    console.log("TEACHER PROFILE ERROR:", err);
+    res.status(500).json({});
+  }
+});
+
+/* =========================================================
+   PROFILE PHOTO — SELF-SERVICE UPLOAD/REPLACE
+   Student or teacher uploads/replaces their own photo from
+   their profile page. The old file (if any) is cleaned up
+   after the DB row is updated to point at the new one.
+========================================================= */
+app.put("/api/student/profile/photo", protect, authorize("student"), async (req, res) => {
+  let uploaded;
+  try {
+    await runPhotoUpload(req, res);
+    uploaded = req.file;
+  } catch (err) {
+    return res.status(400).json({ message: err.message || "Photo upload failed" });
+  }
+
+  try {
+    if (!uploaded) {
+      return res.status(400).json({ message: "No photo file received" });
+    }
+
+    const pool = req.pool;
+    const photoUrl = photoUrlFor(uploaded.filename);
+
+    const existing = await pool
+      .request()
+      .input("id", sql.Int, req.user.id)
+      .query(`SELECT photoUrl FROM Students WHERE id = @id`);
+
+    await pool
+      .request()
+      .input("id", sql.Int, req.user.id)
+      .input("photoUrl", sql.NVarChar, photoUrl)
+      .query(`UPDATE Students SET photoUrl = @photoUrl WHERE id = @id`);
+
+    const oldPhotoUrl = existing.recordset[0]?.photoUrl;
+    if (oldPhotoUrl) deletePhotoByUrl(oldPhotoUrl);
+
+    res.json({ message: "Profile photo updated", photoUrl });
+  } catch (err) {
+    deletePhotoByUrl(uploaded.path);
+    console.log("STUDENT PHOTO UPLOAD ERROR:", err);
+    res.status(500).json({ message: "Photo upload failed" });
+  }
+});
+
+app.put("/api/teacher/profile/photo", protect, authorize("teacher"), async (req, res) => {
+  let uploaded;
+  try {
+    await runPhotoUpload(req, res);
+    uploaded = req.file;
+  } catch (err) {
+    return res.status(400).json({ message: err.message || "Photo upload failed" });
+  }
+
+  try {
+    if (!uploaded) {
+      return res.status(400).json({ message: "No photo file received" });
+    }
+
+    const pool = req.pool;
+    const photoUrl = photoUrlFor(uploaded.filename);
+
+    const existing = await pool
+      .request()
+      .input("id", sql.Int, req.user.id)
+      .query(`SELECT photoUrl FROM Teachers WHERE id = @id`);
+
+    await pool
+      .request()
+      .input("id", sql.Int, req.user.id)
+      .input("photoUrl", sql.NVarChar, photoUrl)
+      .query(`UPDATE Teachers SET photoUrl = @photoUrl WHERE id = @id`);
+
+    const oldPhotoUrl = existing.recordset[0]?.photoUrl;
+    if (oldPhotoUrl) deletePhotoByUrl(oldPhotoUrl);
+
+    res.json({ message: "Profile photo updated", photoUrl });
+  } catch (err) {
+    deletePhotoByUrl(uploaded.path);
+    console.log("TEACHER PHOTO UPLOAD ERROR:", err);
+    res.status(500).json({ message: "Photo upload failed" });
+  }
+});
+
+app.get("/api/student/summary", protect, async (req, res) => {
+  try {
+    const pool = req.pool;
+    const studentId = toInt(req.query.studentId);
+
+    const result = await pool
+      .request()
+      .input("studentId", sql.Int, studentId)
+      .query(`
+        SELECT ROUND(AVG(CAST(percentage AS FLOAT)), 2) AS average, COUNT(*) AS totalSubjects
+        FROM Marks
+        WHERE studentId = @studentId
+      `);
+
+    const data = result.recordset[0];
+    let grade = "Fail";
+    if (data.average >= 75) grade = "Distinction";
+    else if (data.average >= 60) grade = "Credit";
+    else if (data.average >= 40) grade = "Pass";
+
+    res.json({ average: data.average || 0, totalSubjects: data.totalSubjects || 0, grade });
+  } catch (err) {
+    console.log("STUDENT SUMMARY ERROR:", err);
+    res.status(500).json({});
+  }
+});
+
+app.post("/api/marks/save", protect, authorize("teacher", "admin"), async (req, res) => {
+  try {
+    const pool = req.pool;
+    const { assessmentId, data, subjectId } = req.body;
+    const aId = toInt(assessmentId);
+
+    if (!aId || !Array.isArray(data)) {
+      return res.status(400).json({ message: "Invalid payload" });
+    }
+    if (!subjectId) {
+      return res.status(400).json({ message: "subjectId is required" });
+    }
+
+    const aRes = await pool
+      .request()
+      .input("assessmentId", sql.Int, aId)
+      .query(`SELECT totalMarks FROM Assessments WHERE id = @assessmentId`);
+    const max = aRes.recordset?.[0]?.totalMarks || 100;
+
+    const getGrade = (p) => {
+      if (p >= 75) return "Distinction";
+      if (p >= 60) return "Credit";
+      if (p >= 40) return "Pass";
+      return "Fail";
+    };
+
+    for (const m of data) {
+      const studentId = toInt(m.studentId);
+      const subId = toInt(m.subjectId || subjectId);
+      const score = Number(m.rawScore || 0);
+      if (!studentId || !subId) continue;
+
+      const percentage = (score / max) * 100;
+      const grade = getGrade(percentage);
+
+      await pool
+        .request()
+        .input("studentId", sql.Int, studentId)
+        .input("assessmentId", sql.Int, aId)
+        .input("subjectId", sql.Int, subId)
+        .input("score", sql.Float, score)
+        .input("percentage", sql.Float, percentage)
+        .input("grade", sql.NVarChar, grade)
+        .query(`
+          IF EXISTS (
+            SELECT 1 FROM Marks
+            WHERE studentId=@studentId AND assessmentId=@assessmentId AND subjectId=@subjectId
+          )
+          BEGIN
+            UPDATE Marks SET score=@score, percentage=@percentage, grade=@grade
+            WHERE studentId=@studentId AND assessmentId=@assessmentId AND subjectId=@subjectId
+          END
+          ELSE
+          BEGIN
+            INSERT INTO Marks (studentId, assessmentId, subjectId, score, percentage, grade)
+            VALUES (@studentId, @assessmentId, @subjectId, @score, @percentage, @grade)
+          END
+        `);
+    }
+
+    res.json({ message: "Marks saved successfully" });
+  } catch (err) {
+    console.error("MARKS SAVE ERROR:", err);
+    res.status(500).json({ message: "Marks save failed", error: err.message });
+  }
+});
+
+app.post(
+  "/api/assessment-students/save",
+  protect,
+  authorize("teacher", "admin"),
+  async (req, res) => {
+    try {
+      const pool = req.pool;
+      let { assessmentId, students } = req.body;
+
+      if (!assessmentId || !Array.isArray(students)) {
+        return res.status(400).json({ message: "Invalid data" });
+      }
+
+      const aId = toInt(assessmentId);
+      if (!aId) return res.status(400).json({ message: "Invalid assessmentId" });
+
+      students = [...new Set(students)].map(toInt).filter((id) => id);
+
+      const transaction = pool.transaction();
+      await transaction.begin();
+
+      try {
+        await transaction
+          .request()
+          .input("assessmentId", sql.Int, aId)
+          .query(`DELETE FROM AssessmentStudents WHERE assessmentId = @assessmentId`);
+
+        for (const studentId of students) {
+          await transaction
+            .request()
+            .input("assessmentId", sql.Int, aId)
+            .input("studentId", sql.Int, studentId)
+            .query(`
+              INSERT INTO AssessmentStudents (assessmentId, studentId)
+              VALUES (@assessmentId, @studentId)
+            `);
+        }
+
+        await transaction.commit();
+        res.json({ message: "Assessment students saved successfully" });
+      } catch (err) {
+        await transaction.rollback();
+        throw err;
+      }
+    } catch (err) {
+      console.log("ASSESSMENT STUDENTS ERROR:", err);
+      res.status(500).json({ message: "Failed to save assessment students" });
+    }
+  }
+);
+
+/* =========================================================
+   MARKS FILTER (fixed: was raw string interpolation — SQLi)
+========================================================= */
+app.get("/api/marks/filter", protect, async (req, res) => {
+  try {
+    const pool = req.pool;
+    const assessmentId = toInt(req.query.assessmentId) || 0;
+    const classLevel = req.query.class;
+
+    const request = pool.request().input("assessmentId", sql.Int, assessmentId);
+    let query = `
+      SELECT m.studentId, m.score AS rawScore, m.percentage, m.grade
+      FROM Marks m
+      JOIN Students s ON m.studentId = s.id
+      WHERE m.assessmentId = @assessmentId
+    `;
+
+    if (classLevel) {
+      request.input("classLevel", sql.NVarChar, classLevel);
+      query += ` AND s.studentClass = @classLevel`;
+    }
+
+    const result = await request.query(query);
+    res.json(result.recordset || []);
+  } catch (err) {
+    console.log("MARKS FILTER ERROR:", err);
+    res.status(500).json([]);
+  }
+});
+
+/* =========================================================
+   MARKS REPORT — pick ONE, SEVERAL, or ALL assessments
+   GET /api/marks/report
+
+   The building block for transcripts and any other report that needs
+   more than "every mark this student has ever sat" (/api/student/marks,
+   no filtering) or "exactly one assessment" (/api/marks/:assessmentId).
+
+   Query params (one of studentId / classLevel is required):
+     studentId      -> marks for one student
+     classLevel     -> marks for every student in a class (Students.studentClass)
+     assessmentIds  -> comma-separated Assessments.id list, e.g. "4,7,9"
+                       (picks specific assessments — one, a few, or all of them)
+     examScope      -> 'main' or 'subject', used instead of assessmentIds to
+                       pull every assessment of that kind (e.g. every main
+                       exam a student has sat, for an end-of-year transcript)
+     term, year     -> optional extra narrowing alongside examScope
+
+   With none of assessmentIds/examScope given, every assessment the
+   student(s) have marks for is returned (equivalent to "all exams").
+
+   Response: { assessments: [...distinct assessments involved...],
+               marks: [...one row per student+assessment+subject...] }
+   so a transcript can build its columns from `assessments` and its rows
+   from `marks` without a second round trip.
+========================================================= */
+app.get("/api/marks/report", protect, async (req, res) => {
+  try {
+    const pool = req.pool;
+    const studentId = toInt(req.query.studentId);
+    const classLevel = req.query.class || req.query.classLevel;
+    if (!studentId && !classLevel) {
+      return res.status(400).json({ message: "studentId or classLevel is required" });
+    }
+
+    const assessmentIds = String(req.query.assessmentIds || "")
+      .split(",")
+      .map((v) => toInt(v))
+      .filter((v) => v != null);
+    const examScope = ["main", "subject"].includes(req.query.examScope) ? req.query.examScope : null;
+    const term = req.query.term || null;
+    const year = req.query.year || null;
+
+    const request = pool.request();
+    const filters = [];
+
+    if (studentId) {
+      request.input("studentId", sql.Int, studentId);
+      filters.push("m.studentId = @studentId");
+    }
+    if (classLevel) {
+      request.input("classLevel", sql.NVarChar, classLevel);
+      filters.push("s.studentClass = @classLevel");
+    }
+    if (assessmentIds.length) {
+      filters.push(`m.assessmentId IN (${assessmentIds.join(",")})`); // already sanitized via toInt
+    } else if (examScope) {
+      request.input("examScope", sql.NVarChar, examScope);
+      filters.push("a.examScope = @examScope");
+    }
+    if (term) {
+      request.input("term", sql.NVarChar, term);
+      filters.push("a.term = @term");
+    }
+    if (year) {
+      request.input("year", sql.NVarChar, year);
+      filters.push("a.year = @year");
+    }
+
+    const result = await request.query(`
+      SELECT
+        s.id AS studentId, s.name AS studentName, s.studentClass,
+        a.id AS assessmentId, a.name AS assessmentName, a.assessmentType,
+        a.examScope, a.term, a.year, a.totalMarks AS assessmentTotalMarks,
+        sub.id AS subjectId, sub.name AS subjectName,
+        m.score, m.percentage, m.grade
+      FROM Marks m
+      JOIN Students s ON s.id = m.studentId
+      JOIN Assessments a ON a.id = m.assessmentId
+      LEFT JOIN Subjects sub ON sub.id = m.subjectId
+      WHERE ${filters.join(" AND ")}
+      ORDER BY a.year, a.term, a.id, s.name, sub.name
+    `);
+
+    const rows = result.recordset || [];
+    const assessmentsById = new Map();
+    for (const r of rows) {
+      if (!assessmentsById.has(r.assessmentId)) {
+        assessmentsById.set(r.assessmentId, {
+          id: r.assessmentId,
+          name: r.assessmentName,
+          assessmentType: r.assessmentType,
+          examScope: r.examScope,
+          term: r.term,
+          year: r.year,
+          totalMarks: r.assessmentTotalMarks,
+        });
+      }
+    }
+
+    res.json({
+      assessments: Array.from(assessmentsById.values()),
+      marks: rows,
+    });
+  } catch (err) {
+    console.log("MARKS REPORT ERROR:", err);
+    res.status(500).json({ message: "Failed to build marks report" });
+  }
+});
+
+/* =========================================================
+   CLASSES / STUDENTS / SUBJECTS FROM ASSESSMENT
+   (fixed: parameterized — was raw string interpolation)
+========================================================= */
+app.get("/api/assessment-classes/:assessmentId", protect, async (req, res) => {
+  try {
+    const pool = req.pool;
+    const assessmentId = toInt(req.params.assessmentId);
+
+    const result = await pool
+      .request()
+      .input("assessmentId", sql.Int, assessmentId)
+      .query(`
+        SELECT DISTINCT s.studentClass
+        FROM AssessmentStudents ast
+        JOIN Students s ON ast.studentId = s.id
+        WHERE ast.assessmentId = @assessmentId
+        ORDER BY s.studentClass
+      `);
+
+    res.json(result.recordset || []);
+  } catch (err) {
+    console.log("ASSESSMENT CLASSES ERROR:", err);
+    res.status(500).json([]);
+  }
+});
+
+app.get("/api/assessment-students/:assessmentId", protect, async (req, res) => {
+  try {
+    const pool = req.pool;
+    const assessmentId = toInt(req.params.assessmentId);
+    const classLevel = req.query.classLevel;
+
+    const request = pool.request().input("assessmentId", sql.Int, assessmentId);
+    let query = `
+      SELECT s.id, s.name, s.studentClass
+      FROM AssessmentStudents ast
+      JOIN Students s ON ast.studentId = s.id
+      WHERE ast.assessmentId = @assessmentId
+    `;
+
+    if (classLevel) {
+      request.input("classLevel", sql.NVarChar, classLevel);
+      query += ` AND s.studentClass = @classLevel`;
+    }
+
+    const result = await request.query(query);
+    res.json(result.recordset || []);
+  } catch (err) {
+    console.log("ASSESSMENT STUDENTS ERROR:", err);
+    res.status(500).json([]);
+  }
+});
+
+app.get("/api/assessment-subjects/:assessmentId", protect, async (req, res) => {
+  try {
+    const pool = req.pool;
+    const id = toInt(req.params.assessmentId);
+
+    const result = await pool
+      .request()
+      .input("assessmentId", sql.Int, id)
+      .query(`
+        SELECT s.id, s.name
+        FROM AssessmentStudents ast
+        JOIN Subjects s ON s.id IS NOT NULL
+        WHERE ast.assessmentId = @assessmentId
+      `);
+
+    res.json(result.recordset || []);
+  } catch (err) {
+    console.log("ASSESSMENT SUBJECTS ERROR:", err);
+    res.status(500).json([]);
+  }
+});
+
+/* =========================================================
+   TEACHERS / USERS
+========================================================= */
+app.get("/api/teachers", protect, async (req, res) => {
+  try {
+    const pool = req.pool;
+    const result = await pool.request().query(`SELECT id, name FROM Teachers`);
+    res.json(result.recordset);
+  } catch (err) {
+    console.log("TEACHERS ERROR:", err);
+    res.status(500).json([]);
+  }
+});
+
+app.get("/api/users", protect, requirePage("Users"), async (req, res) => {
+  try {
+    const pool = req.pool;
+    const result = await pool.request().query(`
+      SELECT id, username, email, role, permissions FROM Users WHERE ISNULL(isMaster, 0) = 0
+    `);
+
+    const rows = (result.recordset || []).map((row) => {
+      let permissions = [];
+      try {
+        permissions = JSON.parse(row.permissions || "[]");
+        if (!Array.isArray(permissions)) permissions = [];
+      } catch {
+        permissions = [];
+      }
+      return { ...row, permissions };
+    });
+
+    res.json(rows);
+  } catch (err) {
+    console.log("USERS ERROR:", err);
+    res.status(500).json([]);
+  }
+});
+
+/* =========================================================
+   START SERVER
+========================================================= */
+const PORT = process.env.PORT || 5000;
+// Explicit backlog: the new WARN[...]/"actively refused" failures seen in
+// the 900-VU-at-once k6 debug run are OS-level TCP connection refusals,
+// NOT the DB pool (no DB_BUSY/503s showed up in that run's checks, and
+// exam-login's own duration/latency was reasonable whenever it did reach
+// Express). That points at the *listen backlog* — the queue of pending
+// TCP connections the OS holds while Node's event loop catches up.
+// Node's default (no second arg to .listen) delegates to libuv's default
+// backlog of 511; against a burst of 900 near-simultaneous connection
+// attempts that's not enough headroom, and on Windows specifically a
+// full backlog queue causes an immediate RST ("actively refused") rather
+// than the SYN just being silently queued/dropped as on Linux.
+//
+// Raising this is cheap and has no functional downside — it only widens
+// the queue of *already-established-at-the-TCP-level* connections
+// waiting for Node to accept() them; it doesn't change app behavior.
+// NOTE: on Windows, the effective backlog Winsock will actually honor is
+// capped well below whatever you request here (historically ~200),
+// so this helps but isn't a full fix for a Windows-hosted server taking
+// a 900-at-once burst — see the accompanying report for the OS-level
+// follow-up options (and note staging here is Windows; confirm your
+// actual production OS before assuming this alone is sufficient).
+// Oversized request bodies: log exactly which route sent one (the raw
+// PayloadTooLargeError stack trace never says) and answer with a clean 413.
+app.use((err, req, res, next) => {
+  if (err && err.type === "entity.too.large") {
+    console.error(`413 PAYLOAD TOO LARGE: ${req.method} ${req.originalUrl} (${err.length || "?"} bytes, limit ${err.limit})`);
+    return res.status(413).json({ message: "That request was too large to process." });
+  }
+  return next(err);
+});
+
+const LISTEN_BACKLOG = process.env.LISTEN_BACKLOG
+  ? parseInt(process.env.LISTEN_BACKLOG, 10)
+  : 1024;
+async function startServer() {
+  console.log("⏳ Waiting for tenant DB schema checks before accepting traffic...");
+  await Promise.allSettled(schemaReadyPromises);
+  console.log("✅ Schema checks settled — starting server.");
+
+  server.listen(PORT, LISTEN_BACKLOG, () => {
+    console.log(`Server running on port ${PORT} (listen backlog ${LISTEN_BACKLOG})`);
+  });
+}
+
+startServer();

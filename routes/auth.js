@@ -343,6 +343,10 @@ const openTranscriptLink = async (req, res) => {
   }
 
   const pool = await getPool(link.tenant || "default");
+  // Student fees: a transcript can be paused while fees are overdue (Fees ▸ Locks & notices).
+  const { checkFeesCleared } = require("../middleware/feeLock");
+  const feeBlock = await checkFeesCleared({ pool, tenant: link.tenant || "default", studentId: link.sid, feature: "transcripts" });
+  if (feeBlock) { res.status(402).json(feeBlock); return null; }
   const { checkDownload } = require("../utils/downloadAccess");
   // A link the school sent for ONE student's transcript obeys the open/close window only (not the "what is offered" button).
   const gate = await checkDownload(pool, "any");

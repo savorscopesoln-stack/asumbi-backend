@@ -35,6 +35,7 @@ const PAGE_KEYS = [
   "School Settings",
   "Wallet",
   "LMS",
+  "Fees",
 ];
 
 /* Keep only valid, de-duplicated page keys from whatever was submitted. */

@@ -1,4 +1,5 @@
 const express = require("express");
+const { checkFeesCleared } = require("../middleware/feeLock");
 const router = express.Router();
 const { sql, getPool, listTenantKeys } = require("../config/db");
 const { signReportSession, signProfileToken, verifyProfileToken, verifyReportSession, signTeacherReportSession, verifyTeacherReportSession } = require("../utils/reportLink");
@@ -371,6 +372,9 @@ router.get("/transcript-exams", async (req, res) => {
     try { session = verifyReportSession(header.startsWith("Bearer ") ? header.slice(7) : ""); }
     catch (e) { return res.status(401).json({ message: "Please open the page again." }); }
     const pool = await getPool(session.tenant || "default");
+    // Student fees: a transcript can be paused while fees are overdue (Fees ▸ Locks & notices).
+    const feeBlock = await checkFeesCleared({ pool, tenant: session.tenant || "default", studentId: session.id, feature: "transcripts" });
+    if (feeBlock) return res.status(402).json(feeBlock);
     const gate = await checkDownload(pool, "transcript");
     if (!gate.ok) return res.status(gate.status).json({ code: gate.code, message: gate.message });
     const { examsForStudentTranscript } = require("../controllers/transcript.controller");
@@ -398,6 +402,9 @@ const openTranscriptSession = async (req, res) => {
   const student = r.recordset[0];
   if (!student) { res.status(404).json({ message: "This student record could not be found." }); return null; }
   if (!isActiveStudent(student.status)) { res.status(403).json({ message: "Your account isn't active. Please contact the school office." }); return null; }
+  // Student fees: a transcript can be paused while fees are overdue (Fees ▸ Locks & notices).
+  const feeBlock = await checkFeesCleared({ pool, tenant: session.tenant || "default", studentId: student.id, feature: "transcripts" });
+  if (feeBlock) { res.status(402).json(feeBlock); return null; }
   const gate = await checkDownload(pool, "transcript");
   if (!gate.ok) { res.status(gate.status).json({ code: gate.code, message: gate.message }); return null; }
   return { session, pool, student, gate };

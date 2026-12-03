@@ -19,6 +19,9 @@ const { applyReportFormSubjects, annotateSplitSubjects, countedSubjectsClause } 
 const { poolPromise, sql, getPool, listTenantKeys, hasTenant } = require("./config/db");
 const { resolveTenantKey } = require("./config/tenants");
 const { protect, authorize, adminOnly, requirePage } = require("./middleware/authMiddleware");
+// Student fees: requireFeesCleared("<feature>") closes a student feature while fees are overdue
+// (nothing is locked until the admin switches it on in Fees ▸ Locks & notices).
+const { requireFeesCleared } = require("./middleware/feeLock");
 const { ensureSchema } = require("./utils/ensureSchema");
 const { photoUrlFor, deletePhotoByUrl, runPhotoUpload } = require("./middleware/photoUpload");
 const { cacheResponse, invalidateOnWrite } = require("./utils/responseCache");
@@ -49,6 +52,7 @@ const schemaReadyPromises = listTenantKeys().map((tenantKey) =>
       await require("./utils/tenantModules").ensureTenantModulesSchema(pool);
       await require("./utils/tenantPageAccess").ensureTenantPageAccessSchema(pool);
       await require("./utils/lmsSchema").ensureLmsSchema(pool, tenantKey); // LMS tables (additive, versioned; never throws)
+      await require("./services/studentFees/schema").ensureStudentFeesSchema(pool); // student fees tables (additive; never throws)
       await require("./utils/masterAdmin").ensureMasterAdmin(pool, sql, tenantKey);
     })
     .catch((err) =>
@@ -217,6 +221,10 @@ app.options("*", cors(corsOptions));
 // this one route a bigger limit; it must be registered BEFORE the global
 // parser below, which then skips the already-parsed body.
 app.use("/api/e-assessments/violation-photo", express.json({ limit: "20mb" }));
+// PUBLIC payment callbacks (M-Pesa, banks, Pesapal). Mounted BEFORE the global body parser
+// because bank signatures are checked over the raw body. Each URL carries a per-school,
+// per-channel token; the school comes from the URL, not a login. See routes/studentFeesHooks.js.
+app.use("/api/student-fees/hooks", require("./routes/studentFeesHooks")());
 // Body limits. The old default (100 KB) rejected larger requests with
 // "PayloadTooLargeError". Answers (autosave + submit) can carry rich text and
 // music-paper drawings (small PNGs), so they get a big limit; everything else
@@ -363,8 +371,8 @@ app.get("/", (req, res) => {
 app.use("/api/auth/passkey", require("./routes/passkey"));
 app.use("/api/auth", authRoutes);
 app.use("/api/assessments", protect, assessmentsRoutes);
-app.use("/api/practicum", protect, practicumRoutes);
-app.use("/api/leave-outs", protect, leaveOutRoutes);
+app.use("/api/practicum", protect, requireFeesCleared("practicum"), practicumRoutes);
+app.use("/api/leave-outs", protect, requireFeesCleared("leave", { writesOnly: true }), leaveOutRoutes);
 app.use("/api/portal-pages", protect, portalPagesRoutes);
 // Not wrapped in global `protect` — GET /api/website is intentionally
 // public (the separate Next.js marketing site fetches it with no user
@@ -382,7 +390,7 @@ app.use("/api/report-access", require("./routes/reportAccess"));
 app.use("/api/contact", contactRoutes); // public POSTs (contact form + newsletter); GET/manage routes are protected internally
 app.use("/analytics", protect, analyticsRoute);
 app.use("/api/register", registerRoutes);
-app.use("/api/meals", protect, mealRoutes);
+app.use("/api/meals", protect, requireFeesCleared("meals"), mealRoutes);
 app.use("/api/gate", protect, gateRoutes);
 app.use("/api/kitchen", protect, kitchenRoutes);
 app.use("/api/attendance", protect, attendanceRoutes);
@@ -390,12 +398,15 @@ app.use("/api/attendance", protect, attendanceRoutes);
 // paths are not swallowed by that router's "/:id" routes. Protects internally (protect + authorize("teacher")).
 // Jobs and the worker are OFF unless AI_MARKING_JOBS_ENABLED / AI_MARKING_WORKER_ENABLED are "true".
 app.use("/api/e-assessments/ai-marking", require("./routes/aiMarkingTeacher"));
-app.use("/api/e-assessments", eAssessmentRoutes); // already protects internally
+// Fee guard acts on students only, and never on save/submit/proctoring calls: a student who is
+// already sitting a paper can always finish it; the lock only stops new papers being opened.
+const EXAM_IN_PROGRESS = /(^|\/)(submit|autosave|save|violation|violation-photo|heartbeat|ping|progress)(\/|$)|\/\d+\/autosave/i;
+app.use("/api/e-assessments", requireFeesCleared("exams", { except: EXAM_IN_PROGRESS }), eAssessmentRoutes); // already protects internally
 app.use("/api/main-exams", mainExamsRoutes); // already protects internally (protect + requirePage("E-Assessments"))
 app.use("/api/lms-verify", require("./routes/lmsVerify")); // PUBLIC certificate check (L7.5a): the code is the credential; rate limited, uniform 404
 app.use("/api/lms-guardian", require("./routes/lmsGuardian")); // PUBLIC read-only guardian view (L9.5a): the secret in the link is the credential; rate limited, uniform 404
 app.use("/api/lms-feed", require("./routes/lmsFeed")); // PUBLIC calendar subscription (L4.5b): the secret in the link is the credential; rate limited, uniform 404
-app.use("/api/lms", require("./routes/lms")); // LMS (L1.4): protects internally (protect -> requireModule('lms') -> requireLmsPermission)
+app.use("/api/lms", requireFeesCleared("lms"), require("./routes/lms")); // LMS (L1.4): protects internally (protect -> requireModule('lms') -> requireLmsPermission)
 require("./utils/lmsNotifications").register(); // LMS in-app notices (L4.4b): licence-gated per event, in-process
 app.use("/api/tenant", require("./routes/tenantLicense")); // trial countdown (read-only; protects internally)
 app.use("/api/finance", financeRoutes); // already protects internally (protect + financeOnly — strict, no admin bypass, see middleware/financeAuth.js)
@@ -405,10 +416,13 @@ app.use("/api/wallet", walletRoutes); // already protects internally (protect + 
 // admin router above has a catch-all "/:id" route that would otherwise
 // swallow "/student" as if it were a numeric main-exam id before ever
 // reaching this router.
-app.use("/api/student/main-exams", mainExamsStudentRoutes); // already protects internally (protect + authorize("student"))
+app.use("/api/student/main-exams", requireFeesCleared("exams", { except: EXAM_IN_PROGRESS }), mainExamsStudentRoutes); // already protects internally (protect + authorize("student"))
 app.use("/api/local-sync", localSyncRoutes); // mounted separately so it can't collide with e-assessments' /:id catch-all; protects internally (JWT for admin routes, X-Sync-Token for device routes)
 app.use("/api/fees", protect, feesRoutes);
-app.use("/api/leave", protect, leaveRoutes);
+// Student fees & payments (M-Pesa, Kenyan banks, cards), balances and fee locks.
+// Student routes: protect + authorize("student"); admin routes: protect + requirePage("Fees").
+app.use("/api/student-fees", require("./routes/studentFees")());
+app.use("/api/leave", protect, requireFeesCleared("leave", { writesOnly: true }), leaveRoutes);
 app.use("/api/search", protect, searchRoutes);
 app.use("/api/notifications", protect, notificationsRoutes);
 app.use("/api/broadcast-notifications", protect, requirePage("Notifications"), broadcastNotificationsRoutes);
@@ -418,7 +432,7 @@ app.use("/api/broadcast-notifications", protect, requirePage("Notifications"), b
 app.use("/api/notification-settings", protect, adminOnly, notificationSettingsRoutes);
 
 // Student Council Voting System — router applies protect/role checks per-route internally
-app.use("/api/student-council", studentCouncilRoutes);
+app.use("/api/student-council", requireFeesCleared("council", { writesOnly: true }), studentCouncilRoutes);
 
 // Student profile change-request queue — router applies protect/role
 // checks per-route internally (student submit/check vs admin review).
@@ -434,6 +448,9 @@ startNotificationScheduler(getPool, listTenantKeys, io, dispatchBroadcast);
 // notification scheduler above, just a second independent tick function
 // rather than a second scheduling mechanism.
 startExamScheduler(getPool, listTenantKeys, io);
+
+// Automatic fee reminders (hourly check; sends only for schools that switched reminders on).
+require("./services/studentFees/scheduler").startFeeReminderScheduler(getPool, listTenantKeys, io);
 
 // AI marking background worker — a no-op unless AI_MARKING_WORKER_ENABLED=true.
 const { startAiMarkingWorker } = require("./services/aiMarkingWorker.runner");
@@ -1205,7 +1222,7 @@ app.get("/api/report-card-source", protect, async (req, res) => {
   }
 });
 
-app.get("/api/student/marks", protect, async (req, res) => {
+app.get("/api/student/marks", protect, requireFeesCleared("results"), async (req, res) => {
   try {
     const pool = req.pool;
     const studentId = toInt(req.query.studentId);
@@ -1263,7 +1280,7 @@ app.get("/api/student/marks", protect, async (req, res) => {
    not be used to rank the rest of the cohort.
    Ties share the same competition rank (1, 1, 3).
 ========================================================= */
-app.get("/api/student/positions", protect, async (req, res) => {
+app.get("/api/student/positions", protect, requireFeesCleared("results"), async (req, res) => {
   try {
     const pool = req.pool;
     const studentId = toInt(req.query.studentId);
@@ -1867,7 +1884,7 @@ app.get("/api/marks/filter", protect, async (req, res) => {
    so a transcript can build its columns from `assessments` and its rows
    from `marks` without a second round trip.
 ========================================================= */
-app.get("/api/marks/report", protect, async (req, res) => {
+app.get("/api/marks/report", protect, requireFeesCleared("results"), async (req, res) => {
   try {
     const pool = req.pool;
     const studentId = toInt(req.query.studentId);
