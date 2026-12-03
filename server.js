@@ -53,6 +53,7 @@ const schemaReadyPromises = listTenantKeys().map((tenantKey) =>
       await require("./utils/tenantPageAccess").ensureTenantPageAccessSchema(pool);
       await require("./utils/lmsSchema").ensureLmsSchema(pool, tenantKey); // LMS tables (additive, versioned; never throws)
       await require("./services/studentFees/schema").ensureStudentFeesSchema(pool); // student fees tables (additive; never throws)
+      await require("./services/attendanceCheckin/schema").ensureAttendanceCheckinSchema(pool); // QR + face / RFID check-in tables (additive; never throws)
       await require("./utils/masterAdmin").ensureMasterAdmin(pool, sql, tenantKey);
     })
     .catch((err) =>
@@ -394,6 +395,8 @@ app.use("/api/meals", protect, requireFeesCleared("meals"), mealRoutes);
 app.use("/api/gate", protect, gateRoutes);
 app.use("/api/kitchen", protect, kitchenRoutes);
 app.use("/api/attendance", protect, attendanceRoutes);
+// QR + face check-in, RFID card scanning and class reports with face photos (protects internally).
+app.use("/api/attendance-checkin", require("./routes/attendanceCheckin")());
 // AI-assisted essay marking (teacher). Must be mounted BEFORE the e-assessments router so its fixed
 // paths are not swallowed by that router's "/:id" routes. Protects internally (protect + authorize("teacher")).
 // Jobs and the worker are OFF unless AI_MARKING_JOBS_ENABLED / AI_MARKING_WORKER_ENABLED are "true".
@@ -451,6 +454,8 @@ startExamScheduler(getPool, listTenantKeys, io);
 
 // Automatic fee reminders (hourly check; sends only for schools that switched reminders on).
 require("./services/studentFees/scheduler").startFeeReminderScheduler(getPool, listTenantKeys, io);
+// Deletes check-in face photos after the retention period (default 7 days); attendance rows stay.
+require("./services/attendanceCheckin/scheduler").startAttendancePhotoCleaner(getPool, listTenantKeys);
 
 // AI marking background worker — a no-op unless AI_MARKING_WORKER_ENABLED=true.
 const { startAiMarkingWorker } = require("./services/aiMarkingWorker.runner");
