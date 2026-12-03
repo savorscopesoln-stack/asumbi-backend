@@ -1,0 +1,325 @@
+/* =========================================================================
+   OFFLINE EXAMS - database access (SQL Server, mssql)
+   Every function takes the tenant's pool first. tests/offlineExams/
+   memoryRepo.js implements the same functions in memory for the tests.
+========================================================================= */
+const sql = require("mssql");
+
+const ELIGIBLE_STUDENT_SQL = `
+  (st.studentClass IN (SELECT c.name FROM Classes c WHERE c.id = ea.class_id)
+     OR (ea.year_of_study IS NOT NULL AND st.yearOfStudy = ea.year_of_study))
+  AND (st.status IS NULL OR LTRIM(RTRIM(st.status)) = '' OR LOWER(st.status) = 'active')
+  AND (ISNULL(ea.restrict_students, 0) = 0
+       OR EXISTS (SELECT 1 FROM e_assessment_allowed_students al
+                  WHERE al.e_assessment_id = ea.id AND al.student_id = st.id))
+  AND NOT EXISTS (SELECT 1 FROM e_assessment_blocked_students dz WHERE dz.student_id = st.id)`;
+
+const PAPER_COLUMNS = `
+  ea.id, ea.title, ea.subject, ea.class_id, ea.year_of_study, ea.duration_minutes, ea.total_marks,
+  ea.available_from, ea.available_until, ea.status, ea.active_status,
+  ISNULL(ea.offline_mode, 0) AS offline_mode, ISNULL(ea.require_seb, 0) AS require_seb,
+  ISNULL(ea.music_paper, 0) AS music_paper, ISNULL(ea.art_paper, 0) AS art_paper,
+  CASE WHEN ea.exam_password IS NULL OR LTRIM(RTRIM(ea.exam_password)) = '' THEN 0 ELSE LEN(LTRIM(RTRIM(ea.exam_password))) END AS password_length,
+  (SELECT COUNT(*) FROM e_assessment_questions q WHERE q.e_assessment_id = ea.id) AS question_count,
+  (SELECT TOP 1 c.name FROM Classes c WHERE c.id = ea.class_id) AS class_name`;
+
+/* ---------------- certificate authority ---------------- */
+async function getCa(pool) {
+  const r = await pool.request().query(`SELECT TOP 1 id, cert_pem, key_sealed, created_at FROM offline_exam_ca ORDER BY id`);
+  return r.recordset[0] || null;
+}
+async function saveCa(pool, { cert_pem, key_sealed }) {
+  await pool.request()
+    .input("cert", sql.NVarChar(sql.MAX), cert_pem)
+    .input("key", sql.NVarChar(sql.MAX), key_sealed)
+    .query(`IF NOT EXISTS (SELECT 1 FROM offline_exam_ca) INSERT INTO offline_exam_ca (cert_pem, key_sealed) VALUES (@cert, @key)`);
+  return getCa(pool);
+}
+
+/* ---------------- papers ---------------- */
+async function listStudentPapers(pool, studentId, { dayEnd, now }) {
+  const r = await pool.request()
+    .input("sid", sql.Int, studentId)
+    .input("dayEnd", sql.DateTime, dayEnd)
+    .input("now", sql.DateTime, now)
+    .query(`
+      SELECT ${PAPER_COLUMNS},
+        CASE WHEN EXISTS (SELECT 1 FROM e_assessment_submissions s WHERE s.e_assessment_id = ea.id AND s.student_id = st.id) THEN 1 ELSE 0 END AS already_submitted
+      FROM e_assessments ea
+      INNER JOIN Students st ON st.id = @sid
+      WHERE ISNULL(ea.offline_mode, 0) = 1 AND ea.status = 'approved'
+        AND ea.available_from IS NOT NULL AND ea.available_until IS NOT NULL
+        AND ea.available_from < @dayEnd AND ea.available_until > @now
+        AND ${ELIGIBLE_STUDENT_SQL}
+      ORDER BY ea.available_from, ea.id`);
+  return r.recordset;
+}
+
+async function isStudentEligible(pool, assessmentId, studentId) {
+  const r = await pool.request()
+    .input("aid", sql.Int, assessmentId)
+    .input("sid", sql.Int, studentId)
+    .query(`SELECT 1 AS ok FROM e_assessments ea INNER JOIN Students st ON st.id = @sid WHERE ea.id = @aid AND ${ELIGIBLE_STUDENT_SQL}`);
+  return r.recordset.length > 0;
+}
+
+async function listRoomPapers(pool, { dayEnd, now }) {
+  const r = await pool.request()
+    .input("dayEnd", sql.DateTime, dayEnd)
+    .input("now", sql.DateTime, now)
+    .query(`
+      SELECT ${PAPER_COLUMNS} FROM e_assessments ea
+      WHERE ISNULL(ea.offline_mode, 0) = 1 AND ea.status = 'approved'
+        AND ea.available_from IS NOT NULL AND ea.available_until IS NOT NULL
+        AND ea.available_from < @dayEnd AND ea.available_until > @now
+      ORDER BY ea.available_from, ea.id`);
+  return r.recordset;
+}
+
+async function listEligibleStudents(pool, assessmentId) {
+  const r = await pool.request().input("aid", sql.Int, assessmentId).query(`
+    SELECT st.id, st.name, st.username, st.admissionNo, st.studentClass
+    FROM e_assessments ea INNER JOIN Students st ON ${ELIGIBLE_STUDENT_SQL}
+    WHERE ea.id = @aid ORDER BY st.name`);
+  return r.recordset;
+}
+
+async function getPaper(pool, assessmentId) {
+  const r = await pool.request().input("aid", sql.Int, assessmentId).query(`
+    SELECT ${PAPER_COLUMNS}, ea.instructions, ea.exam_password, ea.cover_page_url
+    FROM e_assessments ea WHERE ea.id = @aid`);
+  return r.recordset[0] || null;
+}
+
+async function getQuestions(pool, assessmentId) {
+  const q = await pool.request().input("aid", sql.Int, assessmentId).query(`
+    SELECT id, question_text, question_type, marks FROM e_assessment_questions
+    WHERE e_assessment_id = @aid ORDER BY id`);
+  const ids = q.recordset.map((r) => r.id);
+  let options = [];
+  let images = [];
+  if (ids.length) {
+    const o = await pool.request().input("aid", sql.Int, assessmentId).query(`
+      SELECT o.question_id, o.option_label, o.option_text FROM e_assessment_options o
+      INNER JOIN e_assessment_questions q ON q.id = o.question_id
+      WHERE q.e_assessment_id = @aid ORDER BY o.question_id, o.option_label`);
+    options = o.recordset;
+    const i = await pool.request().input("aid", sql.Int, assessmentId).query(`
+      SELECT qi.question_id, qi.id, qi.image_url FROM e_assessment_question_images qi
+      INNER JOIN e_assessment_questions q ON q.id = qi.question_id
+      WHERE q.e_assessment_id = @aid ORDER BY qi.question_id, qi.sort_order, qi.id`);
+    images = i.recordset;
+  }
+  return q.recordset.map((row) => ({
+    id: row.id,
+    question_text: row.question_text,
+    question_type: row.question_type || "mcq",
+    marks: row.marks,
+    options: options.filter((o) => o.question_id === row.id).map((o) => ({ option_label: o.option_label, option_text: o.option_text })),
+    images: images.filter((im) => im.question_id === row.id).map((im) => ({ id: im.id, image_url: im.image_url })),
+  }));
+}
+
+async function getStudent(pool, studentId) {
+  const r = await pool.request().input("sid", sql.Int, studentId)
+    .query(`SELECT id, name, username, admissionNo, studentClass FROM Students WHERE id = @sid`);
+  return r.recordset[0] || null;
+}
+
+async function hasSubmission(pool, assessmentId, studentId) {
+  const r = await pool.request().input("aid", sql.Int, assessmentId).input("sid", sql.Int, studentId)
+    .query(`SELECT TOP 1 id FROM e_assessment_submissions WHERE e_assessment_id = @aid AND student_id = @sid`);
+  return r.recordset[0]?.id || null;
+}
+
+async function recordDownload(pool, { assessmentId, studentId, deviceId, platform }) {
+  await pool.request()
+    .input("aid", sql.Int, assessmentId).input("sid", sql.Int, studentId)
+    .input("dev", sql.NVarChar(100), String(deviceId || "unknown").slice(0, 100))
+    .input("plat", sql.NVarChar(120), platform ? String(platform).slice(0, 120) : null)
+    .query(`
+      UPDATE offline_exam_downloads SET downloaded_at = SYSUTCDATETIME(), platform = ISNULL(@plat, platform)
+      WHERE assessment_id = @aid AND student_id = @sid AND device_id = @dev;
+      IF @@ROWCOUNT = 0
+        INSERT INTO offline_exam_downloads (assessment_id, student_id, device_id, platform) VALUES (@aid, @sid, @dev, @plat);`);
+}
+
+/* ---------------- staff: papers + switch ---------------- */
+async function listStaffPapers(pool, { from, to }) {
+  const r = await pool.request()
+    .input("from", sql.DateTime, from).input("to", sql.DateTime, to)
+    .query(`
+      SELECT ${PAPER_COLUMNS},
+        (SELECT COUNT(DISTINCT d.student_id) FROM offline_exam_downloads d WHERE d.assessment_id = ea.id) AS downloaded,
+        (SELECT COUNT(*) FROM offline_exam_copies c WHERE c.assessment_id = ea.id AND c.status = 'submitted') AS submitted,
+        (SELECT COUNT(*) FROM offline_exam_copies c WHERE c.assessment_id = ea.id AND c.source = 'room' AND c.status = 'pending') AS room_pending
+      FROM e_assessments ea
+      WHERE ISNULL(ea.offline_mode, 0) = 1
+         OR (ea.available_from IS NOT NULL AND ea.available_from >= @from AND ea.available_from < @to)
+      ORDER BY CASE WHEN ea.available_from IS NULL THEN 1 ELSE 0 END, ea.available_from DESC, ea.id DESC`);
+  return r.recordset;
+}
+
+async function setOfflineMode(pool, assessmentId, enabled) {
+  await pool.request().input("aid", sql.Int, assessmentId).input("on", sql.Bit, enabled ? 1 : 0)
+    .query(`UPDATE e_assessments SET offline_mode = @on WHERE id = @aid`);
+}
+
+/* ---------------- rooms (invigilator laptops) ---------------- */
+async function createRoom(pool, { name, tokenHash, createdBy }) {
+  const r = await pool.request()
+    .input("name", sql.NVarChar(120), name).input("hash", sql.NVarChar(128), tokenHash)
+    .input("by", sql.Int, createdBy || null)
+    .query(`INSERT INTO offline_exam_rooms (name, token_hash, created_by) OUTPUT INSERTED.* VALUES (@name, @hash, @by)`);
+  return r.recordset[0];
+}
+async function listRooms(pool) {
+  const r = await pool.request().query(`SELECT id, name, is_active, created_at, last_seen_at, address, address_at, ips, cert_issued_at FROM offline_exam_rooms ORDER BY is_active DESC, name`);
+  return r.recordset;
+}
+async function getRoomByTokenHash(pool, tokenHash) {
+  const r = await pool.request().input("hash", sql.NVarChar(128), tokenHash)
+    .query(`SELECT id, name, is_active FROM offline_exam_rooms WHERE token_hash = @hash`);
+  return r.recordset[0] || null;
+}
+async function getRoom(pool, id) {
+  const r = await pool.request().input("id", sql.Int, id).query(`SELECT * FROM offline_exam_rooms WHERE id = @id`);
+  return r.recordset[0] || null;
+}
+async function updateRoom(pool, id, fields) {
+  const sets = [];
+  const req = pool.request().input("id", sql.Int, id);
+  if ("is_active" in fields) { sets.push("is_active = @active"); req.input("active", sql.Bit, fields.is_active ? 1 : 0); }
+  if ("token_hash" in fields) { sets.push("token_hash = @hash"); req.input("hash", sql.NVarChar(128), fields.token_hash); }
+  if ("address" in fields) { sets.push("address = @address, address_at = SYSUTCDATETIME()"); req.input("address", sql.NVarChar(200), fields.address); }
+  if ("ips" in fields) { sets.push("ips = @ips"); req.input("ips", sql.NVarChar(400), fields.ips); }
+  if (fields.cert_issued) sets.push("cert_issued_at = SYSUTCDATETIME()");
+  if (fields.seen) sets.push("last_seen_at = SYSUTCDATETIME()");
+  if ("name" in fields) { sets.push("name = @name"); req.input("name", sql.NVarChar(120), fields.name); }
+  if (!sets.length) return;
+  await req.query(`UPDATE offline_exam_rooms SET ${sets.join(", ")} WHERE id = @id`);
+}
+
+/* ---------------- uploaded copies ---------------- */
+async function getCopy(pool, assessmentId, studentId, source) {
+  const r = await pool.request().input("aid", sql.Int, assessmentId).input("sid", sql.Int, studentId)
+    .input("src", sql.NVarChar(10), source)
+    .query(`SELECT * FROM offline_exam_copies WHERE assessment_id = @aid AND student_id = @sid AND source = @src`);
+  return r.recordset[0] || null;
+}
+
+async function upsertCopy(pool, c) {
+  const req = pool.request()
+    .input("aid", sql.Int, c.assessment_id).input("sid", sql.Int, c.student_id)
+    .input("src", sql.NVarChar(10), c.source).input("room", sql.Int, c.room_id || null)
+    .input("dev", sql.NVarChar(100), c.device_id ? String(c.device_id).slice(0, 100) : null)
+    .input("seq", sql.Int, c.seq || 0)
+    .input("json", sql.NVarChar(sql.MAX), JSON.stringify(c.answers || {}))
+    .input("answered", sql.Int, c.answered || 0)
+    .input("started", sql.DateTime2, c.started_at ? new Date(c.started_at) : null)
+    .input("submitted", sql.DateTime2, c.submitted_at ? new Date(c.submitted_at) : null)
+    .input("final", sql.Bit, c.is_final ? 1 : 0)
+    .input("stopped", sql.Bit, c.stopped ? 1 : 0)
+    .input("extra", sql.Int, c.extra_minutes || 0);
+  const r = await req.query(`
+    UPDATE offline_exam_copies
+    SET room_id = @room, device_id = @dev, seq = @seq, answers_json = @json, answered = @answered,
+        started_at = @started, submitted_at = @submitted, is_final = @final, stopped = @stopped,
+        extra_minutes = @extra, received_at = SYSUTCDATETIME()
+    WHERE assessment_id = @aid AND student_id = @sid AND source = @src AND seq <= @seq AND status = 'pending';
+    IF @@ROWCOUNT = 0 AND NOT EXISTS (SELECT 1 FROM offline_exam_copies WHERE assessment_id = @aid AND student_id = @sid AND source = @src)
+      INSERT INTO offline_exam_copies (assessment_id, student_id, source, room_id, device_id, seq, answers_json, answered, started_at, submitted_at, is_final, stopped, extra_minutes)
+      VALUES (@aid, @sid, @src, @room, @dev, @seq, @json, @answered, @started, @submitted, @final, @stopped, @extra);
+    SELECT * FROM offline_exam_copies WHERE assessment_id = @aid AND student_id = @sid AND source = @src;`);
+  return r.recordset[0];
+}
+
+async function setCopyStatus(pool, id, { status, submission_id = null, note = null }) {
+  await pool.request().input("id", sql.Int, id).input("status", sql.NVarChar(20), status)
+    .input("sub", sql.Int, submission_id).input("note", sql.NVarChar(400), note ? String(note).slice(0, 400) : null)
+    .query(`UPDATE offline_exam_copies SET status = @status, submission_id = ISNULL(@sub, submission_id), note = ISNULL(@note, note) WHERE id = @id`);
+}
+
+async function listCopies(pool, { assessmentId = null, status = null, source = null, receivedBefore = null } = {}) {
+  const r = await pool.request()
+    .input("aid", sql.Int, assessmentId).input("status", sql.NVarChar(20), status)
+    .input("src", sql.NVarChar(10), source).input("before", sql.DateTime2, receivedBefore)
+    .query(`
+      SELECT c.id, c.assessment_id, c.student_id, c.source, c.room_id, c.device_id, c.seq, c.answered,
+             c.started_at, c.submitted_at, c.is_final, c.stopped, c.extra_minutes, c.received_at,
+             c.status, c.submission_id, c.note,
+             st.name AS student_name, st.admissionNo AS admission_no, ea.title AS paper_title, r.name AS room_name
+      FROM offline_exam_copies c
+      LEFT JOIN Students st ON st.id = c.student_id
+      LEFT JOIN e_assessments ea ON ea.id = c.assessment_id
+      LEFT JOIN offline_exam_rooms r ON r.id = c.room_id
+      WHERE (@aid IS NULL OR c.assessment_id = @aid)
+        AND (@status IS NULL OR c.status = @status)
+        AND (@src IS NULL OR c.source = @src)
+        AND (@before IS NULL OR c.received_at < @before)
+      ORDER BY c.received_at DESC`);
+  return r.recordset;
+}
+
+async function getCopyById(pool, id) {
+  const r = await pool.request().input("id", sql.Int, id).query(`SELECT * FROM offline_exam_copies WHERE id = @id`);
+  return r.recordset[0] || null;
+}
+
+/* ---------------- events ---------------- */
+async function insertEvents(pool, events) {
+  let n = 0;
+  for (const e of events) {
+    const r = await pool.request()
+      .input("aid", sql.Int, e.assessment_id || null).input("sid", sql.Int, e.student_id || null)
+      .input("room", sql.Int, e.room_id || null)
+      .input("dev", sql.NVarChar(100), e.device_id ? String(e.device_id).slice(0, 100) : null)
+      .input("type", sql.NVarChar(40), String(e.type).slice(0, 40))
+      .input("detail", sql.NVarChar(400), e.detail ? String(e.detail).slice(0, 400) : null)
+      .input("at", sql.DateTime2, e.at ? new Date(e.at) : null)
+      .input("key", sql.NVarChar(200), e.dedupe_key ? String(e.dedupe_key).slice(0, 200) : null)
+      .query(`
+        IF @key IS NULL OR NOT EXISTS (SELECT 1 FROM offline_exam_events WHERE dedupe_key = @key)
+        BEGIN
+          INSERT INTO offline_exam_events (assessment_id, student_id, room_id, device_id, type, detail, at, dedupe_key)
+          VALUES (@aid, @sid, @room, @dev, @type, @detail, @at, @key);
+          SELECT 1 AS inserted;
+        END
+        ELSE SELECT 0 AS inserted;`);
+    if (r.recordset[0]?.inserted) n++;
+  }
+  return n;
+}
+
+async function listEvents(pool, { assessmentId = null, since = null, limit = 300 } = {}) {
+  const r = await pool.request()
+    .input("aid", sql.Int, assessmentId).input("since", sql.DateTime2, since).input("limit", sql.Int, limit)
+    .query(`
+      SELECT TOP (@limit) e.id, e.assessment_id, e.student_id, e.room_id, e.device_id, e.type, e.detail, e.at, e.received_at,
+             st.name AS student_name, st.admissionNo AS admission_no, ea.title AS paper_title, r.name AS room_name
+      FROM offline_exam_events e
+      LEFT JOIN Students st ON st.id = e.student_id
+      LEFT JOIN e_assessments ea ON ea.id = e.assessment_id
+      LEFT JOIN offline_exam_rooms r ON r.id = e.room_id
+      WHERE (@aid IS NULL OR e.assessment_id = @aid) AND (@since IS NULL OR e.received_at >= @since)
+      ORDER BY e.received_at DESC, e.id DESC`);
+  return r.recordset;
+}
+
+async function listDownloads(pool, assessmentId) {
+  const r = await pool.request().input("aid", sql.Int, assessmentId).query(`
+    SELECT d.student_id, d.device_id, d.platform, d.downloaded_at, st.name AS student_name, st.admissionNo AS admission_no
+    FROM offline_exam_downloads d LEFT JOIN Students st ON st.id = d.student_id
+    WHERE d.assessment_id = @aid ORDER BY d.downloaded_at DESC`);
+  return r.recordset;
+}
+
+module.exports = {
+  getCa, saveCa,
+  listStudentPapers, isStudentEligible, listRoomPapers, listEligibleStudents, getPaper, getQuestions,
+  getStudent, hasSubmission, recordDownload,
+  listStaffPapers, setOfflineMode,
+  createRoom, listRooms, getRoomByTokenHash, getRoom, updateRoom,
+  getCopy, upsertCopy, setCopyStatus, listCopies, getCopyById,
+  insertEvents, listEvents, listDownloads,
+};

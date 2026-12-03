@@ -54,6 +54,7 @@ const schemaReadyPromises = listTenantKeys().map((tenantKey) =>
       await require("./utils/lmsSchema").ensureLmsSchema(pool, tenantKey); // LMS tables (additive, versioned; never throws)
       await require("./services/studentFees/schema").ensureStudentFeesSchema(pool); // student fees tables (additive; never throws)
       await require("./services/attendanceCheckin/schema").ensureAttendanceCheckinSchema(pool); // QR + face / RFID check-in tables (additive; never throws)
+      await require("./services/offlineExams/schema").ensureOfflineExamsSchema(pool); // offline exams (SEB) + invigilator rooms (additive; never throws)
       await require("./utils/masterAdmin").ensureMasterAdmin(pool, sql, tenantKey);
     })
     .catch((err) =>
@@ -222,6 +223,9 @@ app.options("*", cors(corsOptions));
 // this one route a bigger limit; it must be registered BEFORE the global
 // parser below, which then skips the already-parsed body.
 app.use("/api/e-assessments/violation-photo", express.json({ limit: "20mb" }));
+// Offline exams: a student's upload after the last paper(s) and an invigilator laptop's
+// upload of a whole room carry full answer sets, so they get the answers-size limit.
+app.use(["/api/offline-exams/sync", "/api/offline-exams/room/upload"], express.json({ limit: "20mb" }));
 // PUBLIC payment callbacks (M-Pesa, banks, Pesapal). Mounted BEFORE the global body parser
 // because bank signatures are checked over the raw body. Each URL carries a per-school,
 // per-channel token; the school comes from the URL, not a login. See routes/studentFeesHooks.js.
@@ -420,6 +424,10 @@ app.use("/api/wallet", walletRoutes); // already protects internally (protect + 
 // swallow "/student" as if it were a numeric main-exam id before ever
 // reaching this router.
 app.use("/api/student/main-exams", requireFeesCleared("exams", { except: EXAM_IN_PROGRESS }), mainExamsStudentRoutes); // already protects internally (protect + authorize("student"))
+// Offline exams (Safe Exam Browser, papers downloaded in the morning) + invigilator rooms.
+// The fees lock applies to the student download routes only (/me/...), like online exams;
+// uploads, invigilator laptops and staff routes are never blocked by it.
+app.use("/api/offline-exams", requireFeesCleared("exams", { except: /^\/(sync|room|admin|seb-config|ca\.crt|time)(\/|$)/ }), require("./routes/offlineExams"));
 app.use("/api/local-sync", localSyncRoutes); // mounted separately so it can't collide with e-assessments' /:id catch-all; protects internally (JWT for admin routes, X-Sync-Token for device routes)
 app.use("/api/fees", protect, feesRoutes);
 // Student fees & payments (M-Pesa, Kenyan banks, cards), balances and fee locks.
@@ -456,6 +464,12 @@ startExamScheduler(getPool, listTenantKeys, io);
 require("./services/studentFees/scheduler").startFeeReminderScheduler(getPool, listTenantKeys, io);
 // Deletes check-in face photos after the retention period (default 7 days); attendance rows stay.
 require("./services/attendanceCheckin/scheduler").startAttendancePhotoCleaner(getPool, listTenantKeys);
+// Offline exams: room copies no student upload claimed within 48 h become the submission.
+setInterval(() => {
+  for (const tenantKey of listTenantKeys()) {
+    getPool(tenantKey).then((pool) => require("./routes/offlineExams").sweepRoomCopies(pool)).catch(() => {});
+  }
+}, 30 * 60 * 1000).unref();
 
 // AI marking background worker — a no-op unless AI_MARKING_WORKER_ENABLED=true.
 const { startAiMarkingWorker } = require("./services/aiMarkingWorker.runner");

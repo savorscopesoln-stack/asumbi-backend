@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invigilator</title>
+<style>
+  :root { --brand:#8B1E2D; --brand-ink:#6f1724; --ink:#1f2328; --muted:#5b6470; --line:#e3e6ea; --bg:#f6f7f9; --card:#fff;
+          --ok:#1f7a45; --ok-bg:#e8f5ee; --warn:#8a5a00; --warn-bg:#fff4dc; --bad:#b42318; --bad-bg:#fdecea; --info-bg:#eef2f7; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Inter, "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color:var(--ink); background:var(--bg); font-size:14px; }
+  header { background:#fff; border-bottom:1px solid var(--line); padding:12px 20px; display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  header h1 { font-size:17px; margin:0; font-weight:650; }
+  header .room { color:var(--muted); }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; margin-left:auto; }
+  .chip { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; font-size:12.5px; font-weight:600; border:1px solid var(--line); background:#fff; white-space:nowrap; }
+  .chip.ok { background:var(--ok-bg); color:var(--ok); border-color:#bfe3cd; }
+  .chip.bad { background:var(--bad-bg); color:var(--bad); border-color:#f5c2bd; }
+  .chip.warn { background:var(--warn-bg); color:var(--warn); border-color:#f1d9a6; }
+  .chip.info { background:var(--info-bg); color:#2b3a4f; }
+  .dot { width:8px; height:8px; border-radius:50%; background:currentColor; }
+  main { padding:18px 20px 40px; display:grid; gap:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  .card h2 { font-size:15px; margin:0 0 4px; font-weight:650; }
+  .sub { color:var(--muted); margin:0 0 12px; font-size:13px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .grid2 { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap:12px; }
+  label { font-size:12.5px; font-weight:600; color:var(--muted); display:block; margin-bottom:4px; }
+  input, textarea, select { font:inherit; border:1px solid #cfd4da; border-radius:8px; padding:8px 10px; width:100%; background:#fff; color:var(--ink); }
+  textarea { min-height:72px; font-family:ui-monospace, Consolas, monospace; font-size:12px; }
+  button { font:inherit; font-weight:600; border-radius:8px; padding:8px 14px; border:1px solid #cfd4da; background:#fff; color:var(--ink); cursor:pointer; }
+  button.primary { background:var(--brand); border-color:var(--brand); color:#fff; }
+  button.primary:hover { background:var(--brand-ink); }
+  button.danger { color:var(--bad); border-color:#f0b8b2; }
+  button.danger.confirm { background:var(--bad); color:#fff; border-color:var(--bad); }
+  button.sm { padding:4px 9px; font-size:12.5px; }
+  button:disabled { opacity:.55; cursor:default; }
+  .metrics { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap:10px; }
+  .metric { border:1px solid var(--line); border-radius:10px; padding:10px 12px; background:#fff; }
+  .metric .v { font-size:22px; font-weight:700; }
+  .metric .k { color:var(--muted); font-size:12.5px; }
+  .tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin-bottom:12px; overflow-x:auto; }
+  .tab { border:0; background:none; border-radius:0; padding:9px 12px; color:var(--muted); border-bottom:2px solid transparent; white-space:nowrap; }
+  .tab.active { color:var(--brand); border-bottom-color:var(--brand); }
+  .table-wrap { overflow:auto; border:1px solid var(--line); border-radius:10px; }
+  table { border-collapse:collapse; width:100%; background:#fff; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:middle; white-space:nowrap; }
+  th { font-size:12px; text-transform:uppercase; letter-spacing:.03em; color:var(--muted); background:#fafbfc; position:sticky; top:0; }
+  tr.flag td { background:#fff8f7; }
+  .bar { width:110px; height:6px; background:#edf0f3; border-radius:999px; overflow:hidden; display:inline-block; vertical-align:middle; margin-right:8px; }
+  .bar > i { display:block; height:100%; background:var(--brand); }
+  .muted { color:var(--muted); }
+  .alert { display:flex; gap:10px; align-items:flex-start; border:1px solid var(--line); border-radius:10px; padding:10px 12px; background:var(--info-bg); }
+  .alert.bad { background:var(--bad-bg); border-color:#f5c2bd; color:#7a1a12; }
+  .alert.warn { background:var(--warn-bg); border-color:#f1d9a6; color:#5c3d00; }
+  .alert svg { flex:0 0 auto; margin-top:1px; }
+  #toast { position:fixed; top:16px; right:16px; z-index:10; display:grid; gap:8px; }
+  #toast div { background:#1f2328; color:#fff; padding:10px 14px; border-radius:8px; font-size:13px; max-width:380px; }
+  #toast div.err { background:var(--bad); }
+  .filters { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+  .filters button.on { border-color:var(--brand); color:var(--brand); background:#fbf3f4; }
+  .addr { font-family:ui-monospace, Consolas, monospace; font-size:15px; font-weight:700; }
+  .actions { display:flex; gap:6px; align-items:center; }
+  .actions input { width:62px; padding:4px 6px; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Invigilator</h1>
+  <span class="room" id="roomName"></span>
+  <div class="chips" id="chips"></div>
+</header>
+<div id="toast" role="status" aria-live="polite"></div>
+<main>
+  <section class="card" id="setupCard">
+    <h2>Set up this laptop</h2>
+    <p class="sub">On the school site open Invigilation, Rooms, make a room and copy its room key. Paste it here once.</p>
+    <div class="grid2">
+      <div><label for="roomKey">Room key</label><textarea id="roomKey" spellcheck="false" placeholder="Paste the room key"></textarea></div>
+      <div>
+        <label for="fixedIp">Exam-room address of this laptop (optional)</label>
+        <input id="fixedIp" placeholder="e.g. 192.168.137.1">
+        <p class="sub" style="margin-top:6px">Leave empty when this laptop runs the Windows Mobile Hotspot (192.168.137.1) or macOS Internet Sharing. Fill it in when the exam-room router always gives this laptop the same address.</p>
+      </div>
+    </div>
+    <div class="row"><button class="primary" id="saveSetup">Save</button><button id="cancelSetup" class="hidden">Cancel</button></div>
+  </section>
+
+  <section class="card hidden" id="dayCard">
+    <div class="row" style="justify-content:space-between">
+      <div>
+        <h2>Today</h2>
+        <p class="sub" id="dayLine">Papers not downloaded yet.</p>
+      </div>
+      <div class="row">
+        <button class="primary" id="btnDownload">Download today's papers</button>
+        <button id="btnUpload">Upload to school</button>
+        <button id="btnInternet">Check internet</button>
+        <button id="btnSetup">Room settings</button>
+      </div>
+    </div>
+    <div id="dayAlerts" style="display:grid;gap:8px;margin-top:6px"></div>
+    <div class="grid2" style="margin-top:12px">
+      <div class="metric"><div class="k">Students connect to</div><div class="addr" id="addr">-</div></div>
+      <div class="metric"><div class="k">Windows laptops: install the school certificate once</div>
+        <div class="row" style="margin-top:6px"><a href="/school-exams-ca.crt" id="caLink">school-exams-ca.crt</a><span class="muted">then run install-certificate.cmd from this folder on each Windows laptop.</span></div></div>
+    </div>
+  </section>
+
+  <section class="card hidden" id="papersCard">
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <div class="metrics" id="metrics"></div>
+    <div style="height:12px"></div>
+    <div class="filters" id="filters"></div>
+    <div class="table-wrap">
+      <table aria-label="Students on this paper">
+        <thead><tr><th>Student</th><th>Adm no.</th><th>Status</th><th>Progress</th><th>Time left</th><th>Last update</th><th>Internet</th><th>Actions</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const ICON_WARN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>';
+  const ICON_INFO = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4m0-4h.01"/></svg>';
+  let S = null, activePaper = null, filter = "all", confirmStop = null, editingSetup = false;
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const fmtTime = (ms) => ms ? new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "-";
+  const ago = (ms) => { if (!ms) return "never"; const s = Math.round((Date.now() - ms) / 1000); return s < 60 ? s + " s ago" : s < 3600 ? Math.round(s / 60) + " min ago" : fmtTime(ms); };
+  const left = (ms) => { if (!ms || ms <= 0) return "-"; const m = Math.floor(ms / 60000), s = Math.floor((ms % 60000) / 1000); return m >= 60 ? Math.floor(m / 60) + " h " + (m % 60) + " min" : m + ":" + String(s).padStart(2, "0"); };
+  function toast(msg, err) { const d = document.createElement("div"); d.textContent = msg; if (err) d.className = "err"; $("toast").appendChild(d); setTimeout(() => d.remove(), err ? 7000 : 3500); }
+  async function api(path, body) {
+    const r = await fetch(path, body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json", "X-Dashboard": "1" }, body: JSON.stringify(body) });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.message || "Failed");
+    return data;
+  }
+  async function busy(btn, fn) { const t = btn.textContent; btn.disabled = true; btn.textContent = "Working..."; try { await fn(); } catch (e) { toast(e.message, true); } finally { btn.disabled = false; btn.textContent = t; refresh(); } }
+
+  $("saveSetup").onclick = () => busy($("saveSetup"), async () => {
+    await api("/api/setup", { room_key: $("roomKey").value.trim() || undefined, fixed_ip: $("fixedIp").value.trim() });
+    $("roomKey").value = ""; editingSetup = false; toast("Saved. Now download today's papers while this laptop has internet.");
+  });
+  $("cancelSetup").onclick = () => { editingSetup = false; render(); };
+  $("btnSetup").onclick = () => { editingSetup = true; $("fixedIp").value = S.fixed_ip || ""; render(); };
+  $("btnDownload").onclick = () => busy($("btnDownload"), async () => { const r = await api("/api/download", {}); toast(r.papers + " paper(s) downloaded. Certificate ready."); });
+  $("btnUpload").onclick = () => busy($("btnUpload"), async () => { const r = await api("/api/upload", {}); toast(r.stored ? r.stored + " cop" + (r.stored === 1 ? "y" : "ies") + " sent to the school." : "Everything is already uploaded."); });
+  $("btnInternet").onclick = () => busy($("btnInternet"), async () => { const r = await api("/api/internet", {}); toast(r.ok ? "This laptop is online." : "This laptop has no internet."); });
+
+  async function control(aid, sid, action, extra) {
+    try { await api("/api/control", Object.assign({ assessment_id: aid, student_id: sid, action }, extra || {})); toast(action === "add_time" ? "Time added. The laptop gets it within a few seconds." : action === "stop" ? "Stop sent." : action === "reopen" ? "Reopen allowed." : "Done."); }
+    catch (e) { toast(e.message, true); }
+    refresh();
+  }
+  $("rows").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-act]"); if (!b) return;
+    const aid = Number(b.dataset.aid), sid = Number(b.dataset.sid), act = b.dataset.act;
+    if (act === "stop") {
+      const key = aid + ":" + sid;
+      if (confirmStop !== key) { confirmStop = key; render(); setTimeout(() => { if (confirmStop === key) { confirmStop = null; render(); } }, 4000); return; }
+      confirmStop = null; return control(aid, sid, "stop");
+    }
+    if (act === "add") { const inp = b.parentElement.querySelector("input"); const m = Number(inp.value) || 5; return control(aid, sid, "add_time", { minutes: m }); }
+    return control(aid, sid, act);
+  });
+
+  function chip(cls, text) { return '<span class="chip ' + cls + '"><span class="dot"></span>' + esc(text) + "</span>"; }
+  function alertBox(cls, html) { return '<div class="alert ' + cls + '">' + (cls ? ICON_WARN : ICON_INFO) + "<span>" + html + "</span></div>"; }
+
+  function statusOf(s) {
+    if (s.final) return ["ok", s.stopped ? "Stopped" : "Submitted"];
+    if (s.stopped) return ["bad", "Stopping"];
+    if (s.connected) return [s.phase === "locked" ? "warn" : "ok", s.phase === "locked" ? "Waiting to reopen" : s.phase === "ready" ? "Ready" : "Writing"];
+    if (s.last_seen) return ["warn", "Not connected"];
+    return ["info", "Not started"];
+  }
+
+  function render() {
+    if (!S) return;
+    $("roomName").textContent = S.room ? S.room : "";
+    const chips = [];
+    chips.push(S.internet.ok ? chip("warn", "This laptop is online") : chip("info", "This laptop is offline"));
+    chips.push(S.room_server ? chip("ok", "Room link on") : chip("bad", "Room link off"));
+    if (S.waiting_upload) chips.push(chip("warn", S.waiting_upload + " to upload"));
+    $("chips").innerHTML = chips.join("");
+
+    const showSetup = !S.configured || editingSetup;
+    $("setupCard").classList.toggle("hidden", !showSetup);
+    $("cancelSetup").classList.toggle("hidden", !S.configured);
+    $("dayCard").classList.toggle("hidden", !S.configured || editingSetup);
+    $("papersCard").classList.toggle("hidden", !S.configured || editingSetup || !S.papers.length);
+    if (!S.configured) return;
+
+    $("dayLine").textContent = S.today_fetched_at ? "Papers downloaded at " + fmtTime(S.today_fetched_at) + ". " + S.papers.length + " paper(s) today." : "Papers not downloaded yet. Connect this laptop to the internet and press Download today's papers.";
+    $("addr").textContent = S.address || "No Wi-Fi address";
+    const alerts = [];
+    if (!S.cert) alerts.push(alertBox("warn", "No certificate yet. Download today's papers while online: the certificate comes with them."));
+    else if (!S.cert_covers_now) alerts.push(alertBox("bad", "The certificate does not cover this laptop's current address (" + esc(S.ips.join(", ")) + "). Students cannot connect. Go online and press Download today's papers again, or set the fixed exam-room address in Room settings."));
+    if (S.last_upload_error) alerts.push(alertBox("warn", "Last upload: " + esc(S.last_upload_error)));
+    if (S.internet.ok && S.papers.some((p) => p.students.some((s) => s.connected && !s.final))) alerts.push(alertBox("warn", "This laptop can reach the internet while students are writing. Exam-room Wi-Fi should have no internet."));
+    $("dayAlerts").innerHTML = alerts.join("");
+
+    if (!S.papers.length) return;
+    if (!activePaper || !S.papers.some((p) => p.id === activePaper)) activePaper = (S.papers.find((p) => p.students.some((s) => s.connected)) || S.papers[0]).id;
+    $("tabs").innerHTML = S.papers.map((p) => '<button class="tab' + (p.id === activePaper ? " active" : "") + '" role="tab" data-id="' + p.id + '">' + esc(p.title) + ' <span class="muted">' + esc((p.from_label || "").split(", ")[1] || "") + "</span></button>").join("");
+    $("tabs").querySelectorAll(".tab").forEach((t) => (t.onclick = () => { activePaper = Number(t.dataset.id); render(); }));
+
+    const p = S.papers.find((x) => x.id === activePaper);
+    if (!p.ready) { $("metrics").innerHTML = ""; $("filters").innerHTML = ""; $("rows").innerHTML = '<tr><td colspan="8">' + esc(p.problem || "This paper is not ready.") + " Ask the exams office.</td></tr>"; return; }
+    const st = p.students;
+    const count = (f) => st.filter(f).length;
+    const flagged = (s) => s.internet || Math.abs(s.clock_diff_ms) > 120000;
+    $("metrics").innerHTML = [
+      ["Registered", st.length], ["Connected now", count((s) => s.connected)], ["Submitted", count((s) => s.final)],
+      ["Not seen yet", count((s) => !s.last_seen)], ["Internet / clock flags", count(flagged)],
+    ].map(([k, v]) => '<div class="metric"><div class="v">' + v + '</div><div class="k">' + k + "</div></div>").join("");
+    const FILTERS = [["all", "All"], ["connected", "Connected"], ["missing", "Not connected"], ["flag", "Flagged"], ["done", "Submitted"]];
+    $("filters").innerHTML = FILTERS.map(([k, l]) => '<button class="sm' + (filter === k ? " on" : "") + '" data-f="' + k + '">' + l + "</button>").join("");
+    $("filters").querySelectorAll("button").forEach((b) => (b.onclick = () => { filter = b.dataset.f; render(); }));
+    const shown = st.filter((s) => filter === "all" || (filter === "connected" && s.connected) || (filter === "missing" && !s.connected && !s.final) || (filter === "flag" && flagged(s)) || (filter === "done" && s.final));
+    const focused = document.activeElement && document.activeElement.closest && document.activeElement.closest("#rows input");
+    if (focused) return; // do not wipe a minutes box while the invigilator types in it
+    $("rows").innerHTML = shown.map((s) => {
+      const [cls, label] = statusOf(s);
+      const pct = s.total ? Math.round((s.answered / s.total) * 100) : 0;
+      const k = p.id + ":" + s.id;
+      const flags = [];
+      if (s.internet) flags.push(chip("bad", "Online"));
+      if (Math.abs(s.clock_diff_ms) > 120000) flags.push(chip("warn", "Clock " + Math.round(s.clock_diff_ms / 60000) + " min"));
+      const btn = (act, text, extraCls) => '<button class="sm ' + (extraCls || "") + '" data-act="' + act + '" data-aid="' + p.id + '" data-sid="' + s.id + '">' + text + "</button>";
+      const actions = s.final
+        ? btn("reopen", "Allow reopen")
+        : [s.stopped ? btn("resume", "Withdraw stop") : btn("stop", confirmStop === k ? "Confirm stop" : "Stop", "danger" + (confirmStop === k ? " confirm" : "")),
+           '<input type="number" min="1" max="120" value="5" aria-label="Minutes to add">' + btn("add", "Add min"),
+           btn("reopen", "Allow reopen")].join("");
+      return '<tr class="' + (flagged(s) ? "flag" : "") + '"><td><strong>' + esc(s.name) + '</strong><div class="muted">' + esc(s.cls || "") + "</div></td><td>" + esc(s.adm) + "</td><td>" + chip(cls, label) +
+        (s.extra_minutes ? ' <span class="muted">+' + s.extra_minutes + " min</span>" : "") + (s.reopen ? ' <span class="muted">reopened ' + s.reopen + "x</span>" : "") +
+        '</td><td><span class="bar"><i style="width:' + pct + '%"></i></span>' + s.answered + " / " + s.total + "</td><td>" + (s.final ? "-" : left(s.time_left_ms)) +
+        "</td><td>" + ago(s.last_seen) + (s.ip ? '<div class="muted">' + esc(s.ip) + "</div>" : "") + "</td><td>" + (flags.join(" ") || '<span class="muted">No</span>') +
+        '</td><td><div class="actions">' + actions + "</div></td></tr>";
+    }).join("") || '<tr><td colspan="8" class="muted">No students in this view.</td></tr>';
+  }
+
+  async function refresh() {
+    try { S = await api("/api/state"); render(); }
+    catch { $("chips").innerHTML = chip("bad", "The invigilator app has stopped. Start it again."); }
+  }
+  refresh();
+  setInterval(refresh, 2000);
+})();
+</script>
+</body>
+</html>

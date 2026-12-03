@@ -1,0 +1,879 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Offline exams</title>
+<!--
+  OFFLINE EXAMS - student page (Safe Exam Browser)
+  One self-contained file: no build step, no external files, so it keeps working
+  with no internet. The same file is served by the invigilator app (exam.html)
+  as the backup start page.
+
+  Morning (online, school site): sign in, download today's papers. Each paper is
+    encrypted with its exam password; nothing can be read until the password is
+    read out in the exam room.
+  Exam (no internet): open the paper with the exam password inside its time.
+    Answers are saved in this browser's database, encrypted with the exam
+    password, and sent every few seconds to the invigilator laptop
+    (https://<address>:8443) over the room Wi-Fi.
+  After the last paper: reconnect to the internet; the answers are uploaded
+    with each paper's signed ticket.
+-->
+<style>
+  :root {
+    --primary:#8B1E2D; --primary-ink:#6f1724; --primary-tint:#f8eef0; --text:#1d2433; --muted:#5d6676; --border:#e2e5ea;
+    --bg:#f5f6f8; --card:#fff; --hover:#f3f4f6; --success:#1f7a45; --success-bg:#e8f5ee; --warning:#8a5a00; --warning-bg:#fff4dc;
+    --danger:#b42318; --danger-bg:#fdecea; --info-bg:#eef2f7; --radius:12px; --navbar-h:0px;
+  }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--text); font-family:Inter, "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; font-size:14px; line-height:1.45; }
+  button, input, textarea { font:inherit; color:inherit; }
+  .top { background:#fff; border-bottom:1px solid var(--border); padding:12px 24px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .brand { display:flex; align-items:center; gap:10px; font-weight:650; }
+  .brand-mark { width:30px; height:30px; border-radius:8px; background:var(--primary); color:#fff; display:grid; place-items:center; font-weight:700; }
+  .brand small { display:block; color:var(--muted); font-weight:500; font-size:12px; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; margin-left:auto; }
+  .chip { display:inline-flex; align-items:center; gap:6px; height:26px; padding:0 10px; border-radius:999px; border:1px solid var(--border); background:#fff; font-size:12.5px; font-weight:600; white-space:nowrap; }
+  .chip::before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor; }
+  .chip[data-tone=success] { color:var(--success); background:var(--success-bg); border-color:#c3e5d0; }
+  .chip[data-tone=warning] { color:var(--warning); background:var(--warning-bg); border-color:#f0d9a8; }
+  .chip[data-tone=danger] { color:var(--danger); background:var(--danger-bg); border-color:#f3c3be; }
+  .chip[data-tone=info] { color:#33445c; background:var(--info-bg); }
+  main { padding:24px; display:grid; gap:18px; }
+  .head h1 { font-size:20px; margin:0 0 4px; font-weight:650; }
+  .head p { margin:0; color:var(--muted); }
+  .panel { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); }
+  .panel-head { padding:14px 18px; border-bottom:1px solid var(--border); display:flex; gap:12px; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; }
+  .panel-head h2 { font-size:15px; margin:0; font-weight:650; }
+  .panel-head p { margin:3px 0 0; color:var(--muted); font-size:13px; }
+  .panel-body { padding:16px 18px; }
+  .grid-cards { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap:14px; }
+  .card { border:1px solid var(--border); border-radius:var(--radius); padding:14px; display:grid; gap:10px; background:#fff; }
+  .card h3 { margin:0; font-size:15px; }
+  .meta { display:flex; gap:12px; flex-wrap:wrap; color:var(--muted); font-size:12.5px; }
+  .badge { display:inline-flex; align-items:center; height:22px; padding:0 9px; border-radius:999px; font-size:12px; font-weight:600; background:var(--hover); color:var(--muted); }
+  .badge[data-tone=success] { background:var(--success-bg); color:var(--success); }
+  .badge[data-tone=warning] { background:var(--warning-bg); color:var(--warning); }
+  .badge[data-tone=danger] { background:var(--danger-bg); color:var(--danger); }
+  .badge[data-tone=primary] { background:var(--primary-tint); color:var(--primary); }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:7px; height:36px; padding:0 14px; border-radius:9px; border:1px solid #cfd4db; background:#fff; font-weight:600; cursor:pointer; white-space:nowrap; }
+  .btn:hover { background:var(--hover); }
+  .btn-primary { background:var(--primary); border-color:var(--primary); color:#fff; }
+  .btn-primary:hover { background:var(--primary-ink); }
+  .btn-danger { background:var(--danger); border-color:var(--danger); color:#fff; }
+  .btn-sm { height:30px; padding:0 10px; font-size:13px; }
+  .btn:disabled { opacity:.55; cursor:default; }
+  .field { display:grid; gap:5px; }
+  .field label { font-size:12.5px; font-weight:600; color:var(--muted); }
+  .input { height:38px; border:1px solid #cfd4db; border-radius:9px; padding:0 11px; background:#fff; width:100%; }
+  .input:focus, textarea:focus { outline:none; border-color:var(--primary); box-shadow:0 0 0 3px rgba(139,30,45,.15); }
+  .form-row { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap:12px; align-items:end; }
+  .inline { display:flex; gap:10px; align-items:flex-start; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--info-bg); font-size:13.5px; }
+  .inline svg { flex:0 0 auto; margin-top:2px; }
+  .inline[data-tone=danger] { background:var(--danger-bg); border-color:#f3c3be; color:#7a1a12; }
+  .inline[data-tone=warning] { background:var(--warning-bg); border-color:#f0d9a8; color:#5c3d00; }
+  .inline[data-tone=success] { background:var(--success-bg); border-color:#c3e5d0; color:#14532d; }
+  .muted { color:var(--muted); }
+  .stack { display:grid; gap:12px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .toast-wrap { position:fixed; top:calc(var(--navbar-h, 0px) + 16px); right:16px; display:grid; gap:8px; z-index:20; }
+  .toast { background:#1d2433; color:#fff; border-radius:9px; padding:10px 14px; font-size:13px; max-width:380px; }
+  .toast[data-tone=danger] { background:var(--danger); }
+  /* exam */
+  .exam-bar { position:sticky; top:0; z-index:5; background:#fff; border-bottom:1px solid var(--border); padding:10px 24px; display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  .exam-bar h1 { font-size:16px; margin:0; font-weight:650; }
+  .timer { font-variant-numeric:tabular-nums; font-weight:700; font-size:18px; }
+  .timer[data-urgent=true] { color:var(--danger); }
+  .q { border:1px solid var(--border); border-radius:var(--radius); background:#fff; padding:16px 18px; display:grid; gap:12px; }
+  .q-head { display:flex; justify-content:space-between; gap:12px; align-items:center; }
+  .q-num { font-weight:700; }
+  .q-text { overflow-wrap:anywhere; }
+  .q-text img, .q-imgs img { max-width:100%; height:auto; border:1px solid var(--border); border-radius:8px; }
+  .q-text table { border-collapse:collapse; } .q-text td, .q-text th { border:1px solid var(--border); padding:4px 8px; }
+  .opt { display:flex; gap:10px; align-items:flex-start; border:1px solid var(--border); border-radius:10px; padding:10px 12px; cursor:pointer; }
+  .opt:hover { background:var(--hover); }
+  .opt[data-on=true] { border-color:var(--primary); background:var(--primary-tint); }
+  .opt input { margin-top:3px; accent-color:var(--primary); }
+  textarea.answer { width:100%; min-height:180px; border:1px solid #cfd4db; border-radius:10px; padding:10px 12px; resize:vertical; line-height:1.55; }
+  .nav-dots { display:flex; gap:6px; flex-wrap:wrap; }
+  .nav-dots a { width:30px; height:30px; display:grid; place-items:center; border-radius:8px; border:1px solid var(--border); text-decoration:none; color:var(--text); font-size:12.5px; font-weight:600; background:#fff; }
+  .nav-dots a[data-done=true] { background:var(--primary-tint); border-color:#e7c9ce; color:var(--primary); }
+  .full { min-height:100vh; display:grid; place-items:center; padding:24px; background:var(--bg); }
+  .full-card { max-width:none; width:min(100%, 620px); background:#fff; border:1px solid var(--border); border-radius:var(--radius); padding:24px; display:grid; gap:14px; }
+  .full-card h1 { margin:0; font-size:19px; }
+  .icon-circle { width:44px; height:44px; border-radius:50%; display:grid; place-items:center; background:var(--primary-tint); color:var(--primary); }
+  .icon-circle[data-tone=danger] { background:var(--danger-bg); color:var(--danger); }
+  .icon-circle[data-tone=success] { background:var(--success-bg); color:var(--success); }
+  .hidden { display:none !important; }
+  @media (max-width:640px) { main { padding:16px; } .top, .exam-bar { padding:10px 16px; } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toast-wrap" id="toasts" role="status" aria-live="polite"></div>
+<script>
+"use strict";
+(function () {
+  /* =====================================================================
+     settings
+  ===================================================================== */
+  var ROOM_PORT = 8443;
+  var STATUS_EVERY_MS = 5000;
+  var NET_EVERY_MS = 10000;
+  var ITER = 150000;
+  // Served by an invigilator laptop (backup start page) or by the school site?
+  var ROOM_MODE = location.port === String(ROOM_PORT) || (/^\/(index\.html)?$/.test(location.pathname) && !/\/offline-exams\//.test(location.pathname));
+  var qs = new URLSearchParams(location.search);
+
+  /* =====================================================================
+     tiny helpers
+  ===================================================================== */
+  var $app = document.getElementById("app");
+  function h(tag, attrs) {
+    var el = document.createElement(tag);
+    if (attrs) for (var k in attrs) {
+      var v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k === "class") el.className = v;
+      else if (k === "text") el.textContent = v;
+      else if (k === "html") el.innerHTML = v;
+      else if (k.slice(0, 2) === "on") el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? "" : v);
+    }
+    for (var i = 2; i < arguments.length; i++) {
+      var c = arguments[i];
+      if (c == null || c === false) continue;
+      if (Array.isArray(c)) c.forEach(function (x) { if (x != null && x !== false) el.appendChild(typeof x === "string" ? document.createTextNode(x) : x); });
+      else el.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+    }
+    return el;
+  }
+  var ICONS = {
+    alert: '<path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
+    info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4m0-4h.01"/>',
+    check: '<circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/>',
+    lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    wifi: '<path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 20h.01"/>',
+    upload: '<path d="M12 16V4m0 0-4 4m4-4 4 4M4 20h16"/>',
+  };
+  function icon(name, size) { var s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("width", size || 16); s.setAttribute("height", size || 16); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("fill", "none"); s.setAttribute("stroke", "currentColor"); s.setAttribute("stroke-width", "2"); s.setAttribute("stroke-linecap", "round"); s.setAttribute("stroke-linejoin", "round"); s.setAttribute("aria-hidden", "true"); s.innerHTML = ICONS[name]; return s; }
+  function inline(tone, text, extra) { return h("div", { class: "inline", "data-tone": tone || null, role: tone === "danger" ? "alert" : null }, icon(tone ? (tone === "success" ? "check" : "alert") : "info"), h("span", null, text, extra || null)); }
+  function toast(msg, tone) { var t = h("div", { class: "toast", "data-tone": tone || null, text: msg }); document.getElementById("toasts").appendChild(t); setTimeout(function () { t.remove(); }, tone === "danger" ? 7000 : 3500); }
+  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function hm(ms) { var d = new Date(ms); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
+  function dayLabel(ms) { var d = new Date(ms); return d.getDate() + " " + MONTHS[d.getMonth()]; }
+  function countdown(ms) { if (ms <= 0) return "0:00"; var s = Math.floor(ms / 1000), hh = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60; return (hh ? hh + ":" + String(mm).padStart(2, "0") : mm) + ":" + String(ss).padStart(2, "0"); }
+  function b64(buf) { var b = new Uint8Array(buf), s = ""; for (var i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); }
+  function unb64(str) { var s = atob(str), b = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; }
+  function rid() { var b = new Uint8Array(12); crypto.getRandomValues(b); return Array.from(b, function (x) { return x.toString(16).padStart(2, "0"); }).join(""); }
+  function withTimeout(promise, ms) { return Promise.race([promise, new Promise(function (_, rej) { setTimeout(function () { rej(new Error("timeout")); }, ms); })]); }
+
+  /* =====================================================================
+     safe HTML for question text (the question bank stores rich text)
+  ===================================================================== */
+  var ALLOWED = { P: 1, BR: 1, B: 1, STRONG: 1, I: 1, EM: 1, U: 1, UL: 1, OL: 1, LI: 1, SUB: 1, SUP: 1, TABLE: 1, THEAD: 1, TBODY: 1, TR: 1, TD: 1, TH: 1, SPAN: 1, DIV: 1, IMG: 1, H1: 1, H2: 1, H3: 1, H4: 1, BLOCKQUOTE: 1, PRE: 1, CODE: 1, HR: 1 };
+  function safeHtml(html) {
+    var doc = new DOMParser().parseFromString("<div>" + String(html || "") + "</div>", "text/html");
+    (function walk(node) {
+      Array.from(node.childNodes).forEach(function (n) {
+        if (n.nodeType === 1) {
+          if (!ALLOWED[n.tagName]) { if (/^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|LINK|META)$/.test(n.tagName)) n.remove(); else { walk(n); n.replaceWith.apply(n, Array.from(n.childNodes)); } return; }
+          Array.from(n.attributes).forEach(function (a) {
+            var keep = (n.tagName === "IMG" && a.name === "src" && /^data:image\//i.test(a.value)) || ((n.tagName === "TD" || n.tagName === "TH") && /^(colspan|rowspan)$/.test(a.name)) || (n.tagName === "IMG" && a.name === "alt");
+            if (!keep) n.removeAttribute(a.name);
+          });
+          if (n.tagName === "IMG" && !n.getAttribute("src")) { n.remove(); return; }
+          walk(n);
+        }
+      });
+    })(doc.body.firstChild);
+    return doc.body.firstChild.innerHTML;
+  }
+
+  /* =====================================================================
+     encrypted local store (IndexedDB)
+     papers   : downloaded paper (encrypted by the school with the exam password)
+     attempts : answers, encrypted here with a key made from the exam password
+     kv       : device id, invigilator addresses, clock
+  ===================================================================== */
+  var DB_NAME = "doravo-offline-exams";
+  var dbp = null;
+  function db() {
+    if (!dbp) dbp = new Promise(function (res, rej) {
+      var r = indexedDB.open(DB_NAME, 1);
+      r.onupgradeneeded = function () { var d = r.result; ["papers", "attempts"].forEach(function (s) { if (!d.objectStoreNames.contains(s)) d.createObjectStore(s, { keyPath: "key" }); }); if (!d.objectStoreNames.contains("kv")) d.createObjectStore("kv", { keyPath: "k" }); };
+      r.onsuccess = function () { res(r.result); };
+      r.onerror = function () { rej(r.error); };
+    });
+    return dbp;
+  }
+  function tx(store, mode, fn) { return db().then(function (d) { return new Promise(function (res, rej) { var t = d.transaction(store, mode), s = t.objectStore(store), out = fn(s); t.oncomplete = function () { res(out && out.result !== undefined ? out.result : out); }; t.onerror = function () { rej(t.error); }; }); }); }
+  var store = {
+    all: function (s) { return tx(s, "readonly", function (o) { return o.getAll(); }); },
+    get: function (s, k) { return tx(s, "readonly", function (o) { return o.get(k); }); },
+    put: function (s, v) { return tx(s, "readwrite", function (o) { o.put(v); }); },
+    del: function (s, k) { return tx(s, "readwrite", function (o) { o.delete(k); }); },
+    kv: function (k, v) { if (v === undefined) return store.get("kv", k).then(function (r) { return r ? r.v : undefined; }); return store.put("kv", { k: k, v: v }); },
+  };
+
+  /* =====================================================================
+     crypto (same parameters as the server: PBKDF2-SHA256 -> AES-256-GCM)
+  ===================================================================== */
+  function deriveKey(password, saltBytes, iter) {
+    var enc = new TextEncoder().encode(String(password || "").trim());
+    return crypto.subtle.importKey("raw", enc, "PBKDF2", false, ["deriveKey"]).then(function (base) {
+      return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: saltBytes, iterations: iter }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+    });
+  }
+  function openPack(pack, password) {
+    return deriveKey(password, unb64(pack.salt), pack.iter).then(function (key) {
+      return crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(pack.iv) }, key, unb64(pack.ct));
+    }).then(function (pt) { return JSON.parse(new TextDecoder().decode(pt)); });
+  }
+  function sealAnswers(key, saltB64, obj) {
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    return crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, key, new TextEncoder().encode(JSON.stringify(obj))).then(function (ct) {
+      return { v: 1, alg: "PBKDF2-SHA256/AES-256-GCM", iter: ITER, salt: saltB64, iv: b64(iv), ct: b64(ct) };
+    });
+  }
+  function openAnswers(key, enc) {
+    return crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(enc.iv) }, key, unb64(enc.ct)).then(function (pt) { return JSON.parse(new TextDecoder().decode(pt)); });
+  }
+
+  /* =====================================================================
+     state
+  ===================================================================== */
+  var S = {
+    api: null,              // https://<api>/api (school site mode only)
+    token: null, user: null,
+    deviceId: null,
+    papers: [], attempts: {},
+    online: false, netChecked: false,
+    rooms: [], manualRoom: "", room: null, roomOkAt: 0, roomOffset: null,
+    offset: 0,              // trusted clock = Date.now() + offset
+    view: "home", current: null, // current = { paper, attempt, content, key }
+    busy: false, msg: null, confirmSubmit: false, restoreOpen: false, syncing: false,
+    lastTick: Date.now(),
+  };
+  function now() { return Date.now() + (S.roomOffset != null && Date.now() - S.roomOkAt < 60000 ? S.roomOffset : S.offset); }
+  function keyOf(sid, aid) { return sid + ":" + aid; }
+
+  function attemptFor(p) { return S.attempts[p.key] || null; }
+  function endOf(p, a) {
+    var m = p.meta, extra = (a && a.extra_minutes ? a.extra_minutes : 0) * 60000;
+    var byDuration = a && a.started_at && m.duration_minutes ? a.started_at + m.duration_minutes * 60000 : Infinity;
+    return Math.min(byDuration, m.until_ms) + extra;
+  }
+  function statusOf(p) {
+    var a = attemptFor(p), t = now(), m = p.meta;
+    if (a && a.final) return a.synced ? ["success", "Sent to the school"] : ["primary", "Submitted on this laptop"];
+    if (a && a.started_at) return t >= endOf(p, a) ? ["primary", "Time is up"] : ["warning", "In progress"];
+    if (t < m.from_ms) return [null, "Opens " + (dayLabel(m.from_ms) === dayLabel(t) ? "at " : dayLabel(m.from_ms) + ", ") + hm(m.from_ms)];
+    if (t >= m.until_ms) return ["danger", "Closed"];
+    return ["success", "Open now"];
+  }
+
+  function addEvent(a, type, detail) {
+    a.events = a.events || [];
+    a.events.push({ id: rid(), type: type, detail: detail || null, at: now() });
+  }
+  function saveAttempt(a) { S.attempts[a.key] = a; return store.put("attempts", a); }
+
+  /* =====================================================================
+     network: internet check + school API + invigilator laptop
+  ===================================================================== */
+  function checkInternet() {
+    if (navigator.onLine === false) return Promise.resolve(false);
+    var probes = [fetch("https://www.gstatic.com/generate_204", { mode: "no-cors", cache: "no-store" }).then(function () { return true; })];
+    if (S.api) probes.push(fetch(S.api + "/offline-exams/time", { cache: "no-store" }).then(function (r) { return r.ok; }));
+    return withTimeout(Promise.any ? Promise.any(probes) : probes[0], 4500).then(function (v) { return !!v; }, function () { return false; });
+  }
+  function api(path, opts) {
+    opts = opts || {};
+    var headers = { "Content-Type": "application/json" };
+    if (opts.auth && S.token) headers.Authorization = "Bearer " + S.token;
+    return withTimeout(fetch(S.api + path, { method: opts.method || "GET", headers: headers, body: opts.body ? JSON.stringify(opts.body) : undefined, cache: "no-store" }), opts.timeout || 60000)
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) { var e = new Error(d.message || "The school server answered " + r.status); e.status = r.status; e.code = d.code; throw e; } return d; }); });
+  }
+  function roomBase(addr) {
+    var a = String(addr || "").trim().replace(/\/+$/, "");
+    if (!a) return null;
+    if (!/^https?:\/\//.test(a)) a = "https://" + a;
+    if (!/:\d+$/.test(a.replace(/^https?:\/\//, ""))) a += ":" + ROOM_PORT;
+    return a;
+  }
+  function roomCandidates() {
+    if (ROOM_MODE) return [location.origin];
+    var list = [];
+    if (S.manualRoom) list.push(roomBase(S.manualRoom));
+    (S.rooms || []).forEach(function (r) { if (r.address) list.push(roomBase(r.address)); });
+    list.push(roomBase("192.168.137.1"), roomBase("192.168.2.1"));
+    return list.filter(function (x, i, arr) { return x && arr.indexOf(x) === i; });
+  }
+  function room(path, body) {
+    return withTimeout(fetch(S.room + path, { method: body ? "POST" : "GET", headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined, cache: "no-store" }), 5000)
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) { var e = new Error(d.message || "Invigilator laptop answered " + r.status); e.status = r.status; throw e; } return d; }); });
+  }
+  function findRoom() {
+    var c = roomCandidates();
+    if (S.room && Date.now() - S.roomOkAt < 20000) return Promise.resolve(S.room);
+    var tryOne = function (i) {
+      if (i >= c.length) return Promise.resolve(null);
+      var t0 = Date.now();
+      return withTimeout(fetch(c[i] + "/ping", { cache: "no-store" }), 3000).then(function (r) { return r.json(); }).then(function (d) {
+        if (d && d.app === "invigilator") { S.room = c[i]; S.roomOkAt = Date.now(); S.roomName = d.room; S.roomOffset = d.time + (Date.now() - t0) / 2 - Date.now(); return c[i]; }
+        return tryOne(i + 1);
+      }, function () { return tryOne(i + 1); });
+    };
+    return tryOne(0);
+  }
+  function roomLinked() { return S.room && Date.now() - S.roomOkAt < 15000; }
+
+  /* =====================================================================
+     load everything from the local store
+  ===================================================================== */
+  function loadLocal() {
+    return Promise.all([store.all("papers"), store.all("attempts"), store.kv("device_id"), store.kv("rooms"), store.kv("manual_room"), store.kv("offset"), store.kv("api")]).then(function (r) {
+      S.papers = (r[0] || []).sort(function (a, b) { return a.meta.from_ms - b.meta.from_ms; });
+      S.attempts = {}; (r[1] || []).forEach(function (a) { S.attempts[a.key] = a; });
+      S.deviceId = r[2] || rid(); if (!r[2]) store.kv("device_id", S.deviceId);
+      S.rooms = r[3] || []; S.manualRoom = r[4] || ""; S.offset = r[5] || 0;
+      S.api = ROOM_MODE ? null : (qs.get("api") || r[6] || location.origin + "/api");
+      if (S.api && qs.get("api")) store.kv("api", S.api);
+      try { S.token = localStorage.getItem("token"); S.user = JSON.parse(localStorage.getItem("user") || "null"); } catch (e) { S.token = null; }
+      if (S.user && String(S.user.role || "").toLowerCase() !== "student") { S.token = null; S.user = null; }
+    });
+  }
+  // Papers older than 3 days that were sent to the school are removed.
+  function cleanup() {
+    var cutoff = now() - 3 * 86400000;
+    return Promise.all(S.papers.filter(function (p) { var a = attemptFor(p); return p.meta.until_ms < cutoff && (!a || a.synced || !a.started_at); }).map(function (p) {
+      return Promise.all([store.del("papers", p.key), store.del("attempts", p.key)]);
+    })).then(loadLocal);
+  }
+
+  /* =====================================================================
+     morning: sign in + download
+  ===================================================================== */
+  function signIn(username, password) {
+    return api("/auth/login", { method: "POST", body: { username: username, password: password }, timeout: 30000 }).then(function (d) {
+      if (d.mfaRequired) throw new Error("This account uses two-step sign-in, which the offline exams page cannot do. Ask the exams office to turn it off for exam day, or sign in on the school site first.");
+      if (!d.token || !d.user) throw new Error("Unexpected answer from the school server.");
+      if (String(d.user.role || "").toLowerCase() !== "student") throw new Error("Sign in with a student account.");
+      if (d.user.mustChangePassword) throw new Error("Your password must be changed first. Sign in on the school site in a normal browser, set a new password, then come back.");
+      localStorage.setItem("token", d.token); localStorage.setItem("user", JSON.stringify(d.user));
+      S.token = d.token; S.user = d.user;
+    });
+  }
+  function downloadToday() {
+    S.busy = true; S.msg = { tone: null, text: "Checking today's papers..." }; render();
+    return api("/offline-exams/me/today", { auth: true }).then(function (today) {
+      S.offset = today.server_time - Date.now(); store.kv("offset", S.offset);
+      S.rooms = today.rooms || []; store.kv("rooms", S.rooms);
+      var todo = today.papers.filter(function (p) { return p.ready; });
+      var notReady = today.papers.filter(function (p) { return !p.ready && !p.already_submitted; });
+      var done = 0, failed = [];
+      var next = function (i) {
+        if (i >= todo.length) return Promise.resolve();
+        S.msg = { tone: null, text: "Downloading " + todo[i].title + " (" + (i + 1) + " of " + todo.length + ")..." }; render();
+        return api("/offline-exams/me/pack/" + todo[i].id + "?device=" + encodeURIComponent(S.deviceId), { auth: true, timeout: 120000 }).then(function (d) {
+          var k = keyOf(S.user.id, d.meta.id);
+          return store.put("papers", { key: k, aid: d.meta.id, sid: S.user.id, student: { id: S.user.id, name: S.user.name || S.user.username, adm: S.user.admissionNo || "", username: S.user.username }, meta: d.meta, pack: d.pack, ticket: d.ticket, pass: d.pass, downloaded_at: Date.now(), offset: d.server_time - Date.now(), source: "site" });
+        }).then(function () { done++; }, function (e) { failed.push(todo[i].title + ": " + e.message); }).then(function () { return next(i + 1); });
+      };
+      return next(0).then(function () {
+        return loadLocal().then(function () {
+          var parts = [];
+          if (!today.papers.length) parts.push("You have no offline papers today.");
+          if (done) parts.push(done + " paper" + (done === 1 ? "" : "s") + " downloaded. Keep Safe Exam Browser open until your exams are over.");
+          if (notReady.length) parts.push("Not ready yet: " + notReady.map(function (p) { return p.title; }).join(", ") + ". Try again later or tell the invigilator.");
+          if (failed.length) parts.push("Failed: " + failed.join("; "));
+          S.msg = { tone: failed.length ? "danger" : done ? "success" : null, text: parts.join(" ") };
+        });
+      });
+    }).catch(function (e) {
+      if (e.status === 401) { localStorage.removeItem("token"); S.token = null; S.msg = { tone: "danger", text: "Your sign-in has expired. Sign in again." }; }
+      else S.msg = { tone: "danger", text: e.message };
+    }).then(function () { S.busy = false; render(); });
+  }
+
+  /* =====================================================================
+     the paper backup from the invigilator laptop
+  ===================================================================== */
+  function restoreFromRoom(aid, who) {
+    return findRoom().then(function (r) {
+      if (!r) throw new Error("The invigilator laptop cannot be reached. Join the exam-room Wi-Fi and check its address.");
+      return room("/restore", { assessment_id: aid, username: who, device_id: S.deviceId });
+    }).then(function (d) {
+      var k = keyOf(d.student.id, d.meta.id);
+      return store.put("papers", { key: k, aid: d.meta.id, sid: d.student.id, student: d.student, meta: d.meta, pack: d.pack, rpass: d.rpass, downloaded_at: Date.now(), offset: S.roomOffset || 0, source: "room" });
+    }).then(loadLocal);
+  }
+
+  /* =====================================================================
+     open a paper
+  ===================================================================== */
+  function canOpen(p) {
+    var a = attemptFor(p), t = now();
+    if (a && a.final) {
+      if (a.reopen_granted && t < endOf(p, a)) return { ok: true };
+      return { ok: false, why: "This paper has been submitted." };
+    }
+    if (S.online) return { ok: false, why: "Turn off the internet first. Exams are written offline: disconnect from the internet and join the exam-room Wi-Fi." };
+    if (!a || !a.started_at) {
+      if (t < p.meta.from_ms) return { ok: false, why: "This paper opens at " + hm(p.meta.from_ms) + "." };
+      if (t >= p.meta.until_ms) return { ok: false, why: "This paper's time has ended." };
+      return { ok: true };
+    }
+    if (t >= endOf(p, a)) return { ok: false, why: "Time is up for this paper." };
+    var openedHere = sessionStorage.getItem("oe-open-" + p.key) === "1";
+    if (openedHere) return { ok: true };
+    var grantedReopen = (a.control_reopen || 0) > (a.reopen_used || 0);
+    if (grantedReopen) return { ok: true, reopen: true };
+    if (!roomLinked() && Date.now() - (S.pageStart || 0) > 60000) return { ok: true, reopen: true, unsupervised: true };
+    return { ok: false, locked: true, why: "You already started this paper on this laptop. Ask the invigilator to allow you to continue." };
+  }
+
+  function unlock(p, password) {
+    var a = attemptFor(p);
+    var check = canOpen(p);
+    if (!check.ok) return Promise.reject(new Error(check.why));
+    S.busy = true; render();
+    return openPack(p.pack, password).catch(function () { throw new Error("That is not the exam password for this paper."); }).then(function (content) {
+      var fresh = !a;
+      if (fresh) {
+        var salt = crypto.getRandomValues(new Uint8Array(16));
+        a = { key: p.key, aid: p.aid, sid: p.sid, salt: b64(salt), seq: 0, answered: 0, total: content.questions.length, started_at: now(), submitted_at: null, final: false, stopped: false, extra_minutes: 0, reopen_used: 0, control_reopen: 0, synced: false, events: [], room_events_sent: 0 };
+        addEvent(a, "paper_started", null);
+      } else if (!a.started_at) {
+        a.started_at = now(); addEvent(a, "paper_started", null);
+      } else if (check.reopen) {
+        a.reopen_used = check.unsupervised ? a.reopen_used : (a.control_reopen || 0);
+        addEvent(a, "paper_reopened", check.unsupervised ? "Reopened with no invigilator link" : "Allowed by the invigilator");
+      }
+      if (a.final && a.reopen_granted) { a.final = false; a.reopen_granted = false; addEvent(a, "paper_reopened", "Submitted paper reopened by the invigilator"); }
+      return deriveKey(password, unb64(a.salt), ITER).then(function (key) {
+        var answersP = a.enc ? openAnswers(key, a.enc).catch(function () { return {}; }) : Promise.resolve({});
+        return answersP.then(function (answers) {
+          sessionStorage.setItem("oe-open-" + p.key, "1");
+          S.current = { paper: p, attempt: a, content: content, key: key, answers: answers || {} };
+          S.view = "exam"; S.confirmSubmit = false;
+          return saveAttempt(a).then(function () { setTimeout(function () { sendStatus(true); }, 50); });
+        });
+      });
+    }).finally(function () { S.busy = false; render(); });
+  }
+
+  var saveTimer = null;
+  function queueSave() { clearTimeout(saveTimer); saveTimer = setTimeout(saveAnswers, 500); }
+  function saveAnswers() {
+    var c = S.current; if (!c) return Promise.resolve();
+    var a = c.attempt;
+    a.seq = (a.seq || 0) + 1;
+    a.answered = Object.keys(c.answers).filter(function (k) { return String(c.answers[k] || "").trim(); }).length;
+    return sealAnswers(c.key, a.salt, c.answers).then(function (enc) { a.enc = enc; a.saved_at = Date.now(); return saveAttempt(a); });
+  }
+  function submitPaper(reason) {
+    var c = S.current; if (!c) return Promise.resolve();
+    clearTimeout(saveTimer);
+    return saveAnswers().then(function () {
+      var a = c.attempt;
+      a.final = true; a.submitted_at = now();
+      if (reason === "stopped") { a.stopped = true; addEvent(a, "stopped_by_invigilator", null); }
+      else if (reason === "time") addEvent(a, "time_up", null);
+      addEvent(a, "paper_submitted", reason || "Submitted by the student");
+      sessionStorage.removeItem("oe-open-" + c.paper.key);
+      return saveAttempt(a);
+    }).then(function () {
+      sendStatus(true);
+      S.view = "submitted"; S.lastSubmitted = c.paper; S.current = null; render();
+    });
+  }
+
+  /* =====================================================================
+     invigilator link: progress every few seconds, controls come back
+  ===================================================================== */
+  var sending = false;
+  function sendStatus(force) {
+    if (sending && !force) return;
+    var c = S.current;
+    var waiting = S.view === "unlock" && S.unlockKey ? S.papers.find(function (x) { return x.key === S.unlockKey; }) : null;
+    var target = c ? c.paper : (waiting && attemptFor(waiting) ? waiting : (S.lastSubmitted || null));
+    sending = true;
+    findRoom().then(function (r) {
+      if (!r || !target) return null;
+      var a = attemptFor(target);
+      if (!a) return null;
+      var events = (a.events || []).slice(a.room_events_sent || 0);
+      var body = {
+        pass: target.pass || undefined, rpass: target.rpass || undefined, assessment_id: target.aid, device_id: S.deviceId,
+        seq: a.seq || 0, enc: a.enc || undefined, answered: a.answered || 0, total: a.total || 0,
+        time_left_ms: a.final ? 0 : Math.max(0, endOf(target, a) - now()), started_at: a.started_at, submitted_at: a.submitted_at,
+        final: !!a.final, stopped: !!a.stopped, extra_minutes: a.extra_minutes || 0, internet: S.online,
+        phase: waiting && !c && canOpen(waiting).locked ? "locked" : a.final ? "submitted" : c ? "writing" : "ready", platform: navigator.platform || "",
+        client_time: Date.now(), events: events,
+      };
+      return room("/status", body).then(function (d) {
+        S.roomOkAt = Date.now();
+        a.room_events_sent = (a.room_events_sent || 0) + events.length;
+        applyControl(target, a, d.control || {});
+        return saveAttempt(a);
+      });
+    }).catch(function () { /* link down: try again next time */ }).then(function () { sending = false; paintChips(); });
+  }
+  function applyControl(p, a, ctl) {
+    if ((ctl.extra_minutes || 0) !== (a.extra_minutes || 0)) {
+      var diff = (ctl.extra_minutes || 0) - (a.extra_minutes || 0);
+      a.extra_minutes = ctl.extra_minutes || 0;
+      toast(diff > 0 ? "The invigilator added " + diff + " minute" + (diff === 1 ? "" : "s") + "." : "Extra time changed.");
+      var sl = document.getElementById("subline"); if (sl && S.current) sl.textContent = subline(S.current);
+    }
+    if ((ctl.reopen || 0) > (a.control_reopen || 0)) {
+      a.control_reopen = ctl.reopen;
+      if (a.final && !a.synced) { a.reopen_granted = true; toast("The invigilator allowed you to reopen " + p.meta.title + "."); }
+      if (S.view === "unlock") render();
+    }
+    if (ctl.stopped && !a.final && S.current && S.current.paper.key === p.key) {
+      toast("The invigilator stopped your paper. It has been submitted.", "danger");
+      submitPaper("stopped");
+    }
+  }
+
+  /* =====================================================================
+     after the last paper: upload with the tickets
+  ===================================================================== */
+  function pendingUploads() { return S.papers.filter(function (p) { var a = attemptFor(p); return a && a.final && !a.synced && p.ticket; }); }
+  function syncNow() {
+    var list = pendingUploads();
+    if (!list.length || S.syncing || !S.api) return Promise.resolve();
+    S.syncing = true; paintSync();
+    var body = { device_id: S.deviceId, papers: list.map(function (p) { var a = attemptFor(p); return { assessment_id: p.aid, ticket: p.ticket, seq: a.seq || 0, enc: a.enc, started_at: a.started_at, submitted_at: a.submitted_at, stopped: !!a.stopped, extra_minutes: a.extra_minutes || 0, events: a.events || [] }; }) };
+    return api("/offline-exams/sync", { method: "POST", body: body, timeout: 120000 }).then(function (d) {
+      var ok = 0, bad = [];
+      return Promise.all((d.results || []).map(function (r) {
+        var p = list.find(function (x) { return Number(x.aid) === Number(r.assessment_id); }); if (!p) return null;
+        var a = attemptFor(p);
+        if (r.status === "submitted" || r.status === "already_submitted" || r.status === "already_received") { a.synced = true; a.sync_msg = null; ok++; }
+        else { a.sync_msg = r.message || "Not accepted"; bad.push(p.meta.title + ": " + a.sync_msg); }
+        return saveAttempt(a);
+      })).then(function () {
+        if (ok) toast(ok + " paper" + (ok === 1 ? "" : "s") + " sent to the school.");
+        if (bad.length) toast(bad.join(" "), "danger");
+      });
+    }).catch(function (e) { toast(e.status === 503 ? e.message : "Could not reach the school yet. Your answers are safe on this laptop.", "danger"); })
+      .then(function () { S.syncing = false; render(); });
+  }
+
+  /* =====================================================================
+     clocks and timers
+  ===================================================================== */
+  function tick() {
+    var real = Date.now(), jump = real - S.lastTick;
+    S.lastTick = real;
+    if (jump < -60000 || jump > 10 * 60000) {
+      var c = S.current; var a = c ? c.attempt : null;
+      if (a) { addEvent(a, "clock_changed", "Laptop clock jumped " + Math.round(jump / 60000) + " min"); saveAttempt(a); }
+      S.offset -= jump - 1000; // keep trusted time continuous
+      store.kv("offset", S.offset);
+    }
+    if (S.view === "exam" && S.current) {
+      var left = endOf(S.current.paper, S.current.attempt) - now();
+      var t = document.getElementById("timer");
+      if (t) { t.textContent = countdown(left); t.setAttribute("data-urgent", left < 5 * 60000 ? "true" : "false"); }
+      if (left <= 0) { toast("Time is up. Your paper has been submitted."); submitPaper("time"); }
+    }
+    if (S.view === "home" && document.querySelector("[data-live]")) paintPapers();
+  }
+
+  function netLoop() {
+    checkInternet().then(function (on) {
+      var was = S.online; S.online = on; S.netChecked = true;
+      if (was !== on) {
+        var c = S.current;
+        if (c && !c.attempt.final) { addEvent(c.attempt, on ? "internet_on" : "internet_off", null); saveAttempt(c.attempt); }
+        if (S.view === "exam" || S.view === "blocked") { S.view = on ? "blocked" : "exam"; render(); }
+        else render();
+      }
+      if (on && pendingUploads().length && !S.current) syncNow();
+    });
+  }
+
+  /* =====================================================================
+     views
+  ===================================================================== */
+  function chips() {
+    var wrap = h("div", { class: "chips", id: "chips" });
+    wrap.appendChild(h("span", { class: "chip", "data-tone": !S.netChecked ? "info" : S.online ? (S.current ? "danger" : "warning") : "success", text: !S.netChecked ? "Checking internet" : S.online ? "Internet on" : "No internet" }));
+    wrap.appendChild(h("span", { class: "chip", "data-tone": roomLinked() ? "success" : "info", text: roomLinked() ? "Invigilator connected" : "Invigilator not connected" }));
+    return wrap;
+  }
+  function paintChips() { var old = document.getElementById("chips"); if (old) old.replaceWith(chips()); }
+  function topBar() {
+    return h("div", { class: "top" },
+      h("div", { class: "brand" }, h("span", { class: "brand-mark", text: "D" }), h("div", null, "Offline exams", h("small", { text: ROOM_MODE ? "Invigilator laptop" + (S.roomName ? " - " + S.roomName : "") : "Doravo Core" }))),
+      chips());
+  }
+
+  function render() {
+    $app.innerHTML = "";
+    if (S.view === "exam" && S.current) return renderExam();
+    if (S.view === "blocked") return renderBlocked();
+    if (S.view === "unlock") return renderUnlock();
+    if (S.view === "submitted") return renderSubmitted();
+    renderHome();
+  }
+
+  function renderHome() {
+    $app.appendChild(topBar());
+    var main = h("main");
+    main.appendChild(h("div", { class: "head" }, h("h1", { text: "Today's papers" }), h("p", { text: ROOM_MODE ? "Papers from the invigilator laptop. Enter your username or admission number to get your paper, then open it with the exam password." : "Download your papers in the morning while you have internet. Open each paper with the exam password when the invigilator reads it out." })));
+    if (S.msg) main.appendChild(inline(S.msg.tone, S.msg.text));
+    if (!window.crypto || !crypto.subtle || !window.indexedDB) main.appendChild(inline("danger", "This browser cannot keep offline papers. Use Safe Exam Browser with the offline exams file."));
+
+    // papers
+    var papersPanel = h("section", { class: "panel" },
+      h("div", { class: "panel-head" }, h("div", null, h("h2", { text: "Papers on this laptop" }), h("p", { text: S.papers.length ? "The time shown is the school's time." : "No papers downloaded yet." }))),
+      h("div", { class: "panel-body", id: "papers", "data-live": "1" }));
+    main.appendChild(papersPanel);
+
+    // sign in + download (school site only)
+    if (!ROOM_MODE && S.api) {
+      var dl = h("section", { class: "panel" }, h("div", { class: "panel-head" }, h("div", null, h("h2", { text: "Download today's papers" }), h("p", { text: S.user ? "Signed in as " + (S.user.name || S.user.username) + "." : "Sign in with your student account." }))), h("div", { class: "panel-body stack" }));
+      var body = dl.lastChild;
+      if (!S.online && S.netChecked) body.appendChild(inline("warning", "No internet right now. Downloading needs internet."));
+      if (!S.user) {
+        var u = h("input", { class: "input", id: "u", autocomplete: "username", autocapitalize: "off" });
+        var pw = h("input", { class: "input", id: "pw", type: "password", autocomplete: "current-password" });
+        var form = h("form", { class: "form-row", onsubmit: function (e) { e.preventDefault(); S.busy = true; render(); signIn(u.value.trim(), pw.value).then(downloadToday).catch(function (er) { S.busy = false; S.msg = { tone: "danger", text: er.message }; render(); }); } },
+          h("div", { class: "field" }, h("label", { for: "u", text: "Username" }), u),
+          h("div", { class: "field" }, h("label", { for: "pw", text: "Password" }), pw),
+          h("div", null, h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy || !S.online, text: S.busy ? "Please wait..." : "Sign in and download" })));
+        body.appendChild(form);
+      } else {
+        body.appendChild(h("div", { class: "row" },
+          h("button", { class: "btn btn-primary", disabled: S.busy || !S.online, onclick: downloadToday, text: S.busy ? "Please wait..." : "Download today's papers" }),
+          h("button", { class: "btn", disabled: S.busy, onclick: function () { localStorage.removeItem("token"); localStorage.removeItem("user"); S.token = null; S.user = null; render(); }, text: "Not you? Sign out" })));
+      }
+      main.appendChild(dl);
+    }
+
+    // uploads after the last paper
+    main.appendChild(h("div", { id: "sync" }));
+
+    // invigilator link
+    var addr = h("input", { class: "input", id: "addr", placeholder: "e.g. 192.168.137.1", value: S.manualRoom || "" });
+    var linkPanel = h("section", { class: "panel" },
+      h("div", { class: "panel-head" }, h("div", null, h("h2", { text: "Invigilator laptop" }), h("p", { text: roomLinked() ? "Connected to " + (S.roomName || S.room) + "." : "Join the exam-room Wi-Fi. The link starts by itself." }))),
+      h("div", { class: "panel-body stack" },
+        ROOM_MODE ? null : h("form", { class: "form-row", onsubmit: function (e) { e.preventDefault(); S.manualRoom = addr.value.trim(); store.kv("manual_room", S.manualRoom); S.room = null; S.roomOkAt = 0; findRoom().then(function (r) { toast(r ? "Connected to the invigilator laptop." : "The invigilator laptop did not answer at that address.", r ? null : "danger"); render(); }); } },
+          h("div", { class: "field" }, h("label", { for: "addr", text: "Address (only if the invigilator gives you one)" }), addr),
+          h("div", null, h("button", { class: "btn", type: "submit", text: "Connect" })))));
+    if (!ROOM_MODE) main.appendChild(linkPanel);
+
+    // paper missing
+    var restore = h("section", { class: "panel" }, h("div", { class: "panel-head" }, h("div", null, h("h2", { text: ROOM_MODE ? "Get your paper" : "Paper missing from this laptop?" }), h("p", { text: "The invigilator laptop keeps a copy of every paper for today." }))));
+    if (ROOM_MODE || S.restoreOpen) {
+      var who = h("input", { class: "input", id: "who", autocapitalize: "off" });
+      var sel = h("select", { class: "input", id: "rp" }, h("option", { value: "", text: "Loading papers..." }));
+      var rbody = h("div", { class: "panel-body" }, h("form", { class: "form-row", onsubmit: function (e) {
+        e.preventDefault(); if (!sel.value || !who.value.trim()) return;
+        restoreFromRoom(Number(sel.value), who.value.trim()).then(function () { toast("Paper ready. Open it when the invigilator reads out the password."); S.restoreOpen = false; render(); }, function (er) { toast(er.message, "danger"); });
+      } }, h("div", { class: "field" }, h("label", { for: "who", text: "Username or admission number" }), who), h("div", { class: "field" }, h("label", { for: "rp", text: "Paper" }), sel), h("div", null, h("button", { class: "btn btn-primary", type: "submit", text: "Get paper" }))));
+      restore.appendChild(rbody);
+      findRoom().then(function (r) { return r ? room("/papers") : null; }).then(function (d) {
+        sel.innerHTML = "";
+        if (!d) { sel.appendChild(h("option", { value: "", text: "Invigilator laptop not reachable" })); return; }
+        if (!d.papers.length) sel.appendChild(h("option", { value: "", text: "No papers on the invigilator laptop" }));
+        d.papers.forEach(function (p) { sel.appendChild(h("option", { value: p.id, text: p.title + " (" + hm(p.from_ms) + "-" + hm(p.until_ms) + ")" })); });
+      }).catch(function () { sel.innerHTML = ""; sel.appendChild(h("option", { value: "", text: "Invigilator laptop not reachable" })); });
+    } else {
+      restore.appendChild(h("div", { class: "panel-body" }, h("button", { class: "btn", onclick: function () { S.restoreOpen = true; render(); }, text: "Get my paper from the invigilator laptop" })));
+    }
+    main.appendChild(restore);
+    $app.appendChild(main);
+    paintPapers(); paintSync();
+  }
+
+  function paintPapers() {
+    var box = document.getElementById("papers"); if (!box) return;
+    box.innerHTML = "";
+    if (!S.papers.length) { box.appendChild(h("p", { class: "muted", style: "margin:0", text: ROOM_MODE ? "Get your paper below." : "Nothing here yet. Download today's papers above." })); return; }
+    var grid = h("div", { class: "grid-cards" });
+    S.papers.forEach(function (p) {
+      var st = statusOf(p), a = attemptFor(p), chk = canOpen(p), m = p.meta;
+      var label = a && a.started_at && !a.final ? "Continue" : a && a.final && a.reopen_granted ? "Reopen" : "Open";
+      grid.appendChild(h("article", { class: "card" },
+        h("div", { class: "row", style: "justify-content:space-between" }, h("span", { class: "badge", "data-tone": st[0], text: st[1] }), h("span", { class: "muted", text: m.duration_minutes ? m.duration_minutes + " min" : "" })),
+        h("h3", { text: m.title }),
+        h("div", { class: "meta" }, h("span", { text: m.subject || "" }), h("span", { text: dayLabel(m.from_ms) + ", " + hm(m.from_ms) + " to " + hm(m.until_ms) }), h("span", { text: m.question_count + " questions" }), S.papers.some(function (x) { return x.sid !== p.sid; }) ? h("span", { text: p.student.name }) : null),
+        a && a.final && !a.synced && a.sync_msg ? inline("danger", a.sync_msg) : null,
+        a && a.final ? null : h("div", { class: "row" },
+          h("button", { class: "btn btn-primary", disabled: !chk.ok && !chk.locked, onclick: function () { S.view = "unlock"; S.unlockKey = p.key; S.unlockErr = null; render(); }, text: label }),
+          !chk.ok ? h("span", { class: "muted", style: "font-size:12.5px", text: chk.why }) : null),
+        a && a.final && a.reopen_granted ? h("div", { class: "row" }, h("button", { class: "btn btn-primary", onclick: function () { S.view = "unlock"; S.unlockKey = p.key; render(); }, text: "Reopen" })) : null));
+    });
+    box.appendChild(grid);
+  }
+
+  function paintSync() {
+    var box = document.getElementById("sync"); if (!box) return;
+    box.innerHTML = "";
+    var pend = pendingUploads();
+    var roomOnly = S.papers.filter(function (p) { var a = attemptFor(p); return a && a.final && !p.ticket; });
+    var remaining = S.papers.filter(function (p) { var a = attemptFor(p); return !(a && a.final) && now() < p.meta.until_ms; });
+    var allDone = S.papers.length && !remaining.length && !pend.length && S.papers.every(function (p) { var a = attemptFor(p); return !a || !a.started_at || a.synced || !p.ticket; });
+    box.classList.toggle("hidden", !pend.length && !roomOnly.length && !allDone);
+    if (!pend.length && !roomOnly.length) {
+      if (allDone) box.appendChild(h("section", { class: "panel" }, h("div", { class: "panel-body row", style: "justify-content:space-between" },
+        h("span", null, "Your papers for today are done and with the school."),
+        h("button", { class: "btn btn-primary", onclick: function () { location.href = ROOM_MODE ? "/quit" : "quit"; }, text: "Close Safe Exam Browser" }))));
+      return;
+    }
+    var body = h("div", { class: "panel-body stack" });
+    if (pend.length) {
+      if (remaining.length) body.appendChild(inline(null, pend.length + " submitted paper" + (pend.length === 1 ? "" : "s") + " will be sent to the school after your last paper. Stay offline until then."));
+      else if (S.online) body.appendChild(inline(null, S.syncing ? "Sending your answers to the school..." : "Ready to send."));
+      else body.appendChild(inline("warning", "Your last paper is done. Reconnect to the internet to send your answers to the school."));
+      body.appendChild(h("div", { class: "row" }, h("button", { class: "btn btn-primary", disabled: S.syncing || !S.online, onclick: syncNow, text: S.syncing ? "Sending..." : "Send answers now" }),
+        h("span", { class: "muted", text: pend.map(function (p) { return p.meta.title; }).join(", ") })));
+    }
+    if (roomOnly.length) body.appendChild(inline(null, "Answers for " + roomOnly.map(function (p) { return p.meta.title; }).join(", ") + " go to the school through the invigilator laptop."));
+    box.appendChild(h("section", { class: "panel" }, h("div", { class: "panel-head" }, h("div", null, h("h2", { text: "Send answers to the school" }), h("p", { text: "Answers stay encrypted on this laptop until they are sent." }))), body));
+  }
+
+  function renderUnlock() {
+    var p = S.papers.find(function (x) { return x.key === S.unlockKey; });
+    if (!p) { S.view = "home"; return render(); }
+    var chk = canOpen(p);
+    var pw = h("input", { class: "input", id: "epw", type: "password", autocomplete: "off", autofocus: true });
+    var err = S.unlockErr;
+    var wrap = h("div", { class: "full" }, h("div", { class: "full-card" },
+      h("div", { class: "icon-circle" }, icon("lock", 20)),
+      h("h1", { text: p.meta.title }),
+      h("div", { class: "meta" }, h("span", { text: p.student.name + (p.student.adm ? " (" + p.student.adm + ")" : "") }), h("span", { text: hm(p.meta.from_ms) + " to " + hm(p.meta.until_ms) }), h("span", { text: p.meta.duration_minutes + " minutes" })),
+      chk.locked ? inline("warning", chk.why, roomLinked() ? " The request is on the invigilator's screen." : " The invigilator laptop is not connected yet.") : null,
+      !chk.ok && !chk.locked ? inline("danger", chk.why) : null,
+      chk.unsupervised ? inline("warning", "The invigilator laptop cannot be reached. Reopening will be reported to the school.") : null,
+      p.meta.drawing_paper ? inline(null, "The drawing pad is not available offline. Type your answers.") : null,
+      err ? inline("danger", err) : null,
+      h("form", { class: "stack", onsubmit: function (e) { e.preventDefault(); unlock(p, pw.value).catch(function (er) { S.unlockErr = er.message; render(); }); } },
+        h("div", { class: "field" }, h("label", { for: "epw", text: "Exam password" }), pw),
+        h("div", { class: "row" }, h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy || !chk.ok, text: S.busy ? "Opening..." : "Open paper" }),
+          h("button", { class: "btn", type: "button", onclick: function () { S.view = "home"; render(); }, text: "Back" })))));
+    $app.appendChild(wrap);
+    setTimeout(function () { pw.focus(); }, 30);
+    if (chk.locked) setTimeout(function () { if (S.view === "unlock" && canOpen(p).ok) render(); }, 3000);
+  }
+
+  function renderExam() {
+    var c = S.current, content = c.content, a = c.attempt;
+    var unanswered = function () { return content.questions.filter(function (q) { return !String(c.answers[q.id] || "").trim(); }).length; };
+    var bar = h("div", { class: "exam-bar" },
+      h("div", { style: "min-width:0" }, h("h1", { text: content.title }), h("div", { class: "muted", id: "subline", style: "font-size:12.5px", text: subline(c) })),
+      h("div", { style: "margin-left:auto", class: "row" },
+        chips(),
+        h("div", null, h("div", { class: "muted", style: "font-size:11.5px", text: "Time left" }), h("div", { class: "timer", id: "timer", text: countdown(endOf(c.paper, a) - now()) })),
+        h("div", null, h("div", { class: "muted", style: "font-size:11.5px", text: "Answered" }), h("div", { id: "answered", style: "font-weight:700", text: (content.questions.length - unanswered()) + " / " + content.questions.length })),
+        h("button", { class: "btn btn-primary", onclick: function () { S.confirmSubmit = true; render(); setTimeout(function () { var el = document.getElementById("submit-box"); if (el) el.scrollIntoView({ behavior: "smooth" }); }, 30); }, text: "Submit" })));
+    $app.appendChild(bar);
+    var main = h("main");
+    if (content.instructions) main.appendChild(h("section", { class: "panel" }, h("div", { class: "panel-head" }, h("h2", { text: "Instructions" })), h("div", { class: "panel-body q-text", html: safeHtml(content.instructions) })));
+    var dots = h("div", { class: "nav-dots", "aria-label": "Questions" });
+    content.questions.forEach(function (q, i) { dots.appendChild(h("a", { href: "#q" + q.id, id: "dot" + q.id, "data-done": String(!!String(c.answers[q.id] || "").trim()), text: String(i + 1) })); });
+    main.appendChild(h("section", { class: "panel" }, h("div", { class: "panel-body" }, dots)));
+    var refreshProgress = function (qid) {
+      var d = document.getElementById("dot" + qid); if (d) d.setAttribute("data-done", String(!!String(c.answers[qid] || "").trim()));
+      var an = document.getElementById("answered"); if (an) an.textContent = (content.questions.length - unanswered()) + " / " + content.questions.length;
+    };
+    content.questions.forEach(function (q, i) {
+      var isMcq = q.question_type !== "essay";
+      var box = h("section", { class: "q", id: "q" + q.id },
+        h("div", { class: "q-head" }, h("span", { class: "q-num", text: "Question " + (i + 1) }), h("span", { class: "badge", text: q.marks + " mark" + (Number(q.marks) === 1 ? "" : "s") })),
+        h("div", { class: "q-text", html: safeHtml(q.question_text) }),
+        q.images && q.images.length ? h("div", { class: "q-imgs stack" }, q.images.map(function (im) { return h("img", { src: im.src, alt: "Question " + (i + 1) + " image" }); })) : null);
+      if (isMcq) {
+        var opts = h("div", { class: "stack", role: "radiogroup" });
+        (q.options || []).forEach(function (o) {
+          var id = "o" + q.id + "_" + o.option_label;
+          var on = c.answers[q.id] === o.option_label;
+          var input = h("input", { type: "radio", name: "q" + q.id, id: id, value: o.option_label, checked: on });
+          var lab = h("label", { class: "opt", for: id, "data-on": String(on) }, input, h("span", null, h("strong", { text: o.option_label + ". " }), h("span", { html: safeHtml(o.option_text) })));
+          input.addEventListener("change", function () { c.answers[q.id] = o.option_label; opts.querySelectorAll(".opt").forEach(function (l) { l.setAttribute("data-on", String(l === lab)); }); refreshProgress(q.id); queueSave(); });
+          opts.appendChild(lab);
+        });
+        box.appendChild(opts);
+      } else {
+        var ta = h("textarea", { class: "answer", "aria-label": "Answer to question " + (i + 1), spellcheck: "false" });
+        ta.value = c.answers[q.id] || "";
+        ta.addEventListener("input", function () { c.answers[q.id] = ta.value; refreshProgress(q.id); queueSave(); });
+        box.appendChild(ta);
+      }
+      main.appendChild(box);
+    });
+    var sb = h("section", { class: "panel", id: "submit-box" }, h("div", { class: "panel-body stack" }));
+    var left = unanswered();
+    if (S.confirmSubmit) {
+      sb.firstChild.appendChild(inline(left ? "warning" : null, left ? left + " question" + (left === 1 ? " is" : "s are") + " not answered. Submit anyway?" : "Submit this paper? You cannot change your answers after submitting."));
+      sb.firstChild.appendChild(h("div", { class: "row" }, h("button", { class: "btn btn-primary", onclick: function () { submitPaper(null); }, text: "Yes, submit" }), h("button", { class: "btn", onclick: function () { S.confirmSubmit = false; render(); }, text: "Keep writing" })));
+    } else {
+      sb.firstChild.appendChild(h("div", { class: "row" }, h("button", { class: "btn btn-primary", onclick: function () { S.confirmSubmit = true; render(); setTimeout(function () { document.getElementById("submit-box").scrollIntoView(); }, 30); }, text: "Submit paper" }), h("span", { class: "muted", text: "Answers are saved on this laptop as you type." })));
+    }
+    main.appendChild(sb);
+    $app.appendChild(main);
+  }
+
+  function subline(c) { return c.paper.student.name + (c.attempt.extra_minutes ? " | +" + c.attempt.extra_minutes + " min added" : ""); }
+  function renderBlocked() {
+    var c = S.current;
+    $app.appendChild(h("div", { class: "full" }, h("div", { class: "full-card" },
+      h("div", { class: "icon-circle", "data-tone": "danger" }, icon("wifi", 20)),
+      h("h1", { text: "Internet connection found" }),
+      h("p", { class: "muted", style: "margin:0", text: "Exams are written offline. Disconnect from the internet and join the exam-room Wi-Fi to continue. Your answers are saved and the invigilator has been told." }),
+      c ? h("div", { class: "row" }, h("span", { class: "muted", text: "Time left" }), h("span", { class: "timer", id: "timer", text: countdown(endOf(c.paper, c.attempt) - now()) })) : null,
+      h("div", { class: "row" }, h("button", { class: "btn btn-primary", onclick: function () { checkInternet().then(function (on) { S.online = on; S.view = on ? "blocked" : (S.current ? "exam" : "home"); render(); }); }, text: "I have disconnected" })))));
+  }
+
+  function renderSubmitted() {
+    var p = S.lastSubmitted;
+    var next = S.papers.filter(function (x) { var a = attemptFor(x); return !(a && a.final) && now() < x.meta.until_ms; });
+    $app.appendChild(h("div", { class: "full" }, h("div", { class: "full-card" },
+      h("div", { class: "icon-circle", "data-tone": "success" }, icon("check", 20)),
+      h("h1", { text: "Paper submitted" }),
+      h("p", { class: "muted", style: "margin:0", text: (p ? p.meta.title + " is saved on this laptop" : "Saved") + (roomLinked() ? " and on the invigilator laptop." : ". It will reach the invigilator laptop when the link is back.") }),
+      next.length ? inline(null, "Next: " + next.map(function (x) { return x.meta.title + " at " + hm(x.meta.from_ms); }).join(", ") + ". Stay offline.") : (ROOM_MODE ? inline(null, "The invigilator laptop sends your answers to the school.") : inline("warning", "That was your last paper today. Reconnect to the internet so your answers can be sent to the school.")),
+      h("div", { class: "row" }, h("button", { class: "btn btn-primary", onclick: function () { S.view = "home"; render(); }, text: "Back to my papers" })))));
+  }
+
+  /* =====================================================================
+     start
+  ===================================================================== */
+  function boot() {
+    S.pageStart = Date.now();
+    if (!ROOM_MODE && "serviceWorker" in navigator && /\/offline-exams\//.test(location.pathname)) {
+      navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(function () {});
+    }
+    loadLocal().then(cleanup).then(function () {
+      // A paper whose time ran out while the laptop was off is submitted with what was saved.
+      return Promise.all(S.papers.map(function (p) {
+        var a = attemptFor(p);
+        if (a && a.started_at && !a.final && now() >= endOf(p, a)) { a.final = true; a.submitted_at = endOf(p, a); addEvent(a, "time_up", "Time ran out while the paper was closed"); return saveAttempt(a); }
+        return null;
+      }));
+    }).then(function () {
+      render();
+      netLoop(); findRoom().then(paintChips);
+      setInterval(tick, 1000);
+      setInterval(netLoop, NET_EVERY_MS);
+      setInterval(function () { if (S.current || S.lastSubmitted || S.view === "unlock") sendStatus(); else findRoom().then(paintChips); }, STATUS_EVERY_MS);
+    }).catch(function (e) {
+      $app.innerHTML = ""; $app.appendChild(h("main", null, inline("danger", "This laptop's browser storage cannot be opened: " + (e && e.message ? e.message : e))));
+    });
+    window.addEventListener("beforeunload", function () { if (S.current) saveAnswers(); });
+  }
+  boot();
+})();
+</script>
+</body>
+</html>

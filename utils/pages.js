@@ -36,6 +36,7 @@ const PAGE_KEYS = [
   "Wallet",
   "LMS",
   "Fees",
+  "Invigilator",
 ];
 
 /* Keep only valid, de-duplicated page keys from whatever was submitted. */
