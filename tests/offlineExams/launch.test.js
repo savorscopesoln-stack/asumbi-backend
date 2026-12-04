@@ -38,14 +38,15 @@ const seed = () => ({
 const loadImage = S.makeImageLoader({ uploadsRoot: "/nonexistent", tenant: "default" });
 const fresh = () => { S._caches.caCache.clear(); S._caches.packCache.clear(); return createMemoryRepo(seed()); };
 
-test("launch code: signed for one student + paper, swapped for the paper, ticket and exam password", async () => {
+test("launch code: signed for one student + paper, swapped for the paper and ticket, never the exam password", async () => {
   const { repo } = fresh();
   const k = S.signLaunch({ tenant: "default", studentId: 1, assessmentId: 10 });
   const claims = S.verifyLaunch(k, "dev-1");
   assert.equal(claims.sid, 1); assert.equal(claims.aid, 10);
   const out = await S.redeemLaunch(null, repo, { tenant: "default", claims, deviceId: "dev-1", platform: "Win32", loadImage, now: NOW });
   assert.equal(out.meta.id, 10);
-  assert.equal(out.exam_password, "Maths#2026");
+  assert.equal(out.exam_password, undefined);
+  assert.ok(!JSON.stringify(out).includes("Maths#2026"), "the exam password never leaves the server");
   assert.equal(out.student.id, 1); assert.equal(out.student.username, "amina");
   assert.ok(out.pack && out.pack.ct && out.ticket && out.pass);
   const t = C.verifyTicket(out.ticket, NOW);
@@ -102,11 +103,13 @@ test("eligibility SQL matches online: open to all, class, year, access list", ()
   assert.match(src, /\(ea\.status = 'approved' OR ea\.active_status = 'Active'\)/);
 });
 
-test("offline page: launch flow present (download, turn internet off, auto start, internet on after submit)", () => {
+test("offline page: launch flow present (download, turn internet off, exam password, internet on after submit)", () => {
   const html = fs.readFileSync(path.join(__dirname, "../../../frontend/public/offline-exams/index.html"), "utf8");
   assert.match(html, /\/offline-exams\/launch/);
   assert.match(html, /Paper downloaded\. Now turn off the internet\./);
-  assert.match(html, /function maybeStartLaunched/);
+  assert.match(html, /function startLaunched/);
+  assert.match(html, /Internet is off\. Enter the exam password\./);
+  assert.doesNotMatch(html, /exam_password/); // the page never receives the password
   assert.match(html, /Turn the internet back on to send your answers/);
   assert.match(html, /S\.launchedKey && pendingUploads\(\)/);
   assert.match(html, /searchParams\.delete\("k"\)/); // the code leaves the address bar

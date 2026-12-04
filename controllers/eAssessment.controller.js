@@ -821,6 +821,85 @@ const getEAssessmentById = async (req, res) => {
    checks in startExamSession/submitEAssessment/getStudentResult below.
 ========================================================================= */
 
+/* =========================================================================
+   OFFLINE PAPER: one-click start (POST /e-assessments/public/offline-launch)
+   Body { assessmentId, username }. No exam password here: the paper is
+   encrypted with it, so the student types it on the offline exams page after
+   the internet is off. This only checks that the paper is offline and that
+   the student may download it today, then hands back a short-lived launch code
+   (15 minutes, one computer) for the Safe Exam Browser file. The Safe Exam
+   Browser and Desktop-only checks do not apply: nothing is sat online here,
+   and the paper itself opens only inside Safe Exam Browser's offline page.
+========================================================================= */
+const offlineLaunch = async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  try {
+    const assessmentId = toInt(req.body && req.body.assessmentId);
+    const username = String((req.body && req.body.username) || "").trim();
+    if (!assessmentId || !username) {
+      return res.status(400).json({ success: false, message: "Choose a paper and enter your assessment number." });
+    }
+    let pool = null, tenant = null, found = false;
+    for (const tenantKey of listTenantKeys()) {
+      const candidatePool = await getPool(tenantKey);
+      let r;
+      try {
+        r = await withTransientRetry(
+          () => candidatePool.request().input("id", sql.Int, assessmentId).query(`SELECT id FROM e_assessments WHERE id = @id`),
+          { label: `offline-launch:fetch-assessment:${tenantKey}` }
+        );
+      } catch (dbErr) { return respondDbBusy(res, dbErr); }
+      if (r.recordset.length) { pool = candidatePool; tenant = tenantKey; found = true; break; }
+    }
+    if (!found) return res.status(404).json({ success: false, message: "Assessment not found" });
+    req.auditPool = pool;
+    req.auditAssessmentId = assessmentId;
+
+    let student;
+    try {
+      const sRes = await withTransientRetry(
+        () => pool.request().input("username", sql.NVarChar, username)
+          .query(`SELECT id, username, name, status FROM Students WHERE username = @username`),
+        { label: "offline-launch:fetch-student" }
+      );
+      student = sRes.recordset[0];
+    } catch (dbErr) { return respondDbBusy(res, dbErr); }
+    if (!student) return res.status(400).json({ success: false, message: "No student account found with that assessment number." });
+    req.auditActor = { id: student.id, username: student.username };
+    if (!isActiveStudent(student.status)) {
+      return res.status(400).json({ success: false, code: "STUDENT_INACTIVE", message: "Your account isn't active, so you can't take this assessment. Please contact the school office." });
+    }
+
+    let offlinePaper = false;
+    try { offlinePaper = await isOfflinePaper(pool, assessmentId, tenant); }
+    catch (dbErr) { return respondDbBusy(res, dbErr); }
+    if (!offlinePaper) {
+      return res.status(400).json({ success: false, code: "NOT_OFFLINE", online: true, message: "This paper is no longer set to be sat offline. Open it from Take assessment and start it online." });
+    }
+
+    const OS = require("../services/offlineExams/service");
+    const offlineRepo = require("../services/offlineExams/repo");
+    let acc;
+    try { acc = await checkStudentAccess(pool, assessmentId, student.id, { skipWindow: true, allowOffline: true, tenant }); }
+    catch (dbErr) { return respondDbBusy(res, dbErr); }
+    if (!acc.allowed) return res.status(400).json({ success: false, code: acc.code, message: acc.message });
+    try { await OS.assertDownloadable(pool, offlineRepo, { assessmentId, studentId: student.id }); }
+    catch (e) {
+      if (e instanceof OS.OfflineError) return res.status(400).json({ success: false, code: e.code, message: e.message });
+      return respondDbBusy(res, e);
+    }
+    return res.json({
+      success: true,
+      offline: true,
+      launch_code: OS.signLaunch({ tenant, studentId: student.id, assessmentId }),
+      launch_minutes: OS.LAUNCH_MINUTES,
+    });
+  } catch (err) {
+    console.error("OFFLINE LAUNCH ERROR:", err);
+    return res.status(500).json({ success: false, message: "Something went wrong. Please try again." });
+  }
+};
+
 const examLogin = async (req, res) => {
   try {
     const assessmentId = toInt(req.body.assessmentId);
@@ -6464,6 +6543,7 @@ module.exports = {
 
   // standalone exam-password login (no portal account session)
   examLogin,
+  offlineLaunch,
 
   // exam session / device lock
   startExamSession, activateExamSession, heartbeatExamSession, endExamSession,

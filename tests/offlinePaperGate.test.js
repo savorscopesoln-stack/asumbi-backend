@@ -58,7 +58,7 @@ test("an inactive account still gets its own reason first", async () => {
 const ctl = fs.readFileSync(path.join(__dirname, "../controllers/eAssessment.controller.js"), "utf8");
 test("controller: exam-login (both branches), start, activation and the picker pass tenant to the access check", () => {
   const calls = ctl.match(/checkStudentAccess\([^)]*\)/g) || [];
-  assert.strictEqual(calls.length, 5); // + the offline branch of exam-login
+  assert.strictEqual(calls.length, 6); // + the offline branch of exam-login + offline-launch
   for (const c of calls) assert.ok(/tenant/.test(c) && /allowOffline/.test(c), c);
 });
 test("controller: seb-info reports offline and seb-config serves the offline exams file", () => {
@@ -78,10 +78,11 @@ test("exam page: checks offline even inside SEB and handles OFFLINE_PAPER", () =
   assert.ok(/if \(r\.data\?\.offline\)/.test(src) && /sebGate === "offline"/.test(src));
   assert.ok((src.match(/code === "OFFLINE_PAPER"/g) || []).length >= 3);
 });
-test("picker: an offline paper shows Go to offline exams (with an exam password box), not Start assessment", () => {
+test("picker: an offline paper shows Go to offline exams (no exam password box), not Start assessment", () => {
   const src = fe("pages/Student/TakeAssessmentPicker.jsx");
   if (src === null) return;
   assert.ok(/assessment\.offline \?/.test(src) && /Go to offline exams/.test(src));
+  assert.ok(!/offlinePw|tp-off-pw/.test(src), "the exam password is typed on the offline page, not here");
 });
 
 test("exam-login: an offline paper answers with a launch code, before the Start/Stop and SEB checks", () => {
@@ -97,10 +98,22 @@ test("exam-login: an offline paper answers with a launch code, before the Start/
 test("seb-config: the launch code is passed to the offline page (and only a well-formed one)", () => {
   assert.ok(/\[A-Za-z0-9\._-\]\{20,2000\}/.test(ctl) && /&k=\$\{encodeURIComponent\(k\)\}/.test(ctl));
 });
-test("student site: picker and exam page start the offline paper with the exam password", () => {
+test("student site: picker and exam page start the offline paper without the exam password", () => {
   const util = fe("utils/offlineLaunch.js");
   if (util === null) return;
-  assert.ok(/exam-login/.test(util) && /launch_code/.test(util) && /sebs:/.test(util));
+  assert.ok(/\/e-assessments\/public\/offline-launch/.test(util) && /launch_code/.test(util) && /sebs:/.test(util));
+  assert.ok(!/examPassword/.test(util) && !/exam-login/.test(util));
+  assert.ok(!/offlinePw/.test(fe("pages/Student/TakeEAssessment.jsx")));
   assert.ok(/startOfflinePaper\(/.test(fe("pages/Student/TakeAssessmentPicker.jsx")));
   assert.ok(/startOfflinePaper\(/.test(fe("pages/Student/TakeEAssessment.jsx")));
+});
+
+test("offline-launch: no exam password and no SEB / Desktop-only check; route has no exam-client guard", () => {
+  const i = ctl.indexOf("const offlineLaunch = async");
+  assert.ok(i > 0);
+  const body = ctl.slice(i, ctl.indexOf("\n};", i));
+  assert.ok(!/checkSeb\(|checkDesktopOnly\(|exam_password/.test(body));
+  assert.ok(/isOfflinePaper\(/.test(body) && /OS\.assertDownloadable\(/.test(body) && /launch_code: OS\.signLaunch\(/.test(body));
+  const routes = fs.readFileSync(path.join(__dirname, "../routes/eAssessments.js"), "utf8");
+  assert.ok(/router\.post\("\/public\/offline-launch", identifyLimiter, offlineLaunch\);/.test(routes));
 });

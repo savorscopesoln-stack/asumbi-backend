@@ -11,12 +11,12 @@
   with no internet. The same file is served by the invigilator app (exam.html)
   as the backup start page.
 
-  One-click start (student site): the student enters the exam password on the
-    student site and presses "Go to offline exams". Safe Exam Browser opens this
-    page with ?k=<launch code>; the paper downloads by itself, the page asks the
-    student to turn the internet off, and the paper starts as soon as it is off
-    (or at its start time). After Submit the page asks for the internet again and
-    sends the answers by itself.
+  One-click start (student site): the student presses "Go to offline exams" on
+    the student site. Safe Exam Browser opens this page with ?k=<launch code>;
+    the paper downloads by itself (encrypted: the exam password is not sent), the
+    page asks the student to turn the internet off, then asks for the exam
+    password (from its start time) and opens the paper. After Submit the page
+    asks for the internet again and sends the answers by itself.
   Morning (online, school site): sign in, download today's papers. Each paper is
     encrypted with its exam password; nothing can be read until the password is
     read out in the exam room.
@@ -442,13 +442,13 @@
 
   /* =====================================================================
      one-click start (?k= launch code from the student site)
-     download -> "turn off the internet" -> the paper starts by itself
+     download -> "turn off the internet" -> exam password -> the paper opens
   ===================================================================== */
   function saveLaunch() {
     try {
-      if (S.launch && S.launch.key) sessionStorage.setItem("oe-launch", JSON.stringify({ key: S.launch.key, pw: S.launch.pw || "", state: S.launch.state }));
+      if (S.launch && S.launch.key) sessionStorage.setItem("oe-launch", JSON.stringify({ key: S.launch.key, state: S.launch.state }));
       else sessionStorage.removeItem("oe-launch");
-    } catch (e) { /* storage off: the student types the password instead */ }
+    } catch (e) { /* storage off: a reload shows the normal papers list */ }
   }
   function readLaunch() {
     try { var v = JSON.parse(sessionStorage.getItem("oe-launch") || "null"); return v && v.key ? v : null; } catch (e) { return null; }
@@ -466,7 +466,7 @@
       }
       var key = keyOf(d.student.id, d.meta.id);
       return store.put("papers", { key: key, aid: d.meta.id, sid: d.student.id, student: d.student, meta: d.meta, pack: d.pack, ticket: d.ticket, pass: d.pass, downloaded_at: Date.now(), offset: d.server_time - Date.now(), source: "site" }).then(function () {
-        S.launch = { state: "ready", key: key, pw: d.exam_password || "" };
+        S.launch = { state: "ready", key: key };
         S.launchedKey = key;
         saveLaunch();
         return loadLocal();
@@ -477,27 +477,24 @@
       S.launch.state = "error"; S.launch.error = msg; S.launch.retry = !(e && (e.code === "LAUNCH_EXPIRED" || e.code === "LAUNCH_INVALID" || e.code === "LAUNCH_USED"));
     }).then(function () { render(); });
   }
-  // Called whenever the launch screen is drawn: start the paper once the internet is off.
-  function maybeStartLaunched() {
-    var L = S.launch, p = launchPaper();
-    if (!L || L.state !== "ready" || !p || S.current || L.starting) return;
-    if (!S.netChecked || S.online) return;
-    if (now() < p.meta.from_ms) return; // waits on the "opens at" screen; tick() redraws at the time
-    if (!L.pw) { S.launch.state = "started"; saveLaunch(); S.view = "unlock"; S.unlockKey = p.key; S.unlockErr = null; return render(); }
-    L.starting = true;
-    unlock(p, L.pw).then(function () {
-      S.launch.state = "started"; saveLaunch();
+  // The student typed the exam password on the launch screen (internet off, paper open).
+  function startLaunched(p, password) {
+    var L = S.launch;
+    if (!L || !p || S.busy) return;
+    if (!String(password || "").trim()) { L.err = "Enter the exam password."; return render(); }
+    L.err = null;
+    unlock(p, String(password).trim()).then(function () {
+      if (S.launch) { S.launch.state = "started"; saveLaunch(); }
     }, function (er) {
-      // Could not open it by itself (e.g. already started earlier): the normal screen explains why.
-      S.launch.state = "started"; saveLaunch();
-      S.view = "unlock"; S.unlockKey = p.key; S.unlockErr = er.message; render();
-    }).then(function () { if (S.launch) S.launch.starting = false; });
+      if (S.launch) S.launch.err = er.message;
+      render();
+    });
   }
   function renderLaunch() {
     var L = S.launch, p = launchPaper();
     var card = h("div", { class: "full-card" });
     var step = function (n) {
-      var names = ["Download", "Turn off internet", "Write the paper", "Turn on internet to send"];
+      var names = ["Download", "Turn off internet", "Exam password", "Write the paper", "Turn on internet to send"];
       return h("ol", { class: "steps", "aria-label": "Steps" }, names.map(function (t, i) { return h("li", { "data-state": i < n ? "done" : i === n ? "now" : null, text: (i + 1) + ". " + t }); }));
     };
     $app.appendChild(topBar());
@@ -525,8 +522,8 @@
         card.appendChild(h("p", { style: "margin:0;font-weight:600", text: m.title }));
         card.appendChild(info);
         card.appendChild(inline("warning", useRoom()
-          ? "Disconnect from the internet and join the exam-room Wi-Fi. The paper starts as soon as the internet is off."
-          : "Switch off Wi-Fi on this computer (or turn on airplane mode). The paper starts as soon as the internet is off."));
+          ? "Disconnect from the internet and join the exam-room Wi-Fi. Then enter the exam password your invigilator gives you."
+          : "Switch off Wi-Fi on this computer (or turn on airplane mode). Then enter the exam password your invigilator gives you."));
         card.appendChild(h("div", { class: "row" },
           h("span", { class: "muted", text: S.netChecked ? "Waiting for the internet to go off..." : "Checking the connection..." }),
           h("button", { class: "btn", onclick: function () { checkInternet().then(function (on) { S.online = on; S.netChecked = true; render(); }); }, text: "I have turned it off" })));
@@ -535,19 +532,30 @@
         card.appendChild(h("div", { class: "icon-circle" }, icon("lock", 20)));
         card.appendChild(h("h1", { text: m.title }));
         card.appendChild(info);
-        card.appendChild(h("p", { class: "muted", style: "margin:0", text: "Your paper starts by itself at " + hm(m.from_ms) + ". Stay offline and keep this screen open." }));
+        card.appendChild(h("p", { class: "muted", style: "margin:0", text: "Your paper opens at " + hm(m.from_ms) + ". Stay offline and keep this screen open. The exam password box appears at that time." }));
         card.appendChild(h("div", { class: "big-count", id: "launch-count", text: countdown(m.from_ms - now()) }));
       } else {
+        var chk = canOpen(p);
+        var pw = h("input", { class: "input", id: "launch-pw", type: "password", autocomplete: "off", "aria-describedby": L.err ? "launch-err" : null, "aria-invalid": L.err ? "true" : null });
         card.appendChild(step(2));
-        card.appendChild(h("div", { class: "icon-circle spin" }, icon("loader", 20)));
-        card.appendChild(h("h1", { text: "Opening your paper" }));
+        card.appendChild(h("div", { class: "icon-circle" }, icon("lock", 20)));
+        card.appendChild(h("h1", { text: "Internet is off. Enter the exam password." }));
+        card.appendChild(h("p", { style: "margin:0;font-weight:600", text: m.title }));
         card.appendChild(info);
+        if (chk.locked) card.appendChild(inline("warning", chk.why, roomLinked() ? " The request is on the invigilator's screen." : ""));
+        else if (!chk.ok) card.appendChild(inline("danger", chk.why));
+        if (L.err) card.appendChild(h("div", { id: "launch-err" }, inline("danger", L.err)));
+        card.appendChild(h("form", { class: "stack", onsubmit: function (e) { e.preventDefault(); startLaunched(p, pw.value); } },
+          h("div", { class: "field" }, h("label", { for: "launch-pw", text: "Exam password" }), pw,
+            h("span", { class: "muted", style: "font-size:12.5px", text: "Your invigilator gives you the password. Your time starts when the paper opens." })),
+          h("div", { class: "row" }, h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy || !chk.ok, text: S.busy ? "Opening..." : "Start paper" }))));
+        setTimeout(function () { var el = document.getElementById("launch-pw"); if (el && document.activeElement !== el) el.focus(); }, 30);
+        if (chk.locked) setTimeout(function () { if (launchActive() && canOpen(p).ok) render(); }, 3000);
       }
     } else {
       S.launch = null; saveLaunch(); return render();
     }
     $app.appendChild(h("div", { class: "full" }, card));
-    setTimeout(maybeStartLaunched, 0);
   }
   function launchActive() {
     var L = S.launch;
@@ -1143,7 +1151,7 @@
       } else {
         var saved = readLaunch();
         // Page reloaded (SEB reload button, restart): carry on. A paper in progress reopens by itself.
-        if (saved) { S.launch = { key: saved.key, pw: saved.pw, state: "ready" }; S.launchedKey = saved.key; }
+        if (saved) { S.launch = { key: saved.key, state: "ready" }; S.launchedKey = saved.key; }
       }
       render();
       if (S.launch && S.launch.k) launchDownload();

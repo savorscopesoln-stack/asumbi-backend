@@ -26,6 +26,7 @@ const {
 
   // standalone exam-password login (no portal account session)
   examLogin,
+  offlineLaunch,
   identifyStudentForExams,
 
   // exam session / device lock
@@ -316,6 +317,8 @@ const identifyLimiter = (req, res, next) => {
   next();
 };
 router.post("/public/identify", identifyLimiter, identifyStudentForExams);
+// Offline paper one-click start: no exam password (typed offline), no SEB check (nothing is sat online here).
+router.post("/public/offline-launch", identifyLimiter, offlineLaunch);
 router.get("/public/:id/seb-info", getSebInfo);
 router.get("/public/:id/seb-config", downloadSebConfig);
 

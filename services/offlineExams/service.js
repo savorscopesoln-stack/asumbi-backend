@@ -911,12 +911,13 @@ function pickOrigin(asked) {
 }
 
 /* ---------------- one-click start from the student site ----------------
-   The student enters the exam password on the student site (POST /e-assessments/exam-login,
-   the same check as an online exam). For an offline paper that answers with a launch code
-   instead of an exam session. The code goes into the .seb file's start address, Safe Exam
-   Browser opens the offline exams page with it, and the page swaps it (POST
-   /offline-exams/launch) for the paper, the upload ticket and the exam password, so the
-   student does not sign in again. Short-lived (15 minutes); one device per code. */
+   The student presses "Go to offline exams" on the student site (POST
+   /e-assessments/public/offline-launch, or exam-login for an offline paper). That answers
+   with a launch code. The code goes into the .seb file's start address, Safe Exam Browser
+   opens the offline exams page with it, and the page swaps it (POST /offline-exams/launch)
+   for the encrypted paper and the upload ticket, so the student does not sign in again.
+   The exam password is NOT sent: the student types it on the offline page once the
+   internet is off. Short-lived (15 minutes); one device per code. */
 const LAUNCH_MINUTES = 15;
 const launchUses = new Map(); // jti -> { device, exp }
 const launchSecret = () => process.env.JWT_SECRET || "doravo_core_secret";
@@ -946,7 +947,6 @@ async function redeemLaunch(pool, repo, { tenant, claims, deviceId, platform, lo
   const student = await repo.getStudent(pool, claims.sid);
   if (!student) throw new OfflineError(404, "NO_STUDENT", "Your student account was not found.");
   const out = await studentPack(pool, repo, { tenant, student, assessmentId: claims.aid, deviceId, platform, loadImage, now });
-  const paper = await repo.getPaper(pool, claims.aid);
   const settings = await getSchoolSettings(pool, repo);
   const rooms = !settings.room_laptops ? [] : (await repo.listRooms(pool))
     .filter((r) => r.is_active && r.address && r.address_at && now - new Date(r.address_at).getTime() < 20 * 3600000)
@@ -955,7 +955,6 @@ async function redeemLaunch(pool, repo, { tenant, claims, deviceId, platform, lo
   try { examRooms = (await repo.listStudentGroups(pool, student.id)).map((g) => g.name); } catch { examRooms = []; }
   return {
     ...out,
-    exam_password: String((paper && paper.exam_password) || "").trim(),
     student: { id: student.id, name: student.name || student.username, adm: student.admissionNo || "", username: student.username },
     mode: { room_laptops: settings.room_laptops, sync_after: settings.sync_after, exam_rooms: examRooms },
     rooms,
