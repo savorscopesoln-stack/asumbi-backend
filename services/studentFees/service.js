@@ -764,6 +764,9 @@ function createFeesService({ repo, tenant = "default", notifier, now = () => new
       return null;
     },
     getStudent: (id) => repo.getStudent(id),
+    /** The payment channels students see (M-Pesa paybill / till, banks, card) — printed on fee structures. */
+    paymentChannels: () => publicChannels(),
+    batchItems: (batchId) => repo.batchItems(String(batchId || "").slice(0, 40)),
   };
 }
 

@@ -86,6 +86,14 @@ function createMemoryRepo({ students = [] } = {}) {
       return list.map((c) => c.student_id);
     },
     async listBatches() { return []; },
+    async batchItems(batchId) {
+      const seen = new Map();
+      for (const c of db.charges) {
+        if (c.batch_id !== batchId || c.status !== "active" || seen.has(c.description)) continue;
+        seen.set(c.description, { description: c.description, category: c.category || null, amount: c.amount, term: c.term || null, academic_year: c.academic_year || null });
+      }
+      return [...seen.values()];
+    },
 
     async listPayments({ status = "", studentId = null, search = "" } = {}) {
       return db.payments

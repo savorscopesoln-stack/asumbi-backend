@@ -160,6 +160,9 @@ function createStudentFeesRouter(deps = {}) {
 
   router.get("/admin/audit", ...admin, wrap((req) => svc(req).listAudit(Math.min(500, parseInt(req.query.limit, 10) || 200))));
 
+  // Fee structures: build, publish, send to parents / students, bill a term (routes/feeStructures.js).
+  require("./feeStructures").mountFeeStructureRoutes(router, { admin, student, wrap, id, actor, svc, loadSchool, smsConfigured, deps });
+
   async function sendReceipt(s, p, res, req) {
     const [student, settings, sum, school, code] = await Promise.all([
       s.getStudent(p.student_id), s.settings(), s.studentSummary(p.student_id), loadSchool(req),

@@ -241,6 +241,15 @@ function createRepo(pool) {
       return r.recordset.map((b) => ({ ...b, total: num(b.total), due_date: dateOnly(b.due_date), students: Number(b.students), items: Number(b.items), item_types: Number(b.item_types), active: Number(b.active) }));
     },
 
+    /** The distinct fee items of one billing batch (used to start a fee structure from it). */
+    async batchItems(batchId) {
+      const r = await q().input("b", sql.NVarChar(40), batchId).query(`
+        SELECT description, MIN(category) AS category, MAX(amount) AS amount, MIN(term) AS term, MIN(academic_year) AS academic_year
+        FROM dbo.fee_charges WHERE batch_id = @b AND status = N'active'
+        GROUP BY description ORDER BY MIN(id)`);
+      return r.recordset.map((x) => ({ description: x.description, category: x.category || null, amount: num(x.amount), term: x.term || null, academic_year: x.academic_year || null }));
+    },
+
     /* ---------------- payments ---------------- */
     async listPayments({ status = "", studentId = null, search = "", from = null, to = null, limit = 500 }) {
       const req = q().input("n", sql.Int, Math.min(Math.max(Number(limit) || 500, 1), 2000));

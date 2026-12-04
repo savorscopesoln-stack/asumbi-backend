@@ -53,6 +53,7 @@ const schemaReadyPromises = listTenantKeys().map((tenantKey) =>
       await require("./utils/tenantPageAccess").ensureTenantPageAccessSchema(pool);
       await require("./utils/lmsSchema").ensureLmsSchema(pool, tenantKey); // LMS tables (additive, versioned; never throws)
       await require("./services/studentFees/schema").ensureStudentFeesSchema(pool); // student fees tables (additive; never throws)
+      await require("./services/feeStructures/schema").ensureFeeStructuresSchema(pool); // fee structures (additive; never throws)
       await require("./utils/admissions").ensureAdmissionsSchema(pool); // admission details, number settings, hostels/rooms/beds (additive; never throws)
       await require("./services/attendanceCheckin/schema").ensureAttendanceCheckinSchema(pool); // QR + face / RFID check-in tables (additive; never throws)
       await require("./services/offlineExams/schema").ensureOfflineExamsSchema(pool); // offline exams (SEB) + invigilator rooms (additive; never throws)
@@ -413,6 +414,7 @@ app.use("/api/combined-results", moduleGate("exams"), require("./routes/combined
 app.use("/api/lms-exam-share", moduleGate("exams"), moduleGate("lms"), require("./routes/lmsExamShare")); // staff only (protects internally): every paper of one main exam combined, for the report pages
 app.use("/api/lms-verify", require("./routes/lmsVerify")); // PUBLIC certificate check (L7.5a): the code is the credential; rate limited, uniform 404
 app.use("/api/fees-verify", require("./routes/feesVerify")); // PUBLIC fee-receipt check (round 7): the printed code is the credential; rate limited, uniform valid:false
+app.use("/api/fee-structure", require("./routes/feeStructurePublic")); // PUBLIC fee structure link sent to parents: the short code is the credential; published only, rate limited, uniform found:false
 app.use("/api/lms-guardian", require("./routes/lmsGuardian")); // PUBLIC read-only guardian view (L9.5a): the secret in the link is the credential; rate limited, uniform 404
 app.use("/api/lms-feed", require("./routes/lmsFeed")); // PUBLIC calendar subscription (L4.5b): the secret in the link is the credential; rate limited, uniform 404
 app.use("/api/lms", requireFeesCleared("lms"), require("./routes/lms")); // LMS (L1.4): protects internally (protect -> requireModule('lms') -> requireLmsPermission)

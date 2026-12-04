@@ -75,7 +75,8 @@ const buildTransporter = (cfg) =>
     },
   });
 
-const sendEmail = async ({ to, subject, message }, pool) => {
+// `attachments` (optional): nodemailer attachments, e.g. [{ filename, content: Buffer, contentType }].
+const sendEmail = async ({ to, subject, message, attachments }, pool) => {
   if (!to) return { ok: false, reason: "No email address on file" };
 
   const cfg = await resolveConfig(pool);
@@ -95,6 +96,7 @@ const sendEmail = async ({ to, subject, message }, pool) => {
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
         .replace(/\n/g, "<br/>")}</div>`,
+      ...(Array.isArray(attachments) && attachments.length ? { attachments } : {}),
     });
     return { ok: true };
   } catch (err) {
