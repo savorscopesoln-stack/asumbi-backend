@@ -1,11 +1,17 @@
 const express = require("express");
 const router = express.Router();
 const { sql } = require("../config/db");
+const { authorize } = require("../middleware/authMiddleware");
+
+// Staff only (teacher register + admin Attendance Report). Mounted behind protect alone, so without
+// this a student account could read the register or overwrite attendance. Admin/module_admin pass
+// authorize() automatically.
+const staffOnly = authorize("teacher", "sub_admin", "sub_admin_2");
 
 /* =========================
    GET ATTENDANCE
 ========================= */
-router.get("/", async (req, res) => {
+router.get("/", staffOnly, async (req, res) => {
   try {
     const pool = req.pool;
 
@@ -35,7 +41,7 @@ router.get("/", async (req, res) => {
 /* =========================
    SAVE / UPDATE ATTENDANCE
 ========================= */
-router.post("/save", async (req, res) => {
+router.post("/save", staffOnly, async (req, res) => {
   try {
     const pool = req.pool;
 
@@ -43,6 +49,11 @@ router.post("/save", async (req, res) => {
 
     if (!date || !session || !records) {
       return res.status(400).json({ message: "Missing data" });
+    }
+    // Round 8: only the three statuses the register and the report use are stored.
+    const STATUSES = ["Present", "Absent", "Late"];
+    if (!Array.isArray(records) || records.some((r) => !r || !Number.isInteger(Number(r.studentId)) || !STATUSES.includes(r.status))) {
+      return res.status(400).json({ message: "Each record needs a student and a status of Present, Absent or Late." });
     }
 
     for (let r of records) {

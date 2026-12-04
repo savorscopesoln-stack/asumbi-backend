@@ -22,7 +22,7 @@ test("same mean: the higher total ranks first (not alphabetical); equal mean and
     ["FROM exam_subject_sessions ess LEFT JOIN e_assessments ea", () => SUBJECTS],
     ["SELECT name FROM Classes", () => [{ name: "F1" }]],
     ["SELECT DISTINCT st.id AS student_id, st.name", () => CANDIDATES],
-    ["FROM e_assessment_submissions WHERE e_assessment_id IN", () => SUBMISSIONS],
+    ["SELECT s.student_id, s.e_assessment_id,", () => SUBMISSIONS],
   ]);
   const roll = await analytics.loadNominalRoll(pool, 1);
   const by = Object.fromEntries(roll.rows.map((r) => [r.name, r]));

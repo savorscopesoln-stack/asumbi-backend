@@ -60,6 +60,11 @@ async function ensureSchoolSettingsStorage(pool, sql, tenant) {
       ALTER TABLE SchoolSettings ADD governmentLogoUrl NVARCHAR(500) NULL;
     IF NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'reportSubjects' AND Object_ID = Object_ID(N'SchoolSettings'))
       ALTER TABLE SchoolSettings ADD reportSubjects NVARCHAR(MAX) NULL;
+    -- D17: final year of study (empty = 3) and the last Promote Year date (see utils/promoteYear.js)
+    IF NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'finalYear' AND Object_ID = Object_ID(N'SchoolSettings'))
+      ALTER TABLE SchoolSettings ADD finalYear INT NULL;
+    IF NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'lastPromotedAt' AND Object_ID = Object_ID(N'SchoolSettings'))
+      ALTER TABLE SchoolSettings ADD lastPromotedAt DATETIME NULL;
   `);
   await pool.request().query(`
     IF NOT EXISTS (SELECT 1 FROM SchoolSettings WHERE id = 1)
@@ -158,7 +163,7 @@ module.exports = (poolPromise, sql) => {
       const {
         schoolName, shortName, motto, centreCode,
         address, phone, email, website, numberOfClasses, logoUrl, governmentLogoUrl, stampUrl,
-        reportTheme, reportSubjects,
+        reportTheme, reportSubjects, finalYear,
       } = req.body || {};
 
       if (!schoolName || !String(schoolName).trim()) {
@@ -197,6 +202,8 @@ module.exports = (poolPromise, sql) => {
         .input("stampUrl", sql.NVarChar, stampUrl || null)
         .input("reportTheme", sql.NVarChar, cleanReportTheme)
         .input("reportSubjects", sql.NVarChar(sql.MAX), cleanReportSubjects)
+        // D17: only written when the form sends it (1–8); older screens that don't send it keep the saved value.
+        .input("finalYear", sql.Int, finalYear === undefined || finalYear === "" || finalYear === null ? null : require("../utils/promoteYear").cleanFinalYear(finalYear))
         .input("updatedBy", sql.Int, req.user?.id || null)
         .query(`
           UPDATE SchoolSettings SET
@@ -214,6 +221,7 @@ module.exports = (poolPromise, sql) => {
             stampUrl = @stampUrl,
             reportTheme = @reportTheme,
             reportSubjects = @reportSubjects,
+            finalYear = COALESCE(@finalYear, finalYear),
             updatedAt = GETDATE(),
             updatedBy = @updatedBy
           WHERE id = 1

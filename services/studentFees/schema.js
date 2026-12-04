@@ -77,6 +77,12 @@ const STATEMENTS = [
    CREATE INDEX IX_fee_payments_student ON dbo.fee_payments (student_id, status) INCLUDE (amount, paid_at)`,
   `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_fee_payments_status' AND object_id = OBJECT_ID(N'dbo.fee_payments'))
    CREATE INDEX IX_fee_payments_status ON dbo.fee_payments (status, paid_at)`,
+  // Round 7: per-payment receipt verification code (QR / public verify page). Filled the first
+  // time a receipt is printed, so older payments get one too.
+  `IF COL_LENGTH(N'dbo.fee_payments', N'verify_code') IS NULL
+   ALTER TABLE dbo.fee_payments ADD verify_code NVARCHAR(16) NULL`,
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_fee_payments_verify_code' AND object_id = OBJECT_ID(N'dbo.fee_payments'))
+   EXEC(N'CREATE UNIQUE INDEX UX_fee_payments_verify_code ON dbo.fee_payments (verify_code) WHERE verify_code IS NOT NULL')`,
 
   `IF OBJECT_ID(N'dbo.fee_payment_intents', N'U') IS NULL
    CREATE TABLE dbo.fee_payment_intents (
@@ -136,6 +142,16 @@ const STATEMENTS = [
 async function ensureStudentFeesSchema(pool) {
   for (const stmt of STATEMENTS) {
     await pool.request().batch(stmt);
+  }
+  // Round 8: before the fix, fee notices on older Notifications tables were stored without
+  // recipientSource, so the student inbox (recipientSource = 'Students') never showed them.
+  // Only the fees notifier wrote type 'fees', so these rows are all student notices.
+  try {
+    await pool.request().batch(`
+      IF COL_LENGTH('dbo.Notifications', 'recipientSource') IS NOT NULL AND COL_LENGTH('dbo.Notifications', 'type') IS NOT NULL
+        UPDATE dbo.Notifications SET recipientSource = N'Students' WHERE recipientSource IS NULL AND [type] = N'fees'`);
+  } catch (e) {
+    console.warn("[fees] fee-notice recipientSource repair skipped:", e.message);
   }
 }
 

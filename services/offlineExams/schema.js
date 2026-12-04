@@ -1,7 +1,8 @@
 /* =========================================================================
    OFFLINE EXAMS - tables (additive, safe on a live database, never throws)
 
-   e_assessments.offline_mode  per-paper switch (Invigilation page)
+   e_assessments.offline_mode  per-paper switch (Invigilation page); default 0 = online as before
+   offline_exam_settings       school switch: offline exams on/off (default off)
    offline_exam_ca             the school's certificate authority
    offline_exam_rooms          invigilator laptops (token stored as sha256)
    offline_exam_downloads      who downloaded which paper on which device
@@ -14,6 +15,14 @@ const STATEMENTS = [
   `IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessments' AND xtype='U')
    AND NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'offline_mode' AND Object_ID = Object_ID(N'e_assessments'))
      ALTER TABLE e_assessments ADD offline_mode BIT NOT NULL CONSTRAINT DF_e_assessments_offline_mode DEFAULT 0`,
+
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='offline_exam_settings' AND xtype='U')
+   CREATE TABLE offline_exam_settings (
+     k NVARCHAR(60) NOT NULL PRIMARY KEY,
+     v NVARCHAR(400) NULL,
+     updated_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+     updated_by INT NULL
+   )`,
 
   `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='offline_exam_ca' AND xtype='U')
    CREATE TABLE offline_exam_ca (

@@ -60,7 +60,10 @@ function createAttendanceCheckinRouter(deps = {}) {
     return n;
   };
 
-  const student = [auth.protect, auth.authorize("student")];
+  // D4: strict student check (no admin bypass). Falls back to the same rule when an injected auth lacks it.
+  const studentStrict = auth.studentStrict || ((req, res, next) => (String((req.user && req.user.role) || "").toLowerCase().trim() === "student"
+    ? next() : res.status(403).json({ success: false, message: "Only students can do this." })));
+  const student = [auth.protect, studentStrict];
   // Teachers always; anyone else needs the AttendanceReport page (admins have every page).
   const staffGate = (req, res, next) => {
     const role = String((req.user && req.user.role) || "").toLowerCase();

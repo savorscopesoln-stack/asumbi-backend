@@ -1,6 +1,22 @@
 const express = require("express");
 const router = express.Router();
 const { sql, poolPromise } = require("../config/db");
+const { requirePage } = require("../middleware/authMiddleware");
+
+/* Access. Mounted behind protect only, so every route below was open to any signed-in account:
+   a student could assign/suspend cards, DELETE /delete-all, or read another student's daily meal
+   codes. Now: a student may only GET their own card (/my/:id, /my/:id/daily-codes); everything
+   else follows the admin "Meals" screen rule (admin, or a sub/module admin with the Meals page). */
+const mealsAdmin = requirePage("Meals");
+router.use((req, res, next) => {
+  const role = String(req.user?.role || "").toLowerCase().trim();
+  const own = req.method === "GET" && req.path.match(/^\/my\/([^/]+)(?:\/daily-codes)?\/?$/);
+  if (own && role === "student") {
+    if (String(req.user.id) === String(own[1])) return next();
+    return res.status(403).json({ message: "You can only open your own meal card." });
+  }
+  return mealsAdmin(req, res, next);
+});
 
 
 /* ================= GET POOL ================= */
@@ -176,37 +192,45 @@ router.get("/all", async (req, res) => {
 });
 
 /* ================= UPDATE CARD ================= */
-/* ================= UPDATE CARD ================= */
+/* The Meals admin "Edit" form (components/MealAdmin.jsx) sends { meals_per_day, meals_remaining, status }.
+   This route used to read only number_of_days and compute remaining = per_day x days, so every edit gave
+   NaN and failed (or would have wiped the balance). Now: an explicit meals_remaining wins; otherwise
+   per_day x number_of_days as before. number_of_days / status keep their stored value when not sent. */
+const wholeOrNull = (v) => (v === undefined || v === null || v === "" ? null : (Number.isInteger(Number(v)) ? Number(v) : NaN));
 router.put("/update/:id", async (req, res) => {
-  const {
-    meals_per_day,
-    number_of_days,
-    status,
-  } = req.body;
+  const id = wholeOrNull(req.params.id);
+  const perDay = wholeOrNull(req.body && req.body.meals_per_day);
+  const days = wholeOrNull(req.body && req.body.number_of_days);
+  const explicitRemaining = wholeOrNull(req.body && req.body.meals_remaining);
+  const status = req.body && typeof req.body.status === "string" && req.body.status.trim() ? req.body.status.trim() : null;
+  const remaining = explicitRemaining !== null ? explicitRemaining : (perDay !== null && days !== null ? perDay * days : null);
+
+  if (!(id > 0)) return res.status(400).json({ error: "Invalid card." });
+  if (!(perDay >= 1)) return res.status(400).json({ error: "Meals per day must be a whole number, 1 or more." });
+  if (Number.isNaN(days) || (days !== null && days < 0)) return res.status(400).json({ error: "Number of days must be a whole number, 0 or more." });
+  if (remaining === null || Number.isNaN(remaining) || remaining < 0) return res.status(400).json({ error: "Meals remaining must be a whole number, 0 or more." });
 
   try {
     const pool = req.pool; // tenant-resolved by server.js DB middleware
 
-    const mealsRemaining =
-      Number(meals_per_day) * Number(number_of_days);
-
-    await pool
+    const r = await pool
       .request()
-      .input("id", sql.Int, req.params.id)
-      .input("meals_per_day", sql.Int, meals_per_day)
-      .input("number_of_days", sql.Int, number_of_days)
-      .input("meals_remaining", sql.Int, mealsRemaining)
+      .input("id", sql.Int, id)
+      .input("meals_per_day", sql.Int, perDay)
+      .input("number_of_days", sql.Int, days)
+      .input("meals_remaining", sql.Int, remaining)
       .input("status", sql.VarChar, status)
       .query(`
         UPDATE meal_cards
-        SET 
+        SET
           meals_per_day = @meals_per_day,
-          number_of_days = @number_of_days,
+          number_of_days = COALESCE(@number_of_days, number_of_days),
           meals_remaining = @meals_remaining,
-          status = @status
+          status = COALESCE(@status, status)
         WHERE id = @id
       `);
 
+    if (!(r && r.rowsAffected && r.rowsAffected[0])) return res.status(404).json({ error: "Card not found." });
     res.json({
       message: "Updated successfully",
     });

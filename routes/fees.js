@@ -1,6 +1,11 @@
 const express = require("express");
 const router = express.Router();
-const { poolPromise } = require("../config/db");
+const { requirePage } = require("../middleware/authMiddleware");
+
+// Every student's fee rows: same rule as the admin Fees screen. Mounted behind protect alone, so a
+// student could otherwise list all fees or read any other student's by id. (No screen calls these
+// two routes today; the Fees page uses /api/student-fees.)
+router.use(requirePage("Fees"));
 
 // GET /api/fees  — full fee list (used by the admin Fees page)
 router.get("/", async (req, res) => {

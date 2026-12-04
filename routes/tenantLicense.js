@@ -3,7 +3,7 @@ const router = express.Router();
 const { protect } = require("../middleware/authMiddleware");
 const { getTrialStatus } = require("../utils/tenantLicense");
 const { listModules } = require("../utils/tenantModules");
-const { getDisabledPages } = require("../utils/tenantPageAccess");
+const { getPageLocks } = require("../utils/tenantPageAccess");
 
 /* Tenant side: what the trial countdown banner reads. Any signed-in user of
    the tenant may read it (read-only); it only ever reports THEIR OWN tenant,
@@ -22,7 +22,8 @@ router.get("/license", protect, async (req, res) => {
 });
 
 /* Which licensed modules/flags THIS tenant has (drives menus + upgrade prompts).
-   Read-only; only reports the caller's own tenant. Fails closed (empty list). */
+   Read-only; only reports the caller's own tenant. If the table can't be read,
+   modules fall back to their defaults (Core and the default-on modules on, LMS off). */
 router.get("/modules", protect, async (req, res) => {
   const modules = await listModules(req.pool, req.tenant || req.user.tenant);
   res.set("Cache-Control", "no-store");
@@ -32,9 +33,19 @@ router.get("/modules", protect, async (req, res) => {
 /* Pages Finance has switched off for THIS tenant, per portal (admin keys / student + teacher routes).
    Read-only, any signed-in user; fails open (nothing hidden) if unreadable. */
 router.get("/pages", protect, async (req, res) => {
-  const disabled = await getDisabledPages(req.pool, req.tenant || req.user.tenant);
+  // disabled = Finance switches + pages of modules not in the plan; unlicensed = only the latter ("Not in your plan").
+  const { disabled, unlicensed } = await getPageLocks(req.pool, req.tenant || req.user.tenant);
   res.set("Cache-Control", "no-store");
-  res.json({ success: true, disabled });
+  res.json({ success: true, disabled, unlicensed });
+});
+
+/* This month's SMS usage and allowance (M9), for the screens that send SMS. Staff who can send only. */
+router.get("/sms-usage", protect, async (req, res) => {
+  const role = String(req.user?.role || "").toLowerCase();
+  if (!["admin", "module_admin", "sub_admin", "sub_admin_2"].includes(role)) return res.status(403).json({ success: false, message: "Not allowed" });
+  const { smsUsage } = require("../utils/smsQuota");
+  res.set("Cache-Control", "no-store");
+  res.json({ success: true, sms: await smsUsage(req.pool) });
 });
 
 module.exports = router;

@@ -15,7 +15,9 @@ const getPages = async (req, res) => {
     const pool = await getPool(tenantKey);
     await P.ensureTenantPageAccessSchema(pool);
     P.invalidatePageAccessCache(tenantKey);
-    res.json({ success: true, tenantKey, disabled: await P.getDisabledPages(pool, tenantKey) });
+    // unlicensed: pages whose module is not in the plan (Modules & plan tab); shown as "not in plan" here.
+    const locks = await P.getPageLocks(pool, tenantKey);
+    res.json({ success: true, tenantKey, disabled: locks.financeOff, unlicensed: locks.unlicensed });
   } catch (err) { fail(res, err, "Server error loading page access"); }
 };
 
@@ -43,7 +45,8 @@ const setPages = async (req, res) => {
       details: { changes: changes.map((c) => ({ portal: c.portal, page: c.page_key, enabled: c.enabled })) },
     });
     P.invalidatePageAccessCache(tenantKey);
-    res.json({ success: true, tenantKey, disabled: await P.getDisabledPages(pool, tenantKey) });
+    const locks = await P.getPageLocks(pool, tenantKey);
+    res.json({ success: true, tenantKey, disabled: locks.financeOff, unlicensed: locks.unlicensed });
   } catch (err) {
     console.error("FINANCE SET PAGE ACCESS ERROR:", err);
     fail(res, err, "Server error saving page access");

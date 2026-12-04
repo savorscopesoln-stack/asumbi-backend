@@ -18,7 +18,7 @@ const { getReportCardSource } = require("./utils/reportCardSource");
 const { applyReportFormSubjects, annotateSplitSubjects, countedSubjectsClause } = require("./utils/reportFormSubjects");
 const { poolPromise, sql, getPool, listTenantKeys, hasTenant } = require("./config/db");
 const { resolveTenantKey } = require("./config/tenants");
-const { protect, authorize, adminOnly, requirePage } = require("./middleware/authMiddleware");
+const { protect, authorize, adminOnly, requirePage, studentStrict } = require("./middleware/authMiddleware");
 // Student fees: requireFeesCleared("<feature>") closes a student feature while fees are overdue
 // (nothing is locked until the admin switches it on in Fees ▸ Locks & notices).
 const { requireFeesCleared } = require("./middleware/feeLock");
@@ -53,6 +53,7 @@ const schemaReadyPromises = listTenantKeys().map((tenantKey) =>
       await require("./utils/tenantPageAccess").ensureTenantPageAccessSchema(pool);
       await require("./utils/lmsSchema").ensureLmsSchema(pool, tenantKey); // LMS tables (additive, versioned; never throws)
       await require("./services/studentFees/schema").ensureStudentFeesSchema(pool); // student fees tables (additive; never throws)
+      await require("./utils/admissions").ensureAdmissionsSchema(pool); // admission details, number settings, hostels/rooms/beds (additive; never throws)
       await require("./services/attendanceCheckin/schema").ensureAttendanceCheckinSchema(pool); // QR + face / RFID check-in tables (additive; never throws)
       await require("./services/offlineExams/schema").ensureOfflineExamsSchema(pool); // offline exams (SEB) + invigilator rooms (additive; never throws)
       await require("./utils/masterAdmin").ensureMasterAdmin(pool, sql, tenantKey);
@@ -85,7 +86,6 @@ const mainExamsStudentRoutes = require("./routes/mainExamsStudent");
 const localSyncRoutes = require("./routes/localSync");
 const metaRoutes = require("./routes/meta.routes");
 const feesRoutes = require("./routes/fees");
-const leaveRoutes = require("./routes/leave");
 const searchRoutes = require("./routes/searchRecords");
 const profileChangeRequestsRoutes = require("./routes/profileChangeRequests");
 const notificationsRoutes = require("./routes/notifications");
@@ -149,12 +149,7 @@ const corsOptions = {
     // see HARDCODED_PRODUCTION_ORIGINS above
     if (HARDCODED_PRODUCTION_ORIGINS.includes(origin)) return callback(null, true);
 
-    // allow any Vercel preview/production deployment URL for this project
-    // (covers both the admin portal AND the public website when both are
-    // deployed under the same Vercel team/project naming pattern)
-    if (/^https:\/\/asumbi(-[a-z0-9]+)?-savorscopesoln-stacks-projects\.vercel\.app$/.test(origin)) {
-      return callback(null, true);
-    }
+    // (D9) The old "savorscopesoln" Vercel preview pattern was removed: no live site uses it.
     if (origin === "https://asumbi.vercel.app") return callback(null, true);
 
     callback(new Error("Not allowed by CORS: " + origin));
@@ -373,17 +368,19 @@ app.get("/", (req, res) => {
    ROUTERS (each of these owns its own /api/* subtree)
 ========================================================= */
 // Passkeys (fingerprint / face / device-PIN sign-in) — mounted before the general /api/auth router.
+// Separately licensed modules (utils/moduleRegistry.js). Unlicensed -> 403 MODULE_NOT_LICENSED.
+const { moduleGate } = require("./middleware/moduleGate");
 app.use("/api/auth/passkey", require("./routes/passkey"));
 app.use("/api/auth", authRoutes);
 app.use("/api/assessments", protect, assessmentsRoutes);
-app.use("/api/practicum", protect, requireFeesCleared("practicum"), practicumRoutes);
-app.use("/api/leave-outs", protect, requireFeesCleared("leave", { writesOnly: true }), leaveOutRoutes);
+app.use("/api/practicum", protect, moduleGate("practicum"), requireFeesCleared("practicum"), practicumRoutes);
+app.use("/api/leave-outs", protect, moduleGate("boarding"), requireFeesCleared("leave", { writesOnly: true }), leaveOutRoutes);
 app.use("/api/portal-pages", protect, portalPagesRoutes);
 // Not wrapped in global `protect` — GET /api/website is intentionally
 // public (the separate Next.js marketing site fetches it with no user
 // session). The admin-only read/write routes (GET/PUT /:section) apply
 // protect + requirePage("Website") internally in routes/website.js.
-app.use("/api/website", websiteRoutes);
+app.use("/api/website", moduleGate("website", { writesOnly: true }), websiteRoutes); // the public site always loads; only editing needs the module
 // Not wrapped in global `protect` either — GET /api/school-settings backs
 // the Login screen's brand/footer and every portal's report headers
 // before/regardless of role, so it's public read; writes are gated
@@ -393,47 +390,51 @@ app.use("/api/school-settings", schoolSettingsRoutes);
 // needed) -> a REPORT-ONLY session. No portal login. Rate-limited and locked out per username inside.
 app.use("/api/report-access", require("./routes/reportAccess"));
 app.use("/api/contact", contactRoutes); // public POSTs (contact form + newsletter); GET/manage routes are protected internally
-app.use("/analytics", protect, analyticsRoute);
+app.use("/analytics", protect, authorize("teacher", "sub_admin", "sub_admin_2"), analyticsRoute); // D19: staff only (admin passes authorize automatically)
 app.use("/api/register", registerRoutes);
-app.use("/api/meals", protect, requireFeesCleared("meals"), mealRoutes);
-app.use("/api/gate", protect, gateRoutes);
-app.use("/api/kitchen", protect, kitchenRoutes);
-app.use("/api/attendance", protect, attendanceRoutes);
+app.use("/api/admissions", require("./routes/admissions")()); // full student admission + hostels (protects internally: Registration page; hostels need the boarding module)
+app.use("/api/meals", protect, moduleGate("boarding"), requireFeesCleared("meals"), mealRoutes);
+app.use("/api/gate", protect, moduleGate("boarding"), gateRoutes);
+app.use("/api/kitchen", protect, moduleGate("boarding"), kitchenRoutes);
+app.use("/api/attendance", protect, moduleGate("attendance"), attendanceRoutes);
 // QR + face check-in, RFID card scanning and class reports with face photos (protects internally).
-app.use("/api/attendance-checkin", require("./routes/attendanceCheckin")());
+app.use("/api/attendance-checkin", moduleGate("attendance"), require("./routes/attendanceCheckin")());
 // AI-assisted essay marking (teacher). Must be mounted BEFORE the e-assessments router so its fixed
 // paths are not swallowed by that router's "/:id" routes. Protects internally (protect + authorize("teacher")).
 // Jobs and the worker are OFF unless AI_MARKING_JOBS_ENABLED / AI_MARKING_WORKER_ENABLED are "true".
-app.use("/api/e-assessments/ai-marking", require("./routes/aiMarkingTeacher"));
+app.use("/api/e-assessments/ai-marking", moduleGate("exams", { flag: "exams_ai" }), require("./routes/aiMarkingTeacher"));
 // Fee guard acts on students only, and never on save/submit/proctoring calls: a student who is
 // already sitting a paper can always finish it; the lock only stops new papers being opened.
 const EXAM_IN_PROGRESS = /(^|\/)(submit|autosave|save|violation|violation-photo|heartbeat|ping|progress)(\/|$)|\/\d+\/autosave/i;
-app.use("/api/e-assessments", requireFeesCleared("exams", { except: EXAM_IN_PROGRESS }), eAssessmentRoutes); // already protects internally
-app.use("/api/main-exams", mainExamsRoutes); // already protects internally (protect + requirePage("E-Assessments"))
+app.use("/api/e-assessments", moduleGate("exams"), requireFeesCleared("exams", { except: EXAM_IN_PROGRESS }), eAssessmentRoutes); // already protects internally
+app.use("/api/main-exams", moduleGate("exams"), mainExamsRoutes); // already protects internally (protect + requirePage("E-Assessments"))
+app.use("/api/combined-results", moduleGate("exams"), require("./routes/combinedResults"));
+// LMS coursework share in an assessment (e.g. LMS 30% + paper 70%). Needs BOTH modules. Staff only (protects internally). Rules: utils/lmsExamShare.js
+app.use("/api/lms-exam-share", moduleGate("exams"), moduleGate("lms"), require("./routes/lmsExamShare")); // staff only (protects internally): every paper of one main exam combined, for the report pages
 app.use("/api/lms-verify", require("./routes/lmsVerify")); // PUBLIC certificate check (L7.5a): the code is the credential; rate limited, uniform 404
+app.use("/api/fees-verify", require("./routes/feesVerify")); // PUBLIC fee-receipt check (round 7): the printed code is the credential; rate limited, uniform valid:false
 app.use("/api/lms-guardian", require("./routes/lmsGuardian")); // PUBLIC read-only guardian view (L9.5a): the secret in the link is the credential; rate limited, uniform 404
 app.use("/api/lms-feed", require("./routes/lmsFeed")); // PUBLIC calendar subscription (L4.5b): the secret in the link is the credential; rate limited, uniform 404
 app.use("/api/lms", requireFeesCleared("lms"), require("./routes/lms")); // LMS (L1.4): protects internally (protect -> requireModule('lms') -> requireLmsPermission)
 require("./utils/lmsNotifications").register(); // LMS in-app notices (L4.4b): licence-gated per event, in-process
 app.use("/api/tenant", require("./routes/tenantLicense")); // trial countdown (read-only; protects internally)
 app.use("/api/finance", financeRoutes); // already protects internally (protect + financeOnly — strict, no admin bypass, see middleware/financeAuth.js)
-app.use("/api/ai-marking-analytics", require("./routes/aiMarkingAnalytics")); // Phase 10, read-only; protects internally (protect + exact role check)
-app.use("/api/wallet", walletRoutes); // already protects internally (protect + requirePage("Wallet"))
+app.use("/api/ai-marking-analytics", moduleGate("exams", { flag: "exams_ai" }), require("./routes/aiMarkingAnalytics")); // Phase 10, read-only; protects internally (protect + exact role check)
+app.use("/api/wallet", moduleGate("exams"), walletRoutes); // already protects internally (protect + requirePage("Wallet"))
 // Deliberately a distinct base path, not "/api/main-exams/student" — the
 // admin router above has a catch-all "/:id" route that would otherwise
 // swallow "/student" as if it were a numeric main-exam id before ever
 // reaching this router.
-app.use("/api/student/main-exams", requireFeesCleared("exams", { except: EXAM_IN_PROGRESS }), mainExamsStudentRoutes); // already protects internally (protect + authorize("student"))
+app.use("/api/student/main-exams", moduleGate("exams"), requireFeesCleared("exams", { except: EXAM_IN_PROGRESS }), mainExamsStudentRoutes); // already protects internally (protect + authorize("student"))
 // Offline exams (Safe Exam Browser, papers downloaded in the morning) + invigilator rooms.
 // The fees lock applies to the student download routes only (/me/...), like online exams;
 // uploads, invigilator laptops and staff routes are never blocked by it.
-app.use("/api/offline-exams", requireFeesCleared("exams", { except: /^\/(sync|room|admin|seb-config|ca\.crt|time)(\/|$)/ }), require("./routes/offlineExams"));
-app.use("/api/local-sync", localSyncRoutes); // mounted separately so it can't collide with e-assessments' /:id catch-all; protects internally (JWT for admin routes, X-Sync-Token for device routes)
-app.use("/api/fees", protect, feesRoutes);
+app.use("/api/offline-exams", moduleGate("exams", { flag: "exams_offline" }), requireFeesCleared("exams", { except: /^\/(sync|room|admin|seb-config|ca\.crt|time)(\/|$)/ }), require("./routes/offlineExams"));
+app.use("/api/local-sync", moduleGate("exams", { flag: "exams_offline" }), localSyncRoutes); // mounted separately so it can't collide with e-assessments' /:id catch-all; protects internally (JWT for admin routes, X-Sync-Token for device routes)
+app.use("/api/fees", protect, moduleGate("fees"), feesRoutes);
 // Student fees & payments (M-Pesa, Kenyan banks, cards), balances and fee locks.
 // Student routes: protect + authorize("student"); admin routes: protect + requirePage("Fees").
-app.use("/api/student-fees", require("./routes/studentFees")());
-app.use("/api/leave", protect, requireFeesCleared("leave", { writesOnly: true }), leaveRoutes);
+app.use("/api/student-fees", moduleGate("fees"), require("./routes/studentFees")()); // M7: the fee LOCKS (feeLock.js) are separate and stay as they are
 app.use("/api/search", protect, searchRoutes);
 app.use("/api/notifications", protect, notificationsRoutes);
 app.use("/api/broadcast-notifications", protect, requirePage("Notifications"), broadcastNotificationsRoutes);
@@ -443,7 +444,7 @@ app.use("/api/broadcast-notifications", protect, requirePage("Notifications"), b
 app.use("/api/notification-settings", protect, adminOnly, notificationSettingsRoutes);
 
 // Student Council Voting System — router applies protect/role checks per-route internally
-app.use("/api/student-council", requireFeesCleared("council", { writesOnly: true }), studentCouncilRoutes);
+app.use("/api/student-council", moduleGate("council"), requireFeesCleared("council", { writesOnly: true }), studentCouncilRoutes);
 
 // Student profile change-request queue — router applies protect/role
 // checks per-route internally (student submit/check vs admin review).
@@ -475,10 +476,13 @@ setInterval(() => {
 const { startAiMarkingWorker } = require("./services/aiMarkingWorker.runner");
 const aiMarkingWorker = startAiMarkingWorker(getPool, listTenantKeys);
 
+/* People lists: never send secrets; a student reads only their own row (utils/peopleLists.js). */
+const { stripSecrets, studentsSelfOnly, ownStudentIdForStudents, marksScopeForStudents, denyStudents } = require("./utils/peopleLists");
+
 /* =========================================================
    CLASSES
 ========================================================= */
-app.get("/api/student-classes", protect, async (req, res) => {
+app.get("/api/student-classes", protect, denyStudents, async (req, res) => {
   try {
     const pool = req.pool;
     const result = await pool.request().query(`
@@ -497,7 +501,8 @@ app.get("/api/student-classes", protect, async (req, res) => {
 /* =========================================================
    STUDENTS
 ========================================================= */
-app.get("/api/students", protect, cacheResponse({ ttl: 30, shared: true }), async (req, res) => {
+
+app.get("/api/students", protect, studentsSelfOnly, cacheResponse({ ttl: 30, shared: true }), async (req, res) => {
   try {
     const pool = req.pool;
     const request = pool.request();
@@ -531,7 +536,7 @@ app.get("/api/students", protect, cacheResponse({ ttl: 30, shared: true }), asyn
     }
 
     const result = await request.query(query);
-    res.json(result.recordset || []);
+    res.json(stripSecrets(result.recordset));
   } catch (err) {
     console.log("STUDENTS ERROR:", err);
     res.status(500).json({ message: "Failed students" });
@@ -542,7 +547,8 @@ app.get("/api/students", protect, cacheResponse({ ttl: 30, shared: true }), asyn
    STUDENTS WITH MEALS (previously missing — frontend called
    /api/students-with-meals but no backend route existed)
 ========================================================= */
-app.get("/api/students-with-meals", protect, async (req, res) => {
+// Staff only (was any logged-in user, incl. students). No live screen calls it today (only unused legacy pages).
+app.get("/api/students-with-meals", protect, authorize("teacher", "sub_admin", "sub_admin_2"), async (req, res) => {
   try {
     const pool = req.pool;
     const result = await pool.request().query(`
@@ -612,6 +618,10 @@ const RECORD_TABLE_ALIASES = { teachers: "Teachers", users: "Users", students: "
 // Column NAME patterns that must never reach the client, or be
 // written to, regardless of table.
 const RECORD_SENSITIVE_COLUMN_PATTERN = /password|secret|token|apikey|api_key/i;
+// Round 8: the protected master account is hidden from the data manager list, but the write routes took any id.
+// Every UPDATE/DELETE on Users now skips it, and nobody can flip the flag itself.
+const notMasterSql = (table) => (String(table).toLowerCase() === "users" ? " AND ISNULL([isMaster], 0) = 0" : "");
+const RECORD_LOCKED_COLUMNS = new Set(["ismaster"]);
 
 // Tables the data manager will never expose, even to an admin —
 // pure internal bookkeeping.
@@ -834,7 +844,7 @@ app.post("/api/records/create", protect, adminOnly, async (req, res) => {
     const columnInfo = await getRecordColumnInfo(pool, table);
     const writableColumns = new Set(
       columnInfo
-        .filter((c) => !RECORD_SENSITIVE_COLUMN_PATTERN.test(c.name) && c.name !== identityColumn)
+        .filter((c) => !RECORD_SENSITIVE_COLUMN_PATTERN.test(c.name) && c.name !== identityColumn && !RECORD_LOCKED_COLUMNS.has(c.name.toLowerCase()))
         .map((c) => c.name)
     );
 
@@ -892,7 +902,7 @@ app.post("/api/update-records", protect, adminOnly, async (req, res) => {
     const columnInfo = await getRecordColumnInfo(pool, table);
     const writableColumns = new Set(
       columnInfo
-        .filter((c) => !RECORD_SENSITIVE_COLUMN_PATTERN.test(c.name) && c.name !== pk)
+        .filter((c) => !RECORD_SENSITIVE_COLUMN_PATTERN.test(c.name) && c.name !== pk && !RECORD_LOCKED_COLUMNS.has(c.name.toLowerCase()))
         .map((c) => c.name)
     );
 
@@ -909,7 +919,7 @@ app.post("/api/update-records", protect, adminOnly, async (req, res) => {
       setCols.forEach((col, i) => dbRequest.input(`c${i}`, row[col]));
 
       const setClause = setCols.map((col, i) => `[${col}] = @c${i}`).join(", ");
-      await dbRequest.query(`UPDATE [${table}] SET ${setClause} WHERE [${pk}] = @pkValue`);
+      await dbRequest.query(`UPDATE [${table}] SET ${setClause} WHERE [${pk}] = @pkValue${notMasterSql(table)}`);
       updated++;
     }
 
@@ -937,8 +947,12 @@ app.post("/api/update-records/delete", protect, adminOnly, async (req, res) => {
       return res.status(400).json({ message: "Invalid id" });
     }
 
+    if (table.toLowerCase() === "users" && req.user?.id != null && String(id) === String(req.user.id)) {
+      return res.status(400).json({ message: "You can't delete your own account." });
+    }
+
     const pk = await getPrimaryKeyColumn(pool, table);
-    await pool.request().input("id", id).query(`DELETE FROM [${table}] WHERE [${pk}] = @id`);
+    await pool.request().input("id", id).query(`DELETE FROM [${table}] WHERE [${pk}] = @id${notMasterSql(table)}`);
     res.json({ message: "Deleted" });
   } catch (err) {
     console.log("DELETE ERROR:", err);
@@ -987,7 +1001,7 @@ app.post("/api/update-records/bulk-delete", protect, adminOnly, async (req, res)
       const dbRequest = transaction.request();
       chunk.forEach((v, j) => dbRequest.input(`id${j}`, v));
       const result = await dbRequest.query(
-        `DELETE FROM [${table}] WHERE [${pk}] IN (${chunk.map((_, j) => `@id${j}`).join(", ")})`
+        `DELETE FROM [${table}] WHERE [${pk}] IN (${chunk.map((_, j) => `@id${j}`).join(", ")})${notMasterSql(table)}`
       );
       deleted += (result.rowsAffected || []).reduce((a, b) => a + b, 0);
     }
@@ -1009,7 +1023,7 @@ app.post("/api/update-records/bulk-delete", protect, adminOnly, async (req, res)
 /* =========================================================
    STATS
 ========================================================= */
-app.get("/api/stats", protect, cacheResponse({ ttl: 30, shared: true }), async (req, res) => {
+app.get("/api/stats", protect, denyStudents, cacheResponse({ ttl: 30, shared: true }), async (req, res) => {
   try {
     const pool = req.pool;
 
@@ -1036,7 +1050,7 @@ app.get("/api/stats", protect, cacheResponse({ ttl: 30, shared: true }), async (
 /* =========================================================
    GRADUATIONS
 ========================================================= */
-app.get("/api/graduations", protect, cacheResponse({ ttl: 30, shared: true }), async (req, res) => {
+app.get("/api/graduations", protect, denyStudents, cacheResponse({ ttl: 30, shared: true }), async (req, res) => {
   try {
     const pool = req.pool;
     const result = await pool.request().query(`SELECT * FROM Graduations ORDER BY graduationYear DESC`);
@@ -1051,41 +1065,27 @@ app.get("/api/graduations", protect, cacheResponse({ ttl: 30, shared: true }), a
    PROMOTE YEARS (admin only, destructive-ish bulk op)
 ========================================================= */
 app.post("/api/promote-years", protect, adminOnly, async (req, res) => {
+  // Logic + rationale in utils/promoteYear.js (moves Year 1/2 up AND graduates Year 3, in one transaction).
   try {
-    const pool = req.pool;
-
-    const grads = await pool.request().query(`SELECT * FROM Students WHERE yearOfStudy = 3`);
-
-    for (const s of grads.recordset) {
-      const exists = await pool
-        .request()
-        .input("studentId", sql.Int, s.id)
-        .query(`SELECT TOP 1 id FROM Graduations WHERE studentId = @studentId`);
-
-      if (exists.recordset.length === 0) {
-        await pool
-          .request()
-          .input("studentId", sql.Int, s.id)
-          .input("name", sql.NVarChar, s.name)
-          .input("admissionNo", sql.NVarChar, s.admissionNo)
-          .input("studentClass", sql.NVarChar, s.studentClass)
-          .input("graduationYear", sql.Int, new Date().getFullYear())
-          .query(`
-            INSERT INTO Graduations (studentId, name, admissionNo, studentClass, graduationYear)
-            VALUES (@studentId, @name, @admissionNo, @studentClass, @graduationYear)
-          `);
-      }
-
-      await pool
-        .request()
-        .input("id", sql.Int, s.id)
-        .query(`UPDATE Students SET status = 'graduated' WHERE id = @id`);
-    }
-
-    res.json({ message: "Promotion complete", promoted: grads.recordset.length });
+    const r = await require("./utils/promoteYear").promoteYear(req.pool, sql);
+    res.json({
+      message: `Promotion complete: ${r.promoted} student${r.promoted === 1 ? "" : "s"} moved up a year, ${r.graduated} graduated (final year: Year ${r.finalYear}).`,
+      promoted: r.promoted,
+      graduated: r.graduated,
+      finalYear: r.finalYear,
+    });
   } catch (err) {
+    if (err && err.code === "TOO_SOON") {
+      // D17: a second click within 6 months would move everyone up twice.
+      const fmt = (d) => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+      return res.status(409).json({
+        message: `Students were already promoted on ${fmt(err.lastPromotedAt)}. The next promotion is possible from ${fmt(err.nextAllowedAt)}. Nothing was changed.`,
+        lastPromotedAt: err.lastPromotedAt,
+        nextAllowedAt: err.nextAllowedAt,
+      });
+    }
     console.log("PROMOTE YEARS ERROR:", err);
-    res.status(500).json({ message: "Promotion failed" });
+    res.status(500).json({ message: "Promotion failed. Nothing was changed." });
   }
 });
 
@@ -1200,7 +1200,7 @@ app.post("/api/upload", protect, adminOnly, upload.single("file"), async (req, r
 /* =========================================================
    MARKS
 ========================================================= */
-app.get("/api/marks/:assessmentId", protect, async (req, res) => {
+app.get("/api/marks/:assessmentId", protect, marksScopeForStudents, async (req, res) => {
   try {
     const pool = req.pool;
     const assessmentId = toInt(req.params.assessmentId);
@@ -1218,6 +1218,10 @@ app.get("/api/marks/:assessmentId", protect, async (req, res) => {
       query += ` AND subjectId = @subjectId`;
       request.input("subjectId", sql.Int, subjectId);
     }
+    if (req.marksOnlyStudentId) {
+      query += ` AND studentId = @onlyStudentId`;
+      request.input("onlyStudentId", sql.Int, req.marksOnlyStudentId);
+    }
 
     const result = await request.query(query);
     res.json(result.recordset || []);
@@ -1228,7 +1232,7 @@ app.get("/api/marks/:assessmentId", protect, async (req, res) => {
 });
 
 /* What the report card may show right now: { mode: none|assessment|exam, id, name, subjects[] } */
-app.get("/api/report-card-source", protect, async (req, res) => {
+app.get("/api/report-card-source", protect, ownStudentIdForStudents, async (req, res) => {
   try {
     // + the admin's "Report Form Subjects" list (which subjects show, which are optional)
     const src = await applyReportFormSubjects(req.pool, await getReportCardSource(req.pool));
@@ -1241,7 +1245,7 @@ app.get("/api/report-card-source", protect, async (req, res) => {
   }
 });
 
-app.get("/api/student/marks", protect, requireFeesCleared("results"), async (req, res) => {
+app.get("/api/student/marks", protect, ownStudentIdForStudents, requireFeesCleared("results"), async (req, res) => {
   try {
     const pool = req.pool;
     const studentId = toInt(req.query.studentId);
@@ -1299,7 +1303,7 @@ app.get("/api/student/marks", protect, requireFeesCleared("results"), async (req
    not be used to rank the rest of the cohort.
    Ties share the same competition rank (1, 1, 3).
 ========================================================= */
-app.get("/api/student/positions", protect, requireFeesCleared("results"), async (req, res) => {
+app.get("/api/student/positions", protect, ownStudentIdForStudents, requireFeesCleared("results"), async (req, res) => {
   try {
     const pool = req.pool;
     const studentId = toInt(req.query.studentId);
@@ -1422,7 +1426,7 @@ app.get("/api/student/profile/classes", protect, async (req, res) => {
   }
 });
 
-app.get("/api/student/profile", protect, async (req, res) => {
+app.get("/api/student/profile", protect, ownStudentIdForStudents, async (req, res) => {
   try {
     const pool = req.pool;
     // A logged-in student's own id from their token is the normal case;
@@ -1466,7 +1470,7 @@ app.get("/api/student/profile", protect, async (req, res) => {
    from that point on is exactly the flag that routes every future
    save into the approval queue above.
 ========================================================= */
-app.put("/api/student/profile", protect, authorize("student"), async (req, res) => {
+app.put("/api/student/profile", protect, studentStrict, async (req, res) => {
   try {
     const pool = req.pool;
     const studentId = req.user.id;
@@ -1597,7 +1601,7 @@ app.put("/api/student/profile", protect, authorize("student"), async (req, res) 
 /* =========================================================
    TEACHER PROFILE (mirrors /api/student/profile above)
 ========================================================= */
-app.get("/api/teacher/profile", protect, async (req, res) => {
+app.get("/api/teacher/profile", protect, denyStudents, async (req, res) => {
   try {
     const pool = req.pool;
     const teacherId = toInt(req.query.teacherId) || req.user.id;
@@ -1624,7 +1628,7 @@ app.get("/api/teacher/profile", protect, async (req, res) => {
    their profile page. The old file (if any) is cleaned up
    after the DB row is updated to point at the new one.
 ========================================================= */
-app.put("/api/student/profile/photo", protect, authorize("student"), async (req, res) => {
+app.put("/api/student/profile/photo", protect, studentStrict, async (req, res) => {
   let uploaded;
   try {
     await runPhotoUpload(req, res);
@@ -1702,7 +1706,7 @@ app.put("/api/teacher/profile/photo", protect, authorize("teacher"), async (req,
   }
 });
 
-app.get("/api/student/summary", protect, async (req, res) => {
+app.get("/api/student/summary", protect, ownStudentIdForStudents, async (req, res) => {
   try {
     const pool = req.pool;
     const studentId = toInt(req.query.studentId);
@@ -1850,7 +1854,7 @@ app.post(
 /* =========================================================
    MARKS FILTER (fixed: was raw string interpolation — SQLi)
 ========================================================= */
-app.get("/api/marks/filter", protect, async (req, res) => {
+app.get("/api/marks/filter", protect, denyStudents, async (req, res) => {
   try {
     const pool = req.pool;
     const assessmentId = toInt(req.query.assessmentId) || 0;
@@ -1903,7 +1907,7 @@ app.get("/api/marks/filter", protect, async (req, res) => {
    so a transcript can build its columns from `assessments` and its rows
    from `marks` without a second round trip.
 ========================================================= */
-app.get("/api/marks/report", protect, requireFeesCleared("results"), async (req, res) => {
+app.get("/api/marks/report", protect, denyStudents, requireFeesCleared("results"), async (req, res) => {
   try {
     const pool = req.pool;
     const studentId = toInt(req.query.studentId);
@@ -1991,7 +1995,7 @@ app.get("/api/marks/report", protect, requireFeesCleared("results"), async (req,
    CLASSES / STUDENTS / SUBJECTS FROM ASSESSMENT
    (fixed: parameterized — was raw string interpolation)
 ========================================================= */
-app.get("/api/assessment-classes/:assessmentId", protect, async (req, res) => {
+app.get("/api/assessment-classes/:assessmentId", protect, denyStudents, async (req, res) => {
   try {
     const pool = req.pool;
     const assessmentId = toInt(req.params.assessmentId);
@@ -2014,7 +2018,7 @@ app.get("/api/assessment-classes/:assessmentId", protect, async (req, res) => {
   }
 });
 
-app.get("/api/assessment-students/:assessmentId", protect, async (req, res) => {
+app.get("/api/assessment-students/:assessmentId", protect, denyStudents, async (req, res) => {
   try {
     const pool = req.pool;
     const assessmentId = toInt(req.params.assessmentId);
@@ -2041,7 +2045,7 @@ app.get("/api/assessment-students/:assessmentId", protect, async (req, res) => {
   }
 });
 
-app.get("/api/assessment-subjects/:assessmentId", protect, async (req, res) => {
+app.get("/api/assessment-subjects/:assessmentId", protect, denyStudents, async (req, res) => {
   try {
     const pool = req.pool;
     const id = toInt(req.params.assessmentId);
@@ -2051,9 +2055,10 @@ app.get("/api/assessment-subjects/:assessmentId", protect, async (req, res) => {
       .input("assessmentId", sql.Int, id)
       .query(`
         SELECT s.id, s.name
-        FROM AssessmentStudents ast
-        JOIN Subjects s ON s.id IS NOT NULL
-        WHERE ast.assessmentId = @assessmentId
+        FROM AssessmentSubjects asub
+        JOIN Subjects s ON asub.subjectId = s.id
+        WHERE asub.assessmentId = @assessmentId
+        ORDER BY s.name
       `);
 
     res.json(result.recordset || []);

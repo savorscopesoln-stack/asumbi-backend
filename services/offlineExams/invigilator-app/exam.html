@@ -386,6 +386,7 @@
       return next(0).then(function () {
         return loadLocal().then(function () {
           var parts = [];
+          if (today.enabled === false) { S.msg = { tone: null, text: "Offline exams are not in use at your school. Your exams are online as usual: take them from E-Assessments on the school site." }; return; }
           if (!today.papers.length) parts.push("You have no offline papers today.");
           if (done) parts.push(done + " paper" + (done === 1 ? "" : "s") + " downloaded. Keep Safe Exam Browser open until your exams are over.");
           if (notReady.length) parts.push("Not ready yet: " + notReady.map(function (p) { return p.title; }).join(", ") + ". Try again later or tell the invigilator.");
@@ -707,7 +708,7 @@
       grid.appendChild(h("article", { class: "card" },
         h("div", { class: "row", style: "justify-content:space-between" }, h("span", { class: "badge", "data-tone": st[0], text: st[1] }), h("span", { class: "muted", text: m.duration_minutes ? m.duration_minutes + " min" : "" })),
         h("h3", { text: m.title }),
-        h("div", { class: "meta" }, h("span", { text: m.subject || "" }), h("span", { text: dayLabel(m.from_ms) + ", " + hm(m.from_ms) + " to " + hm(m.until_ms) }), h("span", { text: m.question_count + " questions" }), S.papers.some(function (x) { return x.sid !== p.sid; }) ? h("span", { text: p.student.name }) : null),
+        h("div", { class: "meta" }, m.main_exam && m.main_exam.name ? h("span", { text: m.main_exam.name }) : null, h("span", { text: m.subject || "" }), h("span", { text: dayLabel(m.from_ms) + ", " + hm(m.from_ms) + " to " + hm(m.until_ms) }), m.venue ? h("span", { text: m.venue }) : null, h("span", { text: m.question_count + " questions" }), S.papers.some(function (x) { return x.sid !== p.sid; }) ? h("span", { text: p.student.name }) : null),
         a && a.final && !a.synced && a.sync_msg ? inline("danger", a.sync_msg) : null,
         a && a.final ? null : h("div", { class: "row" },
           h("button", { class: "btn btn-primary", disabled: !chk.ok && !chk.locked, onclick: function () { S.view = "unlock"; S.unlockKey = p.key; S.unlockErr = null; render(); }, text: label }),

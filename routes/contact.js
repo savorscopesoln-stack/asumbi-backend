@@ -20,6 +20,24 @@ const { protect, adminOnly } = require("../middleware/authMiddleware");
 ========================================================= */
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_MESSAGE = 5000;
+
+// Round 8: both forms are public, so a script could fill the tables (up to 2 MB per message).
+// A small per-visitor allowance, the same in-memory pattern the login route uses.
+const WINDOW_MS = 10 * 60 * 1000;
+const hits = new Map(); // key -> [timestamps]
+function overLimit(req, kind, max) {
+  // Behind Render's proxy req.ip is the proxy, so the visitor comes from X-Forwarded-For (same as lmsVerify / feesVerify).
+  const ip = String((req.headers && req.headers["x-forwarded-for"]) || req.ip || "?").split(",")[0].trim().slice(0, 64) || "?";
+  const key = `${kind}|${req.tenant || "default"}|${ip}`;
+  const now = Date.now();
+  const recent = (hits.get(key) || []).filter((t) => now - t < WINDOW_MS);
+  if (recent.length >= max) { hits.set(key, recent); return true; }
+  recent.push(now);
+  hits.set(key, recent);
+  if (hits.size > 5000) for (const [k, v] of hits) if (!v.some((t) => now - t < WINDOW_MS)) hits.delete(k);
+  return false;
+}
 
 module.exports = (poolPromise, sql) => {
   /* ================= SUBMIT CONTACT FORM (public) ================= */
@@ -35,6 +53,12 @@ module.exports = (poolPromise, sql) => {
       }
       if (!message || !String(message).trim()) {
         return res.status(400).json({ message: "Message is required" });
+      }
+      if (String(message).trim().length > MAX_MESSAGE) {
+        return res.status(400).json({ message: `Please keep the message under ${MAX_MESSAGE} characters.` });
+      }
+      if (overLimit(req, "contact", 5)) {
+        return res.status(429).json({ message: "Thanks, we already have your messages. Please try again in a few minutes." });
       }
 
       const pool = req.pool; // tenant-resolved by server.js DB middleware
@@ -64,6 +88,9 @@ module.exports = (poolPromise, sql) => {
       const { email } = req.body || {};
       if (!email || !EMAIL_RE.test(String(email).trim())) {
         return res.status(400).json({ message: "A valid email address is required" });
+      }
+      if (overLimit(req, "newsletter", 10)) {
+        return res.status(429).json({ message: "Too many sign-ups from this connection. Please try again in a few minutes." });
       }
 
       const pool = req.pool; // tenant-resolved by server.js DB middleware

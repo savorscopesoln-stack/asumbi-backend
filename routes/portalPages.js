@@ -2,16 +2,19 @@ const express = require("express");
 const { cacheResponse } = require("../utils/responseCache");
 const router = express.Router();
 const { authorize } = require("../middleware/authMiddleware");
-const { getDisabledPages } = require("../utils/tenantPageAccess");
+const { getPageLocks } = require("../utils/tenantPageAccess");
 
 /* Pages Doravo Finance switched off for this institution always win over the school's own
    switches (utils/tenantPageAccess.js). Returned as enabled:false rows flagged finance_locked. */
 const withFinanceLocks = async (req, portal, rows) => {
-  const disabled = (await getDisabledPages(req.pool, req.tenant || req.user?.tenant))[portal] || [];
+  const locks = await getPageLocks(req.pool, req.tenant || req.user?.tenant);
+  const disabled = locks.disabled[portal] || [];
+  const notInPlan = new Set(locks.unlicensed[portal] || []);
   const locked = new Set(disabled);
   return [
     ...rows.filter((r) => !locked.has(r.page_key)),
-    ...disabled.map((page_key) => ({ portal, page_key, enabled: false, finance_locked: true })),
+    // not_in_plan: the module is not licensed (shown as "Not in your plan"), otherwise Finance switched the page off.
+    ...disabled.map((page_key) => ({ portal, page_key, enabled: false, finance_locked: true, ...(notInPlan.has(page_key) ? { not_in_plan: true } : {}) })),
   ];
 };
 
@@ -102,8 +105,11 @@ module.exports = (poolPromise, sql) => {
         return res.status(400).json({ message: "This page is the portal's landing page and can't be disabled." });
       }
 
-      const financeOff = (await getDisabledPages(req.pool, req.tenant || req.user?.tenant))[portalNorm] || [];
-      if (financeOff.includes(page_key)) {
+      const locks = await getPageLocks(req.pool, req.tenant || req.user?.tenant);
+      if ((locks.unlicensed[portalNorm] || []).includes(page_key)) {
+        return res.status(403).json({ message: "This page is not included in your plan. Contact Doravo to add it." });
+      }
+      if ((locks.disabled[portalNorm] || []).includes(page_key)) {
         return res.status(403).json({ message: "This page has been switched off for your institution by Doravo. Contact Doravo to enable it." });
       }
 

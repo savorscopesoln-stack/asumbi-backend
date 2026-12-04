@@ -159,7 +159,7 @@ async function listReviews(pool, user, courseId, roundId, query) {
   const st = ["assigned", "done"].includes(query && query.status) ? query.status : null, pg = paging(query), w = `v.round_id = @r AND v.course_id = @c${st ? " AND v.status = @st" : ""}`;
   const rq = () => { const q = pool.request().input("c", sql.Int, c.cid).input("r", sql.Int, rid); return st ? q.input("st", sql.NVarChar(10), st) : q; };
   const tot = await rq().query(`SELECT COUNT(*) AS n FROM lms_peer_reviews v WHERE ${w}`);
-  const r = await rq().input("off", sql.Int, pg.offset).input("ps", sql.Int, pg.pageSize).query(`SELECT v.id, v.status, v.total_points, v.submitted_at, v.hidden_at, v.hidden_reason, rs.name AS reviewer_name, rs.admission_number AS reviewer_adm, au.name AS author_name, au.admission_number AS author_adm
+  const r = await rq().input("off", sql.Int, pg.offset).input("ps", sql.Int, pg.pageSize).query(`SELECT v.id, v.status, v.total_points, v.submitted_at, v.hidden_at, v.hidden_reason, rs.name AS reviewer_name, rs.admissionNo AS reviewer_adm, au.name AS author_name, au.admissionNo AS author_adm
     FROM lms_peer_reviews v LEFT JOIN Students rs ON rs.id = v.reviewer_id LEFT JOIN Students au ON au.id = v.author_id WHERE ${w} ORDER BY v.id OFFSET @off ROWS FETCH NEXT @ps ROWS ONLY`);
   const total = Number(tot.recordset && tot.recordset[0] && tot.recordset[0].n) || 0;
   const items = (r.recordset || []).map((x) => ({ id: x.id, status: x.status, totalPoints: x.total_points === null || x.total_points === undefined ? null : Number(x.total_points), submittedAt: iso(x.submitted_at), hidden: !!x.hidden_at, ...(x.hidden_at && x.hidden_reason ? { hiddenReason: x.hidden_reason } : {}),

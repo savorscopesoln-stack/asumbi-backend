@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const { sql } = require("../config/db");
-const { protect, requirePage, authorize } = require("../middleware/authMiddleware");
+const { protect, requirePage, authorize, studentStrict } = require("../middleware/authMiddleware");
 const { notifyUsers } = require("../utils/notify");
 
 /* =========================================================
@@ -21,7 +21,7 @@ const { notifyUsers } = require("../utils/notify");
 ========================================================= */
 
 const officerOnly = requirePage("Student Council");
-const studentOnly = authorize("student");
+const studentOnly = studentStrict;
 
 const toInt = (v) => {
   const n = parseInt(v, 10);

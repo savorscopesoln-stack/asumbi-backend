@@ -1,4 +1,5 @@
 const sql = require("mssql");
+const { effScoreSql } = require("../utils/lmsExamShare"); // paper score with the LMS coursework share applied (final mark)
 const crypto = require("crypto");
 const { logExamAudit } = require("../utils/examAuditLog");
 const { getPassMark } = require("./mainExamAnalytics.controller");
@@ -646,9 +647,9 @@ const getMainExaminationDashboard = async (req, res) => {
         SELECT
           COUNT(*) AS total_submissions,
           AVG(CASE WHEN s.score IS NOT NULL AND ea.total_marks > 0
-                    THEN CAST(s.score AS FLOAT) * 100.0 / ea.total_marks END) AS avg_percentage,
+                    THEN CAST(${effScoreSql("s", "ea")} AS FLOAT) * 100.0 / ea.total_marks END) AS avg_percentage,
           SUM(CASE WHEN s.score IS NOT NULL AND ea.total_marks > 0
-                    AND (CAST(s.score AS FLOAT) * 100.0 / ea.total_marks) >= @passMark
+                    AND (CAST(${effScoreSql("s", "ea")} AS FLOAT) * 100.0 / ea.total_marks) >= @passMark
                     THEN 1 ELSE 0 END) AS passed_count
         FROM e_assessment_submissions s
         JOIN e_assessments ea ON ea.id = s.e_assessment_id

@@ -30,7 +30,46 @@ const SOURCE_TABLE = {
    JWT as `tenant`, so later requests (server.js's DB middleware)
    get routed back to that same database automatically.
 ========================================================= */
-router.post("/login", async (req, res) => {
+/* Brute-force guard for sign-in (R8 F13). Only FAILED attempts count, so a whole school signing in
+   from one NAT address is never slowed down by successful logins:
+     - 10 failures for one username from one address in 10 minutes -> that pair waits;
+     - 100 failures from one address in 10 minutes (any usernames) -> that address waits.
+   A successful sign-in clears its username's counter. In-memory per server process, like the
+   other limiters here. The client address is the FIRST X-Forwarded-For entry (Render proxy). */
+const LOGIN_WINDOW_MS = 10 * 60 * 1000;
+const LOGIN_MAX_PER_USER = 10;
+const LOGIN_MAX_PER_IP = 100;
+const loginFails = new Map(); // key -> [timestamps]
+const loginIp = (req) => String((req.headers && req.headers["x-forwarded-for"]) || req.ip || "?").split(",")[0].trim().slice(0, 64) || "?";
+const recentFails = (key, now) => {
+  const list = (loginFails.get(key) || []).filter((t) => now - t < LOGIN_WINDOW_MS);
+  if (list.length) loginFails.set(key, list); else loginFails.delete(key);
+  return list;
+};
+const loginGuard = (req, res, next) => {
+  const now = Date.now();
+  if (loginFails.size > 50000) loginFails.clear(); // memory cap under a flood
+  const ip = loginIp(req);
+  const user = String((req.body && req.body.username) || "").trim().toLowerCase().slice(0, 100);
+  const ipKey = "ip:" + ip;
+  const userKey = "u:" + ip + ":" + user;
+  if (recentFails(ipKey, now).length >= LOGIN_MAX_PER_IP || (user && recentFails(userKey, now).length >= LOGIN_MAX_PER_USER)) {
+    return res.status(429).json({ message: "Too many failed sign-in attempts. Please wait 10 minutes and try again, or ask an administrator to reset your password." });
+  }
+  res.on("finish", () => {
+    if (res.statusCode === 401) {
+      const t = Date.now();
+      loginFails.set(ipKey, [...recentFails(ipKey, t), t]);
+      if (user) loginFails.set(userKey, [...recentFails(userKey, t), t]);
+    } else if (res.statusCode >= 200 && res.statusCode < 300 && user) {
+      loginFails.delete(userKey);
+    }
+  });
+  next();
+};
+router._loginFails = loginFails; // tests only
+
+router.post("/login", loginGuard, async (req, res) => {
   try {
     let { username, password } = req.body;
 
@@ -411,7 +450,7 @@ router.get("/transcript-link", async (req, res) => {
    frontend's existing login-success handling (store token, store
    user, navigate by role) works unchanged for the MFA path too.
 ========================================================= */
-router.post("/finance-mfa/verify", async (req, res) => {
+router.post("/finance-mfa/verify", loginGuard, async (req, res) => {
   try {
     const { mfaToken, code } = req.body || {};
     if (!mfaToken || !code) {
@@ -590,6 +629,22 @@ router.put("/admin/reset-password", protect, requirePage("Password Reset"), asyn
 
     if (!account) {
       return res.status(404).json({ message: "Account not found" });
+    }
+
+    // Round 8: anyone holding the "Password Reset" page could set the protected master account or the
+    // school administrator to the known default and then sign in as them. Staff accounts are checked first.
+    if (table === "Users") {
+      const staff = (await pool.request().input("id", sql.Int, id)
+        .query(`SELECT role, ISNULL(isMaster, 0) AS isMaster FROM Users WHERE id = @id`)).recordset[0] || {};
+      if (staff.isMaster) {
+        return res.status(403).json({ message: "This account is protected and can't be reset here." });
+      }
+      const targetRole = String(staff.role || "").toLowerCase();
+      const callerRole = String(req.user?.role || "").toLowerCase();
+      const isAdminRole = (r) => r === "admin" || r === "module_admin";
+      if (isAdminRole(targetRole) && !isAdminRole(callerRole)) {
+        return res.status(403).json({ message: "Only a school administrator can reset an administrator's password." });
+      }
     }
 
     const hashed = await bcrypt.hash(DEFAULT_RESET_PASSWORD, 10);

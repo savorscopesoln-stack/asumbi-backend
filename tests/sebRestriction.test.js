@@ -14,7 +14,9 @@ const mkReq = ({ headers = {}, user = { id: 7, role: "student" } } = {}) => {
 };
 function mkPool(row) {
   const log = [];
-  return { log, request() { const r = { input() { return r; }, async query(q) { log.push(q); return { recordset: row ? [row] : [] }; } }; return r; } };
+  // Only the e_assessments switch/keys query returns the row. Every other lookup (Device Locks
+  // "allowed" row, student id) finds nothing, so no test passes because of an accidental exemption.
+  return { log, request() { const r = { input() { return r; }, async query(q) { log.push(q); return { recordset: row && /FROM e_assessments\b/.test(q) ? [row] : [] }; } }; return r; } };
 }
 let n = 0;
 const tenant = () => `s${++n}`;

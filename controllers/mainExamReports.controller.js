@@ -1,6 +1,7 @@
 const examPct = require("../utils/examPercentages");
 const sql = require("mssql");
 const combine = require("../utils/combinedSubjects");
+const { effScoreSql } = require("../utils/lmsExamShare"); // paper score with the LMS coursework share applied (final mark)
 const {
   getMainExamAnalytics,
   getSubjectAnalytics,
@@ -211,10 +212,11 @@ const getSubjectResultsReport = async (req, res) => {
       .input("year", sql.Int, session.year_of_study || 0)
       .query(`
         SELECT st.id AS student_id, st.name, st.admissionNo,
-          sub.score, sub.status AS submission_status
+          ${effScoreSql("sub", "ea")} AS score, sub.status AS submission_status
         FROM Students st
         LEFT JOIN Classes c ON c.id = @classId
         LEFT JOIN e_assessment_submissions sub ON sub.student_id = st.id AND sub.e_assessment_id = @eid
+        LEFT JOIN e_assessments ea ON ea.id = @eid
         WHERE (c.name IS NOT NULL AND c.name = st.studentClass) OR st.yearOfStudy = @year
         ORDER BY st.name
       `);
@@ -331,8 +333,9 @@ const getClassResultsReport = async (req, res) => {
       const req1 = pool.request().input("className", sql.NVarChar, klass.name);
       const idParams = eAssessmentIds.map((v, i) => { req1.input(`eid${i}`, sql.Int, v); return `@eid${i}`; }).join(",");
       const subsResult = await req1.query(`
-        SELECT sub.student_id, sub.e_assessment_id, sub.score
+        SELECT sub.student_id, sub.e_assessment_id, ${effScoreSql("sub", "ea")} AS score
         FROM e_assessment_submissions sub
+        JOIN e_assessments ea ON ea.id = sub.e_assessment_id
         JOIN Students st ON st.id = sub.student_id
         WHERE sub.e_assessment_id IN (${idParams}) AND st.studentClass = @className
       `);
@@ -594,7 +597,7 @@ const getCandidateScheduleReport = async (req, res) => {
       .input("yearOfStudy", sql.Int, student.yearOfStudy || 0)
       .query(`
         SELECT ess.subject, ess.exam_date, ess.start_time, ess.end_time, ess.venue, ess.status AS session_status,
-          sub.score, ea.total_marks
+          ${effScoreSql("sub", "ea")} AS score, ea.total_marks
         FROM exam_subject_sessions ess
         JOIN e_assessments ea ON ea.id = ess.e_assessment_id
         LEFT JOIN Classes c ON c.id = ea.class_id

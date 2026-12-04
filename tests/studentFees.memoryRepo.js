@@ -94,6 +94,13 @@ function createMemoryRepo({ students = [] } = {}) {
         .slice().reverse().map((p) => withStudent(clone(p)));
     },
     async getPayment(id) { return withStudent(clone(db.payments.find((p) => p.id === id))) || null; },
+    async ensureVerifyCode(id, code) {
+      const p = db.payments.find((x) => x.id === Number(id));
+      if (!p) return null;
+      if (!p.verify_code) p.verify_code = code;
+      return p.verify_code;
+    },
+    async findPaymentByVerifyCode(code) { return withStudent(clone(db.payments.find((p) => p.verify_code === code))) || null; },
     async getPaymentByRef(provider, ref) { return withStudent(clone(db.payments.find((p) => p.provider === provider && p.provider_ref === ref))) || null; },
     async insertPayment(p) {
       const existing = db.payments.find((x) => x.provider === p.provider && x.provider_ref === p.provider_ref);

@@ -1,7 +1,29 @@
-const { getPool } = require("../config/db");
-const { assertValidTenant } = require("./finance.controller");
+const db = require("../config/db");
+const financeController = require("./finance.controller");
 const { logFinanceAudit } = require("../utils/financeAuditLog");
 const M = require("../utils/tenantModules");
+const { MODULE_DEFS, PLANS } = require("../utils/moduleRegistry");
+const { smsUsage, cleanQuota } = require("../utils/smsQuota");
+
+/* What the Finance "Modules & plan" panel needs to draw itself (labels come from utils/moduleRegistry.js). */
+const registryForUi = () => Object.fromEntries(Object.entries(M.MODULES).map(([k, v]) => [k, {
+  tiers: Object.keys(v.tiers), addons: v.addons,
+  label: MODULE_DEFS[k].label, desc: MODULE_DEFS[k].desc, always: !!MODULE_DEFS[k].always,
+  defaultOn: !!MODULE_DEFS[k].defaultOn, addonLabels: MODULE_DEFS[k].addonLabels || {},
+}]));
+const plansForUi = () => Object.fromEntries(Object.entries(PLANS).map(([k, p]) => [k, { label: p.label, desc: p.desc, modules: Object.keys(p.modules), smsMonthlyQuota: p.smsMonthlyQuota }]));
+
+/* The core row carries the plan name and the SMS allowance. Any single-module change makes the plan "custom". */
+async function readCoreLimits(pool, tenantKey) {
+  M.invalidateModuleCache(tenantKey); // always read the stored row, never a 30-second-old copy
+  const all = await M.listModules(pool, tenantKey);
+  return (all.core && all.core.limits) || {};
+}
+async function saveCore(pool, limits, actorId) {
+  const clean = { plan: limits.plan || null, smsMonthlyQuota: cleanQuota(limits.smsMonthlyQuota) };
+  await M.saveModule(pool, { moduleKey: "core", enabled: true, flags: [], limits: clean, note: null, actorId });
+  return clean;
+}
 
 /* FINANCE — MODULE LICENCES. Same shape as financeTrial.controller.js: the
    institution comes from :tenantKey, its own pool is opened directly, routes are
@@ -9,48 +31,105 @@ const M = require("../utils/tenantModules");
 const fail = (res, err, fallback) =>
   res.status(err.statusCode || 500).json({ success: false, message: err.statusCode ? err.message : fallback });
 
-const getModules = async (req, res) => {
-  try {
-    const { tenantKey } = req.params;
-    assertValidTenant(tenantKey);
-    const pool = await getPool(tenantKey);
-    await M.ensureTenantModulesSchema(pool);
-    M.invalidateModuleCache(tenantKey);
-    res.json({ success: true, tenantKey, modules: await M.listModules(pool, tenantKey),
-      registry: Object.fromEntries(Object.entries(M.MODULES).map(([k, v]) => [k, { tiers: Object.keys(v.tiers), addons: v.addons }])) });
-  } catch (err) { fail(res, err, "Server error loading modules"); }
-};
+/* Handlers are built from their dependencies so tests can pass a mock database without touching the
+   module cache (tinytest runs every test at once). The exported handlers use the real ones. */
+function createHandlers({ getPool, assertValidTenant }) {
+  const getModules = async (req, res) => {
+    try {
+      const { tenantKey } = req.params;
+      assertValidTenant(tenantKey);
+      const pool = await getPool(tenantKey);
+      await M.ensureTenantModulesSchema(pool);
+      M.invalidateModuleCache(tenantKey);
+      res.json({ success: true, tenantKey, modules: await M.listModules(pool, tenantKey),
+        registry: registryForUi(), plans: plansForUi(), sms: await smsUsage(pool) });
+    } catch (err) { fail(res, err, "Server error loading modules"); }
+  };
 
-/* body: { enabled: boolean, tier?: "base"|"standard", addons?: string[], flags?: string[], limits?: object, note? } */
-const setModule = async (req, res) => {
-  try {
-    const { tenantKey, moduleKey } = req.params;
-    assertValidTenant(tenantKey);
-    if (!M.isKnownModule(moduleKey)) return res.status(404).json({ success: false, message: "Unknown module" });
-    const enabled = req.body?.enabled === true;
-    let flags = [];
-    if (enabled) {
-      flags = M.expandFlags(moduleKey, req.body || {});
-      if (!flags) return res.status(400).json({ success: false, message: "Invalid tier, addons or flags" });
-    } else if (Array.isArray(req.body?.flags) || req.body?.tier) {
-      flags = M.expandFlags(moduleKey, req.body) || []; // keep what was sold while switched off
+  /* body: { enabled: boolean, tier?: "base"|"standard", addons?: string[], flags?: string[], limits?: object, note? } */
+  const setModule = async (req, res) => {
+    try {
+      const { tenantKey, moduleKey } = req.params;
+      assertValidTenant(tenantKey);
+      if (!M.isKnownModule(moduleKey)) return res.status(404).json({ success: false, message: "Unknown module" });
+      if (moduleKey === "core") {
+        // Core is always on; only its SMS allowance can be changed here (M9).
+        const pool = await getPool(tenantKey);
+        await M.ensureTenantModulesSchema(pool);
+        const cur = await readCoreLimits(pool, tenantKey);
+        const raw = req.body?.limits?.smsMonthlyQuota;
+        if (raw !== null && raw !== "" && raw !== undefined && cleanQuota(raw) === null) return res.status(400).json({ success: false, message: "The SMS allowance must be a whole number above 0, or empty for no limit." });
+        const limits = await saveCore(pool, { ...cur, smsMonthlyQuota: raw }, Number(req.user?.id) || null);
+        await logFinanceAudit(pool, { action: "sms_quota_set", actorId: Number(req.user?.id) || null, actorRole: "finance", details: { limits } });
+        M.invalidateModuleCache(tenantKey);
+        return res.json({ success: true, tenantKey, modules: await M.listModules(pool, tenantKey), sms: await smsUsage(pool) });
+      }
+      const enabled = req.body?.enabled === true;
+      let flags = [];
+      if (enabled) {
+        flags = M.expandFlags(moduleKey, req.body || {});
+        if (!flags) return res.status(400).json({ success: false, message: "Invalid tier, addons or flags" });
+      } else if (Array.isArray(req.body?.flags) || req.body?.tier) {
+        flags = M.expandFlags(moduleKey, req.body) || []; // keep what was sold while switched off
+      }
+      const limits = req.body?.limits && typeof req.body.limits === "object" && !Array.isArray(req.body.limits) ? req.body.limits : {};
+      const note = String(req.body?.note || "").trim().slice(0, 300) || null;
+      const pool = await getPool(tenantKey);
+      await M.ensureTenantModulesSchema(pool);
+      await M.saveModule(pool, { moduleKey, enabled, flags, limits, note, actorId: Number(req.user?.id) || null });
+      const core = await readCoreLimits(pool, tenantKey);
+      if (core.plan && core.plan !== "custom") await saveCore(pool, { ...core, plan: "custom" }, Number(req.user?.id) || null);
+      await logFinanceAudit(pool, {
+        action: enabled ? "module_enabled" : "module_disabled",
+        actorId: Number(req.user?.id) || null, actorRole: "finance",
+        details: { moduleKey, flags, limits, note },
+      });
+      M.invalidateModuleCache(tenantKey);
+      res.json({ success: true, tenantKey, modules: await M.listModules(pool, tenantKey) });
+    } catch (err) {
+      console.error("FINANCE SET MODULE ERROR:", err);
+      fail(res, err, "Server error saving module");
     }
-    const limits = req.body?.limits && typeof req.body.limits === "object" && !Array.isArray(req.body.limits) ? req.body.limits : {};
-    const note = String(req.body?.note || "").trim().slice(0, 300) || null;
-    const pool = await getPool(tenantKey);
-    await M.ensureTenantModulesSchema(pool);
-    await M.saveModule(pool, { moduleKey, enabled, flags, limits, note, actorId: Number(req.user?.id) || null });
-    await logFinanceAudit(pool, {
-      action: enabled ? "module_enabled" : "module_disabled",
-      actorId: Number(req.user?.id) || null, actorRole: "finance",
-      details: { moduleKey, flags, limits, note },
-    });
-    M.invalidateModuleCache(tenantKey);
-    res.json({ success: true, tenantKey, modules: await M.listModules(pool, tenantKey) });
-  } catch (err) {
-    console.error("FINANCE SET MODULE ERROR:", err);
-    fail(res, err, "Server error saving module");
-  }
-};
+  };
 
-module.exports = { getModules, setModule };
+  /* body: { plan: "basic"|"standard"|"premium", smsMonthlyQuota?: number|null (default: the plan's) }
+     Writes every module row in one go (M10). Modules outside the plan are switched OFF (data is kept). */
+  const applyPlan = async (req, res) => {
+    try {
+      const { tenantKey } = req.params;
+      assertValidTenant(tenantKey);
+      const planKey = String(req.body?.plan || "");
+      const plan = PLANS[planKey];
+      if (!plan) return res.status(400).json({ success: false, message: "Unknown plan" });
+      const rawQuota = req.body && Object.prototype.hasOwnProperty.call(req.body, "smsMonthlyQuota") ? req.body.smsMonthlyQuota : plan.smsMonthlyQuota;
+      if (rawQuota !== null && rawQuota !== "" && cleanQuota(rawQuota) === null) return res.status(400).json({ success: false, message: "The SMS allowance must be a whole number above 0, or empty for no limit." });
+      const rows = [];
+      for (const key of Object.keys(M.MODULES)) {
+        if (MODULE_DEFS[key].always) continue;
+        const want = plan.modules[key];
+        const flags = want ? M.expandFlags(key, { tier: want.tier, addons: want.addons || [] }) : [];
+        if (flags === null) return res.status(500).json({ success: false, message: `Plan ${planKey} is misconfigured for ${key}` });
+        rows.push({ moduleKey: key, enabled: !!want, flags });
+      }
+      const actorId = Number(req.user?.id) || null;
+      const pool = await getPool(tenantKey);
+      await M.ensureTenantModulesSchema(pool);
+      for (const r of rows) await M.saveModule(pool, { ...r, limits: {}, note: `Plan: ${plan.label}`, actorId });
+      const core = await saveCore(pool, { plan: planKey, smsMonthlyQuota: rawQuota }, actorId);
+      await logFinanceAudit(pool, { action: "plan_applied", actorId, actorRole: "finance", details: { plan: planKey, smsMonthlyQuota: core.smsMonthlyQuota, modules: rows } });
+      M.invalidateModuleCache(tenantKey);
+      res.json({ success: true, tenantKey, plan: planKey, modules: await M.listModules(pool, tenantKey), sms: await smsUsage(pool) });
+    } catch (err) {
+      console.error("FINANCE APPLY PLAN ERROR:", err);
+      fail(res, err, "Server error applying the plan");
+    }
+  };
+
+  return { getModules, setModule, applyPlan };
+}
+
+const handlers = createHandlers({
+  getPool: (...a) => db.getPool(...a),
+  assertValidTenant: (...a) => financeController.assertValidTenant(...a),
+});
+module.exports = { ...handlers, createHandlers };

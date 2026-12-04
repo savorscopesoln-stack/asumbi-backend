@@ -133,7 +133,10 @@ test("route: flag lms_analytics -> lms.gradebook.view -> course staff -> handler
   const h = layers[0].route; assert.strictEqual(h.stack.length, 4); assert.ok(/const anGate = requireModule\("lms", "lms_analytics"\)/.test(src) && /"\/courses\/:courseId\/analytics\/attention", anGate, gbView, staffAccess,/.test(src));
   const mk = () => { const res = makeRes(), hd = {}; res.setHeader = (k, v) => { hd[k] = v; }; res.h = hd; return res; };
   const r1 = mk(); await h.stack[3].handle({ pool: dbWorld().pool, user: teacher, params: { courseId: "5" }, query: {}, tenant: "t" }, r1);
-  assert.deepStrictEqual([r1.statusCode, r1.body.success, "ok" in r1.body, r1.body.summary.learnersWithAlerts, r1.h["Cache-Control"]], [200, true, false, 4, "no-store"]);
+  // The route uses the real clock and the fixture dates are fixed, so compare with the report at "now" (not a hard-coded 4).
+  const direct = await N.attentionReport(dbWorld().pool, teacher, 5, { now: new Date() });
+  assert.deepStrictEqual([r1.statusCode, r1.body.success, "ok" in r1.body, r1.body.summary.learnersWithAlerts, r1.h["Cache-Control"]], [200, true, false, direct.summary.learnersWithAlerts, "no-store"]);
+  assert.ok(r1.body.summary.learnersWithAlerts >= 4);
   const r2 = mk(); await h.stack[3].handle({ pool: dbWorld().pool, user: teacher, params: { courseId: "9" }, query: {}, tenant: "t" }, r2); assert.strictEqual(r2.statusCode, 404);
   const many = Array.from({ length: 2001 }, (_, i) => ({ studentId: i + 1, name: "n", enrolledAt: "2026-01-01T00:00:00Z" }));
   const r3 = mk(); await h.stack[3].handle({ pool: dbWorld({ learners: many }).pool, user: teacher, params: { courseId: "5" }, query: {}, tenant: "t" }, r3); assert.deepStrictEqual([r3.statusCode, r3.body.code], [409, "TOO_MANY_LEARNERS"]);

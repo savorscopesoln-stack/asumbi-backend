@@ -120,3 +120,11 @@ test("schema step 037 + blocklist + routes + tenant isolation", async () => {
   const m = world(); await P.getRound(m.pool, teacher, 5, 3); await P.listReviews(m.pool, teacher, 5, 3, {}); await P.closeRound(m.pool, teacher, 5, 3); await P.openRound(m.pool, teacher, 5, 3, { dryRun: true });
   for (const x of m.log.filter((y) => /lms_peer_review/.test(y.sql))) assert.ok(/course_id = @c/.test(x.sql), `unscoped: ${x.sql.slice(0, 80)}`);
 });
+
+test("listReviews reads the Students admission number from admissionNo (the column every other query uses), not admission_number", async () => {
+  // Bug: rs.admission_number / au.admission_number -> "Invalid column name" on SQL Server, so the staff
+  // "who reviews whom" list always failed. The mock pool cannot catch column names, so assert the SQL text.
+  const v = world(); await P.listReviews(v.pool, teacher, 5, 3, {});
+  const q = v.log.map((x) => x.sql).find((x) => /FROM lms_peer_reviews v LEFT JOIN Students rs/.test(x));
+  assert.ok(q && /rs\.admissionNo AS reviewer_adm/.test(q) && /au\.admissionNo AS author_adm/.test(q) && !/admission_number/.test(q));
+});

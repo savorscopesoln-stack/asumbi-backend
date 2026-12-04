@@ -14,22 +14,14 @@
 ========================================================================= */
 const sql = require("mssql");
 
-/* Registry of known modules and their flags (mirrors lms.module.manifest.json). */
-const MODULES = {
-  lms: {
-    tiers: {
-      base: ["lms_core", "lms_assignments", "lms_quizzes", "lms_gradebook"],
-      standard: ["lms_core", "lms_assignments", "lms_quizzes", "lms_gradebook",
-        "lms_discussions", "lms_paths", "lms_competency", "lms_analytics"],
-    },
-    addons: ["lms_offline", "lms_guardian", "lms_live", "lms_scorm"],
-  },
-};
+/* Registry of known modules and their flags: utils/moduleRegistry.js (LMS mirrors lms.module.manifest.json). */
+const { MODULE_DEFS } = require("./moduleRegistry");
+const MODULES = Object.fromEntries(Object.entries(MODULE_DEFS).map(([k, d]) => [k, { tiers: d.tiers, addons: d.addons }]));
 
 const isKnownModule = (key) => Object.prototype.hasOwnProperty.call(MODULES, key);
 const allFlags = (key) => {
   const m = MODULES[key];
-  return m ? [...new Set([...m.tiers.standard, ...m.addons])] : [];
+  return m ? [...new Set([...Object.values(m.tiers).flat(), ...m.addons])] : [];
 };
 
 /* Turns a request ({tier, addons[]} or {flags[]}) into a clean flag list, or null if invalid. */
@@ -41,6 +33,7 @@ function expandFlags(moduleKey, { tier, addons, flags } = {}) {
     const clean = [...new Set(flags.map(String))];
     return clean.every((f) => valid.has(f)) ? clean : null;
   }
+  if (tier === undefined && Object.keys(m.tiers).length === 1) tier = Object.keys(m.tiers)[0]; // single-tier modules
   if (!m.tiers[tier]) return null;
   const extra = Array.isArray(addons) ? addons.map(String) : [];
   if (!extra.every((f) => m.addons.includes(f))) return null;
@@ -97,18 +90,34 @@ async function loadAll(pool, tenantKey, now = Date.now()) {
 }
 const invalidateModuleCache = (tenantKey) => { if (tenantKey) cache.delete(tenantKey); else cache.clear(); };
 
-/* Fails CLOSED: any read problem = not licensed. */
+/* Pure: a module's status once the registry defaults are applied (see utils/moduleRegistry.js).
+   core: always on. defaultOn modules: no row (or an unreadable table) = ON with every flag (M5).
+   LMS (defaultOn false): no row / read error = not licensed (fails CLOSED, unchanged). */
+function withDefaults(moduleKey, status) {
+  const def = MODULE_DEFS[moduleKey];
+  if (!def) return status || toStatus(null);
+  if (def.always) return { ...(status || toStatus(null)), enabled: true, isDefault: !status };
+  if (status) return { ...status, isDefault: false };
+  if (def.defaultOn) return { ...toStatus(null), enabled: true, flags: allFlags(moduleKey), isDefault: true };
+  return { ...toStatus(null), isDefault: true };
+}
+
 async function getModuleStatus(pool, tenantKey, moduleKey) {
   try {
     const rows = await loadAll(pool, tenantKey || "default");
-    return rows[moduleKey] || toStatus(null);
+    return withDefaults(moduleKey, rows[moduleKey]);
   } catch (err) {
-    console.error(`MODULE GATE READ ERROR (denying ${moduleKey}):`, err.message);
-    return toStatus(null);
+    console.error(`MODULE GATE READ ERROR (${moduleKey}):`, err.message);
+    return withDefaults(moduleKey, null);
   }
 }
+/* Every known module with defaults applied (plus any stored row for an unknown key, untouched). */
 async function listModules(pool, tenantKey) {
-  try { return await loadAll(pool, tenantKey || "default"); } catch { return {}; }
+  let rows = {};
+  try { rows = await loadAll(pool, tenantKey || "default"); } catch { rows = {}; }
+  const out = { ...rows };
+  for (const key of Object.keys(MODULES)) out[key] = withDefaults(key, rows[key]);
+  return out;
 }
 
 const isAllowed = (status, flag) => !!status.enabled && (!flag || status.flags.includes(flag));
@@ -155,6 +164,6 @@ async function saveModule(pool, { moduleKey, enabled, flags, limits, note, actor
 }
 
 module.exports = {
-  MODULES, isKnownModule, allFlags, expandFlags, ensureTenantModulesSchema, toStatus,
+  MODULES, isKnownModule, allFlags, expandFlags, ensureTenantModulesSchema, toStatus, withDefaults,
   getModuleStatus, listModules, isAllowed, requireModule, isModuleActive, invalidateModuleCache, saveModule,
 };

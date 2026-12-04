@@ -36,9 +36,10 @@ router.post("/verify", authorize(...KITCHEN_STAFF_ROLES), async (req, res) => {
       .input("today", sql.Date, today)
       .query(`
         SELECT mdc.id, mdc.student_id, mdc.slot, mdc.meal_card_id, mdc.usedAt,
-               s.name AS student_name, s.admissionNo, s.studentClass
+               s.name AS student_name, s.admissionNo, s.studentClass, mc.status AS card_status
         FROM meal_daily_codes mdc
         LEFT JOIN Students s ON s.id = mdc.student_id
+        LEFT JOIN meal_cards mc ON mc.id = mdc.meal_card_id
         WHERE mdc.code = @code AND mdc.code_date = @today
       `);
 
@@ -51,12 +52,20 @@ router.post("/verify", authorize(...KITCHEN_STAFF_ROLES), async (req, res) => {
       return res.status(409).json({ message: `This code has already been used for ${row.student_name}'s ${row.slot}.` });
     }
 
+    // Round 8: a card suspended or disabled after the morning's codes were issued no longer feeds.
+    if (row.meal_card_id && row.card_status && row.card_status !== "active") {
+      return res.status(403).json({ message: `${row.student_name}'s meal card is ${row.card_status}. The code cannot be used.` });
+    }
     const actorName = await getActorDisplayName(pool, req.user);
 
-    await pool.request()
+    const upd = await pool.request()
       .input("id", sql.Int, row.id)
       .input("name", sql.NVarChar, actorName)
-      .query(`UPDATE meal_daily_codes SET usedAt = GETDATE(), usedByName = @name WHERE id = @id`);
+      .query(`UPDATE meal_daily_codes SET usedAt = GETDATE(), usedByName = @name WHERE id = @id AND usedAt IS NULL`);
+    // Round 8: two scans of the same code at once — only the first one counts the meal.
+    if (Array.isArray(upd.rowsAffected) && upd.rowsAffected[0] === 0) {
+      return res.status(409).json({ message: `This code has already been used for ${row.student_name}'s ${row.slot}.` });
+    }
 
     if (row.meal_card_id) {
       await pool.request().input("id", sql.Int, row.meal_card_id).query(`

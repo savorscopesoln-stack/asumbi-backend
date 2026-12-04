@@ -81,6 +81,24 @@ async function getDisabledPages(pool, tenantKey, now = Date.now()) {
 }
 const invalidatePageAccessCache = (tenantKey) => { if (tenantKey) cache.delete(tenantKey); else cache.clear(); };
 
+/* What every portal should actually hide for this school:
+     unlicensed = pages whose module (or add-on) the school has not licensed (utils/moduleRegistry.js)
+     disabled   = Finance's own page switches PLUS the unlicensed pages
+   Landing pages are never in either list. Used by GET /tenant/pages and the Portal Pages routes. */
+async function getPageLocks(pool, tenantKey) {
+  const { listModules } = require("./tenantModules");
+  const { unlicensedPages } = require("./moduleRegistry");
+  const financeOff = await getDisabledPages(pool, tenantKey);
+  let unlicensed = { admin: [], student: [], teacher: [] };
+  try { unlicensed = unlicensedPages(await listModules(pool, tenantKey)); } catch (err) { console.error("PAGE LOCKS: module read failed:", err.message); }
+  const disabled = {};
+  for (const p of PORTALS) {
+    unlicensed[p] = (unlicensed[p] || []).filter((k) => !isLocked(p, k));
+    disabled[p] = [...new Set([...(financeOff[p] || []), ...unlicensed[p]])];
+  }
+  return { disabled, unlicensed, financeOff };
+}
+
 async function setPageAccess(pool, { portal, pageKey, enabled, actorId }) {
   await pool.request()
     .input("p", sql.NVarChar(20), portal)
@@ -97,5 +115,5 @@ async function setPageAccess(pool, { portal, pageKey, enabled, actorId }) {
 
 module.exports = {
   PORTALS, isValidPageKey, isLocked, ensureTenantPageAccessSchema, toDisabledMap,
-  getDisabledPages, invalidatePageAccessCache, setPageAccess,
+  getDisabledPages, getPageLocks, invalidatePageAccessCache, setPageAccess,
 };

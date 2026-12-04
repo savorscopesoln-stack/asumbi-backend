@@ -31,7 +31,7 @@ const {
   reverseAiMarkingEntry,
 } = require("../controllers/aiMarkingFinance.controller");
 const { getTrial, setTrial, clearTrial } = require("../controllers/financeTrial.controller");
-const { getModules, setModule } = require("../controllers/financeModules.controller");
+const { getModules, setModule, applyPlan } = require("../controllers/financeModules.controller");
 const { getPages, setPages } = require("../controllers/financePageAccess.controller");
 const analytics = require("../controllers/aiMarkingAnalytics.controller");
 const { finance: aiFinanceLimit } = require("../middleware/aiMarkingRateLimit");
@@ -96,6 +96,7 @@ router.delete("/institutions/:tenantKey/trial", clearTrial);
 /* Separately licensed modules (LMS ...) — see utils/tenantModules.js. */
 router.get("/institutions/:tenantKey/modules", getModules);
 router.put("/institutions/:tenantKey/modules/:moduleKey", setModule);
+router.put("/institutions/:tenantKey/plan", applyPlan); // M10: Basic / Standard / Premium
 
 /* Which pages each portal (admin / student / teacher) shows this institution (Finance switches them on/off) — utils/tenantPageAccess.js. */
 router.get("/institutions/:tenantKey/pages", getPages);

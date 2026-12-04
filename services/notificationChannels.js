@@ -20,6 +20,7 @@
    in-app + email) even before an admin has wired up Twilio.
 ========================================================================= */
 
+const { reserveSms, refundSms, quotaReachedMessage } = require("../utils/smsQuota");
 const nodemailer = require("nodemailer");
 const { getEffectiveConfig } = require("../utils/notificationSettingsStore");
 
@@ -233,11 +234,15 @@ const pickSmsProvider = (cfg) => {
 const sendSms = async ({ to, message }, pool) => {
   const phone = normalizePhone(to);
   if (!phone) return { ok: false, reason: "No/invalid phone number on file" };
+  // M9: count against the school's monthly SMS allowance (utils/smsQuota.js; no allowance set = no limit).
+  const slot = await reserveSms(pool);
+  if (!slot.ok) return { ok: false, reason: quotaReachedMessage(slot.quota), code: "SMS_QUOTA_REACHED" };
   const cfg = await resolveConfig(pool);
-  if (pickSmsProvider(cfg) === "africastalking") {
-    return atSendRaw({ to: phone, message, cfg });
-  }
-  return twilioSendRaw({ to: phone, from: cfg.twilioSmsFrom, body: message, cfg });
+  const result = pickSmsProvider(cfg) === "africastalking"
+    ? await atSendRaw({ to: phone, message, cfg })
+    : await twilioSendRaw({ to: phone, from: cfg.twilioSmsFrom, body: message, cfg });
+  if (!result || !result.ok) await refundSms(pool);
+  return result;
 };
 
 const sendWhatsapp = async ({ to, message }, pool) => {

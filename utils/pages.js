@@ -15,7 +15,8 @@ const PAGE_KEYS = [
   "Students",
   "Teachers",
   "Marks",
-  "Assessments",
+  // "Assessments" retired (D12): the admin Assessments page was removed in commit 89b4bc8. Teachers keep
+  // their own Assessments screen (role-based, not a page key). Old grants are dropped by sanitizePermissions.
   "E-Assessments",
   "Practicum",
   "Registration",

@@ -205,6 +205,37 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
         ALTER TABLE e_assessments ADD ${col} ${ddl}
       `);
     }
+    /* ---------------- e_assessments: LMS coursework share ----------------
+       lms_weight: % of the final mark that comes from the LMS course total (empty = off).
+       lms_course_ids: JSON list of the linked lms_courses.id. lms_pulled_at: when the LMS marks
+       were last copied into e_assessment_lms_marks. Rules: utils/lmsExamShare.js. Nothing changes
+       for existing assessments (all NULL = off). */
+    for (const [col, ddl] of [
+      ["lms_weight", "DECIMAL(5,2) NULL"],
+      ["lms_course_ids", "NVARCHAR(1000) NULL"],
+      ["lms_pulled_at", "DATETIME2 NULL"],
+    ]) {
+      await pool.request().query(`
+        IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessments' AND xtype='U')
+        AND NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'${col}' AND Object_ID = Object_ID(N'e_assessments'))
+        ALTER TABLE e_assessments ADD ${col} ${ddl}
+      `);
+    }
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_lms_marks' AND xtype='U')
+      CREATE TABLE e_assessment_lms_marks (
+        id INT IDENTITY(1,1) PRIMARY KEY,
+        e_assessment_id INT NOT NULL,
+        student_id INT NOT NULL,
+        course_id INT NULL,
+        lms_percent DECIMAL(6,2) NULL,
+        pulled_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+      )
+    `);
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='UX_e_assessment_lms_marks' AND object_id=OBJECT_ID('e_assessment_lms_marks'))
+        CREATE UNIQUE INDEX UX_e_assessment_lms_marks ON e_assessment_lms_marks (e_assessment_id, student_id);
+    `);
     await pool.request().query(`
       IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_allowed_students' AND xtype='U')
       CREATE TABLE e_assessment_allowed_students (
@@ -412,6 +443,9 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       ["e_assessment_answers", "returned_at", "DATETIME NULL"],
       ["e_assessment_answers", "returned_by", "INT NULL"],
       ["e_assessment_answers", "returned_to", "INT NULL"],
+      // D16: who asked for a remark (a student, or the marking teacher), so the outcome goes back to them
+      ["e_assessment_submissions", "remark_requested_by", "INT NULL"],
+      ["e_assessment_submissions", "remark_requested_role", "NVARCHAR(12) NULL"],
     ]) {
       await pool.request().query(`
         IF EXISTS (SELECT * FROM sysobjects WHERE name='${tbl}' AND xtype='U')

@@ -17,6 +17,7 @@ const { clockStartSql, secondsLeftSql } = require("../utils/examClock");
 const { queryActivityLog, logActivity } = require("../utils/eAssessmentActivityLog");
 const { generateAttendancePdf } = require("../utils/eAssessmentAttendance");
 const assignmentEngine = require("../utils/assignmentEngine");
+const lmsShare = require("../utils/lmsExamShare"); // LMS coursework share (final mark = paper % + LMS %), applied when marks are released
 const { notArchived } = require("../utils/archivedExams");
 
 /* A teacher may open a submission when it was assigned to them as a whole OR
@@ -1496,6 +1497,16 @@ const getAssessmentQuestions = async (req, res) => {
   try {
     const pool = req.pool;
     const assessmentId = toInt(req.params.id);
+
+    // Same rule as getEAssessmentById: a student only ever sees a paper through the exam-only session
+    // for THAT assessment (exam-login with its exam password). Without this, any student logged into
+    // the portal could read any paper (e.g. tomorrow's exam) via GET /e-assessments/:id/questions.
+    // No student screen calls this route; staff are unaffected.
+    if (String(req.user?.role || "").toLowerCase() === "student") {
+      if (!req.user.examOnly || req.user.examAssessmentId !== assessmentId) {
+        return res.status(403).json({ message: "You must sign in with your username and this assessment's exam password to view it." });
+      }
+    }
 
     const result = await pool.request()
       .input("assessmentId", sql.Int, assessmentId)
@@ -5418,12 +5429,29 @@ const requestRemark = async (req, res) => {
     const pool = req.pool;
     const submission_id = toInt(req.params.id);
     const { reason } = req.body;
+    if (!submission_id) return res.status(400).json({ message: "Invalid submission" });
 
-    await pool.request().input("submission_id", sql.Int, submission_id).input("reason", sql.NVarChar(sql.MAX), reason || "").query(`
-      UPDATE e_assessment_submissions
-      SET remark_requested = 1, remark_reason = @reason, remark_status = 'pending'
-      WHERE id = @submission_id
+    // A student may only ask for a remark on their OWN submission. Without this check any student
+    // could flag (and re-open an already reviewed request on) someone else's paper by id.
+    // A teacher (the "Request remark" button on teacher/TeacherSubmissions.jsx, which unlocks a marked
+    // paper for re-marking once an admin approves) may only flag a paper allocated to THEM, the same
+    // rule as the submissions list (TEACHER_SUB_ACCESS).
+    const role = String(req.user?.role || "").toLowerCase();
+    const ownOnly = role === "student";
+    const teacherOnly = role === "teacher";
+    const rq = pool.request().input("submission_id", sql.Int, submission_id).input("reason", sql.NVarChar(sql.MAX), reason || "");
+    if (ownOnly) rq.input("student_id", sql.Int, toInt(req.user.id));
+    if (teacherOnly) rq.input("teacherId", sql.Int, toInt(req.user.id));
+    // D16: remember who asked, so reviewRemarkRequest tells THEM the outcome.
+    rq.input("requested_by", sql.Int, toInt(req.user.id)).input("requested_role", sql.NVarChar(12), teacherOnly ? "teacher" : ownOnly ? "student" : role.slice(0, 12));
+    const upd = await rq.query(`
+      UPDATE s
+      SET remark_requested = 1, remark_reason = @reason, remark_status = 'pending',
+          remark_requested_by = @requested_by, remark_requested_role = @requested_role
+      FROM e_assessment_submissions s
+      WHERE s.id = @submission_id${ownOnly ? " AND s.student_id = @student_id" : ""}${teacherOnly ? " AND " + TEACHER_SUB_ACCESS : ""}
     `);
+    if (!upd.rowsAffected || !upd.rowsAffected[0]) return res.status(404).json({ message: "Submission not found" });
 
     res.status(201).json({ success: true, message: "Remark request created successfully" });
   } catch (err) {
@@ -5464,8 +5492,9 @@ const reviewRemarkRequest = async (req, res) => {
     if (!validStatuses.includes(status)) return res.status(400).json({ message: "Invalid status" });
 
     const existing = await pool.request().input("id", sql.Int, id).query(`
-      SELECT s.student_id, a.title
+      SELECT s.student_id, s.remark_requested_by, s.remark_requested_role, a.title, st.name AS student_name
       FROM e_assessment_submissions s
+      LEFT JOIN Students st ON st.id = s.student_id
       LEFT JOIN e_assessments a ON a.id = s.e_assessment_id
       WHERE s.id = @id
     `);
@@ -5481,13 +5510,23 @@ const reviewRemarkRequest = async (req, res) => {
       `);
 
     if (existing.recordset.length && status !== "pending") {
-      const { student_id, title } = existing.recordset[0];
+      const { student_id, remark_requested_by, remark_requested_role, title, student_name } = existing.recordset[0];
       const statusLabel = { approved: "approved", rejected: "rejected", revision: "sent for revision" }[status] || status;
-      await notifyOne(pool, student_id, "Students", {
-        title: "Remark Request Update",
-        message: `Your remark request for "${title || "an assessment"}" was ${statusLabel}.${admin_comment ? ` ${admin_comment}` : ""}`,
-        type: "exam",
-      });
+      // D16: the outcome goes to whoever asked. A teacher's request used to notify the student
+      // ("your remark request…") although the student never filed one.
+      if (remark_requested_role === "teacher" && remark_requested_by) {
+        await notifyOne(pool, remark_requested_by, "Teachers", {
+          title: "Remark Request Update",
+          message: `Your remark request for ${student_name || "a student"}'s "${title || "assessment"}" was ${statusLabel}.${admin_comment ? ` ${admin_comment}` : ""}`,
+          type: "exam",
+        });
+      } else {
+        await notifyOne(pool, student_id, "Students", {
+          title: "Remark Request Update",
+          message: `Your remark request for "${title || "an assessment"}" was ${statusLabel}.${admin_comment ? ` ${admin_comment}` : ""}`,
+          type: "exam",
+        });
+      }
     }
 
     res.json({ success: true, message: `Remark request ${status}` });
@@ -5891,11 +5930,15 @@ const releaseMarks = async (req, res) => {
     const { submission_id } = req.body;
     if (!submission_id) return res.status(400).json({ message: "submission_id is required" });
 
+    // An assessment with an LMS share gets a fresh copy of the LMS marks before its FIRST release.
+    await lmsShare.prepareRelease(pool, [submission_id]);
+
     await transaction.begin();
 
     const subResult = await new sql.Request(transaction).input("id", sql.Int, submission_id).query(`
       SELECT s.id, s.student_id, s.score, ISNULL(a.total_marks, 100) AS total_marks, s.status,
-       a.id AS assessment_id, a.subject, a.title
+       a.id AS assessment_id, a.subject, a.title, a.lms_weight,
+       (SELECT TOP 1 lm.lms_percent FROM e_assessment_lms_marks lm WHERE lm.e_assessment_id = a.id AND lm.student_id = s.student_id) AS lms_percent
 FROM e_assessment_submissions s
 LEFT JOIN e_assessments a ON a.id = s.e_assessment_id
 WHERE s.id = @id
@@ -5906,7 +5949,9 @@ WHERE s.id = @id
     if (sub.status === "released") { await transaction.rollback(); return res.status(400).json({ message: "Marks already released" }); }
     if (sub.score == null) { await transaction.rollback(); return res.status(400).json({ message: "Submission has not been marked yet" }); }
 
-    const percentage = sub.total_marks ? (sub.score / sub.total_marks) * 100 : null;
+    // Final percentage: the paper, plus the LMS coursework share when the assessment has one (utils/lmsExamShare.js).
+    const percentage = sub.total_marks ? lmsShare.blendPercent((sub.score / sub.total_marks) * 100, sub.lms_percent, sub.lms_weight) : null;
+    const markScore = percentage != null && Number(sub.lms_weight) > 0 ? Math.round(percentage * sub.total_marks / 100) : sub.score;
 
     // e_assessments stores the subject as text, Marks needs the subject's id — look it up
     const subjectLookup = await new sql.Request(transaction)
@@ -5920,7 +5965,7 @@ WHERE s.id = @id
     // sub.assessment_id, which was actually e_assessments.id).
     const assessmentId = await ensureAssessmentForEAssessment(transaction, sub.assessment_id, subjectId);
 
-    await writeReleasedMark(transaction, { studentId: sub.student_id, subjectId, assessmentId, score: sub.score, percentage });
+    await writeReleasedMark(transaction, { studentId: sub.student_id, subjectId, assessmentId, score: markScore, percentage });
 
     await new sql.Request(transaction).input("id", sql.Int, submission_id).query(`
       UPDATE e_assessment_submissions SET status = 'released', released_at = GETDATE() WHERE id = @id
@@ -5947,13 +5992,15 @@ WHERE s.id = @id
    already released or not yet marked. */
 const releaseSubmissions = async (pool, submissionIds) => {
   let released = 0;
+  await lmsShare.prepareRelease(pool, submissionIds); // fresh LMS marks before an assessment's first release
     for (const id of submissionIds) {
       const transaction = new sql.Transaction(pool);
       try {
         await transaction.begin();
         const subResult = await new sql.Request(transaction).input("id", sql.Int, id).query(`
   SELECT s.id, s.student_id, s.score, ISNULL(a.total_marks, 100) AS total_marks, s.status,
-         a.id AS assessment_id, a.subject, a.title
+         a.id AS assessment_id, a.subject, a.title, a.lms_weight,
+         (SELECT TOP 1 lm.lms_percent FROM e_assessment_lms_marks lm WHERE lm.e_assessment_id = a.id AND lm.student_id = s.student_id) AS lms_percent
   FROM e_assessment_submissions s
   LEFT JOIN e_assessments a ON a.id = s.e_assessment_id
   WHERE s.id = @id
@@ -5961,7 +6008,9 @@ const releaseSubmissions = async (pool, submissionIds) => {
         const sub = subResult.recordset[0];
         if (!sub || sub.status === "released" || sub.score == null) { await transaction.rollback(); continue; }
 
-        const percentage = sub.total_marks ? (sub.score / sub.total_marks) * 100 : null;
+        // Final percentage incl. the LMS coursework share (see releaseMarks).
+        const percentage = sub.total_marks ? lmsShare.blendPercent((sub.score / sub.total_marks) * 100, sub.lms_percent, sub.lms_weight) : null;
+        const markScore = percentage != null && Number(sub.lms_weight) > 0 ? Math.round(percentage * sub.total_marks / 100) : sub.score;
 
         // e_assessments stores the subject as text, Marks needs the subject's id — look it up
         const subjectLookup = await new sql.Request(transaction)
@@ -5974,7 +6023,7 @@ const releaseSubmissions = async (pool, submissionIds) => {
         // with the single releaseMarks() fix.
         const assessmentId = await ensureAssessmentForEAssessment(transaction, sub.assessment_id, subjectId);
 
-        await writeReleasedMark(transaction, { studentId: sub.student_id, subjectId, assessmentId, score: sub.score, percentage });
+        await writeReleasedMark(transaction, { studentId: sub.student_id, subjectId, assessmentId, score: markScore, percentage });
 
         await new sql.Request(transaction).input("id", sql.Int, id).query(`
           UPDATE e_assessment_submissions SET status = 'released', released_at = GETDATE() WHERE id = @id

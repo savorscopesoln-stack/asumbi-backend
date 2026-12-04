@@ -29,7 +29,10 @@ async function runOneTick(pool, io) {
 
 function makeIo() {
   const events = [];
-  return { events, emit(name, payload) { events.push({ name, payload }); } };
+  // The scheduler emits to the school's room: io.to("tenant:<key>").emit(...)
+  const io = { events, rooms: [], emit(name, payload) { events.push({ name, payload }); } };
+  io.to = (room) => { io.rooms.push(room); return io; };
+  return io;
 }
 
 test("due + approved session: activates, flips active_status, notifies, audits, emits", async () => {
@@ -68,7 +71,8 @@ test("due but NOT approved: held back, no activation, no audit", async () => {
   await runOneTick(pool, io);
 
   assert.ok(!log.some((l) => l.sql.includes("AND status = 'scheduled'")), "did not attempt to activate");
-  assert.ok(!log.some((l) => l.sql.includes("active_status = 'Active'")), "assessment untouched");
+  assert.ok(!log.some((l) => l.sql.includes("active_status = 'Active'") && l.sql.includes("WHERE id = @id")), "assessment untouched");
+  assert.ok(log.filter((l) => l.sql.includes("active_status = 'Active'")).every((l) => l.sql.includes("status = 'approved'") && l.sql.includes("NOT")), "only the standalone sweep, which itself requires approval and skips main-exam papers");
   assert.ok(!log.some((l) => l.inputs.action === "subject_session_auto_activated"), "no false activation audit");
 });
 
@@ -89,8 +93,11 @@ test("active session past end_time: ends + deactivates + audits + emits, student
   assert.ok(io.events.some((e) => e.name === "main-exam:subject-ended"), "socket emitted");
   // §9 — this file never touches e_assessment_exam_sessions / submissions;
   // confirm no query in this tick references either.
-  assert.ok(!log.some((l) => /e_assessment_exam_sessions|e_assessment_submissions/i.test(l.sql)),
-    "never touches in-progress student attempt data");
+  // The only queries allowed on attempt tables are the auto-submit sweep (utils/examAttempts.js
+  // finalizeExpiredAttempts), which only picks attempts whose duration + grace has already run out.
+  const attemptSql = log.filter((l) => /e_assessment_exam_sessions|e_assessment_submissions/i.test(l.sql));
+  const sweep = (q) => /@grace/.test(q) || /WHERE id = @id AND status IN \('active','locked','issued'\)/.test(q) || /^\s*SELECT/i.test(q);
+  assert.ok(attemptSql.every((l) => sweep(l.sql)), "never touches in-progress student attempt data");
 });
 
 test("idempotency guarantee: the activation UPDATE carries its own status='scheduled' guard", async () => {

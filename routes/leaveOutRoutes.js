@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const { authorize } = require("../middleware/authMiddleware");
+const { authorize, studentStrict } = require("../middleware/authMiddleware");
 const { notifyUsers } = require("../utils/notify");
 
 const VALID_LEAVE_TYPES = ["short_stay", "long", "emergency"];
@@ -162,7 +162,7 @@ module.exports = (poolPromise, sql) => {
        emergency  -> pending_subadmin2  (Sub-Admin 2 first)
        long       -> pending_admin      (Admin only, bypasses sub-admins)
   */
-  router.post("/", authorize("student"), async (req, res) => {
+  router.post("/", studentStrict, async (req, res) => {
     try {
       const pool = req.pool; // tenant-resolved by server.js DB middleware
 
@@ -755,7 +755,7 @@ module.exports = (poolPromise, sql) => {
   /* ================= STUDENT CANCEL =================
      A student may cancel only their own, still-pending request.
   */
-  router.put("/:id/cancel", authorize("student"), async (req, res) => {
+  router.put("/:id/cancel", studentStrict, async (req, res) => {
     try {
       const pool = req.pool; // tenant-resolved by server.js DB middleware
 

@@ -176,6 +176,30 @@ router.get("/admin/overview", ...staff, wrap(async (req, res) => {
   res.json(await S.staffOverview(req.pool, repo, { date: req.query.date }));
 }));
 
+// School switch: offline exams are an option, off until turned on here.
+router.get("/admin/settings", ...staff, wrap(async (req, res) => {
+  res.json(await S.getSchoolSettings(req.pool, repo));
+}));
+router.put("/admin/settings", ...staff, wrap(async (req, res) => {
+  if (typeof req.body?.enabled !== "boolean") return res.status(400).json({ message: "enabled must be true or false" });
+  res.json(await S.setSchoolEnabled(req.pool, repo, { enabled: req.body.enabled, userId: req.user?.id }));
+}));
+
+// Main examinations: papers come from the generated timetable (date, time, venue).
+router.get("/admin/main-exams", ...staff, wrap(async (req, res) => {
+  res.json(await S.staffMainExams(req.pool, repo));
+}));
+router.get("/admin/main-exams/:id", ...staff, wrap(async (req, res) => {
+  const id = toInt(req.params.id);
+  if (!id) return res.status(400).json({ message: "Invalid main examination" });
+  res.json(await S.staffMainExam(req.pool, repo, { mainExamId: id }));
+}));
+router.put("/admin/main-exams/:id/offline", ...staff, wrap(async (req, res) => {
+  const id = toInt(req.params.id);
+  if (!id) return res.status(400).json({ message: "Invalid main examination" });
+  res.json(await S.setMainExamOffline(req.pool, repo, { mainExamId: id, enabled: !!req.body?.enabled }));
+}));
+
 router.put("/admin/papers/:id/offline", ...staff, wrap(async (req, res) => {
   const id = toInt(req.params.id);
   if (!id) return res.status(400).json({ message: "Invalid paper" });

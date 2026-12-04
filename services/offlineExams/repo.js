@@ -14,9 +14,39 @@ const ELIGIBLE_STUDENT_SQL = `
                   WHERE al.e_assessment_id = ea.id AND al.student_id = st.id))
   AND NOT EXISTS (SELECT 1 FROM e_assessment_blocked_students dz WHERE dz.student_id = st.id)`;
 
+/* A paper is either a single e-assessment (its own open/close time) or a paper in a
+   Main Examination, where the generated timetable (exam_subject_sessions) owns the
+   date and time - exactly like the main-exam scheduler and examAccess.js do online.
+   PAPERS_FROM gives every paper one effective window:
+     win_from / win_until  timetable start/end when the paper is in a main exam, else available_from/until
+     win_duration          the paper's own duration, else the timetable's
+   Nothing in the existing tables is changed; this only reads them. */
+const PAPERS_FROM = `(
+  SELECT e.*,
+    COALESCE(mx.start_time, e.available_from) AS win_from,
+    COALESCE(mx.end_time, e.available_until) AS win_until,
+    COALESCE(NULLIF(e.duration_minutes, 0), mx.session_duration) AS win_duration,
+    mx.session_id, mx.main_examination_id, mx.main_exam_name, mx.main_exam_status, mx.session_status,
+    mx.session_subject, mx.venue, mx.session_instructions
+  FROM e_assessments e
+  OUTER APPLY (
+    SELECT TOP 1 ess.id AS session_id, ess.main_examination_id, ess.start_time, ess.end_time,
+           ess.duration_minutes AS session_duration, ess.status AS session_status, ess.subject AS session_subject,
+           ess.venue, ess.instructions AS session_instructions, me.name AS main_exam_name, me.status AS main_exam_status
+    FROM exam_subject_sessions ess
+    LEFT JOIN main_examinations me ON me.id = ess.main_examination_id
+    WHERE ess.e_assessment_id = e.id
+    ORDER BY CASE WHEN ess.status = 'draft' THEN 1 ELSE 0 END, ess.id DESC
+  ) mx
+) ea`;
+
+/* Students only see a main-exam paper once its timetable is published (same as online). */
+const TIMETABLE_PUBLISHED = `(ea.session_id IS NULL OR ea.session_status <> 'draft')`;
+
 const PAPER_COLUMNS = `
-  ea.id, ea.title, ea.subject, ea.class_id, ea.year_of_study, ea.duration_minutes, ea.total_marks,
-  ea.available_from, ea.available_until, ea.status, ea.active_status,
+  ea.id, ea.title, ea.subject, ea.class_id, ea.year_of_study, ea.win_duration AS duration_minutes, ea.total_marks,
+  ea.win_from AS available_from, ea.win_until AS available_until, ea.status, ea.active_status,
+  ea.session_id, ea.main_examination_id, ea.main_exam_name, ea.main_exam_status, ea.session_status, ea.venue,
   ISNULL(ea.offline_mode, 0) AS offline_mode, ISNULL(ea.require_seb, 0) AS require_seb,
   ISNULL(ea.music_paper, 0) AS music_paper, ISNULL(ea.art_paper, 0) AS art_paper,
   CASE WHEN ea.exam_password IS NULL OR LTRIM(RTRIM(ea.exam_password)) = '' THEN 0 ELSE LEN(LTRIM(RTRIM(ea.exam_password))) END AS password_length,
@@ -45,13 +75,13 @@ async function listStudentPapers(pool, studentId, { dayEnd, now }) {
     .query(`
       SELECT ${PAPER_COLUMNS},
         CASE WHEN EXISTS (SELECT 1 FROM e_assessment_submissions s WHERE s.e_assessment_id = ea.id AND s.student_id = st.id) THEN 1 ELSE 0 END AS already_submitted
-      FROM e_assessments ea
+      FROM ${PAPERS_FROM}
       INNER JOIN Students st ON st.id = @sid
-      WHERE ISNULL(ea.offline_mode, 0) = 1 AND ea.status = 'approved'
-        AND ea.available_from IS NOT NULL AND ea.available_until IS NOT NULL
-        AND ea.available_from < @dayEnd AND ea.available_until > @now
+      WHERE ISNULL(ea.offline_mode, 0) = 1 AND ea.status = 'approved' AND ${TIMETABLE_PUBLISHED}
+        AND ea.win_from IS NOT NULL AND ea.win_until IS NOT NULL
+        AND ea.win_from < @dayEnd AND ea.win_until > @now
         AND ${ELIGIBLE_STUDENT_SQL}
-      ORDER BY ea.available_from, ea.id`);
+      ORDER BY ea.win_from, ea.id`);
   return r.recordset;
 }
 
@@ -68,11 +98,11 @@ async function listRoomPapers(pool, { dayEnd, now }) {
     .input("dayEnd", sql.DateTime, dayEnd)
     .input("now", sql.DateTime, now)
     .query(`
-      SELECT ${PAPER_COLUMNS} FROM e_assessments ea
-      WHERE ISNULL(ea.offline_mode, 0) = 1 AND ea.status = 'approved'
-        AND ea.available_from IS NOT NULL AND ea.available_until IS NOT NULL
-        AND ea.available_from < @dayEnd AND ea.available_until > @now
-      ORDER BY ea.available_from, ea.id`);
+      SELECT ${PAPER_COLUMNS} FROM ${PAPERS_FROM}
+      WHERE ISNULL(ea.offline_mode, 0) = 1 AND ea.status = 'approved' AND ${TIMETABLE_PUBLISHED}
+        AND ea.win_from IS NOT NULL AND ea.win_until IS NOT NULL
+        AND ea.win_from < @dayEnd AND ea.win_until > @now
+      ORDER BY ea.win_from, ea.id`);
   return r.recordset;
 }
 
@@ -86,8 +116,8 @@ async function listEligibleStudents(pool, assessmentId) {
 
 async function getPaper(pool, assessmentId) {
   const r = await pool.request().input("aid", sql.Int, assessmentId).query(`
-    SELECT ${PAPER_COLUMNS}, ea.instructions, ea.exam_password, ea.cover_page_url
-    FROM e_assessments ea WHERE ea.id = @aid`);
+    SELECT ${PAPER_COLUMNS}, ea.instructions, ea.session_instructions, ea.exam_password, ea.cover_page_url
+    FROM ${PAPERS_FROM} WHERE ea.id = @aid`);
   return r.recordset[0] || null;
 }
 
@@ -153,16 +183,73 @@ async function listStaffPapers(pool, { from, to }) {
         (SELECT COUNT(DISTINCT d.student_id) FROM offline_exam_downloads d WHERE d.assessment_id = ea.id) AS downloaded,
         (SELECT COUNT(*) FROM offline_exam_copies c WHERE c.assessment_id = ea.id AND c.status = 'submitted') AS submitted,
         (SELECT COUNT(*) FROM offline_exam_copies c WHERE c.assessment_id = ea.id AND c.source = 'room' AND c.status = 'pending') AS room_pending
-      FROM e_assessments ea
-      WHERE ISNULL(ea.offline_mode, 0) = 1
-         OR (ea.available_from IS NOT NULL AND ea.available_from >= @from AND ea.available_from < @to)
-      ORDER BY CASE WHEN ea.available_from IS NULL THEN 1 ELSE 0 END, ea.available_from DESC, ea.id DESC`);
+      FROM ${PAPERS_FROM}
+      WHERE (ISNULL(ea.offline_mode, 0) = 1 AND (ea.win_from IS NULL OR ea.win_until >= @from))
+         OR (ea.win_from IS NOT NULL AND ea.win_from >= @from AND ea.win_from < @to)
+      ORDER BY CASE WHEN ea.win_from IS NULL THEN 1 ELSE 0 END, ea.win_from DESC, ea.id DESC`);
   return r.recordset;
 }
 
 async function setOfflineMode(pool, assessmentId, enabled) {
   await pool.request().input("aid", sql.Int, assessmentId).input("on", sql.Bit, enabled ? 1 : 0)
     .query(`UPDATE e_assessments SET offline_mode = @on WHERE id = @aid`);
+}
+
+/* ---------------- main examinations (generated timetable) ---------------- */
+async function listMainExams(pool) {
+  const r = await pool.request().query(`
+    SELECT me.id, me.name, me.status, me.term, me.academic_year, me.start_date, me.end_date,
+      (SELECT COUNT(*) FROM exam_subject_sessions s WHERE s.main_examination_id = me.id) AS session_count,
+      (SELECT COUNT(*) FROM exam_subject_sessions s WHERE s.main_examination_id = me.id AND s.e_assessment_id IS NOT NULL) AS paper_count,
+      (SELECT COUNT(*) FROM exam_subject_sessions s INNER JOIN e_assessments e ON e.id = s.e_assessment_id
+        WHERE s.main_examination_id = me.id AND ISNULL(e.offline_mode, 0) = 1) AS offline_count,
+      (SELECT MIN(s.start_time) FROM exam_subject_sessions s WHERE s.main_examination_id = me.id) AS first_paper,
+      (SELECT MAX(s.end_time) FROM exam_subject_sessions s WHERE s.main_examination_id = me.id) AS last_paper
+    FROM main_examinations me
+    WHERE ISNULL(me.status, '') <> 'archived'
+    ORDER BY CASE WHEN me.status = 'published' THEN 0 ELSE 1 END, me.id DESC`);
+  return r.recordset;
+}
+
+async function getMainExam(pool, mainExamId) {
+  const r = await pool.request().input("id", sql.Int, mainExamId)
+    .query(`SELECT id, name, status, term, academic_year, start_date, end_date FROM main_examinations WHERE id = @id`);
+  return r.recordset[0] || null;
+}
+
+/* The generated timetable with each attached paper's offline facts. */
+async function listMainExamSessions(pool, mainExamId) {
+  const r = await pool.request().input("id", sql.Int, mainExamId).query(`
+    SELECT s.id AS session_id, s.subject, s.exam_date, s.start_time, s.end_time, s.duration_minutes AS session_duration,
+           s.venue, s.status AS session_status, s.e_assessment_id,
+           (SELECT TOP 1 c.name FROM Classes c WHERE c.id = s.class_id) AS session_class,
+           e.title, e.status, ISNULL(e.offline_mode, 0) AS offline_mode, ISNULL(e.require_seb, 0) AS require_seb,
+           ISNULL(e.music_paper, 0) AS music_paper, ISNULL(e.art_paper, 0) AS art_paper,
+           CASE WHEN e.exam_password IS NULL OR LTRIM(RTRIM(e.exam_password)) = '' THEN 0 ELSE LEN(LTRIM(RTRIM(e.exam_password))) END AS password_length,
+           (SELECT COUNT(*) FROM e_assessment_questions q WHERE q.e_assessment_id = e.id) AS question_count,
+           (SELECT COUNT(DISTINCT d.student_id) FROM offline_exam_downloads d WHERE d.assessment_id = e.id) AS downloaded,
+           (SELECT COUNT(*) FROM offline_exam_copies c WHERE c.assessment_id = e.id AND c.status = 'submitted') AS submitted
+    FROM exam_subject_sessions s
+    LEFT JOIN e_assessments e ON e.id = s.e_assessment_id
+    WHERE s.main_examination_id = @id
+    ORDER BY CASE WHEN s.start_time IS NULL THEN 1 ELSE 0 END, s.start_time, s.id`);
+  return r.recordset;
+}
+
+/* ---------------- school setting: offline exams on/off ---------------- */
+async function getSettings(pool) {
+  const r = await pool.request().query(`SELECT k, v, updated_at FROM offline_exam_settings`);
+  const out = {};
+  for (const row of r.recordset) out[row.k] = row.v;
+  return out;
+}
+async function setSetting(pool, key, value, userId) {
+  await pool.request()
+    .input("k", sql.NVarChar(60), key).input("v", sql.NVarChar(400), value == null ? null : String(value))
+    .input("by", sql.Int, userId || null)
+    .query(`
+      UPDATE offline_exam_settings SET v = @v, updated_at = SYSUTCDATETIME(), updated_by = @by WHERE k = @k;
+      IF @@ROWCOUNT = 0 INSERT INTO offline_exam_settings (k, v, updated_by) VALUES (@k, @v, @by);`);
 }
 
 /* ---------------- rooms (invigilator laptops) ---------------- */
@@ -319,6 +406,7 @@ module.exports = {
   listStudentPapers, isStudentEligible, listRoomPapers, listEligibleStudents, getPaper, getQuestions,
   getStudent, hasSubmission, recordDownload,
   listStaffPapers, setOfflineMode,
+  listMainExams, getMainExam, listMainExamSessions, getSettings, setSetting,
   createRoom, listRooms, getRoomByTokenHash, getRoom, updateRoom,
   getCopy, upsertCopy, setCopyStatus, listCopies, getCopyById,
   insertEvents, listEvents, listDownloads,

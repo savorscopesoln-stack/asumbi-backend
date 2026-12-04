@@ -53,5 +53,5 @@ test("schema + wiring: type/items columns, relaxed quantity check, controller pa
   assert.ok(ctl.includes('invoiceType: invoiceType === "custom" ? "custom" : "credits"') && ctl.includes("items,"));
   assert.ok(read("services/invoicing.service.js").includes("invoice_type, items_json"), "invoice reads include the new columns");
   const pdf = read("utils/financeDocuments.js");
-  assert.ok(pdf.includes('invoice.invoice_type === "custom"') && pdf.includes("JSON.parse(invoice.items_json"));
+  assert.ok(/function invoiceLines\(invoice\)/.test(pdf) && pdf.includes('pick(invoice, "items", "items_json", "line_items")') && pdf.includes("JSON.parse(items)") && pdf.includes('type === "custom"'), "custom invoices print their own lines (invoiceLines)");
 });

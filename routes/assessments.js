@@ -1,5 +1,16 @@
 const express = require("express");
 const router = express.Router();
+const { authorize } = require("../middleware/authMiddleware");
+
+// Writes (create / edit / delete / marks) are staff-only. Mounted behind protect in server.js, which
+// only proves the caller is signed in, so without this a student account could change or delete
+// assessments and their marks. Reads stay open to every signed-in role, as before.
+const staffOnly = authorize("teacher", "admin", "sub_admin", "sub_admin_2", "module_admin");
+// D15: editing or deleting an assessment (and with it all its marks) is for admins only.
+const adminOnlyEdit = authorize("admin");
+// Text values are always bound as parameters (never pasted into the SQL).
+const txt = (v, fallback = "") => (v === undefined || v === null ? fallback : String(v));
+const dateOrNull = (v) => (v ? String(v) : null);
 
 /* =========================================================
    SAFE INT
@@ -93,7 +104,7 @@ router.get("/:id/classes", async (req, res) => {
 /* =========================================================
    CREATE ASSESSMENT (FIXED SUBJECTS)
 ========================================================= */
-router.post("/", async (req, res) => {
+router.post("/", staffOnly, async (req, res) => {
   try {
     const pool = req.pool;
     const a = req.body;
@@ -109,23 +120,22 @@ router.post("/", async (req, res) => {
       ? a.examScope
       : (Array.isArray(a.subjects) && a.subjects.length > 1 ? "main" : "subject");
 
-    const result = await pool.request().query(`
+    const result = await pool.request()
+      .input("name", txt(a.name))
+      .input("assessmentType", txt(a.assessmentType || "Exam"))
+      .input("targetClass", txt(a.targetClass || ""))
+      .input("term", txt(a.term || ""))
+      .input("year", txt(a.year || ""))
+      .input("totalMarks", Number(a.totalMarks || 100) || 100)
+      .input("startDate", dateOrNull(a.startDate))
+      .input("endDate", dateOrNull(a.endDate))
+      .input("examScope", examScope)
+      .query(`
       INSERT INTO Assessments
       (name, assessmentType, targetClass, term, year, totalMarks, startDate, endDate, status, examScope)
       OUTPUT INSERTED.id
       VALUES
-      (
-        '${a.name}',
-        '${a.assessmentType || "Exam"}',
-        '${a.targetClass || ""}',
-        '${a.term || ""}',
-        '${a.year || ""}',
-        ${Number(a.totalMarks || 100)},
-        ${a.startDate ? `'${a.startDate}'` : "NULL"},
-        ${a.endDate ? `'${a.endDate}'` : "NULL"},
-        'Active',
-        '${examScope}'
-      )
+      (@name, @assessmentType, @targetClass, @term, @year, @totalMarks, @startDate, @endDate, 'Active', @examScope)
     `);
 
     const assessmentId = result.recordset[0].id;
@@ -172,24 +182,35 @@ router.post("/", async (req, res) => {
 /* =========================================================
    UPDATE ASSESSMENT (FIXED)
 ========================================================= */
-router.put("/:id", async (req, res) => {
+router.put("/:id", adminOnlyEdit, async (req, res) => {
   try {
     const pool = req.pool;
     const id = toInt(req.params.id);
     const a = req.body;
 
-    await pool.request().query(`
+    if (!id) return res.status(400).json({ message: "Invalid assessment id" });
+    await pool.request()
+      .input("id", id)
+      .input("name", txt(a.name))
+      .input("assessmentType", txt(a.assessmentType))
+      .input("targetClass", txt(a.targetClass))
+      .input("term", txt(a.term))
+      .input("year", txt(a.year))
+      .input("totalMarks", Number.isFinite(Number(a.totalMarks)) ? Number(a.totalMarks) : 100)
+      .input("startDate", dateOrNull(a.startDate))
+      .input("endDate", dateOrNull(a.endDate))
+      .query(`
       UPDATE Assessments
       SET
-        name='${a.name}',
-        assessmentType='${a.assessmentType}',
-        targetClass='${a.targetClass}',
-        term='${a.term}',
-        year='${a.year}',
-        totalMarks=${Number(a.totalMarks)},
-        startDate=${a.startDate ? `'${a.startDate}'` : "NULL"},
-        endDate=${a.endDate ? `'${a.endDate}'` : "NULL"}
-      WHERE id=${id}
+        name = @name,
+        assessmentType = @assessmentType,
+        targetClass = @targetClass,
+        term = @term,
+        year = @year,
+        totalMarks = @totalMarks,
+        startDate = @startDate,
+        endDate = @endDate
+      WHERE id = @id
     `);
 
     /* RESET SUBJECTS */
@@ -240,7 +261,7 @@ if (Array.isArray(a.subjects)) {
 /* =========================================================
    MARKS SAVE (FIXED - NO subjectId)
 ========================================================= */
-router.post("/marks/save", async (req, res) => {
+router.post("/marks/save", staffOnly, async (req, res) => {
   try {
     const pool = req.pool;
     const { assessmentId, data } = req.body;
@@ -326,10 +347,11 @@ router.post("/marks/save", async (req, res) => {
 /* =========================================================
    DELETE ASSESSMENT
 ========================================================= */
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", adminOnlyEdit, async (req, res) => {
   try {
     const pool = req.pool;
     const id = toInt(req.params.id);
+    if (!id) return res.status(400).json({ message: "Invalid assessment id" });
 
     await pool.request().query(`DELETE FROM AssessmentSubjects WHERE assessmentId=${id}`);
     await pool.request().query(`DELETE FROM AssessmentStudents WHERE assessmentId=${id}`);

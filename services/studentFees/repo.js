@@ -83,12 +83,12 @@ function createRepo(pool) {
     /* ---------------- students (read-only) ---------------- */
     async getStudent(id) {
       const r = await q().input("id", sql.Int, id)
-        .query(`SELECT id, name, admissionNo, studentClass, phone, status FROM Students WHERE id = @id`);
+        .query(`SELECT id, name, admissionNo, username, studentClass, phone, status FROM Students WHERE id = @id`);
       return r.recordset[0] || null;
     },
     /** Light list used to match payments to students by admission number / phone. */
     async studentDirectory() {
-      const r = await q().query(`SELECT id, name, admissionNo, studentClass, phone, status FROM Students`);
+      const r = await q().query(`SELECT id, name, admissionNo, username, studentClass, phone, status FROM Students`);
       return r.recordset;
     },
     async listClasses() {
@@ -128,7 +128,7 @@ function createRepo(pool) {
       if (search) { req.input("search", sql.NVarChar(120), `%${search}%`); where += ` AND (s.name LIKE @search OR s.admissionNo LIKE @search)`; }
       if (studentClass) { req.input("cls", sql.NVarChar(100), studentClass); where += ` AND s.studentClass = @cls`; }
       const r = await req.query(`
-        SELECT s.id, s.name, s.admissionNo, s.studentClass, s.phone,
+        SELECT s.id, s.name, s.admissionNo, s.username, s.studentClass, s.phone,
                ISNULL(c.charged, 0) AS charged, ISNULL(c.dueCharged, 0) AS dueCharged,
                ISNULL(p.paid, 0) AS paid, p.lastPaidAt,
                o.mode AS overrideMode, o.until_date AS overrideUntil, o.reason AS overrideReason
@@ -268,6 +268,22 @@ function createRepo(pool) {
         SELECT p.*, s.name AS student_name, s.admissionNo AS admission_no, s.studentClass AS student_class
         FROM dbo.fee_payments p LEFT JOIN Students s ON s.id = p.student_id WHERE p.id = @id`);
       return paymentRow(r.recordset[0]);
+    },
+    /** Sets the receipt verification code once (never overwrites) and returns the stored one. */
+    async ensureVerifyCode(id, code) {
+      const r = await q().input("id", sql.Int, id).input("c", sql.NVarChar(16), code).query(`
+        UPDATE dbo.fee_payments SET verify_code = @c WHERE id = @id AND verify_code IS NULL;
+        SELECT verify_code FROM dbo.fee_payments WHERE id = @id`);
+      return (r.recordset[0] && r.recordset[0].verify_code) || null;
+    },
+    /** Public receipt check: the payment + student name for a verification code (or null). */
+    async findPaymentByVerifyCode(code) {
+      const r = await q().input("c", sql.NVarChar(16), code).query(`
+        SELECT TOP 1 p.id, p.amount, p.currency, p.channel, p.provider, p.bank_key, p.provider_ref, p.status, p.paid_at,
+               p.student_id, s.name AS student_name
+        FROM dbo.fee_payments p LEFT JOIN Students s ON s.id = p.student_id
+        WHERE p.verify_code = @c`);
+      return paymentRow(r.recordset[0]) || null;
     },
     async getPaymentByRef(provider, providerRef) {
       const r = await q().input("p", sql.NVarChar(40), provider).input("r", sql.NVarChar(100), providerRef)

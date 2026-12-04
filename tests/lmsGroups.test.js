@@ -177,3 +177,28 @@ test("tenant isolation + ID guessing: another school's pool sees no course so no
   const m = world(); await G.listGroups(m.pool, teacher, 5); await G.createGroup(m.pool, teacher, 5, { name: "X" }); await G.updateGroup(m.pool, teacher, 5, 2, { name: "Y" }); await G.removeGroup(m.pool, teacher, 5, 2); await G.listMembers(m.pool, teacher, 5, 2, {}); await G.setMembers(m.pool, teacher, 5, 2, { studentIds: [1] }); await G.removeMember(m.pool, teacher, 5, 2, 1); await G.allocate(m.pool, teacher, 5, { groups: 2, seed: "s", replace: true }); await G.myGroup(m.pool, student, 5);
   for (const x of m.log.filter((y) => /lms_(groups|group_members)/.test(y.sql) && !/lms_courses|lms_audit_log/.test(y.sql))) assert.ok(/course_id = @c/.test(x.sql), `unscoped SQL: ${x.sql.slice(0, 110)}`);
 });
+
+test("allocate: PREVIEW is allowed when groups already exist (reports how many are replaced, writes nothing); the real run still needs replace", async () => {
+  // Bug: the preview was refused with GROUPS_EXIST, and the screen only offers "Create these groups" after a preview,
+  // so a course with any group could never be re-grouped automatically.
+  const d = world({ existing: 2 });
+  const r = await G.allocate(d.pool, teacher, 5, { groups: 2, seed: "abc", dryRun: true });
+  assert.deepStrictEqual([r.ok, r.dryRun, r.seed, r.existing, r.learners], [true, true, "abc", 2, 6]);
+  assert.ok(!d.log.some((x) => /DECLARE @made/.test(x.sql)), "preview writes nothing");
+  const fresh = await G.allocate(world().pool, teacher, 5, { groups: 2, seed: "abc", dryRun: true });
+  assert.strictEqual(fresh.existing, 0);
+  const real = await G.allocate(world({ existing: 2 }).pool, teacher, 5, { groups: 2, seed: "abc" });
+  assert.strictEqual(real.code, "GROUPS_EXIST");
+  assert.ok(!/replace: true/.test(real.errors[0]), "user-facing message, not an API hint");
+  const rep = await G.allocate(world({ existing: 2 }).pool, teacher, 5, { groups: 2, seed: "abc", replace: true });
+  assert.ok(rep.ok && rep.placed === 6);
+});
+
+test("D11: the preview reports existing group work (forums, hand-ins) so the screen can warn before replacing", async () => {
+  const src = require("fs").readFileSync(require("path").join(__dirname, "..", "utils", "lmsGroups.js"), "utf8");
+  const i = src.indexOf("if (x.dryRun) {"); const body = src.slice(i, src.indexOf("return { ok: true, dryRun: true", i) + 120);
+  assert.ok(/FROM lms_forums f JOIN lms_groups g/.test(body) && /FROM lms_submissions sb JOIN lms_groups g/.test(body) && /groupWork/.test(body));
+  assert.ok(/catch \{/.test(body), "never blocks the preview");
+  const d = world(); const r = await G.allocate(d.pool, teacher, 5, { groups: 2, seed: "abc", dryRun: true });
+  assert.deepStrictEqual(r.groupWork, { forums: 0, submissions: 0 });
+});

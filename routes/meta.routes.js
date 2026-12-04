@@ -10,6 +10,7 @@ router.get("/classes", async (req, res) => {
     const result = await pool.request().query(`
       SELECT DISTINCT studentClass AS class_name
       FROM Students
+      WHERE studentClass IS NOT NULL AND LTRIM(RTRIM(studentClass)) <> ''
       ORDER BY studentClass
     `);
 

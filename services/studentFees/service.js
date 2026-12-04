@@ -9,6 +9,7 @@ const mpesa = require("./providers/mpesa");
 const pesapal = require("./providers/pesapal");
 const { ADAPTERS } = require("./providers/bankIpn");
 const { parseStatement } = require("./statementImport");
+const { newVerifyCode } = require("./verifyCode");
 const { toAmount, normalizeKePhone, normAdm, todayISO, addDaysISO, fmtKes, hookUrl, tenantEnv } = require("./util");
 
 const MAX_MPESA = 250000; // M-Pesa single-transaction ceiling (KES)
@@ -36,6 +37,11 @@ function createFeesService({ repo, tenant = "default", notifier, now = () => new
   }
   const dueCutoff = (s) => addDaysISO(todayISO(now()), -(Number(s.lock_grace_days) || 0));
 
+  /* Round 8: a student admitted without an admission number (round 7: NULL or a PENDING-<login>
+     placeholder) pays with the login ID until the number is assigned. */
+  const realAdm = (s) => (s && s.admissionNo && !/^PENDING-/i.test(String(s.admissionNo)) ? String(s.admissionNo) : null);
+  const payRef = (s) => realAdm(s) || (s && s.username ? String(s.username) : null) || (s && s.admissionNo) || null;
+
   async function directory() {
     const hit = directoryCache.get(tenant);
     if (hit && hit.exp > Date.now()) return hit;
@@ -43,7 +49,7 @@ function createFeesService({ repo, tenant = "default", notifier, now = () => new
     const byAdm = new Map();
     const byPhone = new Map();
     for (const s of list) {
-      const k = normAdm(s.admissionNo);
+      const k = normAdm(payRef(s));
       if (k) byAdm.set(k, s);
       const p = normalizeKePhone(s.phone);
       if (p) byPhone.set(p, [...(byPhone.get(p) || []), s]);
@@ -203,7 +209,7 @@ function createFeesService({ repo, tenant = "default", notifier, now = () => new
       publicChannels(),
     ]);
     return {
-      student: { id: student.id, name: student.name, admissionNo: student.admissionNo, studentClass: student.studentClass, phone: student.phone || "" },
+      student: { id: student.id, name: student.name, admissionNo: realAdm(student), payRef: payRef(student), studentClass: student.studentClass, phone: student.phone || "" },
       currency: s.currency || "KES",
       schoolName: s.school_name || "",
       totals: { charged: totals.charged, paid: totals.paid, balance: round2(totals.charged - totals.paid), overdue: acc.overdue },
@@ -236,7 +242,7 @@ function createFeesService({ repo, tenant = "default", notifier, now = () => new
       const r = await mpesa.stkPush(tenant, {
         phone: msisdn,
         amount: amt,
-        accountRef: student.admissionNo || `STD${studentId}`,
+        accountRef: payRef(student) || `STD${studentId}`,
         description: "School fees",
         callbackUrl: hookUrl(tenant, "stk"),
       });
@@ -352,7 +358,7 @@ function createFeesService({ repo, tenant = "default", notifier, now = () => new
       const r = await pesapal.submitOrder(tenant, {
         merchantRef: intent.merchant_ref,
         amount: amt,
-        description: `School fees ${student.admissionNo || ""}`.trim(),
+        description: `School fees ${payRef(student) || ""}`.trim(),
         callbackUrl: safeReturnUrl(returnUrl),
         ipnUrl: hookUrl(tenant, "pesapal"),
         email, phone: normalizeKePhone(phone) || undefined, firstName: first, lastName: rest.join(" ") || undefined,
@@ -403,7 +409,7 @@ function createFeesService({ repo, tenant = "default", notifier, now = () => new
     const out = rows.map((r) => {
       const acc = locks.evaluateLock({ settings: s, totals: r, override: r.override, today });
       return {
-        id: r.id, name: r.name, admissionNo: r.admissionNo, studentClass: r.studentClass, phone: r.phone,
+        id: r.id, name: r.name, admissionNo: r.admissionNo, username: r.username, studentClass: r.studentClass, phone: r.phone,
         charged: r.charged, paid: r.paid, balance: acc.balance, overdue: acc.overdue, lastPaidAt: r.lastPaidAt || null,
         locked: acc.locked, lockReason: acc.reason, override: r.override,
       };
@@ -594,7 +600,7 @@ function createFeesService({ repo, tenant = "default", notifier, now = () => new
           title: r.locked ? "Fees overdue: some features are paused" : "Fees reminder",
           message: `Your fees balance is ${fmtKes(r.balance)}${r.overdue > 0 ? ` (${fmtKes(r.overdue)} overdue)` : ""}. Pay on the Fees page by M-Pesa or bank.`,
           sms: useSms,
-          smsText: `${s.school_name || "School"}: fees balance for ${r.name} (${r.admissionNo}) is ${fmtKes(r.balance)}. Pay via M-Pesa or bank, account ${r.admissionNo}.`,
+          smsText: (() => { const ref = payRef(r); return `${s.school_name || "School"}: fees balance for ${r.name}${realAdm(r) ? ` (${realAdm(r)})` : ""} is ${fmtKes(r.balance)}. Pay via M-Pesa or bank${ref ? `, account ${ref}` : ""}.`; })(),
         }
       );
     }
@@ -750,6 +756,13 @@ function createFeesService({ repo, tenant = "default", notifier, now = () => new
     listAudit: (n) => repo.listAudit(n),
     listClasses: () => repo.listClasses(),
     getPayment: (id) => repo.getPayment(id),
+    /** Verification code for a payment's receipt (created on first print, then fixed). */
+    receiptCode: async (id) => {
+      for (let i = 0; i < 4; i++) {
+        try { return await repo.ensureVerifyCode(id, newVerifyCode()); } catch (e) { if (i === 3) throw e; } // unique clash: retry
+      }
+      return null;
+    },
     getStudent: (id) => repo.getStudent(id),
   };
 }
@@ -770,6 +783,7 @@ function publicPayment(p) {
     channel: p.channel,
     channelLabel: CHANNEL_LABELS[p.channel] || p.channel,
     provider: p.provider,
+    bank_key: p.bank_key || null,
     bankName: p.bank_key ? (getBank(p.bank_key) || {}).name || p.bank_key : p.provider === "mpesa" ? "M-Pesa" : null,
     reference: p.provider_ref,
     account_ref: p.account_ref,

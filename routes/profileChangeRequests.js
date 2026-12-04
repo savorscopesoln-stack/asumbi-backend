@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const { sql } = require("../config/db");
-const { protect, authorize, requirePage } = require("../middleware/authMiddleware");
+const { protect, authorize, requirePage, studentStrict } = require("../middleware/authMiddleware");
 
 /* =========================================================
    PROFILE CHANGE REQUESTS
@@ -18,7 +18,7 @@ const { protect, authorize, requirePage } = require("../middleware/authMiddlewar
    Only one pending request per student at a time — resubmitting
    while one is still pending just overwrites the proposed values on
    that same pending row instead of piling up duplicates. */
-router.post("/", protect, authorize("student"), async (req, res) => {
+router.post("/", protect, studentStrict, async (req, res) => {
   try {
     const pool = req.pool;
     const studentId = req.user.id;
@@ -126,7 +126,7 @@ router.post("/", protect, authorize("student"), async (req, res) => {
    Lets StudentProfile.jsx show "pending approval" / "rejected" banners
    without an admin page. Only ever returns the logged-in student's own
    most recent request. */
-router.get("/mine", protect, authorize("student"), async (req, res) => {
+router.get("/mine", protect, studentStrict, async (req, res) => {
   try {
     const pool = req.pool;
 

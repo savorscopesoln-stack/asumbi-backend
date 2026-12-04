@@ -8,12 +8,33 @@ function createMemoryRepo(seed = {}) {
     students: seed.students || [],
     submissions: seed.submissions || [],// { id, assessment_id, student_id, answers }
     downloads: [], rooms: [], copies: [], events: [],
+    // Main examinations + their generated timetable (exam_subject_sessions).
+    mainExams: seed.mainExams || [],    // { id, name, status }
+    sessions: seed.sessions || [],      // { id, main_examination_id, e_assessment_id, subject, start_time, end_time, duration_minutes, status, venue, instructions, class_name }
+    // School switch. The tests run with offline exams on unless a test turns it off.
+    settings: seed.settings || { enabled: "1" },
   };
   let ids = { room: 0, copy: 0, event: 0, sub: 1000 };
   const now = () => new Date();
   const pw = (p) => (p.exam_password ? String(p.exam_password).trim().length : 0);
-  const withCols = (p) => ({ ...p, password_length: pw(p), question_count: (db.questions[p.id] || []).length });
-  const inDay = (p, dayEnd, n) => p.offline_mode && p.status === "approved" && p.available_from && p.available_until && new Date(p.available_from) < dayEnd && new Date(p.available_until) > n;
+  // Same rule as PAPERS_FROM in repo.js: a paper in a main exam takes the timetable's time.
+  const sessionOf = (aid) => db.sessions.filter((x) => x.e_assessment_id === aid).sort((a, b) => (a.status === "draft") - (b.status === "draft") || b.id - a.id)[0] || null;
+  const withCols = (p) => {
+    const ss = sessionOf(p.id);
+    const me = ss ? db.mainExams.find((m) => m.id === ss.main_examination_id) : null;
+    return {
+      ...p, password_length: pw(p), question_count: (db.questions[p.id] || []).length,
+      available_from: ss?.start_time ?? p.available_from, available_until: ss?.end_time ?? p.available_until,
+      duration_minutes: Number(p.duration_minutes) || ss?.duration_minutes || null,
+      session_id: ss?.id || null, main_examination_id: ss?.main_examination_id || null, main_exam_name: me?.name || null,
+      main_exam_status: me?.status || null, session_status: ss?.status || null, venue: ss?.venue || null, session_instructions: ss?.instructions || null,
+    };
+  };
+  const inDay = (raw, dayEnd, n) => {
+    const p = withCols(raw);
+    return p.offline_mode && p.status === "approved" && (!p.session_id || p.session_status !== "draft")
+      && p.available_from && p.available_until && new Date(p.available_from) < dayEnd && new Date(p.available_until) > n;
+  };
   const subOf = (aid, sid) => db.submissions.find((s) => s.assessment_id === aid && s.student_id === sid);
 
   const repo = {
@@ -46,6 +67,29 @@ function createMemoryRepo(seed = {}) {
         room_pending: db.copies.filter((c) => c.assessment_id === p.id && c.source === "room" && c.status === "pending").length,
       }));
     },
+    async listMainExams() {
+      return db.mainExams.filter((m) => m.status !== "archived").map((m) => {
+        const ss = db.sessions.filter((x) => x.main_examination_id === m.id);
+        return { ...m, session_count: ss.length, paper_count: ss.filter((x) => x.e_assessment_id).length,
+          offline_count: ss.filter((x) => db.papers.find((p) => p.id === x.e_assessment_id)?.offline_mode).length,
+          first_paper: ss.map((x) => x.start_time).filter(Boolean).sort((a, b) => a - b)[0] || null,
+          last_paper: ss.map((x) => x.end_time).filter(Boolean).sort((a, b) => b - a)[0] || null };
+      });
+    },
+    async getMainExam(_p, id) { return db.mainExams.find((m) => m.id === id) || null; },
+    async listMainExamSessions(_p, id) {
+      return db.sessions.filter((x) => x.main_examination_id === id).map((x) => {
+        const p = db.papers.find((y) => y.id === x.e_assessment_id);
+        return { session_id: x.id, subject: x.subject, start_time: x.start_time || null, end_time: x.end_time || null, session_duration: x.duration_minutes || null,
+          venue: x.venue || null, session_status: x.status, e_assessment_id: x.e_assessment_id || null, session_class: x.class_name || null,
+          title: p?.title, status: p?.status, offline_mode: p?.offline_mode ? 1 : 0, require_seb: p?.require_seb ? 1 : 0, music_paper: 0, art_paper: 0,
+          password_length: p ? pw(p) : 0, question_count: p ? (db.questions[p.id] || []).length : 0,
+          downloaded: p ? new Set(db.downloads.filter((d) => d.assessmentId === p.id).map((d) => d.studentId)).size : 0,
+          submitted: p ? db.copies.filter((c) => c.assessment_id === p.id && c.status === "submitted").length : 0 };
+      });
+    },
+    async getSettings() { return { ...db.settings }; },
+    async setSetting(_p, k, v) { db.settings[k] = v == null ? null : String(v); },
     async setOfflineMode(_p, aid, on) { const p = db.papers.find((x) => x.id === aid); if (p) p.offline_mode = on ? 1 : 0; },
 
     async createRoom(_p, { name, tokenHash, createdBy }) {

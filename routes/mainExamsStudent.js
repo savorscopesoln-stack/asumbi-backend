@@ -2,7 +2,7 @@ const express = require("express");
 const router = express.Router();
 
 const { getMyExamDashboard, getMyTimetable } = require("../controllers/mainExamStudent.controller");
-const { protect, authorize } = require("../middleware/authMiddleware");
+const { protect, authorize, studentStrict } = require("../middleware/authMiddleware");
 
 /* =========================================================================
    STUDENT-FACING MAIN EXAMINATION ROUTES (§39-§40, Phase 14)
@@ -12,7 +12,7 @@ const { protect, authorize } = require("../middleware/authMiddleware");
    for every other student-facing e-assessment route in
    routes/eAssessments.js (submit, start-exam, results, etc.).
 ========================================================================= */
-router.use(protect, authorize("student"));
+router.use(protect, studentStrict);
 
 router.get("/dashboard", getMyExamDashboard);
 router.get("/:mainExamId/timetable", getMyTimetable);

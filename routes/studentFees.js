@@ -16,6 +16,36 @@ const { LOCKABLE_FEATURES } = require("../services/studentFees/locks");
 const { buildReceiptPdf } = require("../services/studentFees/receiptPdf");
 const { publicPayment } = require("../services/studentFees/service");
 const { tenantEnv } = require("../services/studentFees/util");
+const { formatVerifyCode } = require("../services/studentFees/verifyCode");
+
+/* Letterhead for the receipt: SchoolSettings (name, motto, contacts, school logo, government
+   emblem when uploaded). Any failure just means a plainer header, never a failed download. */
+async function loadSchoolLetterhead(pool) {
+  if (!pool || typeof pool.request !== "function") return {};
+  try {
+    const { urlToDiskPath, loadPdfImage } = require("../utils/reportExport");
+    const r = await pool.request().query(`SELECT TOP 1 * FROM SchoolSettings WHERE id = 1`);
+    const s = r.recordset[0] || {};
+    const [logo, govLogo] = await Promise.all([loadPdfImage(urlToDiskPath(s.logoUrl)), loadPdfImage(urlToDiskPath(s.governmentLogoUrl))]);
+    return { name: s.schoolName || "", motto: s.motto || "", address: s.address || "", phone: s.phone || "", email: s.email || "", website: s.website || "", logo, govLogo };
+  } catch (e) {
+    console.error("[student-fees] receipt letterhead:", e.message);
+    return {};
+  }
+}
+
+/* Where the receipt QR points. RECEIPT_VERIFY_URL (optional) or the portal (PUBLIC_APP_URL /
+   FRONTEND_URL, first non-localhost entry) -> /verify/receipt/:school/:code. With no portal URL
+   configured, the API's own plain HTML page is used instead. */
+function verifyUrlFor(req, tenant, code) {
+  const pick = (v) => String(v || "").split(",").map((x) => x.trim().replace(/\/+$/, "")).filter((x) => /^https?:\/\//.test(x));
+  const list = [...pick(process.env.RECEIPT_VERIFY_URL), ...pick(process.env.PUBLIC_APP_URL), ...pick(process.env.FRONTEND_URL)];
+  const base = list.find((x) => !/localhost|127\.0\.0\.1/.test(x)) || list[0];
+  const t = encodeURIComponent(tenant), c = encodeURIComponent(code);
+  if (base) return `${base}/verify/receipt/${t}/${c}`;
+  const host = req.get ? req.get("host") : null;
+  return host ? `${req.protocol || "https"}://${host}/api/fees-verify/${t}/${c}/page` : null;
+}
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -26,6 +56,7 @@ const upload = multer({
 function createStudentFeesRouter(deps = {}) {
   const auth = deps.auth || require("../middleware/authMiddleware");
   const makeRepo = deps.makeRepo || ((req) => createRepo(req.pool));
+  const loadSchool = deps.loadSchool || ((req) => loadSchoolLetterhead(req.pool));
   const makeNotifier = deps.makeNotifier || ((req) => createNotifier({ pool: req.pool, tenant: req.tenant || "default", io: req.app.get("io") }));
   const router = express.Router();
 
@@ -47,7 +78,10 @@ function createStudentFeesRouter(deps = {}) {
     return n;
   };
 
-  const student = [auth.protect, auth.authorize("student")];
+  // D4: strict student check (no admin bypass). Falls back to the same rule when an injected auth lacks it.
+  const studentStrict = auth.studentStrict || ((req, res, next) => (String((req.user && req.user.role) || "").toLowerCase().trim() === "student"
+    ? next() : res.status(403).json({ success: false, message: "Only students can do this." })));
+  const student = [auth.protect, studentStrict];
   const admin = [auth.protect, auth.requirePage("Fees")];
 
   /* ======================= STUDENT ======================= */
@@ -70,7 +104,7 @@ function createStudentFeesRouter(deps = {}) {
     const s = svc(req);
     const p = await s.getPayment(id(req.params.id));
     if (!p || p.student_id !== Number(req.user.id) || p.status === "unmatched") return res.status(404).json({ message: "Receipt not found." });
-    await sendReceipt(s, p, res);
+    await sendReceipt(s, p, res, req);
   }));
 
   /* ======================= ADMIN ======================= */
@@ -104,7 +138,7 @@ function createStudentFeesRouter(deps = {}) {
     const s = svc(req);
     const p = await s.getPayment(id(req.params.id));
     if (!p || !p.student_id) return res.status(404).json({ message: "Receipt not found." });
-    await sendReceipt(s, p, res);
+    await sendReceipt(s, p, res, req);
   }));
 
   const smsConfigured = (req) => !!(tenantEnv(req.tenant || "default", "AT_USERNAME") && tenantEnv(req.tenant || "default", "AT_API_KEY"));
@@ -126,11 +160,20 @@ function createStudentFeesRouter(deps = {}) {
 
   router.get("/admin/audit", ...admin, wrap((req) => svc(req).listAudit(Math.min(500, parseInt(req.query.limit, 10) || 200))));
 
-  async function sendReceipt(s, p, res) {
-    const [student, settings, sum] = await Promise.all([s.getStudent(p.student_id), s.settings(), s.studentSummary(p.student_id)]);
-    const pdf = await buildReceiptPdf({ payment: publicPayment(p), student, schoolName: settings.school_name, balance: sum.totals.balance });
+  async function sendReceipt(s, p, res, req) {
+    const [student, settings, sum, school, code] = await Promise.all([
+      s.getStudent(p.student_id), s.settings(), s.studentSummary(p.student_id), loadSchool(req),
+      s.receiptCode(p.id).catch((e) => { console.error("[student-fees] receipt code:", e.message); return null; }),
+    ]);
+    const tenant = req.tenant || "default";
+    const verify = code ? { code: formatVerifyCode(code), url: verifyUrlFor(req, tenant, code) } : null;
+    const pdf = await buildReceiptPdf({
+      payment: publicPayment(p), student, schoolName: settings.school_name, balance: sum.totals.balance,
+      school: { ...school, name: school.name || settings.school_name || "" }, verify,
+    });
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="Receipt-FR-${String(p.id).padStart(6, "0")}.pdf"`);
+    res.setHeader("Cache-Control", "no-store");
     res.send(pdf);
   }
 

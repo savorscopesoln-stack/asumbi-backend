@@ -367,6 +367,21 @@ const requirePage = (pageKey) => {
 const adminOnly = authorize("admin");
 
 /* =========================================================
+   STRICT STUDENT ONLY (D4)
+   authorize("student") also lets admin / module_admin through (the bypass
+   above). On student self-service routes that is wrong: the admin's *Users*
+   id would be used as a *Students* id. studentStrict has no bypass — the
+   caller must be signed in as a student.
+========================================================= */
+const studentStrict = (req, res, next) => {
+  if (!req.user) return res.status(401).json({ success: false, message: "Not authenticated" });
+  if (String(req.user.role || "").toLowerCase().trim() !== "student") {
+    return res.status(403).json({ success: false, message: "Only students can do this." });
+  }
+  next();
+};
+
+/* =========================================================
    OPTIONAL TEACHER ONLY
 ========================================================= */
 const teacherOnly = authorize("teacher");
@@ -380,6 +395,7 @@ const studentOnly = authorize("student");
    EXPORTS
 ========================================================= */
 module.exports = {
+  studentStrict,
   protect,
   authorize,
   requirePage,

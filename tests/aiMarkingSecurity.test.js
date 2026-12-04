@@ -342,7 +342,9 @@ test("FRONTEND: no AI-marking screen can inject markup or run model/student text
 });
 
 test("HYGIENE: .gitignore keeps .env files out of the repository (but keeps .env.example)", () => {
-  const gi = fs.readFileSync(path.join(__dirname, "../../.gitignore"), "utf8").split("\n").map((l) => l.trim());
+  // backend and frontend are separate repositories, so the backend's own .gitignore is the one that counts
+  const root = path.join(__dirname, "../../.gitignore");
+  const gi = fs.readFileSync(fs.existsSync(root) ? root : path.join(__dirname, "../.gitignore"), "utf8").split("\n").map((l) => l.trim());
   assert.ok(gi.includes(".env"));
   assert.ok(gi.includes(".env.*") && gi.includes("!.env.example"));
   assert.ok(gi.includes("node_modules/"));

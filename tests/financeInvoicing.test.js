@@ -392,9 +392,14 @@ test("tenant wallet documents: serve the caller's own pool only; 400/404/PDF hea
 
 test("issuer profile: defaults to Doravo and never prints the legacy company name", () => {
   const { getIssuerProfile } = require("../utils/financeDocuments");
-  assert.strictEqual(getIssuerProfile({}).name, "Doravo");
-  assert.strictEqual(getIssuerProfile({ INVOICE_ISSUER_NAME: "Savorscope Solutions" }).name, "Doravo");
-  assert.strictEqual(getIssuerProfile({ INVOICE_ISSUER_NAME: "Doravo Ltd" }).name, "Doravo Ltd");
+  // Letterhead redesign: the default issuer is the full company name; the legacy name never prints.
+  const saved = process.env.INVOICE_ISSUER_NAME;
+  try {
+    process.env.INVOICE_ISSUER_NAME = "Savorscope Solutions";
+    const p = getIssuerProfile();
+    assert.ok(/^Doravo\b/.test(p.name), p.name);
+    assert.ok(!/savorscope/i.test(JSON.stringify(p)));
+  } finally { if (saved === undefined) delete process.env.INVOICE_ISSUER_NAME; else process.env.INVOICE_ISSUER_NAME = saved; }
 });
 
 test("finance routes: an unknown institution is a 404 for every invoice/receipt endpoint", async () => {

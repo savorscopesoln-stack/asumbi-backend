@@ -1,6 +1,7 @@
 const examPct = require("../utils/examPercentages");
 const sql = require("mssql");
 const combine = require("../utils/combinedSubjects");
+const { effScoreSql } = require("../utils/lmsExamShare"); // paper score with the LMS coursework share applied (final mark)
 const { getOverallResultForScore, getOverallResultWithFails, countFailedSubjects } = require("../utils/grading");
 
 /* =========================================================================
@@ -220,13 +221,13 @@ async function computeMainExaminationSummary(pool, id) {
       STDEV(pct.p)                                          AS std_dev,
       SUM(CASE WHEN pct.p >= @passMark THEN 1 ELSE 0 END)   AS passed,
       (SELECT TOP 1 PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY pct2.p) OVER () FROM (
-          SELECT CAST(s2.score AS FLOAT) * 100.0 / ea2.total_marks AS p
+          SELECT CAST(${effScoreSql("s2", "ea2")} AS FLOAT) * 100.0 / ea2.total_marks AS p
           FROM e_assessment_submissions s2
           JOIN e_assessments ea2 ON ea2.id = s2.e_assessment_id
           WHERE s2.e_assessment_id IN (${idParams}) AND s2.score IS NOT NULL AND ea2.total_marks > 0
       ) pct2) AS median
     FROM (
-      SELECT CAST(s.score AS FLOAT) * 100.0 / ea.total_marks AS p
+      SELECT CAST(${effScoreSql("s", "ea")} AS FLOAT) * 100.0 / ea.total_marks AS p
       FROM e_assessment_submissions s
       JOIN e_assessments ea ON ea.id = s.e_assessment_id
       WHERE s.e_assessment_id IN (${idParams}) AND s.score IS NOT NULL AND ea.total_marks > 0
@@ -254,10 +255,10 @@ async function computeMainExaminationSummary(pool, id) {
     SELECT
       s.e_assessment_id,
       COUNT(*) AS completed,
-      AVG(CASE WHEN ea.total_marks > 0 THEN CAST(s.score AS FLOAT) * 100.0 / ea.total_marks END) AS mean,
-      MIN(CASE WHEN ea.total_marks > 0 THEN CAST(s.score AS FLOAT) * 100.0 / ea.total_marks END) AS lowest,
-      MAX(CASE WHEN ea.total_marks > 0 THEN CAST(s.score AS FLOAT) * 100.0 / ea.total_marks END) AS highest,
-      SUM(CASE WHEN ea.total_marks > 0 AND (CAST(s.score AS FLOAT) * 100.0 / ea.total_marks) >= @passMark THEN 1 ELSE 0 END) AS passed
+      AVG(CASE WHEN ea.total_marks > 0 THEN CAST(${effScoreSql("s", "ea")} AS FLOAT) * 100.0 / ea.total_marks END) AS mean,
+      MIN(CASE WHEN ea.total_marks > 0 THEN CAST(${effScoreSql("s", "ea")} AS FLOAT) * 100.0 / ea.total_marks END) AS lowest,
+      MAX(CASE WHEN ea.total_marks > 0 THEN CAST(${effScoreSql("s", "ea")} AS FLOAT) * 100.0 / ea.total_marks END) AS highest,
+      SUM(CASE WHEN ea.total_marks > 0 AND (CAST(${effScoreSql("s", "ea")} AS FLOAT) * 100.0 / ea.total_marks) >= @passMark THEN 1 ELSE 0 END) AS passed
     FROM e_assessment_submissions s
     JOIN e_assessments ea ON ea.id = s.e_assessment_id
     WHERE s.e_assessment_id IN (${idParams}) AND s.score IS NOT NULL
@@ -675,9 +676,10 @@ async function loadNominalRoll(pool, mainExaminationId) {
   const subReq = pool.request();
   eAssessmentIds.forEach((eid, i) => subReq.input(`eid${i}`, sql.Int, eid));
   const submissionsResult = await subReq.query(`
-    SELECT student_id, e_assessment_id, score
-    FROM e_assessment_submissions
-    WHERE e_assessment_id IN (${idParams})
+    SELECT s.student_id, s.e_assessment_id, ${effScoreSql("s", "ea")} AS score
+    FROM e_assessment_submissions s
+    JOIN e_assessments ea ON ea.id = s.e_assessment_id
+    WHERE s.e_assessment_id IN (${idParams})
   `);
   const scoreMap = new Map(); // `${student_id}:${e_assessment_id}` -> score
   submissionsResult.recordset.forEach((r) => scoreMap.set(`${r.student_id}:${r.e_assessment_id}`, r.score));
@@ -852,12 +854,12 @@ const getSubjectAnalytics = async (req, res) => {
         AVG(pct.p) AS mean, MIN(pct.p) AS lowest, MAX(pct.p) AS highest, STDEV(pct.p) AS std_dev,
         SUM(CASE WHEN pct.p >= @passMark THEN 1 ELSE 0 END) AS passed,
         (SELECT TOP 1 PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY pct2.p) OVER () FROM (
-            SELECT CAST(s2.score AS FLOAT) * 100.0 / ea2.total_marks AS p
+            SELECT CAST(${effScoreSql("s2", "ea2")} AS FLOAT) * 100.0 / ea2.total_marks AS p
             FROM e_assessment_submissions s2 JOIN e_assessments ea2 ON ea2.id = s2.e_assessment_id
             WHERE s2.e_assessment_id = @eid AND s2.score IS NOT NULL AND ea2.total_marks > 0
         ) pct2) AS median
       FROM (
-        SELECT CAST(s.score AS FLOAT) * 100.0 / ea.total_marks AS p
+        SELECT CAST(${effScoreSql("s", "ea")} AS FLOAT) * 100.0 / ea.total_marks AS p
         FROM e_assessment_submissions s JOIN e_assessments ea ON ea.id = s.e_assessment_id
         WHERE s.e_assessment_id = @eid AND s.score IS NOT NULL AND ea.total_marks > 0
       ) pct
@@ -1121,7 +1123,7 @@ const getMainExamStudentAnalytics = async (req, res) => {
       )
       SELECT
         r.student_id, st.name, st.admissionNo, r.session_id, r.subject, r.session_status,
-        ea2.total_marks, sub.score
+        ea2.total_marks, ${effScoreSql("sub", "ea2")} AS score
       FROM registered r
       JOIN Students st ON st.id = r.student_id
       LEFT JOIN e_assessment_submissions sub ON sub.e_assessment_id = r.e_assessment_id AND sub.student_id = r.student_id
@@ -1206,7 +1208,7 @@ const getStudentExaminationProfile = async (req, res) => {
         SELECT
           ess.id AS session_id, ess.subject, ess.report_key, ess.allow_concurrent, ess.paper_label, ess.status AS session_status, ess.exam_date,
           ea.total_marks,
-          sub.score, sub.status AS submission_status, sub.submitted_at
+          ${effScoreSql("sub", "ea")} AS score, sub.status AS submission_status, sub.submitted_at
         FROM exam_subject_sessions ess
         JOIN e_assessments ea ON ea.id = ess.e_assessment_id
         LEFT JOIN Classes c ON c.id = ea.class_id

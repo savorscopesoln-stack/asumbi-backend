@@ -166,5 +166,5 @@ test("schema step 042: additive, two tables, unique (pack, lesson), LAST step; b
   const t = schema.STEPS[i].sql.join("\n"); assert.ok(/name='lms_offline_packs'/.test(t) && /name='lms_offline_pack_lessons'/.test(t) && !/DROP |DELETE |ALTER TABLE/i.test(t) && /UX_lms_offline_pack_lessons ON lms_offline_pack_lessons \(pack_id, lesson_id\)/.test(t) && /manifest_json NVARCHAR\(MAX\) NULL/.test(t));
   const server = fs.readFileSync(path.join(__dirname, "../server.js"), "utf8"); for (const n of ["lms_offline_packs", "lms_offline_pack_lessons"]) assert.ok(new RegExp(`RECORD_TABLE_BLOCKLIST = new Set\\([^)]*"${n}"`).test(server), n);
   assert.ok(/"lms_offline"/.test(fs.readFileSync(path.join(__dirname, "../../lms.module.manifest.json"), "utf8")));
-  assert.ok(/addons: \["lms_offline"/.test(fs.readFileSync(path.join(__dirname, "../utils/tenantModules.js"), "utf8")));
+  assert.ok(/addons: \["lms_offline"/.test(fs.readFileSync(path.join(__dirname, "../utils/moduleRegistry.js"), "utf8") /* the module registry moved here (modular licensing) */));
 });

@@ -75,6 +75,9 @@ function paperMeta(p) {
     until_label: wallLabel(p.available_until),
     require_seb: !!p.require_seb,
     drawing_paper: !!(p.music_paper || p.art_paper),
+    // Paper in a Main Examination: the generated timetable owns its date and time.
+    main_exam: p.main_examination_id ? { id: p.main_examination_id, name: p.main_exam_name || null, session_id: p.session_id || null } : null,
+    venue: p.venue || null,
   };
 }
 
@@ -177,7 +180,7 @@ const PACK_CACHE_MS = 5 * 60 * 1000;
 
 async function buildPack(pool, repo, tenant, paper, { loadImage }) {
   const cacheKey = `${tenant}:${paper.id}`;
-  const signature = `${paper.exam_password}|${paper.title}|${paper.duration_minutes}|${paper.question_count}|${paper.available_from}|${paper.available_until}`;
+  const signature = `${paper.exam_password}|${paper.session_instructions || ""}|${paper.instructions || ""}|${paper.title}|${paper.duration_minutes}|${paper.question_count}|${paper.available_from}|${paper.available_until}`;
   const hit = packCache.get(cacheKey);
   if (hit && hit.signature === signature && Date.now() - hit.at < PACK_CACHE_MS) return hit.value;
 
@@ -194,7 +197,7 @@ async function buildPack(pool, repo, tenant, paper, { loadImage }) {
     id: paper.id,
     title: paper.title,
     subject: paper.subject,
-    instructions: paper.instructions || "",
+    instructions: [paper.session_instructions, paper.instructions].filter((t) => t && String(t).trim()).map((t) => (/<[a-z][\s\S]*>/i.test(t) ? t : textToHtml(t))).join(""),
     duration_minutes: Number(paper.duration_minutes) || 0,
     total_marks: paper.total_marks,
     drawing_paper: !!(paper.music_paper || paper.art_paper),
@@ -213,8 +216,27 @@ async function buildPack(pool, repo, tenant, paper, { loadImage }) {
   return value;
 }
 
+/* ---------------- school switch (default off) ----------------
+   Offline exams are an option. Until the school turns them on (Invigilation > Setup)
+   students see nothing new and every exam runs online exactly as before. Answers
+   already written offline can always be uploaded, even after it is turned off. */
+async function isEnabled(pool, repo) {
+  const s = await repo.getSettings(pool);
+  return s.enabled === "1";
+}
+async function getSchoolSettings(pool, repo) {
+  const s = await repo.getSettings(pool);
+  return { enabled: s.enabled === "1" };
+}
+async function setSchoolEnabled(pool, repo, { enabled, userId }) {
+  await repo.setSetting(pool, "enabled", enabled ? "1" : "0", userId);
+  return getSchoolSettings(pool, repo);
+}
+const notEnabled = () => new OfflineError(409, "OFF", "Offline exams are not turned on for this school, so exams run online as usual. An administrator can turn them on in Invigilation, Setup.");
+
 /* ---------------- student: today's papers + downloads ---------------- */
 async function studentToday(pool, repo, { studentId, now = Date.now() }) {
+  if (!(await isEnabled(pool, repo))) return { server_time: now, enabled: false, papers: [], rooms: [] };
   const labelled = schoolNow(now);
   const { dayEnd } = dayBounds(labelled);
   const rows = await repo.listStudentPapers(pool, studentId, { dayEnd, now: labelled });
@@ -223,6 +245,7 @@ async function studentToday(pool, repo, { studentId, now = Date.now() }) {
     .map((r) => ({ id: r.id, name: r.name, address: r.address }));
   return {
     server_time: now,
+    enabled: true,
     papers: rows.map((p) => ({
       ...paperMeta(p),
       already_submitted: !!p.already_submitted,
@@ -233,11 +256,13 @@ async function studentToday(pool, repo, { studentId, now = Date.now() }) {
 }
 
 async function studentPack(pool, repo, { tenant, student, assessmentId, deviceId, platform, loadImage, now = Date.now() }) {
+  if (!(await isEnabled(pool, repo))) throw notEnabled();
   const paper = await repo.getPaper(pool, assessmentId);
   if (!paper || !paper.offline_mode) throw new OfflineError(404, "NOT_OFFLINE", "This paper is not set up for offline exams.");
   if (paper.status !== "approved") throw new OfflineError(409, "NOT_APPROVED", "This paper has not been approved yet.");
   const labelled = schoolNow(now);
   const { dayEnd } = dayBounds(labelled);
+  if (paper.session_id && paper.session_status === "draft") throw new OfflineError(409, "NOT_PUBLISHED", "The timetable for this examination has not been published yet.");
   if (!paper.available_from || !paper.available_until) throw new OfflineError(409, "NO_WINDOW", "This paper has no scheduled time yet.");
   if (new Date(paper.available_until) <= labelled) throw new OfflineError(409, "CLOSED", "This paper's time has already ended.");
   if (new Date(paper.available_from) >= dayEnd) throw new OfflineError(409, "NOT_TODAY", "This paper is not scheduled for today. Download it on the day of the exam.");
@@ -390,6 +415,7 @@ async function syncFromStudent(pool, repo, { tenant, body, persist, now = Date.n
 
 /* ---------------- invigilator laptop ---------------- */
 async function roomToday(pool, repo, { tenant, room, loadImage, now = Date.now() }) {
+  if (!(await isEnabled(pool, repo))) throw notEnabled();
   const labelled = schoolNow(now);
   const { dayEnd } = dayBounds(labelled);
   const rows = await repo.listRoomPapers(pool, { dayEnd, now: labelled });
@@ -476,11 +502,14 @@ async function setOffline(pool, repo, { assessmentId, enabled }) {
   const paper = await repo.getPaper(pool, assessmentId);
   if (!paper) throw new OfflineError(404, "NOT_FOUND", "Paper not found.");
   const warnings = [];
+  if (enabled && !(await isEnabled(pool, repo))) throw new OfflineError(409, "OFF", "Turn on offline exams for the school first (Invigilation, Setup).");
+  if (enabled && !paper.available_from && paper.session_id) throw new OfflineError(409, "NO_WINDOW", "Set this paper's date and time in the main examination timetable first. Offline papers only open inside that time.");
   if (enabled) {
     if (Number(paper.password_length) < MIN_PASSWORD_LENGTH) throw new OfflineError(409, "NO_PASSWORD", `Set an exam password of at least ${MIN_PASSWORD_LENGTH} characters on this paper first (E-Assessments, Edit). It opens the paper offline.`);
     if (!paper.available_from || !paper.available_until) throw new OfflineError(409, "NO_WINDOW", "Set the paper's open and close time first (E-Assessments, Access). Offline papers only open inside that time.");
     if (paper.music_paper || paper.art_paper) warnings.push("The drawing pad is not available offline. Students type their answers.");
     if (Number(paper.password_length) < 8) warnings.push("Use 8 or more characters for the exam password. The password is what protects the downloaded paper.");
+    if (paper.session_id && paper.session_status === "draft") warnings.push("The main examination timetable is not published yet. Students can download the paper once it is published.");
     if (!paper.require_seb) warnings.push("Safe Exam Browser is not required for this paper. Turn it on in E-Assessments so the paper can only be downloaded in SEB.");
   }
   await repo.setOfflineMode(pool, assessmentId, !!enabled);
@@ -500,6 +529,7 @@ async function staffOverview(pool, repo, { date }) {
     downloaded: Number(p.downloaded) || 0,
     submitted: Number(p.submitted) || 0,
     room_pending: Number(p.room_pending) || 0,
+    main_exam: p.main_examination_id ? { id: p.main_examination_id, name: p.main_exam_name || null, published: p.session_status !== "draft" } : null,
     on_day: p.available_from ? String(new Date(p.available_from).toISOString()).slice(0, 10) === day.toISOString().slice(0, 10) : false,
   }));
   const rooms = (await repo.listRooms(pool)).map((r) => ({
@@ -509,7 +539,64 @@ async function staffOverview(pool, repo, { date }) {
   const pending = await repo.listCopies(pool, { status: "pending", source: "room" });
   const flagged = (await repo.listCopies(pool, { source: "room", status: "superseded" })).filter((c) => /Review this student/.test(c.note || ""));
   const events = await repo.listEvents(pool, { since: new Date(day.getTime() - EAT_OFFSET_MS - 86400000), limit: 300 });
-  return { date: day.toISOString().slice(0, 10), papers, rooms, pending_room_copies: pending, flagged_copies: flagged, events };
+  return { date: day.toISOString().slice(0, 10), enabled: await isEnabled(pool, repo), papers, rooms, pending_room_copies: pending, flagged_copies: flagged, events };
+}
+
+/* ---------------- staff: main examinations (generated timetable) ---------------- */
+async function staffMainExams(pool, repo) {
+  return { main_exams: await repo.listMainExams(pool) };
+}
+
+function sessionRow(r) {
+  const has = !!r.e_assessment_id;
+  const problems = [];
+  if (!has) problems.push("No paper attached");
+  else {
+    if (!r.start_time || !r.end_time) problems.push("No date/time in the timetable");
+    if (Number(r.password_length) < MIN_PASSWORD_LENGTH) problems.push("No exam password");
+    if (Number(r.question_count) === 0) problems.push("No questions");
+    if (r.status !== "approved") problems.push("Paper not approved");
+  }
+  return {
+    session_id: r.session_id, subject: r.subject, class_name: r.session_class || null, venue: r.venue || null,
+    session_status: r.session_status, from_ms: toRealMs(r.start_time), until_ms: toRealMs(r.end_time),
+    from_label: wallLabel(r.start_time), until_label: wallLabel(r.end_time),
+    duration_minutes: Number(r.session_duration) || null,
+    paper: has ? {
+      id: r.e_assessment_id, title: r.title, status: r.status, offline_mode: !!r.offline_mode,
+      password_ok: Number(r.password_length) >= MIN_PASSWORD_LENGTH, password_strong: Number(r.password_length) >= 8,
+      question_count: Number(r.question_count) || 0, require_seb: !!r.require_seb, drawing_paper: !!(r.music_paper || r.art_paper),
+      downloaded: Number(r.downloaded) || 0, submitted: Number(r.submitted) || 0,
+    } : null,
+    problems,
+  };
+}
+
+async function staffMainExam(pool, repo, { mainExamId }) {
+  const exam = await repo.getMainExam(pool, mainExamId);
+  if (!exam) throw new OfflineError(404, "NOT_FOUND", "Main examination not found.");
+  const sessions = (await repo.listMainExamSessions(pool, mainExamId)).map(sessionRow);
+  return { exam, published: exam.status === "published", sessions };
+}
+
+/* Turn offline on/off for every paper in a main examination's timetable. Papers that
+   are not ready are skipped with the reason; nothing else about the exam changes. */
+async function setMainExamOffline(pool, repo, { mainExamId, enabled }) {
+  const { sessions } = await staffMainExam(pool, repo, { mainExamId });
+  const results = [];
+  for (const s of sessions) {
+    if (!s.paper) { results.push({ session_id: s.session_id, subject: s.subject, ok: false, message: "No paper attached" }); continue; }
+    if (s.paper.offline_mode === !!enabled) { results.push({ session_id: s.session_id, subject: s.subject, paper_id: s.paper.id, ok: true, unchanged: true }); continue; }
+    try {
+      const r = await setOffline(pool, repo, { assessmentId: s.paper.id, enabled });
+      results.push({ session_id: s.session_id, subject: s.subject, paper_id: s.paper.id, ok: true, warnings: r.warnings });
+    } catch (e) {
+      if (!(e instanceof OfflineError)) throw e;
+      results.push({ session_id: s.session_id, subject: s.subject, paper_id: s.paper.id, ok: false, message: e.message });
+      if (e.code === "OFF") break;
+    }
+  }
+  return { results, changed: results.filter((r) => r.ok && !r.unchanged).length, skipped: results.filter((r) => !r.ok).length };
 }
 
 function allowedOrigins() {
@@ -551,5 +638,6 @@ module.exports = {
   makeImageLoader, buildPack, studentToday, studentPack, cleanAnswers, toSubmitArray, textToHtml,
   finalizeCopies, syncFromStudent, roomToday, roomUpload, submitRoomCopy, autoSubmitOldRoomCopies,
   setOffline, staffOverview, allowedOrigins, pickOrigin, localIps,
+  isEnabled, getSchoolSettings, setSchoolEnabled, staffMainExams, staffMainExam, setMainExamOffline,
   _caches: { caCache, packCache },
 };

@@ -64,7 +64,7 @@ const {
   getGradingSystem, updateGradingSystem,
 } = require("../controllers/eAssessment.controller");
 
-const { protect, authorize, requirePage } = require("../middleware/authMiddleware");
+const { protect, authorize, requirePage, studentStrict } = require("../middleware/authMiddleware");
 const { runCoverPageUpload } = require("../middleware/coverPageUpload");
 const { runQuestionImageUpload } = require("../middleware/questionImageUpload");
 const { runQuestionDocUpload } = require("../middleware/questionDocUpload");
@@ -243,23 +243,23 @@ router.post("/admin/resit/cancel", protect, requirePage("E-Assessments"), cancel
 /* =========================================================================
    STUDENT
 ========================================================================= */
-router.post("/submit", protect, authorize("student"), enforceExamClient, submitEAssessment);
-router.get("/results/:assessmentId", protect, authorize("student"), getStudentResult);
+router.post("/submit", protect, studentStrict, enforceExamClient, submitEAssessment);
+router.get("/results/:assessmentId", protect, studentStrict, getStudentResult);
 
 /* exam session lifecycle (single-device token binding) */
-router.post("/:id/start-exam", protect, authorize("student"), enforceExamClient, startExamSession);
-router.post("/:id/autosave", protect, authorize("student"), enforceExamClient, autosaveExamAnswers);
-router.get("/:id/draft", protect, authorize("student"), enforceExamClient, getExamDraft);
-router.get("/:id/security-settings", protect, authorize("student"), getSecuritySettings);
-router.post("/exam-session/activate", protect, authorize("student"), enforceExamClient, activateExamSession);
-router.post("/exam-session/heartbeat", protect, authorize("student"), enforceExamClient, heartbeatExamSession);
-router.post("/exam-session/status", protect, authorize("student"), examSessionStatus);
-router.post("/exam-session/lock", protect, authorize("student"), lockExamSession);
-router.post("/exam-session/end", protect, authorize("student"), endExamSession);
+router.post("/:id/start-exam", protect, studentStrict, enforceExamClient, startExamSession);
+router.post("/:id/autosave", protect, studentStrict, enforceExamClient, autosaveExamAnswers);
+router.get("/:id/draft", protect, studentStrict, enforceExamClient, getExamDraft);
+router.get("/:id/security-settings", protect, studentStrict, getSecuritySettings);
+router.post("/exam-session/activate", protect, studentStrict, enforceExamClient, activateExamSession);
+router.post("/exam-session/heartbeat", protect, studentStrict, enforceExamClient, heartbeatExamSession);
+router.post("/exam-session/status", protect, studentStrict, examSessionStatus);
+router.post("/exam-session/lock", protect, studentStrict, lockExamSession);
+router.post("/exam-session/end", protect, studentStrict, endExamSession);
 
 /* camera violation photos — student uploads (fire-and-forget, evidence
    only, never a lock trigger), admin reviews per session */
-router.post("/violation-photo", protect, authorize("student"), uploadViolationPhoto);
+router.post("/violation-photo", protect, studentStrict, uploadViolationPhoto);
 router.get("/admin/exam-sessions/:sessionId/violation-photos", protect, requirePage("E-Assessments"), getViolationPhotos);
 router.get("/admin/student-photos/:eAssessmentId/:studentId", protect, requirePage("E-Assessments"), getStudentExamPhotos);
 
@@ -282,7 +282,8 @@ router.put("/marking-session/:id", protect, authorize("teacher"), saveMarkingSes
 router.delete("/marking-session/:id", protect, authorize("teacher"), clearMarkingSession);
 
 /* student requests a remark on their own submission */
-router.post("/submissions/:id/request-remark", protect, authorize("student"), requestRemark);
+// Teachers use this from the Submissions screen (the only UI for it); scoped to their allocated papers in the controller.
+router.post("/submissions/:id/request-remark", protect, authorize("student", "teacher"), requestRemark);
 
 /* =========================================================================
    CORE ASSESSMENT ROUTES

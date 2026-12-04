@@ -76,15 +76,19 @@ router.post("/verify", authorize(...GATE_STAFF_ROLES), async (req, res) => {
     const now = new Date();
 
     if (!leave.exit_time) {
-      await pool.request()
+      const upd = await pool.request()
         .input("id", sql.Int, leave.id)
         .input("name", sql.NVarChar, actorName)
         .input("exitTime", sql.DateTime, now)
         .query(`
           UPDATE leave_outs
           SET exit_time = @exitTime, exit_verified_by_name = @name, gate_status = 'out'
-          WHERE id = @id
+          WHERE id = @id AND exit_time IS NULL
         `);
+      // Round 8: two desks scanning the same code at once — only the first scan records the exit.
+      if (Array.isArray(upd.rowsAffected) && upd.rowsAffected[0] === 0) {
+        return res.status(409).json({ message: `Exit for ${leave.student_name} was just recorded by another scan. Scan again to record re-entry.` });
+      }
 
       const expectedReturn = new Date(now.getTime() + (leave.duration || 0) * 60000);
 
@@ -116,15 +120,18 @@ router.post("/verify", authorize(...GATE_STAFF_ROLES), async (req, res) => {
       });
     }
 
-    await pool.request()
+    const upd2 = await pool.request()
       .input("id", sql.Int, leave.id)
       .input("name", sql.NVarChar, actorName)
       .input("reentryTime", sql.DateTime, now)
       .query(`
         UPDATE leave_outs
         SET reentry_time = @reentryTime, reentry_verified_by_name = @name, gate_status = 'returned'
-        WHERE id = @id
+        WHERE id = @id AND reentry_time IS NULL
       `);
+    if (Array.isArray(upd2.rowsAffected) && upd2.rowsAffected[0] === 0) {
+      return res.status(409).json({ message: `Re-entry for ${leave.student_name} was just recorded by another scan.` });
+    }
 
     const expectedReturn = leave.exit_time
       ? new Date(new Date(leave.exit_time).getTime() + (leave.duration || 0) * 60000)

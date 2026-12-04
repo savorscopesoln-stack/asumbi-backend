@@ -263,3 +263,95 @@ test("offline page: the invigilator app copy (exam.html) is identical to fronten
   if (!fs.existsSync(fe)) return; // backend checked out alone
   assert.equal(fs.readFileSync(app, "utf8"), fs.readFileSync(fe, "utf8"), "copy frontend/public/offline-exams/index.html to invigilator-app/exam.html");
 });
+
+/* ---------- offline exams are an option (school switch, default off) ---------- */
+test("school switch off: students see nothing new, downloads and rooms refused, uploads still accepted", async () => {
+  S._caches.caCache.clear(); S._caches.packCache.clear();
+  const mem = createMemoryRepo({ ...seed(), settings: {} }); // a school that never turned it on
+  const { repo, db, persist } = mem;
+  const t = await S.studentToday(null, repo, { studentId: 1, now: NOW });
+  assert.equal(t.enabled, false);
+  assert.deepEqual(t.papers, []);
+  await assert.rejects(S.studentPack(null, repo, { tenant: "kisumu", student: db.students[0], assessmentId: 10, deviceId: "d1", loadImage, now: NOW }), { code: "OFF" });
+  await assert.rejects(S.roomToday(null, repo, { tenant: "kisumu", room: { id: 1, name: "Hall" }, loadImage, now: NOW }), { code: "OFF" });
+  await assert.rejects(S.setOffline(null, repo, { assessmentId: 11, enabled: true }), { code: "OFF" });
+  // turning a paper off is always allowed
+  assert.equal((await S.setOffline(null, repo, { assessmentId: 10, enabled: false })).offline_mode, false);
+
+  // turned on: works; turned off again after papers were written: answers still upload
+  assert.deepEqual(await S.setSchoolEnabled(null, repo, { enabled: true, userId: 9 }), { enabled: true });
+  await S.setOffline(null, repo, { assessmentId: 10, enabled: true });
+  const out = await S.studentPack(null, repo, { tenant: "kisumu", student: db.students[0], assessmentId: 10, deviceId: "d1", loadImage, now: NOW });
+  await S.setSchoolEnabled(null, repo, { enabled: false });
+  const res = await S.syncFromStudent(null, repo, { tenant: "kisumu", persist, now: NOW + 3 * H, body: { device_id: "d1", papers: [{ assessment_id: 10, ticket: out.ticket, seq: 1, answers: { 101: "B" } }] } });
+  assert.equal(res.results[0].status, "submitted");
+});
+
+/* ---------- papers in a main examination (generated timetable) ---------- */
+function mainExamSeed() {
+  const s = seed();
+  // Paper 20/21 have NO time of their own; the timetable owns it (like the main-exam scheduler).
+  s.papers.push(
+    { id: 20, title: "KCSE Mock Chemistry P1", subject: "Chemistry", duration_minutes: 0, total_marks: 40, exam_password: "Chem#2026", offline_mode: 0, status: "approved", require_seb: 1, eligible: [1, 2], instructions: "Answer all questions." },
+    { id: 21, title: "KCSE Mock Physics P1", subject: "Physics", duration_minutes: 120, total_marks: 40, exam_password: "", offline_mode: 0, status: "approved", eligible: [1, 2] },
+    { id: 22, title: "Draft timetable paper", subject: "Geography", duration_minutes: 60, total_marks: 40, exam_password: "Geog#2026", offline_mode: 1, status: "approved", eligible: [1] },
+  );
+  s.questions[20] = [{ id: 201, question_text: "Define an atom.", question_type: "essay", marks: 4, options: [], images: [] }];
+  s.questions[21] = [{ id: 211, question_text: "Define force.", question_type: "essay", marks: 4, options: [], images: [] }];
+  s.questions[22] = [{ id: 221, question_text: "Map?", question_type: "essay", marks: 4, options: [], images: [] }];
+  s.mainExams = [{ id: 5, name: "Form 3 Mock 2026", status: "published" }, { id: 6, name: "Form 2 End Term", status: "draft" }];
+  s.sessions = [
+    { id: 50, main_examination_id: 5, e_assessment_id: 20, subject: "Chemistry", start_time: wall(8, 0), end_time: wall(10, 0), duration_minutes: 120, status: "scheduled", venue: "Main Hall", instructions: "Candidates must write their index number." },
+    { id: 51, main_examination_id: 5, e_assessment_id: 21, subject: "Physics", start_time: wall(11, 0), end_time: wall(13, 0), duration_minutes: 120, status: "scheduled", venue: "Lab 1" },
+    { id: 52, main_examination_id: 5, e_assessment_id: null, subject: "Biology", start_time: wall(14, 0), end_time: wall(16, 0), status: "draft" },
+    { id: 60, main_examination_id: 6, e_assessment_id: 22, subject: "Geography", start_time: wall(9, 0), end_time: wall(11, 0), duration_minutes: 60, status: "draft" },
+  ];
+  return s;
+}
+
+test("main exam: timetable time, duration, venue and instructions are used; unpublished timetables are hidden", async () => {
+  S._caches.caCache.clear(); S._caches.packCache.clear();
+  const { repo, db } = createMemoryRepo(mainExamSeed());
+  const NOW7 = Date.UTC(2026, 11, 1, 4, 0); // 07:00 EAT
+  // the whole main exam turned offline in one go; the paper without a password is skipped with the reason
+  const bulk = await S.setMainExamOffline(null, repo, { mainExamId: 5, enabled: true });
+  assert.equal(bulk.changed, 1);
+  assert.deepEqual(bulk.results.filter((r) => !r.ok).map((r) => [r.subject, r.message.slice(0, 20)]), [["Physics", "Set an exam password"], ["Biology", "No paper attached"]]);
+  assert.equal(db.papers.find((p) => p.id === 20).offline_mode, 1);
+
+  const t = await S.studentToday(null, repo, { studentId: 1, now: NOW7 });
+  const chem = t.papers.find((p) => p.id === 20);
+  assert.ok(chem, "main exam paper is listed");
+  assert.equal(chem.from_label, "1 Dec 2026, 08:00", "time comes from the timetable");
+  assert.equal(chem.duration_minutes, 120, "duration from the timetable when the paper has none");
+  assert.deepEqual(chem.main_exam, { id: 5, name: "Form 3 Mock 2026", session_id: 50 });
+  assert.equal(chem.venue, "Main Hall");
+  assert.ok(!t.papers.find((p) => p.id === 22), "draft timetable not shown to students");
+  await assert.rejects(S.studentPack(null, repo, { tenant: "kisumu", student: db.students[0], assessmentId: 22, deviceId: "d1", loadImage, now: NOW7 }), { code: "NOT_PUBLISHED" });
+
+  const out = await S.studentPack(null, repo, { tenant: "kisumu", student: db.students[0], assessmentId: 20, deviceId: "d1", loadImage, now: NOW7 });
+  const content = C.decryptPack(out.pack, "Chem#2026");
+  assert.match(content.instructions, /index number[\s\S]*Answer all questions/, "timetable instructions first, then the paper's");
+  assert.equal(C.verifyTicket(out.ticket).exp, Date.UTC(2026, 11, 1, 7, 0) + 14 * 86400000, "ticket follows the timetable end");
+
+  // the staff timetable view
+  const v = await S.staffMainExam(null, repo, { mainExamId: 5 });
+  assert.equal(v.published, true);
+  assert.deepEqual(v.sessions.map((s) => [s.subject, s.paper?.offline_mode ?? null, s.problems]), [
+    ["Chemistry", true, []], ["Physics", false, ["No exam password"]], ["Biology", null, ["No paper attached"]],
+  ]);
+  const list = await S.staffMainExams(null, repo);
+  assert.deepEqual(list.main_exams.map((m) => [m.name, m.paper_count, m.offline_count]), [["Form 3 Mock 2026", 2, 1], ["Form 2 End Term", 1, 1]]);
+  // and back off for the whole exam
+  const off = await S.setMainExamOffline(null, repo, { mainExamId: 5, enabled: false });
+  assert.equal(off.changed, 1);
+  assert.equal(db.papers.find((p) => p.id === 20).offline_mode, 0);
+});
+
+test("offline mode leaves the paper's online settings untouched", async () => {
+  const { repo, db } = fresh();
+  const before = JSON.stringify({ ...db.papers.find((p) => p.id === 11), offline_mode: undefined });
+  await S.setOffline(null, repo, { assessmentId: 11, enabled: false });
+  await S.setOffline(null, repo, { assessmentId: 11, enabled: true });
+  assert.equal(JSON.stringify({ ...db.papers.find((p) => p.id === 11), offline_mode: undefined }), before, "only offline_mode changes");
+});

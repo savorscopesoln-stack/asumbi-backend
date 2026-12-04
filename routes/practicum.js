@@ -2,6 +2,31 @@ const express = require("express");
 const sql = require("mssql");
 const router = express.Router();
 const { notifyUsers } = require("../utils/notify");
+const { requirePage } = require("../middleware/authMiddleware");
+
+/* Access. Mounted behind protect only, so any signed-in account (students included) could create,
+   edit or delete regions, schools, supervisors, sessions and deployments. A teacher keeps the three
+   calls the teacher Practicum screen makes; everything else follows the admin "Practicum" screen
+   rule (admin, or a sub/module admin with the Practicum page). */
+const practicumAdmin = requirePage("Practicum");
+const TEACHER_CALLS = [
+  ["GET", /^\/teacher\/[^/]+\/(sessions|assignments)\/?$/],
+  ["GET", /^\/assessments\/[^/]+\/?$/],
+  ["PUT", /^\/assessments\/[^/]+\/?$/],
+];
+router.use((req, res, next) => {
+  const role = String(req.user?.role || "").toLowerCase().trim();
+  if (role === "teacher" && TEACHER_CALLS.some(([m, re]) => m === req.method && re.test(req.path))) {
+    // D5: a teacher only ever sees and scores THEIR OWN trainees. The practicum teacher id is the
+    // teacher's login id, so /teacher/:teacherId must be their own id, and the assessment routes are
+    // limited (below) to rows whose assignment belongs to them.
+    const own = req.path.match(/^\/teacher\/([^/]+)\//);
+    if (own && String(own[1]) !== String(req.user.id)) return res.status(403).json({ error: "You can only open your own practicum list." });
+    req.practicumTeacherId = Number.parseInt(req.user.id, 10) || -1;
+    return next();
+  }
+  return practicumAdmin(req, res, next);
+});
 
 // A teacher assesses at most this many trainees in one sitting/day.
 const MAX_PER_TEACHER = 7;
@@ -1005,11 +1030,12 @@ router.post("/deploy", async (req, res) => {
 router.get("/assessments/:assignmentId", async (req, res) => {
   try {
     const pool = req.pool;
-    const result = await pool.request()
-      .input("assignmentId", req.params.assignmentId)
-      .query(`
+    const ownOnly = req.practicumTeacherId ? ` AND EXISTS (SELECT 1 FROM PracticumAssignments a WHERE a.id = PracticumAssessments.assignmentId AND a.teacherId = @teacherId)` : "";
+    const rq = pool.request().input("assignmentId", req.params.assignmentId);
+    if (req.practicumTeacherId) rq.input("teacherId", req.practicumTeacherId);
+    const result = await rq.query(`
         SELECT * FROM PracticumAssessments
-        WHERE assignmentId = @assignmentId
+        WHERE assignmentId = @assignmentId${ownOnly}
         ORDER BY assessmentNumber
       `);
     res.json(result.recordset);
@@ -1024,16 +1050,21 @@ router.put("/assessments/:id", async (req, res) => {
     const pool = req.pool;
     const { score, remarks, assessedDate } = req.body;
 
-    await pool.request()
+    const ownOnly = req.practicumTeacherId ? ` AND EXISTS (SELECT 1 FROM PracticumAssignments a WHERE a.id = PracticumAssessments.assignmentId AND a.teacherId = @teacherId)` : "";
+    const rq = pool.request()
       .input("id", req.params.id)
       .input("score", score === "" || score === undefined ? null : score)
       .input("remarks", remarks || null)
-      .input("assessedDate", assessedDate || null)
-      .query(`
+      .input("assessedDate", assessedDate || null);
+    if (req.practicumTeacherId) rq.input("teacherId", req.practicumTeacherId);
+    const result = await rq.query(`
         UPDATE PracticumAssessments
         SET score = @score, remarks = @remarks, assessedDate = @assessedDate
-        WHERE id = @id
+        WHERE id = @id${ownOnly}
       `);
+    if (req.practicumTeacherId && !(result?.rowsAffected?.[0] > 0)) {
+      return res.status(404).json({ error: "Assessment not found among your trainees." });
+    }
 
     res.json({ message: "saved" });
   } catch (err) {

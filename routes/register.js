@@ -2,7 +2,10 @@ const express = require("express");
 const bcrypt = require("bcrypt");
 const fs = require("fs");
 const router = express.Router();
-const { protect, adminOnly } = require("../middleware/authMiddleware");
+const { protect, adminOnly, requirePage } = require("../middleware/authMiddleware");
+// Same rule as the /registration screen in App.jsx: admin, or a sub/module admin with the
+// "Registration" page. Runs before the photo upload, so a refused call never writes a file.
+const canRegister = [protect, requirePage("Registration")];
 const { PAGE_KEYS, sanitizePermissions } = require("../utils/pages");
 const { photoUrlFor, deletePhotoByUrl, runPhotoUpload } = require("../middleware/photoUpload");
 
@@ -16,7 +19,7 @@ const generatePassword = () => {
 /* =========================================================
    REGISTER STUDENT
 ========================================================= */
-router.post("/student", async (req, res) => {
+router.post("/student", ...canRegister, async (req, res) => {
   // Parsed here (rather than as route middleware) so a bad/missing file
   // fails with the same 400 JSON shape as any other missing field below,
   // instead of an unhandled multer error.
@@ -102,7 +105,7 @@ router.post("/student", async (req, res) => {
 /* =========================================================
    REGISTER TEACHER
 ========================================================= */
-router.post("/teacher", async (req, res) => {
+router.post("/teacher", ...canRegister, async (req, res) => {
   try {
     await runPhotoUpload(req, res);
   } catch (err) {

@@ -113,7 +113,7 @@ const rollPool = (subjects = SUBJECTS) => makeMockPool([
   ["FROM exam_subject_sessions ess LEFT JOIN e_assessments ea", () => subjects],
   ["SELECT name FROM Classes", () => [{ name: "F1" }]],
   ["SELECT DISTINCT st.id AS student_id, st.name", () => CANDIDATES],
-  ["FROM e_assessment_submissions WHERE e_assessment_id IN", () => SUBMISSIONS],
+  ["SELECT s.student_id, s.e_assessment_id,", () => SUBMISSIONS],
 ]).pool;
 
 test("Nominal Roll: two combined subjects are ONE column and ONE mark in total and mean", async () => {

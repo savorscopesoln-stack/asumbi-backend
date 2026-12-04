@@ -171,14 +171,35 @@ async function allocate(pool, user, courseId, body) {
   const c = await staffCtx(pool, user, courseId, true); if (!c.ok) return c; const x = val.value;
   const rq = () => pool.request().input("c", sql.Int, c.cid);
   const ex = await rq().query(`SELECT COUNT(*) AS n FROM lms_groups WHERE course_id = @c AND deleted_at IS NULL`);
-  if ((Number(ex.recordset && ex.recordset[0] && ex.recordset[0].n) || 0) > 0 && !x.replace) return reject("GROUPS_EXIST", "This course already has groups. Send replace: true to start again.");
+  const existing = Number(ex.recordset && ex.recordset[0] && ex.recordset[0].n) || 0;
+  // A preview (dryRun) writes nothing, so it is allowed even when groups exist; it reports how many would be replaced.
+  // (It used to be refused here, and the screen only offers "Create these groups" after a preview, so a course that
+  // already had any group could never be re-grouped automatically.)
+  if (existing > 0 && !x.replace && !x.dryRun) return reject("GROUPS_EXIST", "This course already has groups. Replace them to make new groups automatically.");
   const lr = await rq().query(`SELECT TOP ${MAX_LEARNERS + 1} e.student_id FROM lms_course_enrolments e WHERE e.course_id = @c AND e.status = 'active' ORDER BY e.student_id`);
   const ids = (lr.recordset || []).map((y) => y.student_id).filter((v) => Number.isInteger(v));
   if (ids.length > MAX_LEARNERS) return reject("TOO_MANY_LEARNERS", `Automatic groups support up to ${MAX_LEARNERS} learners.`);
   if (!ids.length) return reject("NO_LEARNERS", "There are no active learners to put in groups.");
   if (x.groups > ids.length) return reject("TOO_MANY_GROUPS", "There are more groups than learners.");
   const seed = x.seed || crypto.randomBytes(4).toString("hex"), plan = planAllocation(ids, x.groups, seed), summary = plan.map((g) => ({ name: `Group ${g.position}`, size: g.studentIds.length }));
-  if (x.dryRun) return { ok: true, dryRun: true, seed, learners: ids.length, groups: summary };
+  if (x.dryRun) {
+    // D11: replacing groups hides the old groups' forum threads from students (hand-ins are kept), so the
+    // preview says how much group work exists; the screen warns before the replace. Best effort: never blocks.
+    let groupWork = { forums: 0, submissions: 0 };
+    if (existing > 0) {
+      try {
+        const gw = await rq().query(`
+          SELECT
+            (SELECT COUNT(*) FROM lms_forums f JOIN lms_groups g ON g.id = f.group_id AND g.course_id = @c AND g.deleted_at IS NULL
+              WHERE f.course_id = @c AND f.deleted_at IS NULL) AS forums,
+            (SELECT COUNT(*) FROM lms_submissions sb JOIN lms_groups g ON g.id = sb.group_id AND g.course_id = @c AND g.deleted_at IS NULL
+              WHERE sb.course_id = @c) AS submissions`);
+        const row = (gw.recordset && gw.recordset[0]) || {};
+        groupWork = { forums: Number(row.forums) || 0, submissions: Number(row.submissions) || 0 };
+      } catch { /* tables missing on an old database: no warning, same as before */ }
+    }
+    return { ok: true, dryRun: true, seed, learners: ids.length, groups: summary, existing, groupWork };
+  }
   const names = plan.map((g) => ({ name: `Group ${g.position}`, pos: g.position })), map = plan.flatMap((g) => g.studentIds.map((sid) => ({ g: g.position, sid })));
   const rel = x.replace ? `UPDATE lms_group_members SET removed_at = SYSUTCDATETIME() WHERE course_id = @c AND removed_at IS NULL;
       UPDATE lms_groups SET deleted_at = SYSUTCDATETIME(), updated_at = SYSUTCDATETIME() WHERE course_id = @c AND deleted_at IS NULL;` : "";

@@ -1,5 +1,10 @@
 const express = require("express");
 const router = express.Router();
+const { adminOnly } = require("../middleware/authMiddleware");
+
+// Directory search over Students / Teachers / Users (names, phones, emails, roles). Admin only, like
+// the Data Manager. It was open to every signed-in account, students included. No screen calls it today.
+router.use(adminOnly);
 
 router.get("/", async (req, res) => {
   try {

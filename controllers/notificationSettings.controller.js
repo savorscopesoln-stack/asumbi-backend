@@ -64,7 +64,7 @@ const sendTest = async (req, res) => {
       return res.status(400).json({ message: "A destination address/number is required" });
     }
 
-    const testMessage = "This is a test message from Asumbi's Notification Settings page. If you received this, the connection is working.";
+    const testMessage = "This is a test message from your school's Notification Settings page in Doravo. If you received this, the connection is working.";
     let result;
 
     if (channel === "email") {
