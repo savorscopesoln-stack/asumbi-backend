@@ -3,6 +3,8 @@ const router = express.Router();
 const { sql } = require("../config/db");
 const { protect, requirePage, authorize, studentStrict } = require("../middleware/authMiddleware");
 const { notifyUsers } = require("../utils/notify");
+// Voting conditions / blacklist / live count (routes/votingExtras.js, services/voting/*).
+const { voterStatus, electionSettings } = require("../services/voting/data");
 
 /* =========================================================
    STUDENT COUNCIL VOTING SYSTEM
@@ -151,7 +153,8 @@ router.get("/elections/:id", protect, officerOnly, async (req, res) => {
     const votesSubmitted = votes.recordset[0]?.c || 0;
 
     res.json({
-      election,
+      election: { ...election, voter_rules_json: undefined },
+      voting_settings: electionSettings(election),
       posts: posts.recordset,
       parties: parties.recordset,
       overview: {
@@ -1374,7 +1377,10 @@ router.get("/student/elections/:id/ballot", protect, studentOnly, async (req, re
     }
 
     const ballot = await buildBallot(pool, electionId, req.user.id);
-    res.json(ballot);
+    // Blacklist / election conditions: the ballot still shows, the student sees why they cannot vote.
+    let eligibility = null;
+    try { eligibility = await voterStatus(pool, election, req.user.id); } catch (e) { console.log("BALLOT ELIGIBILITY ERROR:", e.message); }
+    res.json({ ...ballot, election: { ...ballot.election, voter_rules_json: undefined }, eligibility });
   } catch (err) {
     console.log("STUDENT BALLOT ERROR:", err);
     res.status(500).json({ message: "Failed to load your ballot" });
@@ -1461,6 +1467,15 @@ router.post("/student/elections/:id/vote", protect, studentOnly, async (req, res
   try {
     const election = await getElection(pool, electionId);
     if (!requireState(election, ["VOTING_OPEN"], res)) return;
+
+    // Blacklist and this election's conditions (fees, leave-out, not in school, inactive record).
+    const eligibility = await voterStatus(pool, election, studentId);
+    if (!eligibility.canVote) {
+      return res.status(403).json({
+        message: `You cannot vote in this election: ${eligibility.reasons.filter((r) => r.vote).map((r) => r.text).join("; ")}`,
+        reasons: eligibility.reasons.filter((r) => r.vote),
+      });
+    }
 
     const alreadyVoted = await pool
       .request()
@@ -1614,6 +1629,10 @@ router.get("/student/elections/:id/results", protect, studentOnly, async (req, r
     if (!election || election.status !== "RESULTS") {
       return res.status(404).json({ message: "Results haven't been published yet" });
     }
+    const eligibility = await voterStatus(pool, election, req.user.id);
+    if (!eligibility.canView) {
+      return res.status(403).json({ message: "You are not allowed to view this election's results.", reasons: eligibility.reasons.filter((r) => r.view) });
+    }
 
     const results = await fetchResults(pool, id);
     res.json(results);
@@ -1671,5 +1690,7 @@ async function fetchResults(pool, electionId) {
     })),
   };
 }
+
+router.use(require("./votingExtras"));
 
 module.exports = router;

@@ -433,10 +433,16 @@ const getEAssessments = async (req, res) => {
         ISNULL(mysess.attempt_no, 1) AS my_attempt_no` : ""}
         ,${SQL_SCHEDULE_STATE} AS schedule_state,
         CASE WHEN EXISTS (SELECT 1 FROM exam_subject_sessions xs JOIN main_examinations xm ON xm.id = xs.main_examination_id
-                          WHERE xs.e_assessment_id = ea.id AND xm.status = 'archived') THEN 1 ELSE 0 END AS exam_archived
+                          WHERE xs.e_assessment_id = ea.id AND xm.status = 'archived') THEN 1 ELSE 0 END AS exam_archived,
+        mx.main_exam_id, mx.main_exam_name
       FROM e_assessments ea
       LEFT JOIN Teachers t ON ea.teacher_id = t.id
       LEFT JOIN Classes c ON ea.class_id = c.id
+      -- Round 10: a paper of a main examination is managed from the Examinations module;
+      -- E-Assessments lists standalone assessments by default and links each paper back to its exam.
+      OUTER APPLY (SELECT TOP 1 xs2.main_examination_id AS main_exam_id, xm2.name AS main_exam_name
+                   FROM exam_subject_sessions xs2 JOIN main_examinations xm2 ON xm2.id = xs2.main_examination_id
+                   WHERE xs2.e_assessment_id = ea.id ORDER BY xs2.id) mx
       ${isStudent ? `
       LEFT JOIN e_assessment_submissions sub
         ON sub.e_assessment_id = ea.id AND sub.student_id = @studentId

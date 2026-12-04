@@ -37,12 +37,17 @@ async function listCombinableExams(pool) {
   const r = await pool.request().query(`
     SELECT me.id, me.name, me.term, me.academic_year,
            COUNT(ess.id) AS papers,
-           SUM(CASE WHEN EXISTS (
-                 SELECT 1 FROM Assessments a JOIN Marks m ON m.assessmentId = a.id
-                 WHERE a.sourceSystem = 'e_assessment' AND a.sourceRefId = ess.e_assessment_id
-               ) THEN 1 ELSE 0 END) AS released_papers
+           SUM(rel.has_marks) AS released_papers
     FROM main_examinations me
     JOIN exam_subject_sessions ess ON ess.main_examination_id = me.id AND ess.e_assessment_id IS NOT NULL
+    -- SQL Server refuses a subquery inside SUM() (error 130), which made this list fail and left the
+    -- Results page with no main examinations. The EXISTS is worked out per paper first, then summed.
+    OUTER APPLY (
+      SELECT CASE WHEN EXISTS (
+               SELECT 1 FROM Assessments a JOIN Marks m ON m.assessmentId = a.id
+               WHERE a.sourceSystem = 'e_assessment' AND a.sourceRefId = ess.e_assessment_id
+             ) THEN 1 ELSE 0 END AS has_marks
+    ) rel
     GROUP BY me.id, me.name, me.term, me.academic_year
     ORDER BY me.id DESC
   `);

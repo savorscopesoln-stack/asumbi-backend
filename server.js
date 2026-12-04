@@ -429,7 +429,7 @@ app.use("/api/student/main-exams", moduleGate("exams"), requireFeesCleared("exam
 // Offline exams (Safe Exam Browser, papers downloaded in the morning) + invigilator rooms.
 // The fees lock applies to the student download routes only (/me/...), like online exams;
 // uploads, invigilator laptops and staff routes are never blocked by it.
-app.use("/api/offline-exams", moduleGate("exams", { flag: "exams_offline" }), requireFeesCleared("exams", { except: /^\/(sync|room|admin|seb-config|ca\.crt|time)(\/|$)/ }), require("./routes/offlineExams"));
+app.use("/api/offline-exams", moduleGate("exams", { flag: "exams_offline" }), requireFeesCleared("exams", { except: /^\/(sync|room|admin|invigilate|seb-config|ca\.crt|time)(\/|$)/ }), require("./routes/offlineExams"));
 app.use("/api/local-sync", moduleGate("exams", { flag: "exams_offline" }), localSyncRoutes); // mounted separately so it can't collide with e-assessments' /:id catch-all; protects internally (JWT for admin routes, X-Sync-Token for device routes)
 app.use("/api/fees", protect, moduleGate("fees"), feesRoutes);
 // Student fees & payments (M-Pesa, Kenyan banks, cards), balances and fee locks.
@@ -445,6 +445,11 @@ app.use("/api/notification-settings", protect, adminOnly, notificationSettingsRo
 
 // Student Council Voting System — router applies protect/role checks per-route internally
 app.use("/api/student-council", moduleGate("council"), requireFeesCleared("council", { writesOnly: true }), studentCouncilRoutes);
+// Round 10: graduation ceremonies (prospective graduates, requirements, gowns, tentative/final lists),
+// ranks (admin-managed titles for teachers and students) and notes on exam analysis reports.
+app.use("/api/graduation", require("./routes/graduation"));
+app.use("/api/ranks", require("./routes/ranks"));
+app.use("/api/report-notes", require("./routes/reportNotes"));
 
 // Student profile change-request queue — router applies protect/role
 // checks per-route internally (student submit/check vs admin review).

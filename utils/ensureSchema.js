@@ -30,6 +30,11 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     // self-contained set of tables; kept as a separate module so it's
     // easy to find/maintain without wading through the rest of this file.
     await ensureElectionSchema(pool, sql);
+    // Round 10 modules: voting extras (live mode, conditions, blacklist), graduation, ranks, report notes.
+    await require("../services/voting/data").ensureVotingSchema(pool);
+    await require("../services/graduation/schema").ensureGraduationSchema(pool);
+    await require("../routes/ranks").ensureRanksSchema(pool);
+    await require("../routes/reportNotes").ensureReportNotesSchema(pool);
 
     /* ---------------- question-level allocation + undo history ----------------
        e_assessment_answer_assignments: when there are more teachers than

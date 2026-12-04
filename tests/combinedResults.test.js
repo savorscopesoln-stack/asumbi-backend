@@ -94,6 +94,13 @@ test("combined results: subjects joined under \"Combine into\" are one column an
   assert.strictEqual(r.rows[0].average, 70);
 });
 
+test("listCombinableExams: no subquery inside an aggregate (SQL Server error 130 left the Results page empty)", async () => {
+  const src = read("utils/mainExamCombined.js");
+  const body = src.slice(src.indexOf("async function listCombinableExams"), src.indexOf("async function buildCombinedResults"));
+  assert.ok(!/SUM\s*\(\s*CASE\s+WHEN\s+EXISTS/i.test(body), "EXISTS must not sit inside SUM()");
+  assert.ok(/OUTER APPLY/i.test(body), "per-paper flag worked out with OUTER APPLY, then summed");
+});
+
 test("combined results: unknown exam -> null; an exam with no papers -> empty; the exam list reads released papers", async () => {
   assert.strictEqual(await buildCombinedResults(makeMockPool([]).pool, 1), null);
   const r = await buildCombinedResults(makeMockPool([["FROM main_examinations WHERE id = @id", () => [{ id: 2, name: "Empty" }]]]).pool, 2);

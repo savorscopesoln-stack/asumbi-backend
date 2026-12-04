@@ -41,10 +41,10 @@ const MODULE_DEFS = {
     pages: {
       admin: ["E-Assessments", "Wallet", "Invigilator"],
       student: ["/student/e-assessments", "/student/results", "/student/timetable"],
-      teacher: ["/teacher/e-assessments", "/teacher/marking-leaderboard"],
+      teacher: ["/teacher/e-assessments", "/teacher/marking-leaderboard", "/teacher/exam-room"],
     },
     // Pages that also need an add-on.
-    flagPages: { exams_offline: { admin: ["Invigilator"] } },
+    flagPages: { exams_offline: { admin: ["Invigilator"], teacher: ["/teacher/exam-room"] } },
   },
   lms: {
     label: "Learning (LMS)",
@@ -92,8 +92,8 @@ const MODULE_DEFS = {
     pages: { admin: ["Leave-out", "Gate", "Meals", "Kitchen"], student: ["/student/meals", "/student/leave"] },
   },
   council: {
-    label: "Student Council",
-    desc: "Council elections: applications, voting and results.",
+    label: "Voting",
+    desc: "Student elections: applications, voting with live view, voter conditions and blacklist, results.",
     defaultOn: true,
     tiers: { base: [] },
     addons: [],
@@ -128,7 +128,7 @@ const PLANS = {
   },
   standard: {
     label: "Standard",
-    desc: "Basic plus Examinations, Learning (LMS base), Boarding & Welfare, Student Council and the Website.",
+    desc: "Basic plus Examinations, Learning (LMS base), Boarding & Welfare, Voting and the Website.",
     modules: { attendance: {}, fees: {}, exams: {}, lms: { tier: "base" }, boarding: {}, council: {}, website: {} },
     smsMonthlyQuota: 5000,
   },
