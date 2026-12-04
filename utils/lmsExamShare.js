@@ -41,7 +41,10 @@ const posInt = (v) => { const n = Number(v); return Number.isInteger(n) && n > 0
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 const norm = (v) => String(v || "").replace(/\s+/g, " ").trim().toLowerCase();
 
-/* SQL expression: the submission's score with the LMS share applied, in the SAME units as the
+/* SQL expression: the submission's score with the LMS share applied. It holds a subquery, so never put it
+   straight inside AVG / SUM / MIN / MAX / COUNT (SQL Server error 130): select it in a derived table or CTE
+   first and aggregate that column (tests/sqlAggregateSubquery.test.js checks this).
+   The submission's score with the LMS share applied, in the SAME units as the
    score (out of the paper's total_marks), so every existing `score / total_marks * 100` formula
    gives the final percentage. `s` = e_assessment_submissions alias, `ea` = e_assessments alias. */
 function effScoreSql(s = "s", ea = "ea") {
@@ -203,12 +206,14 @@ async function pullLmsMarks(pool, a) {
 /* Rewrites the released report-card marks (Marks rows) of this assessment with the current share. */
 async function resyncReleasedMarks(pool, eid) {
   const r = await pool.request().input("e", sql.Int, eid).query(`
-    ;WITH f AS (
-      SELECT s.student_id, MAX(CAST(${effScoreSql("s", "ea")} AS FLOAT) * 100.0 / ea.total_marks) AS pct
+    ;WITH r AS (
+      -- per-row percentage first: SQL Server can't aggregate an expression holding a subquery (error 130)
+      SELECT s.student_id, CAST(${effScoreSql("s", "ea")} AS FLOAT) * 100.0 / ea.total_marks AS p
       FROM e_assessment_submissions s
       JOIN e_assessments ea ON ea.id = s.e_assessment_id
       WHERE s.e_assessment_id = @e AND s.status = 'released' AND s.score IS NOT NULL AND ea.total_marks > 0
-      GROUP BY s.student_id
+    ), f AS (
+      SELECT student_id, MAX(p) AS pct FROM r GROUP BY student_id
     )
     UPDATE m SET percentage = f.pct, score = CAST(ROUND(f.pct * ISNULL(NULLIF(x.totalMarks, 0), 100) / 100.0, 0) AS INT)
     FROM Marks m

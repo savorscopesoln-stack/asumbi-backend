@@ -643,17 +643,21 @@ const getMainExaminationDashboard = async (req, res) => {
       const idParams = eAssessmentIds.map((_, i) => `@eid${i}`).join(",");
       const submissionsRequest = pool.request().input("passMark", sql.Float, passMark);
       eAssessmentIds.forEach((eid, i) => submissionsRequest.input(`eid${i}`, sql.Int, eid));
+      // effScoreSql contains a subquery (the LMS mark), and SQL Server refuses an aggregate over an
+      // expression with a subquery (error 130). So the percentage is worked out per row in a derived
+      // table first, and AVG / SUM run over that plain column.
       const submissionsResult = await submissionsRequest.query(`
         SELECT
           COUNT(*) AS total_submissions,
-          AVG(CASE WHEN s.score IS NOT NULL AND ea.total_marks > 0
-                    THEN CAST(${effScoreSql("s", "ea")} AS FLOAT) * 100.0 / ea.total_marks END) AS avg_percentage,
-          SUM(CASE WHEN s.score IS NOT NULL AND ea.total_marks > 0
-                    AND (CAST(${effScoreSql("s", "ea")} AS FLOAT) * 100.0 / ea.total_marks) >= @passMark
-                    THEN 1 ELSE 0 END) AS passed_count
-        FROM e_assessment_submissions s
-        JOIN e_assessments ea ON ea.id = s.e_assessment_id
-        WHERE s.e_assessment_id IN (${idParams})
+          AVG(x.p) AS avg_percentage,
+          SUM(CASE WHEN x.p >= @passMark THEN 1 ELSE 0 END) AS passed_count
+        FROM (
+          SELECT CASE WHEN s.score IS NOT NULL AND ea.total_marks > 0
+                      THEN CAST(${effScoreSql("s", "ea")} AS FLOAT) * 100.0 / ea.total_marks END AS p
+          FROM e_assessment_submissions s
+          JOIN e_assessments ea ON ea.id = s.e_assessment_id
+          WHERE s.e_assessment_id IN (${idParams})
+        ) x
       `);
       const row = submissionsResult.recordset[0] || {};
       completedAttempts = row.total_submissions || 0;

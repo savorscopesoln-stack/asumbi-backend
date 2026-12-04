@@ -253,16 +253,21 @@ async function computeMainExaminationSummary(pool, id) {
   // ---- Per-subject performance (§17) ----
   const bySubjectResult = await withIds(pool.request()).input("passMark", sql.Float, passMark).query(`
     SELECT
-      s.e_assessment_id,
+      x.e_assessment_id,
       COUNT(*) AS completed,
-      AVG(CASE WHEN ea.total_marks > 0 THEN CAST(${effScoreSql("s", "ea")} AS FLOAT) * 100.0 / ea.total_marks END) AS mean,
-      MIN(CASE WHEN ea.total_marks > 0 THEN CAST(${effScoreSql("s", "ea")} AS FLOAT) * 100.0 / ea.total_marks END) AS lowest,
-      MAX(CASE WHEN ea.total_marks > 0 THEN CAST(${effScoreSql("s", "ea")} AS FLOAT) * 100.0 / ea.total_marks END) AS highest,
-      SUM(CASE WHEN ea.total_marks > 0 AND (CAST(${effScoreSql("s", "ea")} AS FLOAT) * 100.0 / ea.total_marks) >= @passMark THEN 1 ELSE 0 END) AS passed
-    FROM e_assessment_submissions s
-    JOIN e_assessments ea ON ea.id = s.e_assessment_id
-    WHERE s.e_assessment_id IN (${idParams}) AND s.score IS NOT NULL
-    GROUP BY s.e_assessment_id
+      AVG(x.p) AS mean,
+      MIN(x.p) AS lowest,
+      MAX(x.p) AS highest,
+      SUM(CASE WHEN x.p >= @passMark THEN 1 ELSE 0 END) AS passed
+    FROM (
+      -- per-row percentage first: SQL Server can't aggregate an expression holding a subquery (error 130)
+      SELECT s.e_assessment_id,
+             CASE WHEN ea.total_marks > 0 THEN CAST(${effScoreSql("s", "ea")} AS FLOAT) * 100.0 / ea.total_marks END AS p
+      FROM e_assessment_submissions s
+      JOIN e_assessments ea ON ea.id = s.e_assessment_id
+      WHERE s.e_assessment_id IN (${idParams}) AND s.score IS NOT NULL
+    ) x
+    GROUP BY x.e_assessment_id
   `);
   const bySubjectMap = {};
   bySubjectResult.recordset.forEach((r) => { bySubjectMap[r.e_assessment_id] = r; });
