@@ -11,6 +11,12 @@
   with no internet. The same file is served by the invigilator app (exam.html)
   as the backup start page.
 
+  One-click start (student site): the student enters the exam password on the
+    student site and presses "Go to offline exams". Safe Exam Browser opens this
+    page with ?k=<launch code>; the paper downloads by itself, the page asks the
+    student to turn the internet off, and the paper starts as soon as it is off
+    (or at its start time). After Submit the page asks for the internet again and
+    sends the answers by itself.
   Morning (online, school site): sign in, download today's papers. Each paper is
     encrypted with its exam password; nothing can be read until the password is
     read out in the exam room.
@@ -112,6 +118,13 @@
   .icon-circle { width:44px; height:44px; border-radius:50%; display:grid; place-items:center; background:var(--primary-tint); color:var(--primary); }
   .icon-circle[data-tone=danger] { background:var(--danger-bg); color:var(--danger); }
   .icon-circle[data-tone=success] { background:var(--success-bg); color:var(--success); }
+  .steps { display:flex; gap:8px; flex-wrap:wrap; margin:0; padding:0; list-style:none; }
+  .steps li { display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px; border-radius:999px; border:1px solid var(--border); background:#fff; font-size:12.5px; font-weight:600; color:var(--muted); }
+  .steps li[data-state=done] { color:var(--success); background:var(--success-bg); border-color:#c3e5d0; }
+  .steps li[data-state=now] { color:var(--primary); background:var(--primary-tint); border-color:#ebc9cf; }
+  .big-count { font-size:28px; font-weight:700; font-variant-numeric:tabular-nums; }
+  @keyframes oe-spin { to { transform:rotate(360deg); } }
+  .spin svg { animation:oe-spin 1s linear infinite; }
   .gate-list { display:grid; gap:8px; }
   .gate-row { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 12px; border:1px solid var(--border); border-radius:10px; flex-wrap:wrap; }
   .gate-row strong { display:block; font-weight:600; }
@@ -168,6 +181,8 @@
     lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
     wifi: '<path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 20h.01"/>',
     upload: '<path d="M12 16V4m0 0-4 4m4-4 4 4M4 20h16"/>',
+    download: '<path d="M12 4v12m0 0-4-4m4 4 4-4M4 20h16"/>',
+    loader: '<path d="M21 12a9 9 0 1 1-6.2-8.6"/>',
   };
   function icon(name, size) { var s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("width", size || 16); s.setAttribute("height", size || 16); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("fill", "none"); s.setAttribute("stroke", "currentColor"); s.setAttribute("stroke-width", "2"); s.setAttribute("stroke-linecap", "round"); s.setAttribute("stroke-linejoin", "round"); s.setAttribute("aria-hidden", "true"); s.innerHTML = ICONS[name]; return s; }
   function inline(tone, text, extra) { return h("div", { class: "inline", "data-tone": tone || null, role: tone === "danger" ? "alert" : null }, icon(tone ? (tone === "success" ? "check" : "alert") : "info"), h("span", null, text, extra || null)); }
@@ -270,6 +285,8 @@
     // From the school (GET /me/today). room_laptops null = not known yet: behave as before.
     mode: { room_laptops: null, sync_after: "last", exam_rooms: [] },
     gateShown: false, syncError: null, syncAttemptAt: 0, releasedUntil: 0,
+    // One-click start: { k, state: downloading | error | ready | started, key, pw, error }
+    launch: null, launchedKey: null,
   };
   // Invigilator laptop over exam-room Wi-Fi in use? (off: schools with no room Wi-Fi)
   function useRoom() { return ROOM_MODE || S.mode.room_laptops !== false; }
@@ -421,6 +438,124 @@
       if (e.status === 401) { localStorage.removeItem("token"); S.token = null; S.msg = { tone: "danger", text: "Your sign-in has expired. Sign in again." }; }
       else S.msg = { tone: "danger", text: e.message };
     }).then(function () { S.busy = false; render(); });
+  }
+
+  /* =====================================================================
+     one-click start (?k= launch code from the student site)
+     download -> "turn off the internet" -> the paper starts by itself
+  ===================================================================== */
+  function saveLaunch() {
+    try {
+      if (S.launch && S.launch.key) sessionStorage.setItem("oe-launch", JSON.stringify({ key: S.launch.key, pw: S.launch.pw || "", state: S.launch.state }));
+      else sessionStorage.removeItem("oe-launch");
+    } catch (e) { /* storage off: the student types the password instead */ }
+  }
+  function readLaunch() {
+    try { var v = JSON.parse(sessionStorage.getItem("oe-launch") || "null"); return v && v.key ? v : null; } catch (e) { return null; }
+  }
+  function launchPaper() { return S.launch && S.launch.key ? S.papers.find(function (x) { return x.key === S.launch.key; }) : null; }
+  function launchDownload() {
+    if (!S.launch || !S.launch.k) return Promise.resolve();
+    S.launch.state = "downloading"; S.launch.error = null; render();
+    return api("/offline-exams/launch", { method: "POST", body: { k: S.launch.k, device: S.deviceId, platform: navigator.platform || "" }, timeout: 120000 }).then(function (d) {
+      S.offset = d.server_time - Date.now(); store.kv("offset", S.offset);
+      S.rooms = d.rooms || []; store.kv("rooms", S.rooms);
+      if (d.mode) {
+        S.mode = { room_laptops: d.mode.room_laptops === undefined ? true : !!d.mode.room_laptops, sync_after: d.mode.sync_after === "each" ? "each" : "last", exam_rooms: Array.isArray(d.mode.exam_rooms) ? d.mode.exam_rooms : [] };
+        store.kv("mode", S.mode);
+      }
+      var key = keyOf(d.student.id, d.meta.id);
+      return store.put("papers", { key: key, aid: d.meta.id, sid: d.student.id, student: d.student, meta: d.meta, pack: d.pack, ticket: d.ticket, pass: d.pass, downloaded_at: Date.now(), offset: d.server_time - Date.now(), source: "site" }).then(function () {
+        S.launch = { state: "ready", key: key, pw: d.exam_password || "" };
+        S.launchedKey = key;
+        saveLaunch();
+        return loadLocal();
+      });
+    }).catch(function (e) {
+      var msg = e && e.status ? e.message : "Could not reach the school. Make sure this computer is on the school Wi-Fi with internet, then press Try again.";
+      if (e && e.message === "timeout") msg = "The download is taking too long. Check the Wi-Fi and press Try again.";
+      S.launch.state = "error"; S.launch.error = msg; S.launch.retry = !(e && (e.code === "LAUNCH_EXPIRED" || e.code === "LAUNCH_INVALID" || e.code === "LAUNCH_USED"));
+    }).then(function () { render(); });
+  }
+  // Called whenever the launch screen is drawn: start the paper once the internet is off.
+  function maybeStartLaunched() {
+    var L = S.launch, p = launchPaper();
+    if (!L || L.state !== "ready" || !p || S.current || L.starting) return;
+    if (!S.netChecked || S.online) return;
+    if (now() < p.meta.from_ms) return; // waits on the "opens at" screen; tick() redraws at the time
+    if (!L.pw) { S.launch.state = "started"; saveLaunch(); S.view = "unlock"; S.unlockKey = p.key; S.unlockErr = null; return render(); }
+    L.starting = true;
+    unlock(p, L.pw).then(function () {
+      S.launch.state = "started"; saveLaunch();
+    }, function (er) {
+      // Could not open it by itself (e.g. already started earlier): the normal screen explains why.
+      S.launch.state = "started"; saveLaunch();
+      S.view = "unlock"; S.unlockKey = p.key; S.unlockErr = er.message; render();
+    }).then(function () { if (S.launch) S.launch.starting = false; });
+  }
+  function renderLaunch() {
+    var L = S.launch, p = launchPaper();
+    var card = h("div", { class: "full-card" });
+    var step = function (n) {
+      var names = ["Download", "Turn off internet", "Write the paper", "Turn on internet to send"];
+      return h("ol", { class: "steps", "aria-label": "Steps" }, names.map(function (t, i) { return h("li", { "data-state": i < n ? "done" : i === n ? "now" : null, text: (i + 1) + ". " + t }); }));
+    };
+    $app.appendChild(topBar());
+    if (L.state === "downloading") {
+      card.appendChild(step(0));
+      card.appendChild(h("div", { class: "icon-circle spin" }, icon("loader", 20)));
+      card.appendChild(h("h1", { text: "Downloading your paper" }));
+      card.appendChild(h("p", { class: "muted", style: "margin:0", text: "Keep the internet on for a moment. This usually takes a few seconds." }));
+    } else if (L.state === "error") {
+      card.appendChild(step(0));
+      card.appendChild(h("div", { class: "icon-circle", "data-tone": "danger" }, icon("alert", 20)));
+      card.appendChild(h("h1", { text: "The paper could not be downloaded" }));
+      card.appendChild(inline("danger", L.error || "Something went wrong."));
+      card.appendChild(h("div", { class: "row" },
+        L.retry && L.k ? h("button", { class: "btn btn-primary", onclick: launchDownload, text: "Try again" }) : null,
+        h("button", { class: "btn", onclick: function () { S.launch = null; saveLaunch(); render(); }, text: "Back to my papers" })));
+      card.appendChild(h("p", { class: "muted", style: "margin:0", text: "Still not working? Tell your invigilator." }));
+    } else if (p) {
+      var m = p.meta;
+      var info = h("div", { class: "meta" }, h("span", { text: p.student.name }), h("span", { text: m.subject || "" }), h("span", { text: hm(m.from_ms) + " to " + hm(m.until_ms) }), h("span", { text: (m.duration_minutes || "") + " minutes" }), h("span", { text: m.question_count + " questions" }));
+      if (!S.netChecked || S.online) {
+        card.appendChild(step(1));
+        card.appendChild(h("div", { class: "icon-circle", "data-tone": "success" }, icon("check", 20)));
+        card.appendChild(h("h1", { text: "Paper downloaded. Now turn off the internet." }));
+        card.appendChild(h("p", { style: "margin:0;font-weight:600", text: m.title }));
+        card.appendChild(info);
+        card.appendChild(inline("warning", useRoom()
+          ? "Disconnect from the internet and join the exam-room Wi-Fi. The paper starts as soon as the internet is off."
+          : "Switch off Wi-Fi on this computer (or turn on airplane mode). The paper starts as soon as the internet is off."));
+        card.appendChild(h("div", { class: "row" },
+          h("span", { class: "muted", text: S.netChecked ? "Waiting for the internet to go off..." : "Checking the connection..." }),
+          h("button", { class: "btn", onclick: function () { checkInternet().then(function (on) { S.online = on; S.netChecked = true; render(); }); }, text: "I have turned it off" })));
+      } else if (now() < m.from_ms) {
+        card.appendChild(step(2));
+        card.appendChild(h("div", { class: "icon-circle" }, icon("lock", 20)));
+        card.appendChild(h("h1", { text: m.title }));
+        card.appendChild(info);
+        card.appendChild(h("p", { class: "muted", style: "margin:0", text: "Your paper starts by itself at " + hm(m.from_ms) + ". Stay offline and keep this screen open." }));
+        card.appendChild(h("div", { class: "big-count", id: "launch-count", text: countdown(m.from_ms - now()) }));
+      } else {
+        card.appendChild(step(2));
+        card.appendChild(h("div", { class: "icon-circle spin" }, icon("loader", 20)));
+        card.appendChild(h("h1", { text: "Opening your paper" }));
+        card.appendChild(info);
+      }
+    } else {
+      S.launch = null; saveLaunch(); return render();
+    }
+    $app.appendChild(h("div", { class: "full" }, card));
+    setTimeout(maybeStartLaunched, 0);
+  }
+  function launchActive() {
+    var L = S.launch;
+    if (!L || ROOM_MODE) return false;
+    if (L.state === "downloading" || L.state === "error") return true;
+    if (L.state !== "ready") return false;
+    var p = launchPaper(), a = p && attemptFor(p);
+    return !!p && !(a && a.final);
   }
 
   /* =====================================================================
@@ -600,6 +735,8 @@
     if (ROOM_MODE || S.current || !S.api) return false;
     if (!pendingUploads().length) return false;
     if (Date.now() < S.releasedUntil) return false;
+    // One-click start: the paper was downloaded just for now, so ask for the internet right after Submit.
+    if (S.launchedKey && pendingUploads().some(function (p) { return p.key === S.launchedKey; })) return true;
     var remaining = remainingPapers();
     if (!remaining.length) return true; // last paper in the queue is done
     if (S.mode.sync_after !== "each" || S.mode.room_laptops !== false) return false;
@@ -651,7 +788,7 @@
     if (release) release.classList.remove("hidden");
     var last = S.lastSubmitted;
     live.appendChild(h("div", { class: "icon-circle", "data-tone": S.online ? null : "danger" }, icon(S.online ? "upload" : "wifi", 20)));
-    live.appendChild(h("h1", { text: "Connect to Wi-Fi or the internet to send your answers" }));
+    live.appendChild(h("h1", { text: "Paper submitted. Turn the internet back on to send your answers." }));
     live.appendChild(h("p", { class: "muted", style: "margin:0", text: (last ? last.meta.title + " is submitted and saved on this computer. " : "Your papers are submitted and saved on this computer. ") + "Connect to the school Wi-Fi or any internet connection. The answers are sent by themselves, and this screen stays until the school has received all of them." }));
     live.appendChild(rows);
     var status;
@@ -709,6 +846,8 @@
       if (left <= 0) { toast("Time is up. Your paper has been submitted."); submitPaper("time"); }
     }
     if (S.view === "home" && document.querySelector("[data-live]")) paintPapers();
+    var lc = document.getElementById("launch-count"), lp = launchPaper();
+    if (lc && lp) { var lleft = lp.meta.from_ms - now(); if (lleft <= 0) render(); else lc.textContent = countdown(lleft); }
     // The last paper's time ran out, or a next paper opened (sync after every paper): switch screens.
     if (!S.current && (S.view === "home" || S.view === "submitted") && real % 5000 < 1000) {
       var onGate = !!document.getElementById("gate-live");
@@ -718,8 +857,8 @@
 
   function netLoop() {
     checkInternet().then(function (on) {
-      var was = S.online; S.online = on; S.netChecked = true;
-      if (was !== on) {
+      var was = S.online, first = !S.netChecked; S.online = on; S.netChecked = true;
+      if (was !== on || first) {
         var c = S.current;
         if (c && !c.attempt.final) { addEvent(c.attempt, on ? "internet_on" : "internet_off", null); saveAttempt(c.attempt); }
         if (S.view === "exam" || S.view === "blocked") { S.view = on ? "blocked" : "exam"; render(); }
@@ -752,6 +891,7 @@
     if (S.view === "exam" && S.current) return renderExam();
     if (S.view === "blocked") return renderBlocked();
     if (S.view === "unlock") return renderUnlock();
+    if (launchActive()) return renderLaunch();
     if (gateWanted()) return renderGate();
     S.gateShown = false;
     if (S.view === "submitted") return renderSubmitted();
@@ -995,8 +1135,21 @@
         return null;
       }));
     }).then(function () {
+      var k = ROOM_MODE ? null : qs.get("k");
+      if (k) {
+        // A reload must not use the code again: take it out of the address.
+        try { var u = new URL(location.href); u.searchParams.delete("k"); history.replaceState(null, "", u.pathname + u.search); } catch (e) { /* ignore */ }
+        S.launch = { k: k, state: "downloading" };
+      } else {
+        var saved = readLaunch();
+        // Page reloaded (SEB reload button, restart): carry on. A paper in progress reopens by itself.
+        if (saved) { S.launch = { key: saved.key, pw: saved.pw, state: "ready" }; S.launchedKey = saved.key; }
+      }
       render();
+      if (S.launch && S.launch.k) launchDownload();
       netLoop(); findRoom().then(paintChips);
+      // Waiting for the student to turn the internet off: check every 2 seconds, not 10.
+      setInterval(function () { if (S.launch && S.launch.state === "ready" && !S.current) netLoop(); }, 2000);
       setInterval(tick, 1000);
       setInterval(netLoop, NET_EVERY_MS);
       setInterval(function () { if (S.current || S.lastSubmitted || S.view === "unlock") sendStatus(); else findRoom().then(paintChips); }, STATUS_EVERY_MS);

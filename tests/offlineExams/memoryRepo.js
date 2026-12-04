@@ -36,7 +36,7 @@ function createMemoryRepo(seed = {}) {
   };
   const inDay = (raw, dayEnd, n) => {
     const p = withCols(raw);
-    return p.offline_mode && p.status === "approved" && (!p.session_id || p.session_status !== "draft")
+    return p.offline_mode && (p.status === "approved" || p.active_status === "Active") && (!p.session_id || p.session_status !== "draft")
       && p.available_from && p.available_until && new Date(p.available_from) < dayEnd && new Date(p.available_until) > n;
   };
   const subOf = (aid, sid) => db.submissions.find((s) => s.assessment_id === aid && s.student_id === sid);

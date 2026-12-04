@@ -5,9 +5,15 @@
 ========================================================================= */
 const sql = require("mssql");
 
+/* Who may sit a paper: the same four ways as online (identify / e-assessment list):
+   paper open to everyone (no class, no year), the student's class, year of study,
+   or named on the paper's access list. */
 const ELIGIBLE_STUDENT_SQL = `
-  (st.studentClass IN (SELECT c.name FROM Classes c WHERE c.id = ea.class_id)
-     OR (ea.year_of_study IS NOT NULL AND st.yearOfStudy = ea.year_of_study))
+  ((ea.class_id IS NULL AND ea.year_of_study IS NULL)
+     OR st.studentClass IN (SELECT c.name FROM Classes c WHERE c.id = ea.class_id)
+     OR (ea.year_of_study IS NOT NULL AND st.yearOfStudy = ea.year_of_study)
+     OR EXISTS (SELECT 1 FROM e_assessment_allowed_students al0
+                WHERE al0.e_assessment_id = ea.id AND al0.student_id = st.id))
   AND (st.status IS NULL OR LTRIM(RTRIM(st.status)) = '' OR LOWER(st.status) = 'active')
   AND (ISNULL(ea.restrict_students, 0) = 0
        OR EXISTS (SELECT 1 FROM e_assessment_allowed_students al
@@ -77,7 +83,7 @@ async function listStudentPapers(pool, studentId, { dayEnd, now }) {
         CASE WHEN EXISTS (SELECT 1 FROM e_assessment_submissions s WHERE s.e_assessment_id = ea.id AND s.student_id = st.id) THEN 1 ELSE 0 END AS already_submitted
       FROM ${PAPERS_FROM}
       INNER JOIN Students st ON st.id = @sid
-      WHERE ISNULL(ea.offline_mode, 0) = 1 AND ea.status = 'approved' AND ${TIMETABLE_PUBLISHED}
+      WHERE ISNULL(ea.offline_mode, 0) = 1 AND (ea.status = 'approved' OR ea.active_status = 'Active') AND ${TIMETABLE_PUBLISHED}
         AND ea.win_from IS NOT NULL AND ea.win_until IS NOT NULL
         AND ea.win_from < @dayEnd AND ea.win_until > @now
         AND ${ELIGIBLE_STUDENT_SQL}
@@ -99,7 +105,7 @@ async function listRoomPapers(pool, { dayEnd, now }) {
     .input("now", sql.DateTime, now)
     .query(`
       SELECT ${PAPER_COLUMNS} FROM ${PAPERS_FROM}
-      WHERE ISNULL(ea.offline_mode, 0) = 1 AND ea.status = 'approved' AND ${TIMETABLE_PUBLISHED}
+      WHERE ISNULL(ea.offline_mode, 0) = 1 AND (ea.status = 'approved' OR ea.active_status = 'Active') AND ${TIMETABLE_PUBLISHED}
         AND ea.win_from IS NOT NULL AND ea.win_until IS NOT NULL
         AND ea.win_from < @dayEnd AND ea.win_until > @now
       ORDER BY ea.win_from, ea.id`);

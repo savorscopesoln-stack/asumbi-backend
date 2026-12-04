@@ -920,6 +920,52 @@ const examLogin = async (req, res) => {
       });
     }
 
+    // OFFLINE PAPER: the exam password is right, so instead of an online exam
+    // session hand back a short-lived launch code. The student site puts it in
+    // the Safe Exam Browser file; the offline exams page swaps it for the paper
+    // (POST /offline-exams/launch), so the download starts by itself. Checked
+    // before the Start/Stop and SEB checks: the paper is sat offline, in SEB,
+    // and opens at its own time on the offline page. A granted replay or a
+    // session already running online carries on online (below), as before.
+    {
+      let offlinePaper = false;
+      try { offlinePaper = await isOfflinePaper(pool, assessment.id, tenant); }
+      catch (dbErr) { return respondDbBusy(res, dbErr); }
+      if (offlinePaper) {
+        let online = false;
+        try {
+          online = await hasPendingResit(pool, assessment.id, student.id);
+          if (!online) {
+            const live = await pool.request().input("aid", sql.Int, assessment.id).input("sid", sql.Int, student.id)
+              .query(`SELECT TOP 1 1 AS x FROM e_assessment_exam_sessions WHERE e_assessment_id = @aid AND student_id = @sid AND status = 'active'`);
+            online = !!live.recordset.length;
+          }
+        } catch (dbErr) { return respondDbBusy(res, dbErr); }
+        if (!online) {
+          const OS = require("../services/offlineExams/service");
+          const offlineRepo = require("../services/offlineExams/repo");
+          let acc;
+          try { acc = await checkStudentAccess(pool, assessment.id, student.id, { skipWindow: true, allowOffline: true, tenant }); }
+          catch (dbErr) { return respondDbBusy(res, dbErr); }
+          if (!acc.allowed) return res.status(400).json({ success: false, code: acc.code, message: acc.message });
+          try { await OS.assertDownloadable(pool, offlineRepo, { assessmentId: assessment.id, studentId: student.id }); }
+          catch (e) {
+            if (e instanceof OS.OfflineError) return res.status(400).json({ success: false, code: e.code, message: e.message });
+            return respondDbBusy(res, e);
+          }
+          res.set("Cache-Control", "no-store");
+          return res.json({
+            success: false,
+            offline: true,
+            code: "OFFLINE_PAPER",
+            launch_code: OS.signLaunch({ tenant, studentId: student.id, assessmentId: assessment.id }),
+            launch_minutes: OS.LAUNCH_MINUTES,
+            message: "This paper is sat offline in Safe Exam Browser. It downloads by itself when Safe Exam Browser opens.",
+          });
+        }
+      }
+    }
+
     // Only the Start/Stop (active_status) toggle decides whether students
     // can enter — approval status is no longer checked here. Strict
     // comparison on purpose: a NULL active_status is NOT treated as active,
@@ -3685,7 +3731,10 @@ const downloadSebConfig = async (req, res) => {
       const { buildOfflineSebPlist } = require("../services/offlineExams/seb");
       const ca = await OS.ensureCa(a._pool, offlineRepo, a._tenant);
       const origin = OS.pickOrigin(req.query.origin);
-      const startURL = `${origin}/offline-exams/index.html?api=${encodeURIComponent(offlineApiBase(req))}`;
+      // ?k= launch code (from exam-login): the offline page downloads this paper by itself.
+      const k = String(req.query.k || "");
+      const launch = /^[A-Za-z0-9._-]{20,2000}$/.test(k) ? `&k=${encodeURIComponent(k)}` : "";
+      const startURL = `${origin}/offline-exams/index.html?api=${encodeURIComponent(offlineApiBase(req))}${launch}`;
       const plist = buildOfflineSebPlist({
         startURL,
         quitURL: `${origin}/offline-exams/quit`,

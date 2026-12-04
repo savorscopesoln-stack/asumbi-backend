@@ -56,9 +56,9 @@ test("an inactive account still gets its own reason first", async () => {
 });
 
 const ctl = fs.readFileSync(path.join(__dirname, "../controllers/eAssessment.controller.js"), "utf8");
-test("controller: exam-login, start, activation and the picker pass tenant to the access check", () => {
+test("controller: exam-login (both branches), start, activation and the picker pass tenant to the access check", () => {
   const calls = ctl.match(/checkStudentAccess\([^)]*\)/g) || [];
-  assert.strictEqual(calls.length, 4);
+  assert.strictEqual(calls.length, 5); // + the offline branch of exam-login
   for (const c of calls) assert.ok(/tenant/.test(c) && /allowOffline/.test(c), c);
 });
 test("controller: seb-info reports offline and seb-config serves the offline exams file", () => {
@@ -78,8 +78,29 @@ test("exam page: checks offline even inside SEB and handles OFFLINE_PAPER", () =
   assert.ok(/if \(r\.data\?\.offline\)/.test(src) && /sebGate === "offline"/.test(src));
   assert.ok((src.match(/code === "OFFLINE_PAPER"/g) || []).length >= 3);
 });
-test("picker: an offline paper shows 'Go to offline exams', not 'Start assessment'", () => {
+test("picker: an offline paper shows Go to offline exams (with an exam password box), not Start assessment", () => {
   const src = fe("pages/Student/TakeAssessmentPicker.jsx");
   if (src === null) return;
   assert.ok(/assessment\.offline \?/.test(src) && /Go to offline exams/.test(src));
+});
+
+test("exam-login: an offline paper answers with a launch code, before the Start/Stop and SEB checks", () => {
+  const i = ctl.indexOf("const examLogin = async");
+  const body = ctl.slice(i, ctl.indexOf("\n};", i));
+  const off = body.indexOf("launch_code: OS.signLaunch(");
+  assert.ok(off > 0, "launch code issued");
+  assert.ok(off < body.indexOf('assessment.active_status !== "Active"'), "before the Start/Stop check");
+  assert.ok(off < body.indexOf("checkSeb("), "before the SEB check");
+  assert.ok(body.indexOf("examPassword") < off, "after the exam password check");
+  assert.ok(/OS\.assertDownloadable\(/.test(body));
+});
+test("seb-config: the launch code is passed to the offline page (and only a well-formed one)", () => {
+  assert.ok(/\[A-Za-z0-9\._-\]\{20,2000\}/.test(ctl) && /&k=\$\{encodeURIComponent\(k\)\}/.test(ctl));
+});
+test("student site: picker and exam page start the offline paper with the exam password", () => {
+  const util = fe("utils/offlineLaunch.js");
+  if (util === null) return;
+  assert.ok(/exam-login/.test(util) && /launch_code/.test(util) && /sebs:/.test(util));
+  assert.ok(/startOfflinePaper\(/.test(fe("pages/Student/TakeAssessmentPicker.jsx")));
+  assert.ok(/startOfflinePaper\(/.test(fe("pages/Student/TakeEAssessment.jsx")));
 });

@@ -300,11 +300,15 @@ async function studentToday(pool, repo, { studentId, now = Date.now() }) {
   };
 }
 
-async function studentPack(pool, repo, { tenant, student, assessmentId, deviceId, platform, loadImage, now = Date.now() }) {
+/* Can this student download this paper now? Throws the reason as an OfflineError.
+   Used by the morning download (studentPack) and by the one-click start from the
+   student site (launch codes below), so both give the same answers. */
+async function assertDownloadable(pool, repo, { assessmentId, studentId, now = Date.now() }) {
   if (!(await isEnabled(pool, repo))) throw notEnabled();
   const paper = await repo.getPaper(pool, assessmentId);
   if (!paper || !paper.offline_mode) throw new OfflineError(404, "NOT_OFFLINE", "This paper is not set up for offline exams.");
-  if (paper.status !== "approved") throw new OfflineError(409, "NOT_APPROVED", "This paper has not been approved yet.");
+  // Same rule as online: an approved paper, or one the school has started by hand.
+  if (paper.status !== "approved" && paper.active_status !== "Active") throw new OfflineError(409, "NOT_APPROVED", "This paper has not been approved yet.");
   const labelled = schoolNow(now);
   const { dayEnd } = dayBounds(labelled);
   if (paper.session_id && paper.session_status === "draft") throw new OfflineError(409, "NOT_PUBLISHED", "The timetable for this examination has not been published yet.");
@@ -312,9 +316,14 @@ async function studentPack(pool, repo, { tenant, student, assessmentId, deviceId
   if (new Date(paper.available_until) <= labelled) throw new OfflineError(409, "CLOSED", "This paper's time has already ended.");
   if (new Date(paper.available_from) >= dayEnd) throw new OfflineError(409, "NOT_TODAY", "This paper is not scheduled for today. Download it on the day of the exam.");
   if (Number(paper.password_length) < MIN_PASSWORD_LENGTH) throw new OfflineError(409, "NO_PASSWORD", "This paper has no exam password yet. Ask the exams office.");
-  if (!(await repo.isStudentEligible(pool, assessmentId, student.id))) throw new OfflineError(403, "NOT_ELIGIBLE", "You are not registered for this paper.");
-  if (await repo.hasSubmission(pool, assessmentId, student.id)) throw new OfflineError(409, "ALREADY_SUBMITTED", "You have already submitted this paper.");
+  if (Number(paper.question_count) <= 0) throw new OfflineError(409, "NO_QUESTIONS", "This paper has no questions yet. Ask the exams office.");
+  if (!(await repo.isStudentEligible(pool, assessmentId, studentId))) throw new OfflineError(403, "NOT_ELIGIBLE", "You are not registered for this paper.");
+  if (await repo.hasSubmission(pool, assessmentId, studentId)) throw new OfflineError(409, "ALREADY_SUBMITTED", "You have already submitted this paper.");
+  return paper;
+}
 
+async function studentPack(pool, repo, { tenant, student, assessmentId, deviceId, platform, loadImage, now = Date.now() }) {
+  const paper = await assertDownloadable(pool, repo, { assessmentId, studentId: student.id, now });
   const { pack, missingImages } = await buildPack(pool, repo, tenant, paper, { loadImage });
   const ca = await ensureCa(pool, repo, tenant);
   const untilMs = toRealMs(paper.available_until);
@@ -901,12 +910,64 @@ function pickOrigin(asked) {
   return allowed[0] || o || "http://localhost:5173";
 }
 
+/* ---------------- one-click start from the student site ----------------
+   The student enters the exam password on the student site (POST /e-assessments/exam-login,
+   the same check as an online exam). For an offline paper that answers with a launch code
+   instead of an exam session. The code goes into the .seb file's start address, Safe Exam
+   Browser opens the offline exams page with it, and the page swaps it (POST
+   /offline-exams/launch) for the paper, the upload ticket and the exam password, so the
+   student does not sign in again. Short-lived (15 minutes); one device per code. */
+const LAUNCH_MINUTES = 15;
+const launchUses = new Map(); // jti -> { device, exp }
+const launchSecret = () => process.env.JWT_SECRET || "doravo_core_secret";
+function signLaunch({ tenant, studentId, assessmentId }) {
+  const jwt = require("jsonwebtoken");
+  return jwt.sign({ typ: "oe-launch", t: String(tenant || "default"), sid: Number(studentId), aid: Number(assessmentId) },
+    launchSecret(), { expiresIn: `${LAUNCH_MINUTES}m`, jwtid: require("crypto").randomBytes(9).toString("base64url") });
+}
+function verifyLaunch(code, deviceId, nowMs = Date.now()) {
+  const jwt = require("jsonwebtoken");
+  let c;
+  try { c = jwt.verify(String(code || ""), launchSecret()); } catch (e) {
+    throw new OfflineError(400, "LAUNCH_EXPIRED", e && e.name === "TokenExpiredError"
+      ? "This start link has expired. Go back to the student site and press Go to offline exams again."
+      : "This start link is not valid. Go back to the student site and press Go to offline exams again.");
+  }
+  if (!c || c.typ !== "oe-launch" || !c.sid || !c.aid) throw new OfflineError(400, "LAUNCH_INVALID", "This start link is not valid. Go back to the student site and press Go to offline exams again.");
+  for (const [k, v] of launchUses) if (v.exp < nowMs) launchUses.delete(k);
+  const used = c.jti && launchUses.get(c.jti);
+  const dev = String(deviceId || "");
+  if (used && used.device !== dev) throw new OfflineError(409, "LAUNCH_USED", "This start link was already used on another computer. Go back to the student site and press Go to offline exams again.");
+  if (c.jti && !used) launchUses.set(c.jti, { device: dev, exp: (c.exp || 0) * 1000 });
+  return c;
+}
+async function redeemLaunch(pool, repo, { tenant, claims, deviceId, platform, loadImage, now = Date.now() }) {
+  if (String(claims.t) !== String(tenant || "default")) throw new OfflineError(400, "LAUNCH_INVALID", "This start link is for another school.");
+  const student = await repo.getStudent(pool, claims.sid);
+  if (!student) throw new OfflineError(404, "NO_STUDENT", "Your student account was not found.");
+  const out = await studentPack(pool, repo, { tenant, student, assessmentId: claims.aid, deviceId, platform, loadImage, now });
+  const paper = await repo.getPaper(pool, claims.aid);
+  const settings = await getSchoolSettings(pool, repo);
+  const rooms = !settings.room_laptops ? [] : (await repo.listRooms(pool))
+    .filter((r) => r.is_active && r.address && r.address_at && now - new Date(r.address_at).getTime() < 20 * 3600000)
+    .map((r) => ({ id: r.id, name: r.name, address: r.address }));
+  let examRooms = [];
+  try { examRooms = (await repo.listStudentGroups(pool, student.id)).map((g) => g.name); } catch { examRooms = []; }
+  return {
+    ...out,
+    exam_password: String((paper && paper.exam_password) || "").trim(),
+    student: { id: student.id, name: student.name || student.username, adm: student.admissionNo || "", username: student.username },
+    mode: { room_laptops: settings.room_laptops, sync_after: settings.sync_after, exam_rooms: examRooms },
+    rooms,
+  };
+}
+
 const localIps = () => Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === "IPv4").map((i) => i.address);
 
 module.exports = {
   OfflineError, MIN_PASSWORD_LENGTH, ROOM_COPY_AUTO_SUBMIT_HOURS, EAT_OFFSET_MS,
   schoolNow, toRealMs, dayBounds, paperMeta, ensureCa, issueRoomCertificate, isPrivateIPv4,
-  makeImageLoader, buildPack, studentToday, studentPack, cleanAnswers, toSubmitArray, textToHtml,
+  makeImageLoader, buildPack, studentToday, studentPack, assertDownloadable, signLaunch, verifyLaunch, redeemLaunch, LAUNCH_MINUTES, cleanAnswers, toSubmitArray, textToHtml,
   finalizeCopies, syncFromStudent, roomToday, roomUpload, submitRoomCopy, autoSubmitOldRoomCopies,
   setOffline, staffOverview, allowedOrigins, pickOrigin, localIps,
   isEnabled, getSchoolSettings, setSchoolEnabled, setSchoolSettings, staffMainExams, staffMainExam, setMainExamOffline,

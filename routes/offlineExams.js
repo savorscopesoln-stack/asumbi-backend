@@ -9,6 +9,7 @@
    Public
      GET  /seb-config                the offline .seb file (macOS / iPad trust the school CA from it)
      GET  /ca.crt                    the school CA certificate (Windows: install-certificate.cmd)
+     POST /launch                    { k, device } one-click start: launch code -> paper + ticket + exam password
      GET  /time                      server clock
    Invigilator laptop (header X-Room-Token, from the room key)
      GET  /room/today                papers, class lists, CA
@@ -108,6 +109,24 @@ function publicApiBase(req) {
   const host = String(req.get("x-forwarded-host") || req.get("host") || "").split(",")[0].trim();
   return `${proto}://${host}/api`;
 }
+
+/* ---------------- one-click start (no sign-in: the launch code proves the exam password) ---------------- */
+// Body { k, device, platform }. The code comes from POST /e-assessments/exam-login (see service.js).
+router.post("/launch", wrap(async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const claims = S.verifyLaunch(req.body && req.body.k, req.body && req.body.device);
+  const { getPool } = require("../config/db");
+  const tenant = String(claims.t || "default");
+  let pool;
+  try { pool = tenant === String(req.tenant || "default") ? req.pool : await getPool(tenant); }
+  catch { throw new S.OfflineError(503, "NO_SCHOOL", "This school's database is not available. Try again in a minute."); }
+  res.json(await S.redeemLaunch(pool, repo, {
+    tenant, claims,
+    deviceId: String((req.body && req.body.device) || "").slice(0, 64),
+    platform: String((req.body && req.body.platform) || "").slice(0, 60),
+    loadImage: S.makeImageLoader({ tenant }),
+  }));
+}));
 
 /* ---------------- student ---------------- */
 const studentOnly = (req, res, next) =>
