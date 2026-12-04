@@ -20,6 +20,12 @@
     (https://<address>:8443) over the room Wi-Fi.
   After the last paper: reconnect to the internet; the answers are uploaded
     with each paper's signed ticket.
+  Schools with no exam-room Wi-Fi (school setting "room_laptops" off): the
+    invigilator laptop is not used. When the papers are done (or after every
+    paper, setting "sync_after" = "each") the page stays on the "connect to send"
+    screen and keeps retrying until the school has received every answer. Only
+    the exam password of a waiting paper (the invigilator) releases it early;
+    the answers then stay on the laptop and the screen comes back next time.
 -->
 <style>
   :root {
@@ -106,6 +112,11 @@
   .icon-circle { width:44px; height:44px; border-radius:50%; display:grid; place-items:center; background:var(--primary-tint); color:var(--primary); }
   .icon-circle[data-tone=danger] { background:var(--danger-bg); color:var(--danger); }
   .icon-circle[data-tone=success] { background:var(--success-bg); color:var(--success); }
+  .gate-list { display:grid; gap:8px; }
+  .gate-row { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 12px; border:1px solid var(--border); border-radius:10px; flex-wrap:wrap; }
+  .gate-row strong { display:block; font-weight:600; }
+  .gate-release { border-top:1px solid var(--border); padding-top:14px; display:grid; gap:10px; }
+  .gate-release h2 { font-size:14px; margin:0; font-weight:650; }
   .hidden { display:none !important; }
   @media (max-width:640px) { main { padding:16px; } .top, .exam-bar { padding:10px 16px; } }
 </style>
@@ -256,7 +267,12 @@
     view: "home", current: null, // current = { paper, attempt, content, key }
     busy: false, msg: null, confirmSubmit: false, restoreOpen: false, syncing: false,
     lastTick: Date.now(),
+    // From the school (GET /me/today). room_laptops null = not known yet: behave as before.
+    mode: { room_laptops: null, sync_after: "last", exam_rooms: [] },
+    gateShown: false, syncError: null, syncAttemptAt: 0, releasedUntil: 0,
   };
+  // Invigilator laptop over exam-room Wi-Fi in use? (off: schools with no room Wi-Fi)
+  function useRoom() { return ROOM_MODE || S.mode.room_laptops !== false; }
   function now() { return Date.now() + (S.roomOffset != null && Date.now() - S.roomOkAt < 60000 ? S.roomOffset : S.offset); }
   function keyOf(sid, aid) { return sid + ":" + aid; }
 
@@ -306,6 +322,7 @@
   }
   function roomCandidates() {
     if (ROOM_MODE) return [location.origin];
+    if (!useRoom()) return [];
     var list = [];
     if (S.manualRoom) list.push(roomBase(S.manualRoom));
     (S.rooms || []).forEach(function (r) { if (r.address) list.push(roomBase(r.address)); });
@@ -335,7 +352,8 @@
      load everything from the local store
   ===================================================================== */
   function loadLocal() {
-    return Promise.all([store.all("papers"), store.all("attempts"), store.kv("device_id"), store.kv("rooms"), store.kv("manual_room"), store.kv("offset"), store.kv("api")]).then(function (r) {
+    return Promise.all([store.all("papers"), store.all("attempts"), store.kv("device_id"), store.kv("rooms"), store.kv("manual_room"), store.kv("offset"), store.kv("api"), store.kv("mode")]).then(function (r) {
+      if (r[7] && typeof r[7] === "object") S.mode = { room_laptops: r[7].room_laptops === false ? false : r[7].room_laptops === true ? true : null, sync_after: r[7].sync_after === "each" ? "each" : "last", exam_rooms: Array.isArray(r[7].exam_rooms) ? r[7].exam_rooms : [] };
       S.papers = (r[0] || []).sort(function (a, b) { return a.meta.from_ms - b.meta.from_ms; });
       S.attempts = {}; (r[1] || []).forEach(function (a) { S.attempts[a.key] = a; });
       S.deviceId = r[2] || rid(); if (!r[2]) store.kv("device_id", S.deviceId);
@@ -372,6 +390,11 @@
     return api("/offline-exams/me/today", { auth: true }).then(function (today) {
       S.offset = today.server_time - Date.now(); store.kv("offset", S.offset);
       S.rooms = today.rooms || []; store.kv("rooms", S.rooms);
+      if (today.enabled !== false) {
+        // An older school server sends no room_laptops: keep the invigilator-laptop behaviour.
+        S.mode = { room_laptops: today.room_laptops === undefined ? true : !!today.room_laptops, sync_after: today.sync_after === "each" ? "each" : "last", exam_rooms: Array.isArray(today.exam_rooms) ? today.exam_rooms : [] };
+        store.kv("mode", S.mode);
+      }
       var todo = today.papers.filter(function (p) { return p.ready; });
       var notReady = today.papers.filter(function (p) { return !p.ready && !p.already_submitted; });
       var done = 0, failed = [];
@@ -422,7 +445,7 @@
       if (a.reopen_granted && t < endOf(p, a)) return { ok: true };
       return { ok: false, why: "This paper has been submitted." };
     }
-    if (S.online) return { ok: false, why: "Turn off the internet first. Exams are written offline: disconnect from the internet and join the exam-room Wi-Fi." };
+    if (S.online) return { ok: false, why: useRoom() ? "Turn off the internet first. Exams are written offline: disconnect from the internet and join the exam-room Wi-Fi." : "Turn off the internet first. Exams are written offline: switch off Wi-Fi on this computer." };
     if (!a || !a.started_at) {
       if (t < p.meta.from_ms) return { ok: false, why: "This paper opens at " + hm(p.meta.from_ms) + "." };
       if (t >= p.meta.until_ms) return { ok: false, why: "This paper's time has ended." };
@@ -549,7 +572,7 @@
   function syncNow() {
     var list = pendingUploads();
     if (!list.length || S.syncing || !S.api) return Promise.resolve();
-    S.syncing = true; paintSync();
+    S.syncing = true; S.syncAttemptAt = Date.now(); paintSync(); paintGate();
     var body = { device_id: S.deviceId, papers: list.map(function (p) { var a = attemptFor(p); return { assessment_id: p.aid, ticket: p.ticket, seq: a.seq || 0, enc: a.enc, started_at: a.started_at, submitted_at: a.submitted_at, stopped: !!a.stopped, extra_minutes: a.extra_minutes || 0, events: a.events || [] }; }) };
     return api("/offline-exams/sync", { method: "POST", body: body, timeout: 120000 }).then(function (d) {
       var ok = 0, bad = [];
@@ -560,11 +583,111 @@
         else { a.sync_msg = r.message || "Not accepted"; bad.push(p.meta.title + ": " + a.sync_msg); }
         return saveAttempt(a);
       })).then(function () {
+        S.syncError = bad.length ? bad.join(" ") : null;
+        if (S.gateShown) return;
         if (ok) toast(ok + " paper" + (ok === 1 ? "" : "s") + " sent to the school.");
         if (bad.length) toast(bad.join(" "), "danger");
       });
-    }).catch(function (e) { toast(e.status === 503 ? e.message : "Could not reach the school yet. Your answers are safe on this laptop.", "danger"); })
-      .then(function () { S.syncing = false; render(); });
+    }).catch(function (e) {
+      S.syncError = e.status === 503 ? e.message : "Could not reach the school yet. Your answers are safe on this computer.";
+      if (!S.gateShown) toast(S.syncError, "danger");
+    }).then(function () { S.syncing = false; if (S.gateShown && document.getElementById("gate-live")) { if (gateWanted()) paintGate(); else render(); } else render(); });
+  }
+
+  /* ---- the "connect to send" screen (stays until every answer is received) ---- */
+  function remainingPapers() { return S.papers.filter(function (p) { var a = attemptFor(p); return !(a && a.final) && now() < p.meta.until_ms; }); }
+  function gateActive() {
+    if (ROOM_MODE || S.current || !S.api) return false;
+    if (!pendingUploads().length) return false;
+    if (Date.now() < S.releasedUntil) return false;
+    var remaining = remainingPapers();
+    if (!remaining.length) return true; // last paper in the queue is done
+    if (S.mode.sync_after !== "each" || S.mode.room_laptops !== false) return false;
+    // After every paper: but never keep a student from a paper that has already opened.
+    return !remaining.some(function (p) { return now() >= p.meta.from_ms; });
+  }
+  // The screen is shown while answers wait, and once more to say they all arrived.
+  function gateWanted() { return gateActive() || (S.gateShown && !pendingUploads().length && !S.current); }
+  function gateBadge(p) {
+    var a = attemptFor(p);
+    if (a.synced) return h("span", { class: "badge", "data-tone": "success", text: "Received by the school" });
+    if (a.sync_msg) return h("span", { class: "badge", "data-tone": "danger", text: "Not accepted" });
+    if (S.syncing) return h("span", { class: "badge", "data-tone": "primary", text: "Sending..." });
+    return h("span", { class: "badge", "data-tone": "warning", text: "Waiting to send" });
+  }
+  function renderGate() {
+    S.gateShown = true;
+    var card = h("div", { class: "full-card", id: "gate" }, h("div", { class: "stack", id: "gate-live" }), releaseBox());
+    $app.appendChild(h("div", { class: "full" }, card));
+    paintGate();
+  }
+  function paintGate() {
+    var live = document.getElementById("gate-live");
+    if (!live) return;
+    live.innerHTML = "";
+    var pend = pendingUploads();
+    var sent = S.papers.filter(function (p) { var a = attemptFor(p); return a && a.final && a.synced && p.ticket && p.meta.until_ms > now() - 86400000; });
+    var list = pend.concat(sent).sort(function (x, y) { return x.meta.from_ms - y.meta.from_ms; });
+    var rows = h("div", { class: "gate-list" }, list.map(function (p) {
+      var a = attemptFor(p);
+      return h("div", null,
+        h("div", { class: "gate-row" }, h("div", null, h("strong", { text: p.meta.title }), h("span", { class: "muted", text: (p.meta.subject || "") + (a.submitted_at ? " | submitted " + hm(a.submitted_at) : "") })), gateBadge(p)),
+        a.sync_msg && !a.synced ? inline("danger", a.sync_msg) : null);
+    }));
+    var release = document.getElementById("gate-release");
+    if (!pend.length) {
+      if (release) release.classList.add("hidden");
+      var more = remainingPapers().length;
+      live.appendChild(h("div", { class: "icon-circle", "data-tone": "success" }, icon("check", 20)));
+      live.appendChild(h("h1", { text: "Your answers have been received" }));
+      live.appendChild(h("p", { class: "muted", style: "margin:0", text: more ? "The school has every answer from this computer so far. Go back to your papers for the next one." : "The school has every answer from this computer. You can close Safe Exam Browser." }));
+      live.appendChild(rows);
+      live.appendChild(h("div", { class: "row" },
+        more ? h("button", { class: "btn btn-primary", onclick: function () { S.gateShown = false; S.view = "home"; render(); }, text: "Back to my papers" })
+          : h("button", { class: "btn btn-primary", onclick: function () { location.href = "quit"; }, text: "Close Safe Exam Browser" }),
+        more ? null : h("button", { class: "btn", onclick: function () { S.gateShown = false; S.view = "home"; render(); }, text: "Back to my papers" })));
+      return;
+    }
+    if (release) release.classList.remove("hidden");
+    var last = S.lastSubmitted;
+    live.appendChild(h("div", { class: "icon-circle", "data-tone": S.online ? null : "danger" }, icon(S.online ? "upload" : "wifi", 20)));
+    live.appendChild(h("h1", { text: "Connect to Wi-Fi or the internet to send your answers" }));
+    live.appendChild(h("p", { class: "muted", style: "margin:0", text: (last ? last.meta.title + " is submitted and saved on this computer. " : "Your papers are submitted and saved on this computer. ") + "Connect to the school Wi-Fi or any internet connection. The answers are sent by themselves, and this screen stays until the school has received all of them." }));
+    live.appendChild(rows);
+    var status;
+    if (!S.online) status = inline("warning", "No internet connection yet. Checking again every few seconds.");
+    else if (S.syncing) status = inline(null, "Connected. Sending your answers...");
+    else if (S.syncError) status = inline("danger", S.syncError + " Trying again in a few seconds.");
+    else status = inline(null, "Connected. Sending shortly...");
+    live.appendChild(status);
+    live.appendChild(h("div", { class: "row" },
+      h("button", { class: "btn btn-primary", disabled: S.syncing, onclick: function () { checkInternet().then(function (on) { S.online = on; S.netChecked = true; if (on) syncNow(); else paintGate(); }); }, text: S.syncing ? "Sending..." : "Send now" }),
+      S.syncAttemptAt ? h("span", { class: "muted", text: "Last try " + hm(S.syncAttemptAt) }) : null));
+  }
+  // Invigilator only: the exam password of a waiting paper lets the student leave this screen.
+  function releaseBox() {
+    var pend = pendingUploads();
+    var sel = h("select", { class: "input", id: "rel-paper" }, pend.map(function (p) { return h("option", { value: p.key, text: p.meta.title }); }));
+    var pw = h("input", { class: "input", id: "rel-pw", type: "password", autocomplete: "off" });
+    var err = h("div", { class: "hidden" });
+    var form = h("form", { class: "form-row", onsubmit: function (e) {
+      e.preventDefault();
+      var p = S.papers.find(function (x) { return x.key === sel.value; });
+      if (!p || !pw.value) return;
+      openPack(p.pack, pw.value).then(function () {
+        S.releasedUntil = Date.now() + 2 * 3600000;
+        return Promise.all(pendingUploads().map(function (x) { var a = attemptFor(x); addEvent(a, "note", "Send screen released by the invigilator before the answers reached the school"); return saveAttempt(a); }));
+      }).then(function () {
+        S.gateShown = false; S.view = "home"; render();
+        toast("Released. The answers stay on this computer and are sent when it is online.");
+      }, function () { err.className = ""; err.innerHTML = ""; err.appendChild(inline("danger", "That is not the exam password for this paper.")); });
+    } },
+      h("div", { class: "field" }, h("label", { for: "rel-paper", text: "Paper" }), sel),
+      h("div", { class: "field" }, h("label", { for: "rel-pw", text: "Exam password" }), pw),
+      h("div", null, h("button", { class: "btn", type: "submit", text: "Release this computer" })));
+    return h("div", { class: "gate-release", id: "gate-release" },
+      h("div", null, h("h2", { text: "Invigilator" }), h("p", { class: "muted", style: "margin:3px 0 0", text: "Only if this computer cannot get online today. The answers stay encrypted on this computer and are sent the next time this page opens with internet." })),
+      form, err);
   }
 
   /* =====================================================================
@@ -586,6 +709,11 @@
       if (left <= 0) { toast("Time is up. Your paper has been submitted."); submitPaper("time"); }
     }
     if (S.view === "home" && document.querySelector("[data-live]")) paintPapers();
+    // The last paper's time ran out, or a next paper opened (sync after every paper): switch screens.
+    if (!S.current && (S.view === "home" || S.view === "submitted") && real % 5000 < 1000) {
+      var onGate = !!document.getElementById("gate-live");
+      if (onGate !== gateWanted()) render();
+    }
   }
 
   function netLoop() {
@@ -595,6 +723,7 @@
         var c = S.current;
         if (c && !c.attempt.final) { addEvent(c.attempt, on ? "internet_on" : "internet_off", null); saveAttempt(c.attempt); }
         if (S.view === "exam" || S.view === "blocked") { S.view = on ? "blocked" : "exam"; render(); }
+        else if (document.getElementById("gate-live")) paintGate();
         else render();
       }
       if (on && pendingUploads().length && !S.current) syncNow();
@@ -607,7 +736,8 @@
   function chips() {
     var wrap = h("div", { class: "chips", id: "chips" });
     wrap.appendChild(h("span", { class: "chip", "data-tone": !S.netChecked ? "info" : S.online ? (S.current ? "danger" : "warning") : "success", text: !S.netChecked ? "Checking internet" : S.online ? "Internet on" : "No internet" }));
-    wrap.appendChild(h("span", { class: "chip", "data-tone": roomLinked() ? "success" : "info", text: roomLinked() ? "Invigilator connected" : "Invigilator not connected" }));
+    if (useRoom()) wrap.appendChild(h("span", { class: "chip", "data-tone": roomLinked() ? "success" : "info", text: roomLinked() ? "Invigilator connected" : "Invigilator not connected" }));
+    if (!ROOM_MODE && S.mode.exam_rooms && S.mode.exam_rooms.length) wrap.appendChild(h("span", { class: "chip", "data-tone": "info", text: "Exam room: " + S.mode.exam_rooms.join(", ") }));
     return wrap;
   }
   function paintChips() { var old = document.getElementById("chips"); if (old) old.replaceWith(chips()); }
@@ -622,6 +752,8 @@
     if (S.view === "exam" && S.current) return renderExam();
     if (S.view === "blocked") return renderBlocked();
     if (S.view === "unlock") return renderUnlock();
+    if (gateWanted()) return renderGate();
+    S.gateShown = false;
     if (S.view === "submitted") return renderSubmitted();
     renderHome();
   }
@@ -629,7 +761,7 @@
   function renderHome() {
     $app.appendChild(topBar());
     var main = h("main");
-    main.appendChild(h("div", { class: "head" }, h("h1", { text: "Today's papers" }), h("p", { text: ROOM_MODE ? "Papers from the invigilator laptop. Enter your username or admission number to get your paper, then open it with the exam password." : "Download your papers in the morning while you have internet. Open each paper with the exam password when the invigilator reads it out." })));
+    main.appendChild(h("div", { class: "head" }, h("h1", { text: "Today's papers" }), h("p", { text: ROOM_MODE ? "Papers from the invigilator laptop. Enter your username or admission number to get your paper, then open it with the exam password." : "Download your papers on the school Wi-Fi before the exam. Open each paper with the exam password when the invigilator reads it out." + (useRoom() ? "" : " Switch off Wi-Fi before you open a paper.") })));
     if (S.msg) main.appendChild(inline(S.msg.tone, S.msg.text));
     if (!window.crypto || !crypto.subtle || !window.indexedDB) main.appendChild(inline("danger", "This browser cannot keep offline papers. Use Safe Exam Browser with the offline exams file."));
 
@@ -671,7 +803,7 @@
         ROOM_MODE ? null : h("form", { class: "form-row", onsubmit: function (e) { e.preventDefault(); S.manualRoom = addr.value.trim(); store.kv("manual_room", S.manualRoom); S.room = null; S.roomOkAt = 0; findRoom().then(function (r) { toast(r ? "Connected to the invigilator laptop." : "The invigilator laptop did not answer at that address.", r ? null : "danger"); render(); }); } },
           h("div", { class: "field" }, h("label", { for: "addr", text: "Address (only if the invigilator gives you one)" }), addr),
           h("div", null, h("button", { class: "btn", type: "submit", text: "Connect" })))));
-    if (!ROOM_MODE) main.appendChild(linkPanel);
+    if (!ROOM_MODE && useRoom()) main.appendChild(linkPanel);
 
     // paper missing
     var restore = h("section", { class: "panel" }, h("div", { class: "panel-head" }, h("div", null, h("h2", { text: ROOM_MODE ? "Get your paper" : "Paper missing from this laptop?" }), h("p", { text: "The invigilator laptop keeps a copy of every paper for today." }))));
@@ -692,7 +824,7 @@
     } else {
       restore.appendChild(h("div", { class: "panel-body" }, h("button", { class: "btn", onclick: function () { S.restoreOpen = true; render(); }, text: "Get my paper from the invigilator laptop" })));
     }
-    main.appendChild(restore);
+    if (useRoom()) main.appendChild(restore);
     $app.appendChild(main);
     paintPapers(); paintSync();
   }
@@ -831,7 +963,7 @@
     $app.appendChild(h("div", { class: "full" }, h("div", { class: "full-card" },
       h("div", { class: "icon-circle", "data-tone": "danger" }, icon("wifi", 20)),
       h("h1", { text: "Internet connection found" }),
-      h("p", { class: "muted", style: "margin:0", text: "Exams are written offline. Disconnect from the internet and join the exam-room Wi-Fi to continue. Your answers are saved and the invigilator has been told." }),
+      h("p", { class: "muted", style: "margin:0", text: useRoom() ? "Exams are written offline. Disconnect from the internet and join the exam-room Wi-Fi to continue. Your answers are saved and the invigilator has been told." : "Exams are written offline. Switch off Wi-Fi on this computer to continue. Your answers are saved and this is recorded." }),
       c ? h("div", { class: "row" }, h("span", { class: "muted", text: "Time left" }), h("span", { class: "timer", id: "timer", text: countdown(endOf(c.paper, c.attempt) - now()) })) : null,
       h("div", { class: "row" }, h("button", { class: "btn btn-primary", onclick: function () { checkInternet().then(function (on) { S.online = on; S.view = on ? "blocked" : (S.current ? "exam" : "home"); render(); }); }, text: "I have disconnected" })))));
   }
@@ -842,7 +974,7 @@
     $app.appendChild(h("div", { class: "full" }, h("div", { class: "full-card" },
       h("div", { class: "icon-circle", "data-tone": "success" }, icon("check", 20)),
       h("h1", { text: "Paper submitted" }),
-      h("p", { class: "muted", style: "margin:0", text: (p ? p.meta.title + " is saved on this laptop" : "Saved") + (roomLinked() ? " and on the invigilator laptop." : ". It will reach the invigilator laptop when the link is back.") }),
+      h("p", { class: "muted", style: "margin:0", text: (p ? p.meta.title + " is saved on this laptop" : "Saved") + (!useRoom() ? "." : roomLinked() ? " and on the invigilator laptop." : ". It will reach the invigilator laptop when the link is back.") }),
       next.length ? inline(null, "Next: " + next.map(function (x) { return x.meta.title + " at " + hm(x.meta.from_ms); }).join(", ") + ". Stay offline.") : (ROOM_MODE ? inline(null, "The invigilator laptop sends your answers to the school.") : inline("warning", "That was your last paper today. Reconnect to the internet so your answers can be sent to the school.")),
       h("div", { class: "row" }, h("button", { class: "btn btn-primary", onclick: function () { S.view = "home"; render(); }, text: "Back to my papers" })))));
   }

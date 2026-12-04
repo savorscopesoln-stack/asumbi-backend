@@ -279,7 +279,7 @@ test("school switch off: students see nothing new, downloads and rooms refused, 
   assert.equal((await S.setOffline(null, repo, { assessmentId: 10, enabled: false })).offline_mode, false);
 
   // turned on: works; turned off again after papers were written: answers still upload
-  assert.deepEqual(await S.setSchoolEnabled(null, repo, { enabled: true, userId: 9 }), { enabled: true });
+  assert.equal((await S.setSchoolEnabled(null, repo, { enabled: true, userId: 9 })).enabled, true);
   await S.setOffline(null, repo, { assessmentId: 10, enabled: true });
   const out = await S.studentPack(null, repo, { tenant: "kisumu", student: db.students[0], assessmentId: 10, deviceId: "d1", loadImage, now: NOW });
   await S.setSchoolEnabled(null, repo, { enabled: false });

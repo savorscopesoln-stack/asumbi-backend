@@ -10,6 +10,11 @@
                                student + paper + source ('student' | 'room')
    offline_exam_events         warnings and actions (internet on, time added,
                                paper stopped, reopened, ...)
+   offline_exam_groups         exam rooms set by the exams office: a named group of
+                               students (optionally for one main examination)
+   offline_exam_group_invigilators  staff / teacher accounts that invigilate a group;
+                               they see only that group's students
+   offline_exam_group_students the students placed in a group
 ========================================================================= */
 const STATEMENTS = [
   `IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessments' AND xtype='U')
@@ -94,6 +99,41 @@ const STATEMENTS = [
      received_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
      dedupe_key NVARCHAR(200) NULL
    )`,
+
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='offline_exam_groups' AND xtype='U')
+   CREATE TABLE offline_exam_groups (
+     id INT IDENTITY(1,1) PRIMARY KEY,
+     name NVARCHAR(120) NOT NULL,
+     main_examination_id INT NULL,
+     notes NVARCHAR(400) NULL,
+     is_active BIT NOT NULL DEFAULT 1,
+     created_by INT NULL,
+     created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+   )`,
+
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='offline_exam_group_invigilators' AND xtype='U')
+   CREATE TABLE offline_exam_group_invigilators (
+     id INT IDENTITY(1,1) PRIMARY KEY,
+     group_id INT NOT NULL,
+     user_kind NVARCHAR(10) NOT NULL,
+     user_id INT NOT NULL,
+     added_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+     CONSTRAINT UQ_offline_exam_group_invigilator UNIQUE (group_id, user_kind, user_id)
+   )`,
+
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='offline_exam_group_students' AND xtype='U')
+   CREATE TABLE offline_exam_group_students (
+     id INT IDENTITY(1,1) PRIMARY KEY,
+     group_id INT NOT NULL,
+     student_id INT NOT NULL,
+     added_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+     CONSTRAINT UQ_offline_exam_group_student UNIQUE (group_id, student_id)
+   )`,
+
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_offline_exam_group_students_student' AND object_id = OBJECT_ID('offline_exam_group_students'))
+     CREATE INDEX IX_offline_exam_group_students_student ON offline_exam_group_students (student_id)`,
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_offline_exam_group_invigilators_user' AND object_id = OBJECT_ID('offline_exam_group_invigilators'))
+     CREATE INDEX IX_offline_exam_group_invigilators_user ON offline_exam_group_invigilators (user_kind, user_id)`,
 
   `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_offline_exam_events_assessment' AND object_id = OBJECT_ID('offline_exam_events'))
      CREATE INDEX IX_offline_exam_events_assessment ON offline_exam_events (assessment_id, student_id)`,

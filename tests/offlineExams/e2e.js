@@ -140,6 +140,34 @@ const DASH = "http://127.0.0.1:18090", DH = { "Content-Type": "application/json"
     const seb = await fetch(API + "/seb-config?origin=https://evil.example");
     assert.equal(seb.status, 200);
     const caRes = await j(API + "/ca.crt"); assert.ok(String(caRes.d).includes("BEGIN CERTIFICATE"));
+    // exam rooms: the exams office groups students and assigns invigilators; invigilators see only their rooms
+    mem.db.teachers.push({ id: 21, name: "Mr. Paul Otieno", username: "t1" }, { id: 22, name: "Mrs. Grace Wekesa", username: "t2" });
+    const T1 = tok({ id: 21, role: "teacher", tenant: "kisumu" }), T2 = tok({ id: 22, role: "teacher", tenant: "kisumu" });
+    assert.equal((await j(API + "/admin/groups", { method: "POST", headers: H(T1), body: JSON.stringify({ name: "x" }) })).status, 403, "teachers cannot manage rooms");
+    const grp = await j(API + "/admin/groups", { method: "POST", headers: H(STAFF), body: JSON.stringify({ name: "Computer Lab 1" }) });
+    assert.equal(grp.status, 200, JSON.stringify(grp.d));
+    const gid = grp.d.group.id;
+    r = await j(API + `/admin/groups/${gid}/invigilators`, { method: "PUT", headers: H(STAFF), body: JSON.stringify({ invigilators: [{ kind: "teacher", id: 21 }] }) });
+    assert.equal(r.d.group.invigilators[0].name, "Mr. Paul Otieno");
+    r = await j(API + `/admin/groups/${gid}/students`, { method: "POST", headers: H(STAFF), body: JSON.stringify({ student_ids: [1] }) });
+    assert.equal(r.d.added, 1);
+    assert.equal((await j(API + "/admin/student-picker?class=Form%203A", { headers: H(STAFF) })).d.students.length, 2);
+    assert.equal((await j(API + "/invigilate/rooms", { headers: H(STUDENT) })).status, 403, "students cannot open rooms");
+    assert.deepEqual((await j(API + "/invigilate/rooms", { headers: H(T2) })).d.rooms, []);
+    const mine = await j(API + "/invigilate/rooms", { headers: H(T1) });
+    assert.equal(mine.d.rooms.length, 1);
+    assert.equal((await j(API + `/invigilate/rooms/${gid}`, { headers: H(T2) })).status, 403);
+    const view = await j(API + `/invigilate/rooms/${gid}`, { headers: H(T1) });
+    assert.equal(view.status, 200, JSON.stringify(view.d));
+    assert.deepEqual(view.d.students.map((x) => x.id), [1], "only Amina, not Brian");
+    assert.equal(view.d.students[0].cells[10].state, "received");
+    r = await j(API + "/admin/settings", { method: "PUT", headers: H(STAFF), body: JSON.stringify({ room_laptops: false, sync_after: "each" }) });
+    assert.equal(r.d.room_laptops, false); assert.equal(r.d.sync_after, "each");
+    assert.equal((await j(API + "/admin/settings", { method: "PUT", headers: H(STAFF), body: JSON.stringify({ room_laptops: "yes" }) })).status, 400);
+    const t2 = (await j(API + "/me/today", { headers: H(STUDENT) })).d;
+    assert.deepEqual(t2.rooms, []); assert.deepEqual(t2.exam_rooms, ["Computer Lab 1"]);
+    console.log("exam rooms OK");
+
     // the state file is encrypted at rest
     const raw = fs.readFileSync(path.join(DATA_DIR, "data", "state.bin"));
     assert.ok(!raw.toString("latin1").includes("My essay"));

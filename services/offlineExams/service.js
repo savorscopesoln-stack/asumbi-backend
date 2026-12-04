@@ -17,6 +17,15 @@
         online exams (utils/examAttempts.persistAttempt), so marking,
         results and release work unchanged.
 
+   Schools with no exam-room Wi-Fi (setting room_laptops off)
+     The invigilator laptop is not used. Students download over the school
+     Wi-Fi straight from this server, write offline, and when their papers
+     are done (sync_after "last") or after each paper ("each") the student
+     page stays on a "connect to send" screen until every answer is received.
+     The exams office groups students into exam rooms and assigns staff or
+     teachers to each room; an invigilator sees only the students of their
+     rooms (GET /invigilate/rooms/:id): downloaded, received, flags.
+
    Which copy becomes the submission
      - A student upload is submitted straight away. If the room has a copy
        with MORE saved changes (seq), the room copy is used instead (the
@@ -224,12 +233,42 @@ async function isEnabled(pool, repo) {
   const s = await repo.getSettings(pool);
   return s.enabled === "1";
 }
+/* School settings.
+     enabled       offline exams on/off (default off)
+     room_laptops  students also mirror answers to an invigilator laptop over exam-room Wi-Fi.
+                   Unset: on when the school has an active invigilator laptop (how it worked before),
+                   so schools without room Wi-Fi simply never add one.
+     sync_after    "last"  students send answers after the last paper of the day (default)
+                   "each"  students send answers after every paper
+   With no room laptop the student laptop downloads straight from the school server and, when its
+   papers are done, stays on the "connect to send" screen until every answer is received. */
+const SYNC_AFTER = ["last", "each"];
 async function getSchoolSettings(pool, repo) {
   const s = await repo.getSettings(pool);
-  return { enabled: s.enabled === "1" };
+  let roomLaptops;
+  if (s.room_laptops === "1" || s.room_laptops === "0") roomLaptops = s.room_laptops === "1";
+  else roomLaptops = (await repo.listRooms(pool)).some((r) => r.is_active);
+  return {
+    enabled: s.enabled === "1",
+    room_laptops: roomLaptops,
+    room_laptops_set: s.room_laptops === "1" || s.room_laptops === "0",
+    sync_after: SYNC_AFTER.includes(s.sync_after) ? s.sync_after : "last",
+  };
 }
 async function setSchoolEnabled(pool, repo, { enabled, userId }) {
   await repo.setSetting(pool, "enabled", enabled ? "1" : "0", userId);
+  return getSchoolSettings(pool, repo);
+}
+async function setSchoolSettings(pool, repo, body, userId) {
+  const b = body || {};
+  let changed = 0;
+  if (typeof b.enabled === "boolean") { await repo.setSetting(pool, "enabled", b.enabled ? "1" : "0", userId); changed++; }
+  if (typeof b.room_laptops === "boolean") { await repo.setSetting(pool, "room_laptops", b.room_laptops ? "1" : "0", userId); changed++; }
+  if (b.sync_after !== undefined) {
+    if (!SYNC_AFTER.includes(b.sync_after)) throw new OfflineError(400, "BAD_SETTING", "sync_after must be \"last\" or \"each\".");
+    await repo.setSetting(pool, "sync_after", b.sync_after, userId); changed++;
+  }
+  if (!changed) throw new OfflineError(400, "BAD_SETTING", "Nothing to change.");
   return getSchoolSettings(pool, repo);
 }
 const notEnabled = () => new OfflineError(409, "OFF", "Offline exams are not turned on for this school, so exams run online as usual. An administrator can turn them on in Invigilation, Setup.");
@@ -240,12 +279,18 @@ async function studentToday(pool, repo, { studentId, now = Date.now() }) {
   const labelled = schoolNow(now);
   const { dayEnd } = dayBounds(labelled);
   const rows = await repo.listStudentPapers(pool, studentId, { dayEnd, now: labelled });
-  const rooms = (await repo.listRooms(pool))
+  const settings = await getSchoolSettings(pool, repo);
+  const rooms = !settings.room_laptops ? [] : (await repo.listRooms(pool))
     .filter((r) => r.is_active && r.address && r.address_at && now - new Date(r.address_at).getTime() < 20 * 3600000)
     .map((r) => ({ id: r.id, name: r.name, address: r.address }));
+  let examRooms = [];
+  try { examRooms = (await repo.listStudentGroups(pool, studentId)).map((g) => g.name); } catch { examRooms = []; }
   return {
     server_time: now,
     enabled: true,
+    room_laptops: settings.room_laptops,
+    sync_after: settings.sync_after,
+    exam_rooms: examRooms,
     papers: rows.map((p) => ({
       ...paperMeta(p),
       already_submitted: !!p.already_submitted,
@@ -539,7 +584,8 @@ async function staffOverview(pool, repo, { date }) {
   const pending = await repo.listCopies(pool, { status: "pending", source: "room" });
   const flagged = (await repo.listCopies(pool, { source: "room", status: "superseded" })).filter((c) => /Review this student/.test(c.note || ""));
   const events = await repo.listEvents(pool, { since: new Date(day.getTime() - EAT_OFFSET_MS - 86400000), limit: 300 });
-  return { date: day.toISOString().slice(0, 10), enabled: await isEnabled(pool, repo), papers, rooms, pending_room_copies: pending, flagged_copies: flagged, events };
+  const settings = await getSchoolSettings(pool, repo);
+  return { date: day.toISOString().slice(0, 10), enabled: !!settings.enabled, settings, papers, rooms, pending_room_copies: pending, flagged_copies: flagged, events };
 }
 
 /* ---------------- staff: main examinations (generated timetable) ---------------- */
@@ -599,6 +645,231 @@ async function setMainExamOffline(pool, repo, { mainExamId, enabled }) {
   return { results, changed: results.filter((r) => r.ok && !r.unchanged).length, skipped: results.filter((r) => !r.ok).length };
 }
 
+/* ---------------- exam rooms: students grouped by the exams office, each with invigilators ---------------- */
+const INVIGILATOR_ROLES = ["admin", "module_admin", "sub_admin", "sub_admin_2", "teacher"];
+const OFFICE_ROLES = ["admin", "module_admin"];
+/* Who is asking. Teachers live in Teachers, every other staff account in Users, so the kind is part of the id. */
+function invigilatorOf(user) {
+  const role = String(user?.role || "").toLowerCase().trim();
+  const id = Number(user?.id);
+  if (!INVIGILATOR_ROLES.includes(role) || !Number.isInteger(id) || id <= 0) return null;
+  return { kind: role === "teacher" ? "teacher" : "staff", id, role };
+}
+/* The exams office sees every room: admin / module admin, and staff given the Invigilation page.
+   Everybody else sees only the rooms they were assigned to. */
+function isExamOffice(user) {
+  const role = String(user?.role || "").toLowerCase().trim();
+  if (OFFICE_ROLES.includes(role)) return true;
+  const perms = Array.isArray(user?.permissions) ? user.permissions : [];
+  return (role === "sub_admin" || role === "sub_admin_2") && perms.includes("Invigilator");
+}
+
+const cleanName = (v, max = 120) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, max);
+const idList = (v, max = 2000) => [...new Set((Array.isArray(v) ? v : []).map((x) => Number(x)).filter((n) => Number.isInteger(n) && n > 0))].slice(0, max);
+
+function groupRow(g, invigilators = []) {
+  return {
+    id: g.id, name: g.name, notes: g.notes || null, is_active: !!g.is_active, created_at: g.created_at || null,
+    main_exam: g.main_examination_id ? { id: g.main_examination_id, name: g.main_exam_name || null } : null,
+    student_count: Number(g.student_count) || 0,
+    invigilator_count: g.invigilator_count != null ? Number(g.invigilator_count) || 0 : invigilators.length,
+    invigilators: invigilators.map((i) => ({ kind: i.user_kind, id: i.user_id, name: i.name || i.username || `#${i.user_id}`, username: i.username || null, role: i.role || null })),
+  };
+}
+
+async function staffGroups(pool, repo) {
+  const [groups, invs] = await Promise.all([repo.listGroups(pool), repo.listGroupInvigilators(pool, null)]);
+  return { groups: groups.map((g) => groupRow(g, invs.filter((i) => i.group_id === g.id))) };
+}
+
+async function staffGroup(pool, repo, { groupId }) {
+  const g = await repo.getGroup(pool, groupId);
+  if (!g) throw new OfflineError(404, "NOT_FOUND", "Exam room not found.");
+  const [invs, students] = await Promise.all([repo.listGroupInvigilators(pool, groupId), repo.listGroupStudents(pool, groupId)]);
+  return {
+    group: groupRow({ ...g, student_count: students.length }, invs),
+    students: students.map((s) => ({ id: s.id, name: s.name, username: s.username, adm: s.admissionNo || "", cls: s.studentClass || "", added_at: s.added_at || null })),
+  };
+}
+
+async function checkMainExam(pool, repo, id) {
+  if (id == null || id === "" || id === 0) return null;
+  const n = Number(id);
+  if (!Number.isInteger(n) || n <= 0) throw new OfflineError(400, "BAD_EXAM", "Choose a main examination from the list.");
+  if (!(await repo.getMainExam(pool, n))) throw new OfflineError(404, "NOT_FOUND", "Main examination not found.");
+  return n;
+}
+
+async function createGroup(pool, repo, { body, userId }) {
+  const name = cleanName(body?.name);
+  if (!name) throw new OfflineError(400, "NO_NAME", "Give the exam room a name, e.g. Computer Lab 1.");
+  const mainExamId = await checkMainExam(pool, repo, body?.main_examination_id);
+  const g = await repo.createGroup(pool, { name, main_examination_id: mainExamId, notes: cleanName(body?.notes, 400) || null, createdBy: userId });
+  return staffGroup(pool, repo, { groupId: g.id });
+}
+
+async function updateGroup(pool, repo, { groupId, body }) {
+  const g = await repo.getGroup(pool, groupId);
+  if (!g) throw new OfflineError(404, "NOT_FOUND", "Exam room not found.");
+  const f = {};
+  if (body?.name !== undefined) { const n = cleanName(body.name); if (!n) throw new OfflineError(400, "NO_NAME", "The room needs a name."); f.name = n; }
+  if (body?.main_examination_id !== undefined) f.main_examination_id = await checkMainExam(pool, repo, body.main_examination_id);
+  if (body?.notes !== undefined) f.notes = cleanName(body.notes, 400) || null;
+  if (typeof body?.is_active === "boolean") f.is_active = body.is_active;
+  await repo.updateGroup(pool, groupId, f);
+  return staffGroup(pool, repo, { groupId });
+}
+
+async function deleteGroup(pool, repo, { groupId }) {
+  const g = await repo.getGroup(pool, groupId);
+  if (!g) throw new OfflineError(404, "NOT_FOUND", "Exam room not found.");
+  await repo.deleteGroup(pool, groupId);
+  return { ok: true };
+}
+
+async function setGroupInvigilators(pool, repo, { groupId, list }) {
+  const g = await repo.getGroup(pool, groupId);
+  if (!g) throw new OfflineError(404, "NOT_FOUND", "Exam room not found.");
+  const wanted = (Array.isArray(list) ? list : []).slice(0, 50)
+    .map((x) => ({ kind: x && x.kind === "teacher" ? "teacher" : x && x.kind === "staff" ? "staff" : null, id: Number(x && x.id) }))
+    .filter((x) => x.kind && Number.isInteger(x.id) && x.id > 0);
+  const known = await repo.listInvigilatorCandidates(pool);
+  const ok = wanted.filter((w) => known.some((k) => k.kind === w.kind && Number(k.id) === w.id));
+  const unique = ok.filter((w, i) => ok.findIndex((x) => x.kind === w.kind && x.id === w.id) === i);
+  await repo.setGroupInvigilators(pool, groupId, unique);
+  return staffGroup(pool, repo, { groupId });
+}
+
+async function addGroupStudents(pool, repo, { groupId, studentIds }) {
+  const g = await repo.getGroup(pool, groupId);
+  if (!g) throw new OfflineError(404, "NOT_FOUND", "Exam room not found.");
+  const ids = idList(studentIds);
+  if (!ids.length) throw new OfflineError(400, "NO_STUDENTS", "Choose at least one student.");
+  const r = await repo.addGroupStudents(pool, groupId, ids, { scopeExamId: g.main_examination_id || null });
+  return { ...(await staffGroup(pool, repo, { groupId })), added: r.added, moved: r.moved };
+}
+
+async function removeGroupStudents(pool, repo, { groupId, studentIds }) {
+  const g = await repo.getGroup(pool, groupId);
+  if (!g) throw new OfflineError(404, "NOT_FOUND", "Exam room not found.");
+  const removed = await repo.removeGroupStudents(pool, groupId, idList(studentIds));
+  return { ...(await staffGroup(pool, repo, { groupId })), removed };
+}
+
+async function invigilatorCandidates(pool, repo) {
+  return { people: await repo.listInvigilatorCandidates(pool) };
+}
+
+async function studentPicker(pool, repo, { className, q }) {
+  const [classes, students] = await Promise.all([
+    repo.listStudentClasses(pool),
+    className || q ? repo.searchStudents(pool, { className: cleanName(className) || null, q: cleanName(q, 60) || null }) : Promise.resolve([]),
+  ]);
+  return { classes, students: students.map((s) => ({ id: s.id, name: s.name, username: s.username, adm: s.admissionNo || "", cls: s.studentClass || "" })) };
+}
+
+/* Rooms the signed-in person may open. */
+async function invigilatorRooms(pool, repo, { user }) {
+  const me = invigilatorOf(user);
+  if (!me) throw new OfflineError(403, "NOT_INVIGILATOR", "Only staff and teachers can open exam rooms.");
+  const office = isExamOffice(user);
+  const rows = office ? (await repo.listGroups(pool)).filter((g) => g.is_active) : await repo.listGroupsForInvigilator(pool, me);
+  const invs = rows.length ? await repo.listGroupInvigilators(pool, null) : [];
+  return { office, enabled: await isEnabled(pool, repo), rooms: rows.map((g) => groupRow(g, invs.filter((i) => i.group_id === g.id))) };
+}
+
+const DANGER_EVENTS = new Set(["internet_on", "left_window", "started_twice", "stopped_by_invigilator", "clock_changed"]);
+
+/* One room on one day: every student in it against every offline paper they sit that day.
+   cell.state  not_downloaded | downloaded | received | not_registered
+   A student laptop with no room Wi-Fi only reports after it reconnects, so "downloaded" means
+   "has the paper, answers not received yet". */
+async function invigilatorRoom(pool, repo, { user, groupId, date, now = Date.now() }) {
+  const me = invigilatorOf(user);
+  if (!me) throw new OfflineError(403, "NOT_INVIGILATOR", "Only staff and teachers can open exam rooms.");
+  const g = await repo.getGroup(pool, groupId);
+  if (!g) throw new OfflineError(404, "NOT_FOUND", "Exam room not found.");
+  const office = isExamOffice(user);
+  if (!office && (!g.is_active || !(await repo.isGroupInvigilator(pool, groupId, me)))) {
+    throw new OfflineError(403, "NOT_ASSIGNED", "You are not an invigilator for this exam room.");
+  }
+  const dayStart = /^\d{4}-\d{2}-\d{2}$/.test(String(date || "")) ? new Date(`${date}T00:00:00Z`) : dayBounds(schoolNow(now)).dayStart;
+  const dayIso = dayStart.toISOString().slice(0, 10);
+  const [students, invs, allPapers] = await Promise.all([
+    repo.listGroupStudents(pool, groupId),
+    repo.listGroupInvigilators(pool, groupId),
+    repo.listStaffPapers(pool, { from: dayStart, to: new Date(dayStart.getTime() + 86400000) }),
+  ]);
+  const papers = allPapers
+    .filter((p) => p.offline_mode && p.available_from && new Date(p.available_from).toISOString().slice(0, 10) === dayIso)
+    .filter((p) => !g.main_examination_id || Number(p.main_examination_id) === Number(g.main_examination_id))
+    .sort((a, b) => new Date(a.available_from) - new Date(b.available_from) || a.id - b.id);
+  const inRoom = new Set(students.map((s) => s.id));
+  const cells = new Map(); // `${sid}:${aid}` -> cell
+  const events = [];
+  const paperOut = [];
+  for (const p of papers) {
+    const [eligible, downloads, copies, subs, evs] = await Promise.all([
+      repo.listEligibleStudents(pool, p.id), repo.listDownloads(pool, p.id), repo.listCopies(pool, { assessmentId: p.id }),
+      repo.listSubmissions(pool, p.id), repo.listEvents(pool, { assessmentId: p.id, limit: 2000 }),
+    ]);
+    const elig = new Set(eligible.map((s) => s.id));
+    const untilMs = toRealMs(p.available_until);
+    const fromMs = toRealMs(p.available_from);
+    const summary = { expected: 0, downloaded: 0, received: 0, flagged: 0 };
+    for (const s of students) {
+      const sid = s.id;
+      const dl = downloads.filter((d) => Number(d.student_id ?? d.studentId) === sid)
+        .sort((a, b) => new Date(b.downloaded_at || b.at || 0) - new Date(a.downloaded_at || a.at || 0))[0] || null;
+      const sub = subs.find((x) => Number(x.student_id) === sid) || null;
+      const own = copies.filter((c) => Number(c.student_id) === sid);
+      const studentCopy = own.find((c) => c.source === "student") || null;
+      const roomCopy = own.find((c) => c.source === "room") || null;
+      const flags = evs.filter((e) => Number(e.student_id) === sid && DANGER_EVENTS.has(e.type));
+      let state;
+      if (!elig.has(sid) && !sub && !dl) state = "not_registered";
+      else if (sub || (studentCopy && studentCopy.status !== "rejected")) state = "received";
+      else if (dl) state = "downloaded";
+      else state = "not_downloaded";
+      const cell = {
+        state,
+        downloaded_at: dl ? (dl.downloaded_at || dl.at || null) : null,
+        device: dl ? String(dl.device_id ?? dl.deviceId ?? "").slice(-6) || null : null,
+        received_at: studentCopy?.received_at || sub?.submitted_at || null,
+        answered: studentCopy ? Number(studentCopy.answered) || 0 : roomCopy ? Number(roomCopy.answered) || 0 : null,
+        room_copy: roomCopy ? roomCopy.status : null,
+        flags: flags.length,
+        late: state === "downloaded" && untilMs != null && now > untilMs,
+      };
+      cells.set(`${sid}:${p.id}`, cell);
+      if (state !== "not_registered") {
+        summary.expected++;
+        if (state === "downloaded" || state === "received") summary.downloaded++;
+        if (state === "received") summary.received++;
+        if (flags.length) summary.flagged++;
+      }
+    }
+    for (const e of evs) if (inRoom.has(Number(e.student_id))) events.push({ ...e, paper_title: e.paper_title || p.title || null });
+    paperOut.push({
+      ...paperMeta(p), from_ms: fromMs, until_ms: untilMs,
+      status: now < fromMs ? "upcoming" : now <= untilMs ? "running" : "ended",
+      summary,
+    });
+  }
+  const studentOut = students.map((s) => ({
+    id: s.id, name: s.name, username: s.username, adm: s.admissionNo || "", cls: s.studentClass || "",
+    cells: Object.fromEntries(papers.map((p) => [p.id, cells.get(`${s.id}:${p.id}`)])),
+  }));
+  const nameOf = new Map(students.map((s) => [s.id, s.name]));
+  events.sort((a, b) => new Date(b.received_at || 0) - new Date(a.received_at || 0));
+  return {
+    date: dayIso, office, server_time: now,
+    room: groupRow({ ...g, student_count: students.length }, invs),
+    papers: paperOut, students: studentOut,
+    events: events.slice(0, 300).map((e) => ({ id: e.id, assessment_id: e.assessment_id, student_id: e.student_id, student_name: e.student_name || nameOf.get(Number(e.student_id)) || null, paper_title: e.paper_title || null, type: e.type, detail: e.detail || null, at: e.at || null, received_at: e.received_at || null })),
+  };
+}
+
 function allowedOrigins() {
   const split = (v) => String(v || "").split(/[\s,;]+/).flatMap((t) => t.split(/(?=https?:\/\/)/i))
     .map((t) => { t = t.trim().replace(/\/+$/, ""); try { return /^https?:\/\//i.test(t) ? new URL(t).origin : ""; } catch { return ""; } })
@@ -638,6 +909,8 @@ module.exports = {
   makeImageLoader, buildPack, studentToday, studentPack, cleanAnswers, toSubmitArray, textToHtml,
   finalizeCopies, syncFromStudent, roomToday, roomUpload, submitRoomCopy, autoSubmitOldRoomCopies,
   setOffline, staffOverview, allowedOrigins, pickOrigin, localIps,
-  isEnabled, getSchoolSettings, setSchoolEnabled, staffMainExams, staffMainExam, setMainExamOffline,
+  isEnabled, getSchoolSettings, setSchoolEnabled, setSchoolSettings, staffMainExams, staffMainExam, setMainExamOffline,
+  invigilatorOf, isExamOffice, staffGroups, staffGroup, createGroup, updateGroup, deleteGroup, setGroupInvigilators,
+  addGroupStudents, removeGroupStudents, invigilatorCandidates, studentPicker, invigilatorRooms, invigilatorRoom,
   _caches: { caCache, packCache },
 };

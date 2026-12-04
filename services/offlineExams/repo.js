@@ -401,6 +401,180 @@ async function listDownloads(pool, assessmentId) {
   return r.recordset;
 }
 
+
+/* ---------------- exam rooms (groups of students + their invigilators) ---------------- */
+async function listGroups(pool) {
+  const r = await pool.request().query(`
+    SELECT g.id, g.name, g.main_examination_id, g.notes, g.is_active, g.created_at,
+      (SELECT TOP 1 me.name FROM main_examinations me WHERE me.id = g.main_examination_id) AS main_exam_name,
+      (SELECT COUNT(*) FROM offline_exam_group_students gs WHERE gs.group_id = g.id) AS student_count,
+      (SELECT COUNT(*) FROM offline_exam_group_invigilators gi WHERE gi.group_id = g.id) AS invigilator_count
+    FROM offline_exam_groups g
+    ORDER BY g.is_active DESC, g.name, g.id`);
+  return r.recordset;
+}
+async function getGroup(pool, id) {
+  const r = await pool.request().input("id", sql.Int, id).query(`
+    SELECT g.id, g.name, g.main_examination_id, g.notes, g.is_active, g.created_at,
+      (SELECT TOP 1 me.name FROM main_examinations me WHERE me.id = g.main_examination_id) AS main_exam_name
+    FROM offline_exam_groups g WHERE g.id = @id`);
+  return r.recordset[0] || null;
+}
+async function createGroup(pool, { name, main_examination_id = null, notes = null, createdBy = null }) {
+  const r = await pool.request()
+    .input("name", sql.NVarChar(120), name).input("me", sql.Int, main_examination_id || null)
+    .input("notes", sql.NVarChar(400), notes || null).input("by", sql.Int, createdBy || null)
+    .query(`INSERT INTO offline_exam_groups (name, main_examination_id, notes, created_by) OUTPUT INSERTED.id VALUES (@name, @me, @notes, @by)`);
+  return getGroup(pool, r.recordset[0].id);
+}
+async function updateGroup(pool, id, fields) {
+  const sets = [];
+  const req = pool.request().input("id", sql.Int, id);
+  if ("name" in fields) { sets.push("name = @name"); req.input("name", sql.NVarChar(120), fields.name); }
+  if ("main_examination_id" in fields) { sets.push("main_examination_id = @me"); req.input("me", sql.Int, fields.main_examination_id || null); }
+  if ("notes" in fields) { sets.push("notes = @notes"); req.input("notes", sql.NVarChar(400), fields.notes || null); }
+  if ("is_active" in fields) { sets.push("is_active = @active"); req.input("active", sql.Bit, fields.is_active ? 1 : 0); }
+  if (!sets.length) return;
+  await req.query(`UPDATE offline_exam_groups SET ${sets.join(", ")} WHERE id = @id`);
+}
+async function deleteGroup(pool, id) {
+  await pool.request().input("id", sql.Int, id).query(`
+    DELETE FROM offline_exam_group_students WHERE group_id = @id;
+    DELETE FROM offline_exam_group_invigilators WHERE group_id = @id;
+    DELETE FROM offline_exam_groups WHERE id = @id;`);
+}
+
+/* Invigilators of one group (or of every group when groupId is null), with their names. */
+async function listGroupInvigilators(pool, groupId = null) {
+  const r = await pool.request().input("gid", sql.Int, groupId).query(`
+    SELECT gi.group_id, gi.user_kind, gi.user_id,
+      CASE WHEN gi.user_kind = 'teacher' THEN t.name ELSE u.name END AS name,
+      CASE WHEN gi.user_kind = 'teacher' THEN t.username ELSE u.username END AS username,
+      CASE WHEN gi.user_kind = 'teacher' THEN 'teacher' ELSE u.role END AS role
+    FROM offline_exam_group_invigilators gi
+    LEFT JOIN Teachers t ON gi.user_kind = 'teacher' AND t.id = gi.user_id
+    LEFT JOIN Users u ON gi.user_kind = 'staff' AND u.id = gi.user_id
+    WHERE (@gid IS NULL OR gi.group_id = @gid)
+    ORDER BY gi.group_id, CASE WHEN gi.user_kind = 'teacher' THEN t.name ELSE u.name END`);
+  return r.recordset;
+}
+/* Replace the invigilators of a group with `list` ([{ kind, id }]). */
+async function setGroupInvigilators(pool, groupId, list) {
+  await pool.request().input("gid", sql.Int, groupId).query(`DELETE FROM offline_exam_group_invigilators WHERE group_id = @gid`);
+  for (const p of list) {
+    await pool.request().input("gid", sql.Int, groupId).input("kind", sql.NVarChar(10), p.kind).input("uid", sql.Int, p.id)
+      .query(`IF NOT EXISTS (SELECT 1 FROM offline_exam_group_invigilators WHERE group_id = @gid AND user_kind = @kind AND user_id = @uid)
+              INSERT INTO offline_exam_group_invigilators (group_id, user_kind, user_id) VALUES (@gid, @kind, @uid)`);
+  }
+}
+async function listGroupsForInvigilator(pool, { kind, id }) {
+  const r = await pool.request().input("kind", sql.NVarChar(10), kind).input("uid", sql.Int, id).query(`
+    SELECT g.id, g.name, g.main_examination_id, g.notes, g.is_active, g.created_at,
+      (SELECT TOP 1 me.name FROM main_examinations me WHERE me.id = g.main_examination_id) AS main_exam_name,
+      (SELECT COUNT(*) FROM offline_exam_group_students gs WHERE gs.group_id = g.id) AS student_count,
+      (SELECT COUNT(*) FROM offline_exam_group_invigilators gi2 WHERE gi2.group_id = g.id) AS invigilator_count
+    FROM offline_exam_groups g
+    WHERE g.is_active = 1 AND EXISTS (SELECT 1 FROM offline_exam_group_invigilators gi
+      WHERE gi.group_id = g.id AND gi.user_kind = @kind AND gi.user_id = @uid)
+    ORDER BY g.name, g.id`);
+  return r.recordset;
+}
+async function isGroupInvigilator(pool, groupId, { kind, id }) {
+  const r = await pool.request().input("gid", sql.Int, groupId).input("kind", sql.NVarChar(10), kind).input("uid", sql.Int, id)
+    .query(`SELECT 1 AS ok FROM offline_exam_group_invigilators WHERE group_id = @gid AND user_kind = @kind AND user_id = @uid`);
+  return r.recordset.length > 0;
+}
+
+async function listGroupStudents(pool, groupId) {
+  const r = await pool.request().input("gid", sql.Int, groupId).query(`
+    SELECT st.id, st.name, st.username, st.admissionNo, st.studentClass, gs.added_at
+    FROM offline_exam_group_students gs INNER JOIN Students st ON st.id = gs.student_id
+    WHERE gs.group_id = @gid ORDER BY st.studentClass, st.name`);
+  return r.recordset;
+}
+/* Put students in a group. A student sits in ONE active room per scope (the same main examination,
+   or "all offline papers"), so they are taken out of the other rooms of that scope first. */
+async function addGroupStudents(pool, groupId, studentIds, { scopeExamId = null } = {}) {
+  let added = 0;
+  let moved = 0;
+  for (const sid of studentIds) {
+    const r = await pool.request().input("gid", sql.Int, groupId).input("sid", sql.Int, sid).input("me", sql.Int, scopeExamId || null).query(`
+      DELETE gs FROM offline_exam_group_students gs INNER JOIN offline_exam_groups g ON g.id = gs.group_id
+      WHERE gs.student_id = @sid AND gs.group_id <> @gid AND g.is_active = 1
+        AND ((@me IS NULL AND g.main_examination_id IS NULL) OR g.main_examination_id = @me);
+      DECLARE @moved INT = @@ROWCOUNT;
+      DECLARE @added INT = 0;
+      IF NOT EXISTS (SELECT 1 FROM offline_exam_group_students WHERE group_id = @gid AND student_id = @sid)
+         AND EXISTS (SELECT 1 FROM Students WHERE id = @sid)
+      BEGIN
+        INSERT INTO offline_exam_group_students (group_id, student_id) VALUES (@gid, @sid);
+        SET @added = 1;
+      END
+      SELECT @moved AS moved, @added AS added;`);
+    const row = r.recordset[0] || {};
+    added += Number(row.added) || 0;
+    moved += Number(row.moved) > 0 ? 1 : 0;
+  }
+  return { added, moved };
+}
+async function removeGroupStudents(pool, groupId, studentIds) {
+  let n = 0;
+  for (const sid of studentIds) {
+    const r = await pool.request().input("gid", sql.Int, groupId).input("sid", sql.Int, sid)
+      .query(`DELETE FROM offline_exam_group_students WHERE group_id = @gid AND student_id = @sid`);
+    n += r.rowsAffected?.[0] || 0;
+  }
+  return n;
+}
+/* Names of the active exam rooms a student sits in (shown on the student's offline page). */
+async function listStudentGroups(pool, studentId) {
+  const r = await pool.request().input("sid", sql.Int, studentId).query(`
+    SELECT g.id, g.name, g.main_examination_id FROM offline_exam_group_students gs
+    INNER JOIN offline_exam_groups g ON g.id = gs.group_id
+    WHERE gs.student_id = @sid AND g.is_active = 1 ORDER BY g.name`);
+  return r.recordset;
+}
+
+/* Accounts that can be made invigilators: teachers and staff accounts (not students, not the master account). */
+async function listInvigilatorCandidates(pool) {
+  const t = await pool.request().query(`SELECT id, name, username FROM Teachers ORDER BY name`);
+  const u = await pool.request().query(`
+    SELECT id, name, username, role FROM Users
+    WHERE ISNULL(isMaster, 0) = 0 AND LOWER(ISNULL(role, '')) IN ('admin', 'sub_admin', 'sub_admin_2', 'module_admin', 'staff')
+    ORDER BY name`);
+  return [
+    ...t.recordset.map((r) => ({ kind: "teacher", id: r.id, name: r.name || r.username, username: r.username, role: "teacher" })),
+    ...u.recordset.map((r) => ({ kind: "staff", id: r.id, name: r.name || r.username, username: r.username, role: r.role })),
+  ];
+}
+/* Students for the room picker: by class and / or a name, admission number or username search. */
+async function searchStudents(pool, { className = null, q = null, limit = 500 } = {}) {
+  const like = q ? `%${String(q).replace(/[%_[\]]/g, (m) => `[${m}]`)}%` : null;
+  const r = await pool.request()
+    .input("cls", sql.NVarChar(120), className || null).input("q", sql.NVarChar(130), like).input("limit", sql.Int, limit)
+    .query(`
+      SELECT TOP (@limit) id, name, username, admissionNo, studentClass FROM Students
+      WHERE (status IS NULL OR LTRIM(RTRIM(status)) = '' OR LOWER(status) = 'active')
+        AND (@cls IS NULL OR studentClass = @cls)
+        AND (@q IS NULL OR name LIKE @q OR admissionNo LIKE @q OR username LIKE @q)
+      ORDER BY studentClass, name`);
+  return r.recordset;
+}
+async function listStudentClasses(pool) {
+  const r = await pool.request().query(`
+    SELECT DISTINCT studentClass FROM Students
+    WHERE studentClass IS NOT NULL AND LTRIM(RTRIM(studentClass)) <> ''
+      AND (status IS NULL OR LTRIM(RTRIM(status)) = '' OR LOWER(status) = 'active')
+    ORDER BY studentClass`);
+  return r.recordset.map((x) => x.studentClass);
+}
+/* student_id -> submission id for one paper. */
+async function listSubmissions(pool, assessmentId) {
+  const r = await pool.request().input("aid", sql.Int, assessmentId)
+    .query(`SELECT id, student_id, submitted_at FROM e_assessment_submissions WHERE e_assessment_id = @aid`);
+  return r.recordset;
+}
+
 module.exports = {
   getCa, saveCa,
   listStudentPapers, isStudentEligible, listRoomPapers, listEligibleStudents, getPaper, getQuestions,
@@ -410,4 +584,8 @@ module.exports = {
   createRoom, listRooms, getRoomByTokenHash, getRoom, updateRoom,
   getCopy, upsertCopy, setCopyStatus, listCopies, getCopyById,
   insertEvents, listEvents, listDownloads,
+  listGroups, getGroup, createGroup, updateGroup, deleteGroup,
+  listGroupInvigilators, setGroupInvigilators, listGroupsForInvigilator, isGroupInvigilator,
+  listGroupStudents, addGroupStudents, removeGroupStudents, listStudentGroups,
+  listInvigilatorCandidates, searchStudents, listStudentClasses, listSubmissions,
 };

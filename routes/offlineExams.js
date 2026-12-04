@@ -23,6 +23,21 @@
      PUT  /admin/rooms/:id           { name?, is_active?, new_key? }
      POST /admin/copies/:id/submit   submit a room copy now
      GET  /admin/install-kit         invigilator app files (zip)
+     PUT  /admin/settings            { enabled?, room_laptops?, sync_after?: "last" | "each" }
+     GET  /admin/groups              exam rooms (students grouped by the exams office) + invigilators
+     POST /admin/groups              { name, main_examination_id?, notes? }
+     GET  /admin/groups/:id          room + its students
+     PUT  /admin/groups/:id          { name?, main_examination_id?, notes?, is_active? }
+     DELETE /admin/groups/:id
+     PUT  /admin/groups/:id/invigilators   { invigilators: [{ kind: "teacher" | "staff", id }] }
+     POST /admin/groups/:id/students       { student_ids }   (moves them out of other rooms of the same exam)
+     POST /admin/groups/:id/students/remove { student_ids }
+     GET  /admin/invigilator-candidates    teachers + staff accounts
+     GET  /admin/student-picker?class=&q=  classes + matching students
+   Invigilator (any staff or teacher account; sees only the rooms they are assigned to,
+   the exams office sees all)
+     GET  /invigilate/rooms
+     GET  /invigilate/rooms/:id?date=  students x offline papers: downloaded / received / flags
 ========================================================================= */
 const express = require("express");
 const { protect, authorize, requirePage } = require("../middleware/authMiddleware");
@@ -181,8 +196,10 @@ router.get("/admin/settings", ...staff, wrap(async (req, res) => {
   res.json(await S.getSchoolSettings(req.pool, repo));
 }));
 router.put("/admin/settings", ...staff, wrap(async (req, res) => {
-  if (typeof req.body?.enabled !== "boolean") return res.status(400).json({ message: "enabled must be true or false" });
-  res.json(await S.setSchoolEnabled(req.pool, repo, { enabled: req.body.enabled, userId: req.user?.id }));
+  const b = req.body || {};
+  if (b.enabled !== undefined && typeof b.enabled !== "boolean") return res.status(400).json({ message: "enabled must be true or false" });
+  if (b.room_laptops !== undefined && typeof b.room_laptops !== "boolean") return res.status(400).json({ message: "room_laptops must be true or false" });
+  res.json(await S.setSchoolSettings(req.pool, repo, b, req.user?.id));
 }));
 
 // Main examinations: papers come from the generated timetable (date, time, venue).
@@ -254,6 +271,66 @@ router.get("/admin/install-kit", ...staff, wrap(async (req, res) => {
   const zip = buildInstallKit({ caCertPem: ca.certPem });
   res.set({ "Content-Type": "application/zip", "Content-Disposition": 'attachment; filename="invigilator-app.zip"', "Cache-Control": "no-store" });
   res.send(zip);
+}));
+
+/* ---------------- exam rooms (exams office) ---------------- */
+router.get("/admin/groups", ...staff, wrap(async (req, res) => {
+  res.json(await S.staffGroups(req.pool, repo));
+}));
+router.post("/admin/groups", ...staff, wrap(async (req, res) => {
+  res.json(await S.createGroup(req.pool, repo, { body: req.body, userId: req.user?.id }));
+}));
+router.get("/admin/groups/:id", ...staff, wrap(async (req, res) => {
+  const id = toInt(req.params.id);
+  if (!id) return res.status(400).json({ message: "Invalid exam room" });
+  res.json(await S.staffGroup(req.pool, repo, { groupId: id }));
+}));
+router.put("/admin/groups/:id", ...staff, wrap(async (req, res) => {
+  const id = toInt(req.params.id);
+  if (!id) return res.status(400).json({ message: "Invalid exam room" });
+  res.json(await S.updateGroup(req.pool, repo, { groupId: id, body: req.body }));
+}));
+router.delete("/admin/groups/:id", ...staff, wrap(async (req, res) => {
+  const id = toInt(req.params.id);
+  if (!id) return res.status(400).json({ message: "Invalid exam room" });
+  res.json(await S.deleteGroup(req.pool, repo, { groupId: id }));
+}));
+router.put("/admin/groups/:id/invigilators", ...staff, wrap(async (req, res) => {
+  const id = toInt(req.params.id);
+  if (!id) return res.status(400).json({ message: "Invalid exam room" });
+  res.json(await S.setGroupInvigilators(req.pool, repo, { groupId: id, list: req.body?.invigilators }));
+}));
+router.post("/admin/groups/:id/students", ...staff, wrap(async (req, res) => {
+  const id = toInt(req.params.id);
+  if (!id) return res.status(400).json({ message: "Invalid exam room" });
+  res.json(await S.addGroupStudents(req.pool, repo, { groupId: id, studentIds: req.body?.student_ids }));
+}));
+router.post("/admin/groups/:id/students/remove", ...staff, wrap(async (req, res) => {
+  const id = toInt(req.params.id);
+  if (!id) return res.status(400).json({ message: "Invalid exam room" });
+  res.json(await S.removeGroupStudents(req.pool, repo, { groupId: id, studentIds: req.body?.student_ids }));
+}));
+router.get("/admin/invigilator-candidates", ...staff, wrap(async (req, res) => {
+  res.json(await S.invigilatorCandidates(req.pool, repo));
+}));
+router.get("/admin/student-picker", ...staff, wrap(async (req, res) => {
+  res.json(await S.studentPicker(req.pool, repo, { className: req.query.class, q: req.query.q }));
+}));
+
+/* ---------------- invigilator: my exam rooms ---------------- */
+const invigilator = [protect, (req, res, next) => (S.invigilatorOf(req.user)
+  ? next()
+  : res.status(403).json({ success: false, message: "Only staff and teachers can open exam rooms." }))];
+
+router.get("/invigilate/rooms", ...invigilator, wrap(async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json(await S.invigilatorRooms(req.pool, repo, { user: req.user }));
+}));
+router.get("/invigilate/rooms/:id", ...invigilator, wrap(async (req, res) => {
+  const id = toInt(req.params.id);
+  if (!id) return res.status(400).json({ message: "Invalid exam room" });
+  res.set("Cache-Control", "no-store");
+  res.json(await S.invigilatorRoom(req.pool, repo, { user: req.user, groupId: id, date: req.query.date }));
 }));
 
 // What the invigilator app needs to reach this school's API. Shown once.

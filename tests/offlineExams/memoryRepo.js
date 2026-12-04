@@ -8,13 +8,17 @@ function createMemoryRepo(seed = {}) {
     students: seed.students || [],
     submissions: seed.submissions || [],// { id, assessment_id, student_id, answers }
     downloads: [], rooms: [], copies: [], events: [],
+    // Exam rooms (groups of students) + their invigilators.
+    teachers: seed.teachers || [],      // { id, name, username }
+    users: seed.users || [],            // { id, name, username, role, isMaster }
+    groups: [], groupInvigilators: [], groupStudents: [],
     // Main examinations + their generated timetable (exam_subject_sessions).
     mainExams: seed.mainExams || [],    // { id, name, status }
     sessions: seed.sessions || [],      // { id, main_examination_id, e_assessment_id, subject, start_time, end_time, duration_minutes, status, venue, instructions, class_name }
     // School switch. The tests run with offline exams on unless a test turns it off.
     settings: seed.settings || { enabled: "1" },
   };
-  let ids = { room: 0, copy: 0, event: 0, sub: 1000 };
+  let ids = { room: 0, copy: 0, event: 0, sub: 1000, group: 0 };
   const now = () => new Date();
   const pw = (p) => (p.exam_password ? String(p.exam_password).trim().length : 0);
   // Same rule as PAPERS_FROM in repo.js: a paper in a main exam takes the timetable's time.
@@ -140,9 +144,86 @@ function createMemoryRepo(seed = {}) {
       }
       return n;
     },
-    async listEvents(_p, { limit = 300 } = {}) { return db.events.slice(-limit).reverse(); },
+    async listEvents(_p, { assessmentId = null, limit = 300 } = {}) {
+      return db.events.filter((e) => assessmentId == null || e.assessment_id === assessmentId).slice(-limit).reverse();
+    },
     async listDownloads(_p, aid) { return db.downloads.filter((d) => d.assessmentId === aid); },
+
+    /* exam rooms */
+    async listGroups() { return db.groups.map(groupOut); },
+    async getGroup(_p, id) { const g = db.groups.find((x) => x.id === Number(id)); return g ? groupOut(g) : null; },
+    async createGroup(_p, { name, main_examination_id = null, notes = null, createdBy = null }) {
+      const g = { id: ++ids.group, name, main_examination_id: main_examination_id || null, notes, is_active: true, created_by: createdBy, created_at: now() };
+      db.groups.push(g); return groupOut(g);
+    },
+    async updateGroup(_p, id, f) { const g = db.groups.find((x) => x.id === id); if (g) Object.assign(g, f); },
+    async deleteGroup(_p, id) {
+      db.groups = db.groups.filter((g) => g.id !== id);
+      db.groupStudents = db.groupStudents.filter((x) => x.group_id !== id);
+      db.groupInvigilators = db.groupInvigilators.filter((x) => x.group_id !== id);
+    },
+    async listGroupInvigilators(_p, gid = null) {
+      return db.groupInvigilators.filter((x) => gid == null || x.group_id === gid).map((x) => {
+        const who = x.user_kind === "teacher" ? db.teachers.find((t) => t.id === x.user_id) : db.users.find((u) => u.id === x.user_id);
+        return { ...x, name: who?.name || null, username: who?.username || null, role: x.user_kind === "teacher" ? "teacher" : who?.role || null };
+      });
+    },
+    async setGroupInvigilators(_p, gid, list) {
+      db.groupInvigilators = db.groupInvigilators.filter((x) => x.group_id !== gid);
+      for (const p of list) db.groupInvigilators.push({ group_id: gid, user_kind: p.kind, user_id: p.id });
+    },
+    async listGroupsForInvigilator(_p, { kind, id }) {
+      return db.groups.filter((g) => g.is_active && db.groupInvigilators.some((x) => x.group_id === g.id && x.user_kind === kind && x.user_id === id)).map(groupOut);
+    },
+    async isGroupInvigilator(_p, gid, { kind, id }) { return db.groupInvigilators.some((x) => x.group_id === gid && x.user_kind === kind && x.user_id === id); },
+    async listGroupStudents(_p, gid) {
+      return db.groupStudents.filter((x) => x.group_id === gid).map((x) => ({ ...db.students.find((s) => s.id === x.student_id), added_at: x.added_at })).filter((s) => s.id);
+    },
+    async addGroupStudents(_p, gid, sids, { scopeExamId = null } = {}) {
+      let added = 0, moved = 0;
+      for (const sid of sids) {
+        const before = db.groupStudents.length;
+        db.groupStudents = db.groupStudents.filter((x) => {
+          if (x.student_id !== sid || x.group_id === gid) return true;
+          const g = db.groups.find((y) => y.id === x.group_id);
+          return !(g && g.is_active && (g.main_examination_id || null) === (scopeExamId || null));
+        });
+        if (db.groupStudents.length < before) moved++;
+        if (!db.groupStudents.some((x) => x.group_id === gid && x.student_id === sid) && db.students.some((s) => s.id === sid)) {
+          db.groupStudents.push({ group_id: gid, student_id: sid, added_at: now() }); added++;
+        }
+      }
+      return { added, moved };
+    },
+    async removeGroupStudents(_p, gid, sids) {
+      const before = db.groupStudents.length;
+      db.groupStudents = db.groupStudents.filter((x) => !(x.group_id === gid && sids.includes(x.student_id)));
+      return before - db.groupStudents.length;
+    },
+    async listStudentGroups(_p, sid) {
+      return db.groups.filter((g) => g.is_active && db.groupStudents.some((x) => x.group_id === g.id && x.student_id === sid)).map((g) => ({ id: g.id, name: g.name, main_examination_id: g.main_examination_id }));
+    },
+    async listInvigilatorCandidates() {
+      return [
+        ...db.teachers.map((t) => ({ kind: "teacher", id: t.id, name: t.name, username: t.username, role: "teacher" })),
+        ...db.users.filter((u) => !u.isMaster && ["admin", "sub_admin", "sub_admin_2", "module_admin", "staff"].includes(String(u.role || "").toLowerCase()))
+          .map((u) => ({ kind: "staff", id: u.id, name: u.name, username: u.username, role: u.role })),
+      ];
+    },
+    async searchStudents(_p, { className = null, q = null } = {}) {
+      const ql = q ? String(q).toLowerCase() : null;
+      return db.students.filter((s) => (!className || s.studentClass === className)
+        && (!ql || [s.name, s.admissionNo, s.username].some((v) => String(v || "").toLowerCase().includes(ql))));
+    },
+    async listStudentClasses() { return [...new Set(db.students.map((s) => s.studentClass).filter(Boolean))].sort(); },
+    async listSubmissions(_p, aid) { return db.submissions.filter((x) => x.assessment_id === aid).map((x) => ({ id: x.id, student_id: x.student_id, submitted_at: x.submitted_at || null })); },
   };
+  function groupOut(g) {
+    const me = g.main_examination_id ? db.mainExams.find((m) => m.id === g.main_examination_id) : null;
+    return { ...g, main_exam_name: me?.name || null,
+      student_count: db.groupStudents.filter((x) => x.group_id === g.id).length,
+      invigilator_count: db.groupInvigilators.filter((x) => x.group_id === g.id).length };
+  }
 
   // Stand-in for utils/examAttempts.persistAttempt (same return shape).
   const persist = async (assessmentId, studentId, answers) => {
