@@ -35,6 +35,7 @@ require("./aiMarkingTeacher.test.js");
 require("./deviceAccess.test.js");
 require("./sebConfigFile.test.js");
 require("./examAccess.test.js");
+require("./offlinePaperGate.test.js");
 require("./submitQueue.test.js");
 require("./examAutosaveLock.test.js");
 require("./examClock.test.js");

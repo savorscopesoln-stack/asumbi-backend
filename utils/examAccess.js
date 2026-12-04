@@ -62,9 +62,52 @@ function evaluateAccess(row, now = nowAsSchoolWallClock()) {
   return { allowed: true };
 }
 
+/* OFFLINE PAPERS (Invigilation > offline switch, e_assessments.offline_mode)
+   A paper switched to offline is sat on the offline exams page inside Safe Exam
+   Browser (downloaded over school Wi-Fi, answers synced afterwards), never
+   online. It counts as offline only while ALL of these hold, so a school that
+   turns the feature off (or loses the add-on) is never left with papers nobody
+   can open:
+     - e_assessments.offline_mode = 1
+     - offline exams are on for the school (offline_exam_settings k='enabled' = '1')
+     - the school's plan includes the add-on (module "exams", flag "exams_offline")
+   Missing columns/tables (feature never migrated) = not offline. */
+const OFFLINE_PAPER_MESSAGE =
+  "This paper is sat offline. Open the offline exams file in Safe Exam Browser, sign in, " +
+  "and press \"Download today's papers\" while you are on the school Wi-Fi. " +
+  "Ask your invigilator if you do not have the file.";
+
+async function isOfflinePaper(pool, assessmentId, tenant, deps = {}) {
+  let row;
+  try {
+    const r = await pool.request()
+      .input("aid", sql.Int, assessmentId)
+      .query(`
+        SELECT ISNULL(ea.offline_mode, 0) AS offline_mode,
+               (SELECT TOP 1 s.v FROM offline_exam_settings s WHERE s.k = 'enabled') AS offline_enabled
+        FROM e_assessments ea
+        WHERE ea.id = @aid
+      `);
+    row = r.recordset && r.recordset[0];
+  } catch (err) {
+    if (err && (err.number === 207 || err.number === 208)) return false; // offline exams never set up
+    throw err;
+  }
+  if (!row || !row.offline_mode || String(row.offline_enabled ?? "") !== "1") return false;
+  try {
+    const isModuleActive = deps.isModuleActive || require("./tenantModules").isModuleActive; // lazy: avoids a require cycle at boot
+    return !!(await isModuleActive(pool, tenant || "default", "exams", "exams_offline"));
+  } catch (err) {
+    console.warn("examAccess: could not read the offline exams licence, treating paper as offline:", err.message);
+    return true; // the paper was deliberately switched to offline; keep it off the online route
+  }
+}
+
 // DB-backed check. skipWindow: a student already mid-exam keeps their own
 // timer even if the closing time passes (same rule as the main-exam scheduler).
-async function checkStudentAccess(pool, assessmentId, studentId, { skipWindow = false } = {}) {
+// allowOffline: skip the offline-paper rule (a session already running online,
+// or a replay/resit an admin granted). tenant: the school key, for the licence check.
+async function checkStudentAccess(pool, assessmentId, studentId, { skipWindow = false, allowOffline = false, tenant = null, deps } = {}) {
   let r;
   try {
     r = await pool.request()
@@ -95,7 +138,12 @@ async function checkStudentAccess(pool, assessmentId, studentId, { skipWindow = 
   }
   const row = r.recordset[0];
   if (!row) return { allowed: true }; // unknown student/assessment: other checks report it
-  return evaluateAccess(skipWindow ? { ...row, available_from: null, available_until: null } : row);
+  const result = evaluateAccess(skipWindow ? { ...row, available_from: null, available_until: null } : row);
+  if (!result.allowed || allowOffline) return result;
+  if (await isOfflinePaper(pool, assessmentId, tenant, deps)) {
+    return { allowed: false, code: "OFFLINE_PAPER", offline: true, message: OFFLINE_PAPER_MESSAGE };
+  }
+  return result;
 }
 
 // Active students who may sit this assessment (class/year match + restriction).
@@ -174,4 +222,5 @@ async function applyScheduledOpenClose(pool, tenantKey, notify) {
 module.exports = {
   nowAsSchoolWallClock, toWallClock, fmtWall, isActiveStudent,
   evaluateAccess, checkStudentAccess, getPermittedStudents, applyScheduledOpenClose,
+  isOfflinePaper, OFFLINE_PAPER_MESSAGE,
 };

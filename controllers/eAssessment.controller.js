@@ -74,7 +74,7 @@ const safeRecord = async (pool, args) => { try { return await assignmentEngine.r
 const { sendPdfBuffer } = require("../utils/reportExport");
 const { buildSebFile, inspectSebFile, MAX_SEB_BYTES } = require("../utils/sebConfigFile");
 const { checkSeb, sendSebBlocked, parseKeys: parseSebKeys, invalidateSebCache } = require("../utils/sebRestriction");
-const { checkStudentAccess, getPermittedStudents, toWallClock, isActiveStudent } = require("../utils/examAccess");
+const { checkStudentAccess, getPermittedStudents, toWallClock, isActiveStudent, isOfflinePaper } = require("../utils/examAccess");
 const { checkDesktopOnly, sendBlocked, invalidateDesktopOnlyCache, invalidateDeviceAccessCache } = require("../utils/deviceRestriction");
 
 /* =========================================================================
@@ -659,11 +659,15 @@ const identifyStudentForExams = async (req, res) => {
     const assessments = [];
     for (const row of result.recordset || []) {
       let allowed = true;
+      let offline = false;
       try {
-        const check = await checkStudentAccess(pool, row.id, student.id, { skipWindow: !!row.is_resit });
-        allowed = !!check.allowed;
+        const check = await checkStudentAccess(pool, row.id, student.id, { skipWindow: !!row.is_resit, allowOffline: !!row.is_resit, tenant });
+        // An offline paper stays on the list, flagged, so the student is sent to
+        // the offline exams page instead of starting it online.
+        offline = check.code === "OFFLINE_PAPER";
+        allowed = !!check.allowed || offline;
       } catch (e) { allowed = true; } // a hiccup must not hide an exam; exam-login re-checks anyway
-      if (allowed) assessments.push({ ...row, require_seb: !!row.require_seb });
+      if (allowed) assessments.push({ ...row, require_seb: !!row.require_seb, offline });
     }
 
     const body = { success: true, active: true, student: identity, assessments };
@@ -944,11 +948,20 @@ const examLogin = async (req, res) => {
     try {
       // A granted replay is allowed outside the paper's open/close window.
       const pendingResit = replayEntry || await hasPendingResit(pool, assessment.id, student.id);
-      accessCheck = await checkStudentAccess(pool, assessment.id, student.id, { skipWindow: pendingResit });
+      // Offline paper: no online sign-in, except a session already running
+      // online or a replay an admin granted (both handled online as before).
+      let liveOnline = false;
+      if (!pendingResit) {
+        const live = await pool.request().input("aid", sql.Int, assessment.id).input("sid", sql.Int, student.id)
+          .query(`SELECT TOP 1 1 AS x FROM e_assessment_exam_sessions WHERE e_assessment_id = @aid AND student_id = @sid AND status = 'active'`)
+          .catch(() => ({ recordset: [] }));
+        liveOnline = !!live.recordset.length;
+      }
+      accessCheck = await checkStudentAccess(pool, assessment.id, student.id, { skipWindow: pendingResit, allowOffline: pendingResit || liveOnline, tenant });
     }
     catch (dbErr) { return respondDbBusy(res, dbErr); }
     if (!accessCheck.allowed) {
-      return res.status(400).json({ success: false, code: accessCheck.code, message: accessCheck.message });
+      return res.status(400).json({ success: false, code: accessCheck.code, offline: !!accessCheck.offline, message: accessCheck.message });
     }
 
     // Short-lived on purpose: just long enough to sit the exam, not a
@@ -1737,9 +1750,9 @@ const startExamSession = async (req, res) => {
     {
       const midExam = existing.recordset[0]?.status === "active";
       const pendingReplay = !!existing.recordset[0]?.resit_allowed && existing.recordset[0]?.status === "issued";
-      const access = await checkStudentAccess(pool, e_assessment_id, student_id, { skipWindow: midExam || pendingReplay });
+      const access = await checkStudentAccess(pool, e_assessment_id, student_id, { skipWindow: midExam || pendingReplay, allowOffline: midExam || pendingReplay, tenant: req.tenant });
       if (!access.allowed) {
-        return res.status(409).json({ code: access.code, message: access.message });
+        return res.status(409).json({ code: access.code, offline: !!access.offline, message: access.message });
       }
     }
 
@@ -1854,9 +1867,9 @@ const activateExamSession = async (req, res) => {
       // mid-exam coming back, so — like start-exam does for an active session —
       // the open/close window must not shut them out after the lock.
       const resumingAfterUnlock = !!row.activated_at;
-      const access = await checkStudentAccess(pool, row.e_assessment_id, student_id, { skipWindow: resumingAfterUnlock || !!row.resit_allowed });
+      const access = await checkStudentAccess(pool, row.e_assessment_id, student_id, { skipWindow: resumingAfterUnlock || !!row.resit_allowed, allowOffline: resumingAfterUnlock || !!row.resit_allowed, tenant: req.tenant });
       if (!access.allowed) {
-        return res.status(409).json({ code: access.code, message: access.message });
+        return res.status(409).json({ code: access.code, offline: !!access.offline, message: access.message });
       }
       // Late arrival: the clock runs from when the paper STARTED, so a student
       // who only gets in after the paper's time is up has nothing to sit.
@@ -3616,10 +3629,17 @@ const findAssessmentAnyTenant = async (id) => {
                  FROM e_assessments a
                  LEFT JOIN e_assessment_seb_configs c ON c.assessment_id = a.id
                  WHERE a.id = @id`);
-      if (r.recordset[0]) return r.recordset[0];
+      if (r.recordset[0]) return { ...r.recordset[0], _pool: pool, _tenant: tenantKey };
     } catch (e) { /* try next tenant */ }
   }
   return null;
+};
+
+// Offline paper (see utils/examAccess.js isOfflinePaper)? A hiccup = not offline here;
+// exam-login and start-exam still refuse an offline paper on their own.
+const sebOffline = async (a) => {
+  if (!a || !a._pool) return false;
+  try { return await isOfflinePaper(a._pool, a.id, a._tenant); } catch { return false; }
 };
 
 const getSebInfo = async (req, res) => {
@@ -3627,8 +3647,11 @@ const getSebInfo = async (req, res) => {
     const id = toInt(req.params.id);
     if (!id) return res.status(400).json({ message: "Invalid assessment ID" });
     const a = await findAssessmentAnyTenant(id);
+    const offline = await sebOffline(a);
     res.set("Cache-Control", "no-store");
-    return res.json({ require_seb: !!(a && a.require_seb), custom_config: !!(a && a.seb_config_name) });
+    // offline: this paper is sat on the offline exams page, not online. Its .seb
+    // (seb-config below) is then the school's offline exams file, never an upload.
+    return res.json({ require_seb: !!(a && a.require_seb), custom_config: !offline && !!(a && a.seb_config_name), offline });
   } catch (err) {
     console.error("GET SEB INFO ERROR:", err.message);
     return res.json({ require_seb: false });
@@ -3637,12 +3660,47 @@ const getSebInfo = async (req, res) => {
 
 const xmlEsc = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
+// API address for the static offline exams page (same rule as routes/offlineExams.js publicApiBase).
+const offlineApiBase = (req) => {
+  const fixed = String(process.env.OFFLINE_EXAMS_API_URL || "").trim().replace(/\/+$/, "");
+  if (/^https?:\/\//i.test(fixed)) return fixed;
+  const proto = String(req.get("x-forwarded-proto") || req.protocol || "https").split(",")[0].trim();
+  const host = String(req.get("x-forwarded-host") || req.get("host") || "").split(",")[0].trim();
+  return `${proto}://${host}/api`;
+};
+
 const downloadSebConfig = async (req, res) => {
   try {
     const id = toInt(req.params.id);
     if (!id) return res.status(400).json({ message: "Invalid assessment ID" });
     const a = await findAssessmentAnyTenant(id);
     if (!a) return res.status(404).json({ message: "Assessment not found" });
+
+    // Offline paper: hand out the school's offline exams file instead. It opens the
+    // offline exams page (download today's papers, sit them without internet), keeps
+    // the downloaded papers between runs and carries the school certificate.
+    if (await sebOffline(a)) {
+      const OS = require("../services/offlineExams/service");
+      const offlineRepo = require("../services/offlineExams/repo");
+      const { buildOfflineSebPlist } = require("../services/offlineExams/seb");
+      const ca = await OS.ensureCa(a._pool, offlineRepo, a._tenant);
+      const origin = OS.pickOrigin(req.query.origin);
+      const startURL = `${origin}/offline-exams/index.html?api=${encodeURIComponent(offlineApiBase(req))}`;
+      const plist = buildOfflineSebPlist({
+        startURL,
+        quitURL: `${origin}/offline-exams/quit`,
+        caCertPem: ca.certPem,
+        quitPassword: process.env.OFFLINE_EXAMS_SEB_QUIT_PASSWORD || "",
+      });
+      res.set({
+        "Content-Type": "application/seb",
+        "Content-Disposition": 'attachment; filename="offline-exams.seb"',
+        "Cache-Control": "no-store",
+        "X-Seb-Source": "offline",
+        "X-Seb-Start-Url": startURL,
+      });
+      return res.send(buildSebFile(plist));
+    }
 
     // An admin-uploaded configuration (SEB Config Tool file) replaces the generated one.
     if (a.seb_config && a.seb_config.length) {
