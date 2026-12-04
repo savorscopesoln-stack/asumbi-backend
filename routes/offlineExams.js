@@ -46,6 +46,7 @@ const repo = require("../services/offlineExams/repo");
 const S = require("../services/offlineExams/service");
 const C = require("../services/offlineExams/crypto");
 const { buildOfflineSebPlist } = require("../services/offlineExams/seb");
+const SEB = require("../utils/sebSettings");
 const { buildSebFile } = require("../utils/sebConfigFile");
 const { persistAttempt } = require("../utils/examAttempts");
 
@@ -80,7 +81,8 @@ router.get("/ca.crt", wrap(async (req, res) => {
 //                                 (used only if Safe Exam Browser was closed while offline)
 router.get("/seb-config", wrap(async (req, res) => {
   const ca = await S.ensureCa(req.pool, repo, req.tenant);
-  const quitPassword = process.env.OFFLINE_EXAMS_SEB_QUIT_PASSWORD || "";
+  const sebSettings = await SEB.getSebSettings(req.pool, repo);
+  const quitPassword = SEB.effectiveQuitPassword(sebSettings);
   let startURL;
   let quitURL;
   let filename = "offline-exams.seb";
@@ -96,7 +98,7 @@ router.get("/seb-config", wrap(async (req, res) => {
     startURL = `${origin}/offline-exams/index.html?api=${encodeURIComponent(publicApiBase(req))}`;
     quitURL = `${origin}/offline-exams/quit`;
   }
-  const plist = buildOfflineSebPlist({ startURL, quitURL, caCertPem: ca.certPem, quitPassword });
+  const plist = buildOfflineSebPlist({ startURL, quitURL, caCertPem: ca.certPem, quitPassword, settings: sebSettings, allowUrls: [publicApiBase(req)] });
   res.set({ "Content-Type": "application/seb", "Content-Disposition": `attachment; filename="${filename}"`, "Cache-Control": "no-store", "X-Seb-Start-Url": startURL });
   res.send(buildSebFile(plist));
 }));

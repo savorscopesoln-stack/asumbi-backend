@@ -32,106 +32,235 @@
     screen and keeps retrying until the school has received every answer. Only
     the exam password of a waiting paper (the invigilator) releases it early;
     the answers then stay on the laptop and the screen comes back next time.
+  Internet blocked by Safe Exam Browser (E-Assessments > Safe Exam Browser,
+    "Block the internet during offline papers"): the .seb file lets SEB open only
+    the school site and server. The open internet then cannot be reached with
+    Wi-Fi on, the page counts that as "internet off" (only inside SEB), and the
+    answers are sent to the school straight after Submit.
+  The exam screen is the online exam's layout: one question at a time, question
+  navigator, timer, the ruled essay box with the same toolbar and typing help
+  (src/utils/ruledTyping.js, copied below) and Submit on the last question.
 -->
 <style>
+  /* Same tokens as the Doravo dashboard (components/dashboard/DashboardKit.jsx) and the
+     online exam page, so this page looks the same. Older names kept at the end. */
   :root {
-    --primary:#8B1E2D; --primary-ink:#6f1724; --primary-tint:#f8eef0; --text:#1d2433; --muted:#5d6676; --border:#e2e5ea;
-    --bg:#f5f6f8; --card:#fff; --hover:#f3f4f6; --success:#1f7a45; --success-bg:#e8f5ee; --warning:#8a5a00; --warning-bg:#fff4dc;
-    --danger:#b42318; --danger-bg:#fdecea; --info-bg:#eef2f7; --radius:12px; --navbar-h:0px;
+    --bg:#F7F7F5; --card:#FFFFFF; --border:#E8E6E2; --border-strong:#D9D6D0; --hover:rgba(28,25,23,.045); --track:#EFEDE9;
+    --text:#1C1917; --text-secondary:#57534E; --text-muted:#78716C;
+    --primary:#8B1E2D; --primary-dark:#6F1725; --primary-solid:#8B1E2D; --primary-tint:#F8EDEE; --ring:rgba(139,30,45,.22);
+    --success:#15803D; --success-tint:#EAF6EE; --warning:#B45309; --warning-tint:#FCF3E6;
+    --destructive:#DC2626; --destructive-solid:#DC2626; --destructive-tint:#FDEFEF; --info:#1D4ED8; --info-tint:#EDF2FD;
+    --shadow-sm:0 1px 2px rgba(28,25,23,.05); --radius:14px; --radius-sm:10px; --navbar-h:0px;
+    --toast-bg:#1C1917;
+    --muted:var(--text-muted); --primary-ink:var(--primary-dark); --success-bg:var(--success-tint); --warning-bg:var(--warning-tint);
+    --danger:var(--destructive); --danger-bg:var(--destructive-tint); --info-bg:var(--info-tint);
+    color-scheme:light;
+  }
+  html[data-theme=dark] {
+    --bg:#0C0C0E; --card:#161618; --border:#26262B; --border-strong:#34343A; --hover:rgba(255,255,255,.045); --track:#232328;
+    --text:#F4F4F5; --text-secondary:#B4B4BB; --text-muted:#85858D;
+    --primary:#EBA9B1; --primary-dark:#F5CBD0; --primary-solid:#A8323F; --primary-tint:rgba(235,169,177,.11); --ring:rgba(235,169,177,.28);
+    --success:#4ADE80; --success-tint:rgba(74,222,128,.11); --warning:#FBBF24; --warning-tint:rgba(251,191,36,.11);
+    --destructive:#F87171; --destructive-solid:#C53030; --destructive-tint:rgba(248,113,113,.11); --info:#93B4FF; --info-tint:rgba(147,180,255,.11);
+    --shadow-sm:0 1px 2px rgba(0,0,0,.4); --toast-bg:#26262B;
+    color-scheme:dark;
   }
   * { box-sizing:border-box; }
-  html, body { margin:0; background:var(--bg); color:var(--text); font-family:Inter, "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; font-size:14px; line-height:1.45; }
-  button, input, textarea { font:inherit; color:inherit; }
-  .top { background:#fff; border-bottom:1px solid var(--border); padding:12px 24px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
-  .brand { display:flex; align-items:center; gap:10px; font-weight:650; }
-  .brand-mark { width:30px; height:30px; border-radius:8px; background:var(--primary); color:#fff; display:grid; place-items:center; font-weight:700; }
-  .brand small { display:block; color:var(--muted); font-weight:500; font-size:12px; }
-  .chips { display:flex; gap:8px; flex-wrap:wrap; margin-left:auto; }
-  .chip { display:inline-flex; align-items:center; gap:6px; height:26px; padding:0 10px; border-radius:999px; border:1px solid var(--border); background:#fff; font-size:12.5px; font-weight:600; white-space:nowrap; }
+  html, body { margin:0; background:var(--bg); color:var(--text); font-family:Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; font-size:14px; line-height:1.45; }
+  button, input, textarea, select { font:inherit; color:inherit; }
+  .top { background:var(--card); border-bottom:1px solid var(--border); padding:12px 24px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .brand { display:flex; align-items:center; gap:10px; font-weight:600; }
+  .brand-mark { width:30px; height:30px; border-radius:8px; background:var(--primary-solid); color:#fff; display:grid; place-items:center; font-weight:700; }
+  .brand small { display:block; color:var(--text-muted); font-weight:500; font-size:12px; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-left:auto; }
+  .chip { display:inline-flex; align-items:center; gap:6px; height:26px; padding:0 10px; border-radius:999px; border:1px solid var(--border); background:var(--card); font-size:12.5px; font-weight:500; white-space:nowrap; color:var(--text-secondary); }
   .chip::before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor; }
-  .chip[data-tone=success] { color:var(--success); background:var(--success-bg); border-color:#c3e5d0; }
-  .chip[data-tone=warning] { color:var(--warning); background:var(--warning-bg); border-color:#f0d9a8; }
-  .chip[data-tone=danger] { color:var(--danger); background:var(--danger-bg); border-color:#f3c3be; }
-  .chip[data-tone=info] { color:#33445c; background:var(--info-bg); }
+  .chip[data-tone=success] { color:var(--success); background:var(--success-tint); border-color:color-mix(in srgb, var(--success) 30%, transparent); }
+  .chip[data-tone=warning] { color:var(--warning); background:var(--warning-tint); border-color:color-mix(in srgb, var(--warning) 30%, transparent); }
+  .chip[data-tone=danger] { color:var(--destructive); background:var(--destructive-tint); border-color:color-mix(in srgb, var(--destructive) 30%, transparent); }
+  .chip[data-tone=info] { color:var(--info); background:var(--info-tint); }
   main { padding:24px; display:grid; gap:18px; }
-  .head h1 { font-size:20px; margin:0 0 4px; font-weight:650; }
-  .head p { margin:0; color:var(--muted); }
-  .panel { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); }
+  .head h1 { font-size:20px; margin:0 0 4px; font-weight:600; letter-spacing:-.015em; }
+  .head p { margin:0; color:var(--text-muted); }
+  .panel { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow-sm); }
   .panel-head { padding:14px 18px; border-bottom:1px solid var(--border); display:flex; gap:12px; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; }
-  .panel-head h2 { font-size:15px; margin:0; font-weight:650; }
-  .panel-head p { margin:3px 0 0; color:var(--muted); font-size:13px; }
+  .panel-head h2 { font-size:15px; margin:0; font-weight:600; }
+  .panel-head p { margin:3px 0 0; color:var(--text-muted); font-size:13px; }
   .panel-body { padding:16px 18px; }
   .grid-cards { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap:14px; }
-  .card { border:1px solid var(--border); border-radius:var(--radius); padding:14px; display:grid; gap:10px; background:#fff; }
-  .card h3 { margin:0; font-size:15px; }
-  .meta { display:flex; gap:12px; flex-wrap:wrap; color:var(--muted); font-size:12.5px; }
-  .badge { display:inline-flex; align-items:center; height:22px; padding:0 9px; border-radius:999px; font-size:12px; font-weight:600; background:var(--hover); color:var(--muted); }
-  .badge[data-tone=success] { background:var(--success-bg); color:var(--success); }
-  .badge[data-tone=warning] { background:var(--warning-bg); color:var(--warning); }
-  .badge[data-tone=danger] { background:var(--danger-bg); color:var(--danger); }
+  .card { border:1px solid var(--border); border-radius:var(--radius); padding:14px; display:grid; gap:10px; background:var(--card); }
+  .card h3 { margin:0; font-size:15px; font-weight:600; }
+  .meta { display:flex; gap:4px 14px; flex-wrap:wrap; color:var(--text-secondary); font-size:13px; }
+  .badge { display:inline-flex; align-items:center; gap:5px; height:22px; padding:0 8px; border-radius:999px; font-size:12px; font-weight:500; white-space:nowrap; background:var(--track); color:var(--text-secondary); }
+  .badge[data-tone=success] { background:var(--success-tint); color:var(--success); }
+  .badge[data-tone=warning] { background:var(--warning-tint); color:var(--warning); }
+  .badge[data-tone=danger] { background:var(--destructive-tint); color:var(--destructive); }
   .badge[data-tone=primary] { background:var(--primary-tint); color:var(--primary); }
-  .btn { display:inline-flex; align-items:center; justify-content:center; gap:7px; height:36px; padding:0 14px; border-radius:9px; border:1px solid #cfd4db; background:#fff; font-weight:600; cursor:pointer; white-space:nowrap; }
-  .btn:hover { background:var(--hover); }
-  .btn-primary { background:var(--primary); border-color:var(--primary); color:#fff; }
-  .btn-primary:hover { background:var(--primary-ink); }
-  .btn-danger { background:var(--danger); border-color:var(--danger); color:#fff; }
-  .btn-sm { height:30px; padding:0 10px; font-size:13px; }
-  .btn:disabled { opacity:.55; cursor:default; }
-  .field { display:grid; gap:5px; }
-  .field label { font-size:12.5px; font-weight:600; color:var(--muted); }
-  .input { height:38px; border:1px solid #cfd4db; border-radius:9px; padding:0 11px; background:#fff; width:100%; }
-  .input:focus, textarea:focus { outline:none; border-color:var(--primary); box-shadow:0 0 0 3px rgba(139,30,45,.15); }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:7px; height:36px; padding:0 14px; border-radius:9px; border:1px solid var(--border); background:var(--card); color:var(--text); font-size:13px; font-weight:500; cursor:pointer; white-space:nowrap; box-shadow:var(--shadow-sm); transition:background-color .15s ease, border-color .15s ease, transform .12s ease; }
+  .btn:hover:not(:disabled) { background:color-mix(in srgb, var(--card) 94%, var(--text)); border-color:var(--border-strong); }
+  .btn:active:not(:disabled) { transform:scale(.975); }
+  .btn-primary { background:var(--primary-solid); border-color:transparent; color:#fff; box-shadow:inset 0 1px 0 rgba(255,255,255,.14), 0 1px 2px rgba(0,0,0,.14); }
+  .btn-primary:hover:not(:disabled) { background:color-mix(in srgb, var(--primary-solid) 88%, #000); border-color:transparent; }
+  .btn-danger { background:var(--destructive-solid); border-color:transparent; color:#fff; }
+  .btn-sm { height:30px; padding:0 10px; font-size:12.5px; border-radius:8px; }
+  .btn:disabled, .btn[aria-disabled=true] { opacity:.5; cursor:not-allowed; }
+  .btn:focus-visible, .te-qnav-btn:focus-visible, .te-timer:focus-visible, .ed-btn:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+  .field { display:grid; gap:6px; }
+  .field label { font-size:12.5px; font-weight:500; color:var(--text-secondary); }
+  .input { height:36px; border:1px solid var(--border); border-radius:9px; padding:0 12px; background:var(--card); color:var(--text); width:100%; font-size:13.5px; }
+  .input:hover { border-color:var(--border-strong); }
+  .input:focus { outline:none; border-color:var(--primary); box-shadow:0 0 0 3px var(--ring); }
   .form-row { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap:12px; align-items:end; }
-  .inline { display:flex; gap:10px; align-items:flex-start; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--info-bg); font-size:13.5px; }
-  .inline svg { flex:0 0 auto; margin-top:2px; }
-  .inline[data-tone=danger] { background:var(--danger-bg); border-color:#f3c3be; color:#7a1a12; }
-  .inline[data-tone=warning] { background:var(--warning-bg); border-color:#f0d9a8; color:#5c3d00; }
-  .inline[data-tone=success] { background:var(--success-bg); border-color:#c3e5d0; color:#14532d; }
-  .muted { color:var(--muted); }
+  .inline { display:flex; gap:10px; align-items:flex-start; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:var(--info-tint); color:var(--text); font-size:13.5px; }
+  .inline svg { flex:0 0 auto; margin-top:2px; color:var(--info); }
+  .inline[data-tone=danger] { background:var(--destructive-tint); border-color:color-mix(in srgb, var(--destructive) 30%, transparent); }
+  .inline[data-tone=danger] svg { color:var(--destructive); }
+  .inline[data-tone=warning] { background:var(--warning-tint); border-color:color-mix(in srgb, var(--warning) 30%, transparent); }
+  .inline[data-tone=warning] svg { color:var(--warning); }
+  .inline[data-tone=success] { background:var(--success-tint); border-color:color-mix(in srgb, var(--success) 30%, transparent); }
+  .inline[data-tone=success] svg { color:var(--success); }
+  .muted { color:var(--text-muted); }
   .stack { display:grid; gap:12px; }
   .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
   .toast-wrap { position:fixed; top:calc(var(--navbar-h, 0px) + 16px); right:16px; display:grid; gap:8px; z-index:20; }
-  .toast { background:#1d2433; color:#fff; border-radius:9px; padding:10px 14px; font-size:13px; max-width:380px; }
-  .toast[data-tone=danger] { background:var(--danger); }
-  /* exam */
-  .exam-bar { position:sticky; top:0; z-index:5; background:#fff; border-bottom:1px solid var(--border); padding:10px 24px; display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
-  .exam-bar h1 { font-size:16px; margin:0; font-weight:650; }
-  .timer { font-variant-numeric:tabular-nums; font-weight:700; font-size:18px; }
-  .timer[data-urgent=true] { color:var(--danger); }
-  .q { border:1px solid var(--border); border-radius:var(--radius); background:#fff; padding:16px 18px; display:grid; gap:12px; }
-  .q-head { display:flex; justify-content:space-between; gap:12px; align-items:center; }
-  .q-num { font-weight:700; }
+  .toast { background:var(--toast-bg); color:#fff; border-radius:9px; padding:10px 14px; font-size:13px; max-width:380px; box-shadow:0 8px 24px rgba(0,0,0,.14); }
+  .toast[data-tone=danger] { background:var(--destructive-solid); }
+  .timer { font-variant-numeric:tabular-nums; font-weight:600; font-size:18px; font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
   .q-text { overflow-wrap:anywhere; }
-  .q-text img, .q-imgs img { max-width:100%; height:auto; border:1px solid var(--border); border-radius:8px; }
+  .q-text img { max-width:100%; height:auto; border:1px solid var(--border); border-radius:8px; }
   .q-text table { border-collapse:collapse; } .q-text td, .q-text th { border:1px solid var(--border); padding:4px 8px; }
-  .opt { display:flex; gap:10px; align-items:flex-start; border:1px solid var(--border); border-radius:10px; padding:10px 12px; cursor:pointer; }
-  .opt:hover { background:var(--hover); }
-  .opt[data-on=true] { border-color:var(--primary); background:var(--primary-tint); }
-  .opt input { margin-top:3px; accent-color:var(--primary); }
-  textarea.answer { width:100%; min-height:180px; border:1px solid #cfd4db; border-radius:10px; padding:10px 12px; resize:vertical; line-height:1.55; }
-  .nav-dots { display:flex; gap:6px; flex-wrap:wrap; }
-  .nav-dots a { width:30px; height:30px; display:grid; place-items:center; border-radius:8px; border:1px solid var(--border); text-decoration:none; color:var(--text); font-size:12.5px; font-weight:600; background:#fff; }
-  .nav-dots a[data-done=true] { background:var(--primary-tint); border-color:#e7c9ce; color:var(--primary); }
   .full { min-height:100vh; display:grid; place-items:center; padding:24px; background:var(--bg); }
-  .full-card { max-width:none; width:min(100%, 620px); background:#fff; border:1px solid var(--border); border-radius:var(--radius); padding:24px; display:grid; gap:14px; }
-  .full-card h1 { margin:0; font-size:19px; }
-  .icon-circle { width:44px; height:44px; border-radius:50%; display:grid; place-items:center; background:var(--primary-tint); color:var(--primary); }
-  .icon-circle[data-tone=danger] { background:var(--danger-bg); color:var(--danger); }
-  .icon-circle[data-tone=success] { background:var(--success-bg); color:var(--success); }
+  .full-card { max-width:none; width:min(100%, 620px); background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:28px; display:grid; gap:14px; box-shadow:var(--shadow-sm); }
+  .full-card h1 { margin:0; font-size:18px; font-weight:600; letter-spacing:-.01em; line-height:1.3; }
+  .icon-circle { width:44px; height:44px; border-radius:12px; display:grid; place-items:center; background:var(--primary-tint); color:var(--primary); }
+  .icon-circle[data-tone=danger] { background:var(--destructive-tint); color:var(--destructive); }
+  .icon-circle[data-tone=success] { background:var(--success-tint); color:var(--success); }
   .steps { display:flex; gap:8px; flex-wrap:wrap; margin:0; padding:0; list-style:none; }
-  .steps li { display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px; border-radius:999px; border:1px solid var(--border); background:#fff; font-size:12.5px; font-weight:600; color:var(--muted); }
-  .steps li[data-state=done] { color:var(--success); background:var(--success-bg); border-color:#c3e5d0; }
-  .steps li[data-state=now] { color:var(--primary); background:var(--primary-tint); border-color:#ebc9cf; }
-  .big-count { font-size:28px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .steps li { display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px; border-radius:999px; border:1px solid var(--border); background:var(--card); font-size:12.5px; font-weight:500; color:var(--text-muted); }
+  .steps li[data-state=done] { color:var(--success); background:var(--success-tint); border-color:color-mix(in srgb, var(--success) 30%, transparent); }
+  .steps li[data-state=now] { color:var(--primary); background:var(--primary-tint); border-color:color-mix(in srgb, var(--primary) 30%, transparent); }
+  .big-count { font-size:28px; font-weight:600; font-variant-numeric:tabular-nums; font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
   @keyframes oe-spin { to { transform:rotate(360deg); } }
   .spin svg { animation:oe-spin 1s linear infinite; }
   .gate-list { display:grid; gap:8px; }
   .gate-row { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 12px; border:1px solid var(--border); border-radius:10px; flex-wrap:wrap; }
   .gate-row strong { display:block; font-weight:600; }
   .gate-release { border-top:1px solid var(--border); padding-top:14px; display:grid; gap:10px; }
-  .gate-release h2 { font-size:14px; margin:0; font-weight:650; }
+  .gate-release h2 { font-size:14px; margin:0; font-weight:600; }
   .hidden { display:none !important; }
-  @media (max-width:640px) { main { padding:16px; } .top, .exam-bar { padding:10px 16px; } }
+  .sr-only { position:absolute !important; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+  .theme-btn { width:36px; height:36px; border-radius:9px; border:1px solid var(--border); background:var(--card); color:var(--text-secondary); display:inline-grid; place-items:center; cursor:pointer; box-shadow:var(--shadow-sm); }
+  .theme-btn:hover { color:var(--text); border-color:var(--border-strong); }
+
+  /* ---- the exam: same layout as the online exam page (te-* in TakeEAssessment.jsx) ---- */
+  .te-page { padding:0 32px 96px; background:var(--bg); color:var(--text); min-height:100vh; }
+  .te-top { position:sticky; top:0; z-index:5; background:var(--bg); display:flex; justify-content:space-between; align-items:flex-start; gap:14px; flex-wrap:wrap; padding:16px 0 14px; margin-bottom:18px; border-bottom:1px solid var(--border); }
+  .te-title { margin:0 0 4px; font-size:20px; font-weight:600; letter-spacing:-.015em; color:var(--text); line-height:1.3; }
+  .te-meta { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:13px; color:var(--text-secondary); }
+  .te-save { display:flex; align-items:center; gap:6px; margin:6px 0 0; font-size:12px; color:var(--text-muted); }
+  .te-save svg { color:var(--success); }
+  .te-save[data-tone=danger] { color:var(--destructive); } .te-save[data-tone=danger] svg { color:var(--destructive); }
+  .te-top-right { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .te-timer { display:inline-flex; align-items:center; gap:8px; height:40px; padding:0 14px; font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:17px; font-weight:600; font-variant-numeric:tabular-nums; color:var(--text); background:var(--card); border:1px solid var(--border); border-radius:var(--radius-sm); box-shadow:var(--shadow-sm); }
+  .te-timer svg { color:var(--text-muted); }
+  .te-timer[data-low=warn] { background:var(--warning-tint); border-color:color-mix(in srgb, var(--warning) 35%, transparent); }
+  .te-timer[data-low=warn] svg { color:var(--warning); }
+  .te-timer[data-low=true] { background:var(--destructive-tint); border-color:color-mix(in srgb, var(--destructive) 35%, transparent); color:var(--destructive); }
+  .te-timer[data-low=true] svg { color:var(--destructive); }
+  .te-instructions { display:flex; gap:12px; padding:14px 16px; margin-bottom:18px; background:var(--card); border:1px solid var(--border); border-radius:var(--radius); font-size:13.5px; line-height:1.65; color:var(--text-secondary); }
+  .te-instructions svg { flex-shrink:0; margin-top:2px; color:var(--text-muted); }
+  .te-instructions strong { display:block; font-size:13px; font-weight:600; color:var(--text); margin-bottom:2px; }
+  .te-instructions p { margin:0; }
+  .te-body { display:grid; grid-template-columns:minmax(0, 1fr) 300px; gap:20px; align-items:start; }
+  .te-main { display:grid; gap:14px; min-width:0; }
+  .te-q { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:22px 24px; box-shadow:var(--shadow-sm); }
+  .te-q-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }
+  .te-q-count { font-size:12.5px; font-weight:500; color:var(--text-muted); }
+  .te-q-text { margin:0 0 18px; font-size:16px; font-weight:500; line-height:1.6; color:var(--text); overflow-wrap:anywhere; }
+  .te-q-text p { margin:0 0 6px; } .te-q-text p:last-child { margin-bottom:0; }
+  .te-q-text img { max-width:100%; height:auto; }
+  .te-q-text table { border-collapse:collapse; font-size:14px; font-weight:400; } .te-q-text td, .te-q-text th { border:1px solid var(--border); padding:4px 8px; }
+  .te-q-images { display:flex; flex-wrap:wrap; gap:10px; margin:-4px 0 18px; }
+  .te-q-images img { max-width:min(100%, 320px); max-height:240px; object-fit:contain; border-radius:var(--radius-sm); border:1px solid var(--border); background:#fff; }
+  .te-opts { display:grid; gap:8px; }
+  .te-opt { display:flex; align-items:center; gap:12px; padding:12px 14px; cursor:pointer; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--card); transition:border-color .15s ease, background-color .15s ease; }
+  .te-opt:hover { border-color:var(--border-strong); background:var(--hover); }
+  .te-opt:focus-within { outline:2px solid var(--ring, var(--primary)); outline-offset:2px; }
+  .te-opt[data-on=true] { border-color:var(--primary); background:var(--primary-tint); }
+  .te-opt-letter { width:28px; height:28px; border-radius:50%; flex:none; display:inline-flex; align-items:center; justify-content:center; font-size:12.5px; font-weight:600; color:var(--text-secondary); background:var(--hover); border:1px solid var(--border); }
+  .te-opt[data-on=true] .te-opt-letter { background:var(--primary-solid); border-color:transparent; color:#fff; }
+  .te-opt-text { font-size:14px; line-height:1.5; color:var(--text); }
+  .te-opt-text p { margin:0; }
+  .te-nav { display:flex; justify-content:space-between; gap:10px; }
+  .te-side { position:sticky; top:110px; background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:18px; box-shadow:var(--shadow-sm); }
+  .te-side-row { display:flex; align-items:baseline; justify-content:space-between; margin-bottom:8px; }
+  .te-side-label { font-size:12.5px; font-weight:500; color:var(--text-muted); }
+  .te-side-value { font-size:14px; font-weight:600; color:var(--text); font-variant-numeric:tabular-nums; }
+  .te-bar { height:6px; border-radius:999px; background:var(--track); overflow:hidden; }
+  .te-bar > div { height:100%; border-radius:inherit; background:var(--success); transition:width .3s ease; }
+  .te-qnav { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill, minmax(34px, 1fr)); gap:6px; }
+  .te-qnav-btn { width:100%; height:34px; border-radius:8px; border:1px solid var(--border); background:var(--card); color:var(--text-secondary); font-size:12.5px; font-weight:600; cursor:pointer; font-variant-numeric:tabular-nums; transition:background-color .15s ease, border-color .15s ease, color .15s ease; }
+  .te-qnav-btn:hover { border-color:var(--border-strong); }
+  .te-qnav-btn[data-answered=true] { background:var(--success-tint); border-color:color-mix(in srgb, var(--success) 40%, transparent); color:var(--success); }
+  .te-qnav-btn[aria-current=step] { border-color:var(--primary); box-shadow:0 0 0 2px var(--primary-tint); color:var(--text); }
+  .te-legend { display:flex; flex-wrap:wrap; gap:6px 12px; margin-top:12px; font-size:11.5px; color:var(--text-muted); }
+  .te-legend span { display:inline-flex; align-items:center; gap:5px; }
+  .te-legend i { width:10px; height:10px; border-radius:3px; border:1px solid var(--border); background:var(--card); }
+  .te-legend i[data-answered=true] { background:var(--success-tint); border-color:var(--success); }
+  .te-legend i[data-current=true] { border-color:var(--primary); box-shadow:0 0 0 2px var(--primary-tint); }
+  .te-actions { display:grid; gap:10px; margin-top:18px; }
+  .te-actions > .btn { width:100%; height:40px; }
+  .te-note { margin:8px 0 0; font-size:12.5px; line-height:1.6; color:var(--text-muted); }
+  .te-confirm { margin-top:14px; padding:14px; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--hover); display:grid; gap:10px; }
+  .te-confirm[data-tone=warning] { background:var(--warning-tint); border-color:color-mix(in srgb, var(--warning) 35%, transparent); }
+  .te-confirm h3 { margin:0; font-size:14px; font-weight:600; }
+  .te-confirm p { margin:0; font-size:12.5px; line-height:1.55; color:var(--text-secondary); }
+  .te-confirm .btn { width:100%; }
+
+  /* ---- essay box: the online EssayEditor (toolbar, ruled paper, word count) ---- */
+  .ed-box { border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--card); overflow:hidden; }
+  .ed-toolbar { display:flex; align-items:center; gap:2px; flex-wrap:wrap; padding:6px 8px; border-bottom:1px solid var(--border); background:var(--hover); }
+  .ed-btn { height:30px; min-width:30px; border-radius:7px; border:1px solid transparent; background:transparent; color:var(--text-secondary); cursor:pointer; font-weight:500; font-size:12.5px; display:inline-flex; align-items:center; justify-content:center; gap:5px; padding:0; }
+  .ed-btn:hover:not(:disabled) { color:var(--text); }
+  .ed-btn[aria-pressed=true], .ed-btn[aria-expanded=true], .ed-btn.is-on { background:var(--card); color:var(--primary); border-color:var(--border); }
+  .ed-btn:disabled { opacity:.45; cursor:not-allowed; }
+  .ed-btn.is-text { padding:0 9px; white-space:nowrap; }
+  .ed-btn.is-danger { color:var(--destructive); }
+  .ed-sep { width:1px; height:18px; background:var(--border); margin:0 4px; flex-shrink:0; }
+  .ed-tablebar { display:flex; align-items:center; gap:6px; flex-wrap:wrap; padding:6px 8px; border-bottom:1px solid var(--border); background:var(--card); }
+  .ed-tablebar label { display:flex; align-items:center; gap:6px; font-size:12px; font-weight:500; color:var(--text-secondary); }
+  .ed-tablebar input { width:56px; height:28px; padding:0 8px; border-radius:7px; border:1px solid var(--border); background:var(--card); color:var(--text); font-size:13px; }
+  .ed-hint { font-size:11.5px; font-weight:500; color:var(--text-muted); margin:0 4px; }
+  .ed-status { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:4px 12px; padding:6px 12px; font-size:11.5px; color:var(--text-muted); font-weight:500; border-top:1px solid var(--border); background:var(--hover); }
+  .ed-status .ed-tip { margin-right:auto; }
+  .essay-content { min-height:220px; max-height:520px; overflow-y:auto; outline:none; }
+  .essay-content:empty:before { content:attr(data-placeholder); color:var(--text-muted); }
+  .essay-content sub { vertical-align:sub; font-size:.75em; }
+  .essay-content sup { vertical-align:super; font-size:.75em; }
+  .essay-content td:focus-within { background:var(--primary-tint); }
+
+  /* ruled paper: copied from src/ruled-paper.css (same lines, margin and size as online) */
+  .ruled-paper {
+    --rule-h:32px; --rule-color:rgba(59,130,246,.38); --margin-color:rgba(239,68,68,.55); --margin-x:52px;
+    box-sizing:border-box; font-size:18px; line-height:var(--rule-h); color:var(--text); background-color:var(--bg);
+    padding:0 16px 0 calc(var(--margin-x) + 14px); min-height:calc(var(--rule-h) * 10); overflow-wrap:anywhere;
+    background-image:
+      linear-gradient(to right, transparent calc(var(--margin-x) - 1px), var(--margin-color) calc(var(--margin-x) - 1px), var(--margin-color) calc(var(--margin-x) + 1px), transparent calc(var(--margin-x) + 1px)),
+      linear-gradient(to bottom, transparent 0, transparent 28px, var(--rule-color) 28px, var(--rule-color) 29px, transparent 29px, transparent var(--rule-h));
+    background-size:100% 100%, 100% var(--rule-h); background-repeat:repeat-y, repeat-y; background-attachment:local, local; background-position:0 0, 0 0;
+  }
+  .ruled-paper p, .ruled-paper div, .ruled-paper li { margin:0; padding:0; }
+  .ruled-paper ul, .ruled-paper ol { margin:0; padding-left:28px; }
+  .ruled-paper.essay-content table { border-collapse:collapse; margin:0; width:100%; table-layout:fixed; }
+  .ruled-paper.essay-content td, .ruled-paper.essay-content th { border:0; box-shadow:inset 0 0 0 1px var(--border); padding:0 8px; min-height:var(--rule-h); height:var(--rule-h); line-height:var(--rule-h); vertical-align:top; background:var(--bg); min-width:40px; word-break:break-word; overflow-wrap:anywhere; }
+
+  @media (max-width:1080px) { .te-body { grid-template-columns:minmax(0, 1fr); } .te-side { position:static; } }
+  @media (max-width:640px) {
+    main { padding:16px; } .top { padding:10px 16px; }
+    .te-page { padding:0 16px 120px; } .te-q { padding:18px 16px; } .full-card { padding:22px 18px; }
+    .ruled-paper { --margin-x:34px; font-size:17px; padding-right:10px; padding-left:calc(var(--margin-x) + 10px); }
+  }
+  @media (prefers-reduced-motion: reduce) { .spin svg { animation:none; } .btn, .te-bar > div { transition:none; } }
 </style>
 </head>
 <body>
@@ -150,6 +279,7 @@
   // Served by an invigilator laptop (backup start page) or by the school site?
   var ROOM_MODE = location.port === String(ROOM_PORT) || (/^\/(index\.html)?$/.test(location.pathname) && !/\/offline-exams\//.test(location.pathname));
   var qs = new URLSearchParams(location.search);
+  try { if (localStorage.getItem("oe-theme") === "dark") document.documentElement.setAttribute("data-theme", "dark"); } catch (e) { /* storage off */ }
 
   /* =====================================================================
      tiny helpers
@@ -183,6 +313,29 @@
     upload: '<path d="M12 16V4m0 0-4 4m4-4 4 4M4 20h16"/>',
     download: '<path d="M12 4v12m0 0-4-4m4 4 4-4M4 20h16"/>',
     loader: '<path d="M21 12a9 9 0 1 1-6.2-8.6"/>',
+    tick: '<path d="M20 6 9 17l-5-5"/>',
+    timer: '<line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/>',
+    left: '<path d="m15 18-6-6 6-6"/>',
+    right: '<path d="m9 18 6-6-6-6"/>',
+    send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+    clipboard: '<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4M12 16h4M8 11h.01M8 16h.01"/>',
+    moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>',
+    shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
+    undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+    redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
+    bold: '<path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"/>',
+    italic: '<line x1="19" x2="10" y1="4" y2="4"/><line x1="14" x2="5" y1="20" y2="20"/><line x1="15" x2="9" y1="4" y2="20"/>',
+    underline: '<path d="M6 4v6a6 6 0 0 0 12 0V4"/><line x1="4" x2="20" y1="20" y2="20"/>',
+    strike: '<path d="M16 4H9a3 3 0 0 0-2.83 4"/><path d="M14 12a4 4 0 0 1 0 8H6"/><line x1="4" x2="20" y1="12" y2="12"/>',
+    sub: '<path d="m4 5 8 8M12 5l-8 8"/><path d="M20 19h-4c0-1.5.44-2 1.5-2.5S20 15.33 20 14c0-.47-.17-.93-.48-1.29a2.11 2.11 0 0 0-2.62-.44c-.42.24-.74.62-.9 1.07"/>',
+    sup: '<path d="m4 19 8-8M12 19l-8-8"/><path d="M20 12h-4c0-1.5.44-2 1.5-2.5S20 8.33 20 7c0-.47-.17-.93-.48-1.29a2.11 2.11 0 0 0-2.62-.44c-.42.24-.74.62-.9 1.07"/>',
+    ul: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+    ol: '<path d="M10 6h11M10 12h11M10 18h11M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/>',
+    outdent: '<path d="M7 8l-4 4 4 4M21 12H11M21 6H3M21 18H3"/>',
+    indent: '<path d="M3 8l4 4-4 4M21 12H11M21 6H3M21 18H3"/>',
+    clear: '<path d="M4 7V4h16v3M5 20h6M13 4 8 20M15 15l5 5M20 15l-5 5"/>',
+    table: '<path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18"/>',
   };
   function icon(name, size) { var s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("width", size || 16); s.setAttribute("height", size || 16); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("fill", "none"); s.setAttribute("stroke", "currentColor"); s.setAttribute("stroke-width", "2"); s.setAttribute("stroke-linecap", "round"); s.setAttribute("stroke-linejoin", "round"); s.setAttribute("aria-hidden", "true"); s.innerHTML = ICONS[name]; return s; }
   function inline(tone, text, extra) { return h("div", { class: "inline", "data-tone": tone || null, role: tone === "danger" ? "alert" : null }, icon(tone ? (tone === "success" ? "check" : "alert") : "info"), h("span", null, text, extra || null)); }
@@ -199,7 +352,7 @@
   /* =====================================================================
      safe HTML for question text (the question bank stores rich text)
   ===================================================================== */
-  var ALLOWED = { P: 1, BR: 1, B: 1, STRONG: 1, I: 1, EM: 1, U: 1, UL: 1, OL: 1, LI: 1, SUB: 1, SUP: 1, TABLE: 1, THEAD: 1, TBODY: 1, TR: 1, TD: 1, TH: 1, SPAN: 1, DIV: 1, IMG: 1, H1: 1, H2: 1, H3: 1, H4: 1, BLOCKQUOTE: 1, PRE: 1, CODE: 1, HR: 1 };
+  var ALLOWED = { P: 1, BR: 1, B: 1, STRONG: 1, I: 1, EM: 1, U: 1, UL: 1, OL: 1, LI: 1, SUB: 1, SUP: 1, S: 1, STRIKE: 1, TABLE: 1, THEAD: 1, TBODY: 1, TR: 1, TD: 1, TH: 1, SPAN: 1, DIV: 1, IMG: 1, H1: 1, H2: 1, H3: 1, H4: 1, BLOCKQUOTE: 1, PRE: 1, CODE: 1, HR: 1 };
   function safeHtml(html) {
     var doc = new DOMParser().parseFromString("<div>" + String(html || "") + "</div>", "text/html");
     (function walk(node) {
@@ -283,7 +436,8 @@
     busy: false, msg: null, confirmSubmit: false, restoreOpen: false, syncing: false,
     lastTick: Date.now(),
     // From the school (GET /me/today). room_laptops null = not known yet: behave as before.
-    mode: { room_laptops: null, sync_after: "last", exam_rooms: [] },
+    mode: { room_laptops: null, sync_after: "last", internet_lock: false, exam_rooms: [] },
+    serverUp: false,       // the school server answers (with the SEB internet block on, only it does)
     gateShown: false, syncError: null, syncAttemptAt: 0, releasedUntil: 0,
     // One-click start: { k, state: downloading | error | ready | started, key, pw, error }
     launch: null, launchedKey: null,
@@ -317,11 +471,22 @@
   /* =====================================================================
      network: internet check + school API + invigilator laptop
   ===================================================================== */
+  /* Safe Exam Browser "block the internet" (E-Assessments > Safe Exam Browser): SEB lets this
+     page reach only the school site and server, so the open internet is unreachable even with
+     Wi-Fi on. Then "internet off" means: the open internet cannot be reached. The school
+     server may still answer (that is how the answers are sent right after Submit). */
+  function inSeb() { return /\bSEB\//.test(navigator.userAgent || "") || !!window.SafeExamBrowser; }
+  function lockOn() { return !ROOM_MODE && !!S.mode.internet_lock && inSeb(); }
+  function canSend() { return S.online || (lockOn() && S.serverUp); }
   function checkInternet() {
-    if (navigator.onLine === false) return Promise.resolve(false);
-    var probes = [fetch("https://www.gstatic.com/generate_204", { mode: "no-cors", cache: "no-store" }).then(function () { return true; })];
-    if (S.api) probes.push(fetch(S.api + "/offline-exams/time", { cache: "no-store" }).then(function (r) { return r.ok; }));
-    return withTimeout(Promise.any ? Promise.any(probes) : probes[0], 4500).then(function (v) { return !!v; }, function () { return false; });
+    if (navigator.onLine === false) { S.serverUp = false; return Promise.resolve(false); }
+    var settle = function (list) { return withTimeout(Promise.any ? Promise.any(list) : list[0], 4500).then(function (v) { return !!v; }, function () { return false; }); };
+    var open = ["https://www.gstatic.com/generate_204", "https://www.google.com/generate_204"].map(function (u) { return fetch(u, { mode: "no-cors", cache: "no-store" }).then(function () { return true; }); });
+    var server = S.api ? [fetch(S.api + "/offline-exams/time", { cache: "no-store" }).then(function (r) { return r.ok; })] : [Promise.resolve(false)];
+    return Promise.all([settle(open), settle(server)]).then(function (r) {
+      S.serverUp = r[1];
+      return lockOn() ? r[0] : (r[0] || r[1]);
+    });
   }
   function api(path, opts) {
     opts = opts || {};
@@ -370,7 +535,7 @@
   ===================================================================== */
   function loadLocal() {
     return Promise.all([store.all("papers"), store.all("attempts"), store.kv("device_id"), store.kv("rooms"), store.kv("manual_room"), store.kv("offset"), store.kv("api"), store.kv("mode")]).then(function (r) {
-      if (r[7] && typeof r[7] === "object") S.mode = { room_laptops: r[7].room_laptops === false ? false : r[7].room_laptops === true ? true : null, sync_after: r[7].sync_after === "each" ? "each" : "last", exam_rooms: Array.isArray(r[7].exam_rooms) ? r[7].exam_rooms : [] };
+      if (r[7] && typeof r[7] === "object") S.mode = { room_laptops: r[7].room_laptops === false ? false : r[7].room_laptops === true ? true : null, sync_after: r[7].sync_after === "each" ? "each" : "last", internet_lock: !!r[7].internet_lock, exam_rooms: Array.isArray(r[7].exam_rooms) ? r[7].exam_rooms : [] };
       S.papers = (r[0] || []).sort(function (a, b) { return a.meta.from_ms - b.meta.from_ms; });
       S.attempts = {}; (r[1] || []).forEach(function (a) { S.attempts[a.key] = a; });
       S.deviceId = r[2] || rid(); if (!r[2]) store.kv("device_id", S.deviceId);
@@ -409,7 +574,7 @@
       S.rooms = today.rooms || []; store.kv("rooms", S.rooms);
       if (today.enabled !== false) {
         // An older school server sends no room_laptops: keep the invigilator-laptop behaviour.
-        S.mode = { room_laptops: today.room_laptops === undefined ? true : !!today.room_laptops, sync_after: today.sync_after === "each" ? "each" : "last", exam_rooms: Array.isArray(today.exam_rooms) ? today.exam_rooms : [] };
+        S.mode = { room_laptops: today.room_laptops === undefined ? true : !!today.room_laptops, sync_after: today.sync_after === "each" ? "each" : "last", internet_lock: !!today.internet_lock, exam_rooms: Array.isArray(today.exam_rooms) ? today.exam_rooms : [] };
         store.kv("mode", S.mode);
       }
       var todo = today.papers.filter(function (p) { return p.ready; });
@@ -461,7 +626,7 @@
       S.offset = d.server_time - Date.now(); store.kv("offset", S.offset);
       S.rooms = d.rooms || []; store.kv("rooms", S.rooms);
       if (d.mode) {
-        S.mode = { room_laptops: d.mode.room_laptops === undefined ? true : !!d.mode.room_laptops, sync_after: d.mode.sync_after === "each" ? "each" : "last", exam_rooms: Array.isArray(d.mode.exam_rooms) ? d.mode.exam_rooms : [] };
+        S.mode = { room_laptops: d.mode.room_laptops === undefined ? true : !!d.mode.room_laptops, sync_after: d.mode.sync_after === "each" ? "each" : "last", internet_lock: !!d.mode.internet_lock, exam_rooms: Array.isArray(d.mode.exam_rooms) ? d.mode.exam_rooms : [] };
         store.kv("mode", S.mode);
       }
       var key = keyOf(d.student.id, d.meta.id);
@@ -494,7 +659,7 @@
     var L = S.launch, p = launchPaper();
     var card = h("div", { class: "full-card" });
     var step = function (n) {
-      var names = ["Download", "Turn off internet", "Exam password", "Write the paper", "Turn on internet to send"];
+      var names = lockOn() ? ["Download", "Internet blocked", "Exam password", "Write the paper", "Answers sent"] : ["Download", "Turn off internet", "Exam password", "Write the paper", "Turn on internet to send"];
       return h("ol", { class: "steps", "aria-label": "Steps" }, names.map(function (t, i) { return h("li", { "data-state": i < n ? "done" : i === n ? "now" : null, text: (i + 1) + ". " + t }); }));
     };
     $app.appendChild(topBar());
@@ -515,7 +680,12 @@
     } else if (p) {
       var m = p.meta;
       var info = h("div", { class: "meta" }, h("span", { text: p.student.name }), h("span", { text: m.subject || "" }), h("span", { text: hm(m.from_ms) + " to " + hm(m.until_ms) }), h("span", { text: (m.duration_minutes || "") + " minutes" }), h("span", { text: m.question_count + " questions" }));
-      if (!S.netChecked || S.online) {
+      if (!S.netChecked && S.mode.internet_lock && inSeb()) {
+        card.appendChild(step(1));
+        card.appendChild(h("div", { class: "icon-circle spin" }, icon("loader", 20)));
+        card.appendChild(h("h1", { text: "Paper downloaded. Checking the internet block." }));
+        card.appendChild(h("p", { class: "muted", style: "margin:0", text: "Safe Exam Browser should be blocking the internet. Leave Wi-Fi on. This takes a few seconds." }));
+      } else if (!S.netChecked || S.online) {
         card.appendChild(step(1));
         card.appendChild(h("div", { class: "icon-circle", "data-tone": "success" }, icon("check", 20)));
         card.appendChild(h("h1", { text: "Paper downloaded. Now turn off the internet." }));
@@ -539,7 +709,8 @@
         var pw = h("input", { class: "input", id: "launch-pw", type: "password", autocomplete: "off", "aria-describedby": L.err ? "launch-err" : null, "aria-invalid": L.err ? "true" : null });
         card.appendChild(step(2));
         card.appendChild(h("div", { class: "icon-circle" }, icon("lock", 20)));
-        card.appendChild(h("h1", { text: "Internet is off. Enter the exam password." }));
+        card.appendChild(h("h1", { text: lockOn() ? "Internet is blocked. Enter the exam password." : "Internet is off. Enter the exam password." }));
+        if (lockOn()) card.appendChild(inline("success", "Safe Exam Browser is blocking the internet, so you do not need to switch Wi-Fi off. Leave it on."));
         card.appendChild(h("p", { style: "margin:0;font-weight:600", text: m.title }));
         card.appendChild(info);
         if (chk.locked) card.appendChild(inline("warning", chk.why, roomLinked() ? " The request is on the invigilator's screen." : ""));
@@ -625,7 +796,7 @@
         var answersP = a.enc ? openAnswers(key, a.enc).catch(function () { return {}; }) : Promise.resolve({});
         return answersP.then(function (answers) {
           sessionStorage.setItem("oe-open-" + p.key, "1");
-          S.current = { paper: p, attempt: a, content: content, key: key, answers: answers || {} };
+          S.current = { paper: p, attempt: a, content: content, key: key, answers: answers || {}, qi: 0, confirm: false, flush: null };
           S.view = "exam"; S.confirmSubmit = false;
           return saveAttempt(a).then(function () { setTimeout(function () { sendStatus(true); }, 50); });
         });
@@ -637,10 +808,15 @@
   function queueSave() { clearTimeout(saveTimer); saveTimer = setTimeout(saveAnswers, 500); }
   function saveAnswers() {
     var c = S.current; if (!c) return Promise.resolve();
+    if (c.flush) c.flush(); // the essay box keeps the last 300 ms of typing until it pauses
     var a = c.attempt;
     a.seq = (a.seq || 0) + 1;
-    a.answered = Object.keys(c.answers).filter(function (k) { return String(c.answers[k] || "").trim(); }).length;
-    return sealAnswers(c.key, a.salt, c.answers).then(function (enc) { a.enc = enc; a.saved_at = Date.now(); return saveAttempt(a); });
+    a.answered = answeredCount(c);
+    return sealAnswers(c.key, a.salt, c.answers).then(function (enc) {
+      a.enc = enc; a.saved_at = Date.now();
+      var line = document.getElementById("save-line"); if (line && S.current === c) line.lastChild.textContent = saveLine(c);
+      return saveAttempt(a);
+    });
   }
   function submitPaper(reason) {
     var c = S.current; if (!c) return Promise.resolve();
@@ -795,18 +971,19 @@
     }
     if (release) release.classList.remove("hidden");
     var last = S.lastSubmitted;
-    live.appendChild(h("div", { class: "icon-circle", "data-tone": S.online ? null : "danger" }, icon(S.online ? "upload" : "wifi", 20)));
-    live.appendChild(h("h1", { text: "Paper submitted. Turn the internet back on to send your answers." }));
-    live.appendChild(h("p", { class: "muted", style: "margin:0", text: (last ? last.meta.title + " is submitted and saved on this computer. " : "Your papers are submitted and saved on this computer. ") + "Connect to the school Wi-Fi or any internet connection. The answers are sent by themselves, and this screen stays until the school has received all of them." }));
+    var linked = canSend(), locked = lockOn();
+    live.appendChild(h("div", { class: "icon-circle", "data-tone": linked ? null : "danger" }, icon(linked ? "upload" : "wifi", 20)));
+    live.appendChild(h("h1", { text: locked ? "Paper submitted. Sending your answers to the school." : "Paper submitted. Turn the internet back on to send your answers." }));
+    live.appendChild(h("p", { class: "muted", style: "margin:0", text: (last ? last.meta.title + " is submitted and saved on this computer. " : "Your papers are submitted and saved on this computer. ") + (locked ? "Safe Exam Browser lets this page reach the school only, so the answers go straight away. Stay on the school Wi-Fi. This screen stays until the school has received all of them." : "Connect to the school Wi-Fi or any internet connection. The answers are sent by themselves, and this screen stays until the school has received all of them.") }));
     live.appendChild(rows);
     var status;
-    if (!S.online) status = inline("warning", "No internet connection yet. Checking again every few seconds.");
+    if (!linked) status = inline("warning", locked ? "The school server cannot be reached yet. Check that Wi-Fi is on. Checking again every few seconds." : "No internet connection yet. Checking again every few seconds.");
     else if (S.syncing) status = inline(null, "Connected. Sending your answers...");
     else if (S.syncError) status = inline("danger", S.syncError + " Trying again in a few seconds.");
     else status = inline(null, "Connected. Sending shortly...");
     live.appendChild(status);
     live.appendChild(h("div", { class: "row" },
-      h("button", { class: "btn btn-primary", disabled: S.syncing, onclick: function () { checkInternet().then(function (on) { S.online = on; S.netChecked = true; if (on) syncNow(); else paintGate(); }); }, text: S.syncing ? "Sending..." : "Send now" }),
+      h("button", { class: "btn btn-primary", disabled: S.syncing, onclick: function () { checkInternet().then(function (on) { S.online = on; S.netChecked = true; if (canSend()) syncNow(); else paintGate(); }); }, text: S.syncing ? "Sending..." : "Send now" }),
       S.syncAttemptAt ? h("span", { class: "muted", text: "Last try " + hm(S.syncAttemptAt) }) : null));
   }
   // Invigilator only: the exam password of a waiting paper lets the student leave this screen.
@@ -850,7 +1027,12 @@
     if (S.view === "exam" && S.current) {
       var left = endOf(S.current.paper, S.current.attempt) - now();
       var t = document.getElementById("timer");
-      if (t) { t.textContent = countdown(left); t.setAttribute("data-urgent", left < 5 * 60000 ? "true" : "false"); }
+      if (t) {
+        t.textContent = countdown(left);
+        var box = t.closest(".te-timer");
+        if (box) { var low = timerLow(left); if (low) box.setAttribute("data-low", low); else box.removeAttribute("data-low"); }
+        else t.setAttribute("data-urgent", left < 5 * 60000 ? "true" : "false");
+      }
       if (left <= 0) { toast("Time is up. Your paper has been submitted."); submitPaper("time"); }
     }
     if (S.view === "home" && document.querySelector("[data-live]")) paintPapers();
@@ -864,8 +1046,12 @@
   }
 
   function netLoop() {
+    var wasUp = S.serverUp;
     checkInternet().then(function (on) {
       var was = S.online, first = !S.netChecked; S.online = on; S.netChecked = true;
+      if (was === on && !first && lockOn() && wasUp !== S.serverUp && !S.current) {
+        if (document.getElementById("gate-live")) paintGate(); else render();
+      }
       if (was !== on || first) {
         var c = S.current;
         if (c && !c.attempt.final) { addEvent(c.attempt, on ? "internet_on" : "internet_off", null); saveAttempt(c.attempt); }
@@ -873,7 +1059,7 @@
         else if (document.getElementById("gate-live")) paintGate();
         else render();
       }
-      if (on && pendingUploads().length && !S.current) syncNow();
+      if (canSend() && pendingUploads().length && !S.current) syncNow();
     });
   }
 
@@ -882,7 +1068,7 @@
   ===================================================================== */
   function chips() {
     var wrap = h("div", { class: "chips", id: "chips" });
-    wrap.appendChild(h("span", { class: "chip", "data-tone": !S.netChecked ? "info" : S.online ? (S.current ? "danger" : "warning") : "success", text: !S.netChecked ? "Checking internet" : S.online ? "Internet on" : "No internet" }));
+    wrap.appendChild(h("span", { class: "chip", "data-tone": !S.netChecked ? "info" : S.online ? (S.current ? "danger" : "warning") : "success", text: !S.netChecked ? "Checking internet" : S.online ? "Internet on" : lockOn() ? "Internet blocked by SEB" : "No internet" }));
     if (useRoom()) wrap.appendChild(h("span", { class: "chip", "data-tone": roomLinked() ? "success" : "info", text: roomLinked() ? "Invigilator connected" : "Invigilator not connected" }));
     if (!ROOM_MODE && S.mode.exam_rooms && S.mode.exam_rooms.length) wrap.appendChild(h("span", { class: "chip", "data-tone": "info", text: "Exam room: " + S.mode.exam_rooms.join(", ") }));
     return wrap;
@@ -891,10 +1077,11 @@
   function topBar() {
     return h("div", { class: "top" },
       h("div", { class: "brand" }, h("span", { class: "brand-mark", text: "D" }), h("div", null, "Offline exams", h("small", { text: ROOM_MODE ? "Invigilator laptop" + (S.roomName ? " - " + S.roomName : "") : "Doravo Core" }))),
-      chips());
+      chips(), themeButton());
   }
 
   function render() {
+    if (S.current && S.current.flush) S.current.flush(); // keep what was typed in the essay box
     $app.innerHTML = "";
     if (S.view === "exam" && S.current) return renderExam();
     if (S.view === "blocked") return renderBlocked();
@@ -923,18 +1110,18 @@
     if (!ROOM_MODE && S.api) {
       var dl = h("section", { class: "panel" }, h("div", { class: "panel-head" }, h("div", null, h("h2", { text: "Download today's papers" }), h("p", { text: S.user ? "Signed in as " + (S.user.name || S.user.username) + "." : "Sign in with your student account." }))), h("div", { class: "panel-body stack" }));
       var body = dl.lastChild;
-      if (!S.online && S.netChecked) body.appendChild(inline("warning", "No internet right now. Downloading needs internet."));
+      if (!canSend() && S.netChecked) body.appendChild(inline("warning", lockOn() ? "The school server cannot be reached. Check that Wi-Fi is on." : "No internet right now. Downloading needs internet."));
       if (!S.user) {
         var u = h("input", { class: "input", id: "u", autocomplete: "username", autocapitalize: "off" });
         var pw = h("input", { class: "input", id: "pw", type: "password", autocomplete: "current-password" });
         var form = h("form", { class: "form-row", onsubmit: function (e) { e.preventDefault(); S.busy = true; render(); signIn(u.value.trim(), pw.value).then(downloadToday).catch(function (er) { S.busy = false; S.msg = { tone: "danger", text: er.message }; render(); }); } },
           h("div", { class: "field" }, h("label", { for: "u", text: "Username" }), u),
           h("div", { class: "field" }, h("label", { for: "pw", text: "Password" }), pw),
-          h("div", null, h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy || !S.online, text: S.busy ? "Please wait..." : "Sign in and download" })));
+          h("div", null, h("button", { class: "btn btn-primary", type: "submit", disabled: S.busy || !canSend(), text: S.busy ? "Please wait..." : "Sign in and download" })));
         body.appendChild(form);
       } else {
         body.appendChild(h("div", { class: "row" },
-          h("button", { class: "btn btn-primary", disabled: S.busy || !S.online, onclick: downloadToday, text: S.busy ? "Please wait..." : "Download today's papers" }),
+          h("button", { class: "btn btn-primary", disabled: S.busy || !canSend(), onclick: downloadToday, text: S.busy ? "Please wait..." : "Download today's papers" }),
           h("button", { class: "btn", disabled: S.busy, onclick: function () { localStorage.removeItem("token"); localStorage.removeItem("user"); S.token = null; S.user = null; render(); }, text: "Not you? Sign out" })));
       }
       main.appendChild(dl);
@@ -1015,9 +1202,9 @@
     var body = h("div", { class: "panel-body stack" });
     if (pend.length) {
       if (remaining.length) body.appendChild(inline(null, pend.length + " submitted paper" + (pend.length === 1 ? "" : "s") + " will be sent to the school after your last paper. Stay offline until then."));
-      else if (S.online) body.appendChild(inline(null, S.syncing ? "Sending your answers to the school..." : "Ready to send."));
+      else if (canSend()) body.appendChild(inline(null, S.syncing ? "Sending your answers to the school..." : "Ready to send."));
       else body.appendChild(inline("warning", "Your last paper is done. Reconnect to the internet to send your answers to the school."));
-      body.appendChild(h("div", { class: "row" }, h("button", { class: "btn btn-primary", disabled: S.syncing || !S.online, onclick: syncNow, text: S.syncing ? "Sending..." : "Send answers now" }),
+      body.appendChild(h("div", { class: "row" }, h("button", { class: "btn btn-primary", disabled: S.syncing || !canSend(), onclick: syncNow, text: S.syncing ? "Sending..." : "Send answers now" }),
         h("span", { class: "muted", text: pend.map(function (p) { return p.meta.title; }).join(", ") })));
     }
     if (roomOnly.length) body.appendChild(inline(null, "Answers for " + roomOnly.map(function (p) { return p.meta.title; }).join(", ") + " go to the school through the invigilator laptop."));
@@ -1048,61 +1235,405 @@
     if (chk.locked) setTimeout(function () { if (S.view === "unlock" && canOpen(p).ok) render(); }, 3000);
   }
 
-  function renderExam() {
-    var c = S.current, content = c.content, a = c.attempt;
-    var unanswered = function () { return content.questions.filter(function (q) { return !String(c.answers[q.id] || "").trim(); }).length; };
-    var bar = h("div", { class: "exam-bar" },
-      h("div", { style: "min-width:0" }, h("h1", { text: content.title }), h("div", { class: "muted", id: "subline", style: "font-size:12.5px", text: subline(c) })),
-      h("div", { style: "margin-left:auto", class: "row" },
-        chips(),
-        h("div", null, h("div", { class: "muted", style: "font-size:11.5px", text: "Time left" }), h("div", { class: "timer", id: "timer", text: countdown(endOf(c.paper, a) - now()) })),
-        h("div", null, h("div", { class: "muted", style: "font-size:11.5px", text: "Answered" }), h("div", { id: "answered", style: "font-weight:700", text: (content.questions.length - unanswered()) + " / " + content.questions.length })),
-        h("button", { class: "btn btn-primary", onclick: function () { S.confirmSubmit = true; render(); setTimeout(function () { var el = document.getElementById("submit-box"); if (el) el.scrollIntoView({ behavior: "smooth" }); }, 30); }, text: "Submit" })));
-    $app.appendChild(bar);
-    var main = h("main");
-    if (content.instructions) main.appendChild(h("section", { class: "panel" }, h("div", { class: "panel-head" }, h("h2", { text: "Instructions" })), h("div", { class: "panel-body q-text", html: safeHtml(content.instructions) })));
-    var dots = h("div", { class: "nav-dots", "aria-label": "Questions" });
-    content.questions.forEach(function (q, i) { dots.appendChild(h("a", { href: "#q" + q.id, id: "dot" + q.id, "data-done": String(!!String(c.answers[q.id] || "").trim()), text: String(i + 1) })); });
-    main.appendChild(h("section", { class: "panel" }, h("div", { class: "panel-body" }, dots)));
-    var refreshProgress = function (qid) {
-      var d = document.getElementById("dot" + qid); if (d) d.setAttribute("data-done", String(!!String(c.answers[qid] || "").trim()));
-      var an = document.getElementById("answered"); if (an) an.textContent = (content.questions.length - unanswered()) + " / " + content.questions.length;
-    };
-    content.questions.forEach(function (q, i) {
-      var isMcq = q.question_type !== "essay";
-      var box = h("section", { class: "q", id: "q" + q.id },
-        h("div", { class: "q-head" }, h("span", { class: "q-num", text: "Question " + (i + 1) }), h("span", { class: "badge", text: q.marks + " mark" + (Number(q.marks) === 1 ? "" : "s") })),
-        h("div", { class: "q-text", html: safeHtml(q.question_text) }),
-        q.images && q.images.length ? h("div", { class: "q-imgs stack" }, q.images.map(function (im) { return h("img", { src: im.src, alt: "Question " + (i + 1) + " image" }); })) : null);
-      if (isMcq) {
-        var opts = h("div", { class: "stack", role: "radiogroup" });
-        (q.options || []).forEach(function (o) {
-          var id = "o" + q.id + "_" + o.option_label;
-          var on = c.answers[q.id] === o.option_label;
-          var input = h("input", { type: "radio", name: "q" + q.id, id: id, value: o.option_label, checked: on });
-          var lab = h("label", { class: "opt", for: id, "data-on": String(on) }, input, h("span", null, h("strong", { text: o.option_label + ". " }), h("span", { html: safeHtml(o.option_text) })));
-          input.addEventListener("change", function () { c.answers[q.id] = o.option_label; opts.querySelectorAll(".opt").forEach(function (l) { l.setAttribute("data-on", String(l === lab)); }); refreshProgress(q.id); queueSave(); });
-          opts.appendChild(lab);
-        });
-        box.appendChild(opts);
-      } else {
-        var ta = h("textarea", { class: "answer", "aria-label": "Answer to question " + (i + 1), spellcheck: "false" });
-        ta.value = c.answers[q.id] || "";
-        ta.addEventListener("input", function () { c.answers[q.id] = ta.value; refreshProgress(q.id); queueSave(); });
-        box.appendChild(ta);
+  /* =====================================================================
+     ruled-paper typing help: a copy of src/utils/ruledTyping.js (the online
+     exam's essay box). Capital letter at the start of a sentence, lone "i"
+     becomes "I", Enter finishes the line with a full stop. Not inside table
+     cells, never during IME / braille composition. Keep the two in step.
+  ===================================================================== */
+  var RT_BLOCKS = { P: 1, DIV: 1, LI: 1, TD: 1, TH: 1, BLOCKQUOTE: 1 };
+  var RT_SENTENCE_START = /(?:^\s*|[.!?\u2026]["'\u201d\u2019)\]]*\s+)$/;
+  var RT_ABBREVIATION_END = /(?:\be\.g|\bi\.e|\betc|\bvs|\bcf)\.\s+$/i;
+  var RT_ALREADY_ENDED = /[.!?\u2026:;]["'\u201d\u2019)\]]*$/;
+  function rtCaret(root) { var sel = window.getSelection(); if (!root || !sel || sel.rangeCount === 0) return null; var r = sel.getRangeAt(0); return root.contains(r.startContainer) ? r : null; }
+  function rtBlock(root, node) { var n = node && node.nodeType === 3 ? node.parentNode : node; while (n && n !== root) { if (RT_BLOCKS[n.tagName]) return n; n = n.parentNode; } return root; }
+  function rtInCell(b) { return b && (b.tagName === "TD" || b.tagName === "TH"); }
+  function rtBefore(block, range) { var r = document.createRange(); r.selectNodeContents(block); r.setEnd(range.startContainer, range.startOffset); return r.toString(); }
+  function rtAfter(block, range) { var r = document.createRange(); r.selectNodeContents(block); r.setStart(range.endContainer, range.endOffset); return r.toString(); }
+  function rtPoint(block, offset) {
+    var w = document.createTreeWalker(block, NodeFilter.SHOW_TEXT), rem = offset, last = null, n = w.nextNode();
+    while (n) { last = n; if (rem <= n.nodeValue.length) return { node: n, offset: rem }; rem -= n.nodeValue.length; n = w.nextNode(); }
+    return last ? { node: last, offset: last.nodeValue.length } : { node: block, offset: 0 };
+  }
+  function rtSelect(block, from, to) { var a = rtPoint(block, from), b = rtPoint(block, to), r = document.createRange(); r.setStart(a.node, a.offset); r.setEnd(b.node, b.offset); var s = window.getSelection(); s.removeAllRanges(); s.addRange(r); }
+  function rtPlace(block, offset) { var p = rtPoint(block, offset), r = document.createRange(); r.setStart(p.node, p.offset); r.collapse(true); var s = window.getSelection(); s.removeAllRanges(); s.addRange(r); }
+  function rtLower(ch) { return !!ch && ch !== ch.toUpperCase() && ch === ch.toLowerCase() && ch.toUpperCase().length === 1; }
+  function rtBeforeInput(e, root) {
+    if (e.isComposing || e.inputType !== "insertText") return false;
+    var ch = e.data; if (!ch || ch.length !== 1 || !rtLower(ch)) return false;
+    var range = rtCaret(root); if (!range || !range.collapsed) return false;
+    var block = rtBlock(root, range.startContainer); if (rtInCell(block)) return false;
+    var before = rtBefore(block, range);
+    if (!RT_SENTENCE_START.test(before) || RT_ABBREVIATION_END.test(before)) return false;
+    e.preventDefault(); document.execCommand("insertText", false, ch.toUpperCase()); return true;
+  }
+  function rtFixWord(root, trailing, allowI) {
+    var range = rtCaret(root); if (!range || !range.collapsed) return false;
+    var block = rtBlock(root, range.startContainer); if (rtInCell(block)) return false;
+    var before = rtBefore(block, range), body = before.slice(0, before.length - trailing);
+    var m = body.match(/([\p{L}'\u2019]+)$/u); if (!m) return false;
+    var word = m[1], start = body.length - word.length, prev = body.slice(0, start);
+    if (/[\p{L}\p{N}-]$/u.test(prev)) return false;
+    var fixTo = null;
+    if (allowI && /^i(?:['\u2019](?:m|ll|ve|d))?$/.test(word) && !(word === "i" && /\($/.test(prev))) fixTo = "I";
+    else if (rtLower(word[0]) && RT_SENTENCE_START.test(prev) && !RT_ABBREVIATION_END.test(prev)) fixTo = word[0].toUpperCase();
+    if (!fixTo) return false;
+    var caretAt = before.length;
+    rtSelect(block, start, start + 1); document.execCommand("insertText", false, fixTo); rtPlace(block, caretAt);
+    return true;
+  }
+  function rtAfterInput(e, root) {
+    if (!e || e.isComposing || e.inputType !== "insertText") return false;
+    if (!e.data || !/^[\s\u00a0.,;:!?]$/.test(e.data)) return false;
+    return rtFixWord(root, 1, true);
+  }
+  function rtEnter(e, root, opts) {
+    var capitals = opts.capitals, fullstop = opts.fullstop;
+    if (!capitals && !fullstop) return false;
+    if (e.key !== "Enter" || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return false;
+    var range = rtCaret(root); if (!range) return false;
+    var block = rtBlock(root, range.startContainer); if (rtInCell(block)) return false;
+    e.preventDefault();
+    if (range.collapsed && !/\S/.test(rtAfter(block, range))) {
+      if (capitals) rtFixWord(root, 0, true);
+      range = rtCaret(root); block = range ? rtBlock(root, range.startContainer) : block;
+      if (range) {
+        var before = rtBefore(block, range), base = before.replace(/[\s\u00a0,]+$/, "");
+        if (fullstop && /\S/.test(base) && !RT_ALREADY_ENDED.test(base)) {
+          if (before.length > base.length) rtSelect(block, base.length, before.length);
+          document.execCommand("insertText", false, ".");
+        }
       }
-      main.appendChild(box);
-    });
-    var sb = h("section", { class: "panel", id: "submit-box" }, h("div", { class: "panel-body stack" }));
-    var left = unanswered();
-    if (S.confirmSubmit) {
-      sb.firstChild.appendChild(inline(left ? "warning" : null, left ? left + " question" + (left === 1 ? " is" : "s are") + " not answered. Submit anyway?" : "Submit this paper? You cannot change your answers after submitting."));
-      sb.firstChild.appendChild(h("div", { class: "row" }, h("button", { class: "btn btn-primary", onclick: function () { submitPaper(null); }, text: "Yes, submit" }), h("button", { class: "btn", onclick: function () { S.confirmSubmit = false; render(); }, text: "Keep writing" })));
-    } else {
-      sb.firstChild.appendChild(h("div", { class: "row" }, h("button", { class: "btn btn-primary", onclick: function () { S.confirmSubmit = true; render(); setTimeout(function () { document.getElementById("submit-box").scrollIntoView(); }, 30); }, text: "Submit paper" }), h("span", { class: "muted", text: "Answers are saved on this laptop as you type." })));
     }
-    main.appendChild(sb);
-    $app.appendChild(main);
+    document.execCommand("insertParagraph");
+    return true;
+  }
+  function rtParagraphs() { try { document.execCommand("defaultParagraphSeparator", false, "p"); } catch (e) { /* harmless */ } }
+
+  /* ---- essay answers are HTML (same as online); older copies are plain text ---- */
+  function escHtml(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  // The ruled box gives HTML, but its first line can be loose text before the first <p>,
+  // so any known tag anywhere means HTML. Older copies of the page saved plain text.
+  function looksHtml(s) { return /<\/?(p|div|br|table|tr|td|ul|ol|li|h[1-6]|blockquote|pre|b|strong|i|em|u|s|strike|sub|sup|span)\b[^>]*>/i.test(String(s || "")); }
+  // Loose text and inline tags before the first block become their own paragraph.
+  function boxHtml(el) {
+    var lead = [];
+    for (var n = el.firstChild; n; n = n.nextSibling) {
+      if (n.nodeType === 1 && /^(P|DIV|TABLE|UL|OL|H[1-6]|BLOCKQUOTE|PRE)$/.test(n.nodeName)) break;
+      lead.push(n);
+    }
+    if (!lead.length || !lead.some(function (n) { return n.nodeType !== 3 || n.nodeValue.trim(); })) return el.innerHTML;
+    var tmp = document.createElement("div");
+    tmp.innerHTML = el.innerHTML;
+    var p = document.createElement("p");
+    for (var i = 0; i < lead.length; i++) p.appendChild(tmp.firstChild);
+    tmp.insertBefore(p, tmp.firstChild);
+    return tmp.innerHTML;
+  }
+  function answerHtml(v) {
+    if (!v) return "";
+    if (looksHtml(v)) return safeHtml(v);
+    return String(v).replace(/\r\n?/g, "\n").split(/\n{2,}/).map(function (p) { return "<p>" + escHtml(p).replace(/\n/g, "<br>") + "</p>"; }).join("");
+  }
+  var _measure = null;
+  function essayFilled(v) {
+    if (!v) return false;
+    if (!looksHtml(v)) return !!String(v).trim();
+    if (/<table/i.test(v)) return true;
+    _measure = _measure || document.createElement("div");
+    _measure.innerHTML = v;
+    return !!_measure.textContent.replace(/\u00a0/g, " ").trim();
+  }
+  function isAnswered(c, q) { var v = c.answers[q.id]; return q.question_type !== "essay" ? !!v : essayFilled(v); }
+  function answeredCount(c) { return c.content.questions.filter(function (q) { return isAnswered(c, q); }).length; }
+
+  /* =====================================================================
+     the essay box: same toolbar, ruled paper, tables, word count and typing
+     help as the online EssayEditor (TakeEAssessment.jsx)
+  ===================================================================== */
+  var ED_TOOLS = [
+    ["undo", "undo", "Undo"], ["redo", "redo", "Redo"], null,
+    ["bold", "bold", "Bold"], ["italic", "italic", "Italic"], ["underline", "underline", "Underline"], ["strikeThrough", "strike", "Strikethrough"], null,
+    ["subscript", "sub", "Subscript"], ["superscript", "sup", "Superscript"], null,
+    ["insertUnorderedList", "ul", "Bulleted list"], ["insertOrderedList", "ol", "Numbered list"], ["outdent", "outdent", "Decrease indent"], ["indent", "indent", "Increase indent"], null,
+    ["removeFormat", "clear", "Clear formatting"],
+  ];
+  var ED_STATE = ["bold", "italic", "underline", "strikeThrough", "subscript", "superscript", "insertUnorderedList", "insertOrderedList"];
+  var MAX_ROWS = 30, MAX_COLS = 8;
+  function makeEditor(c, q, qn) {
+    var opts = { capitals: c.content.auto_capitalize !== false, fullstop: c.content.auto_fullstop !== false };
+    var box = h("div", { class: "ed-box" });
+    var toolbar = h("div", { class: "ed-toolbar", role: "toolbar", "aria-label": "Text formatting. Use left and right arrow keys to move between buttons.", "aria-controls": "essay-" + q.id });
+    var content = h("div", { class: "essay-content ruled-paper", id: "essay-" + q.id, contenteditable: "true", role: "textbox", "aria-multiline": "true", "aria-label": "Your answer to question " + qn, "aria-describedby": "essay-status-" + q.id, tabindex: "0", spellcheck: "false", autocapitalize: opts.capitals ? "sentences" : "off", "data-placeholder": "Type your answer here\u2026" });
+    var words = h("span", { text: "Words: 0" }), chars = h("span", { text: "Characters: 0" });
+    var status = h("div", { class: "ed-status", id: "essay-status-" + q.id, "aria-live": "off" },
+      opts.fullstop ? h("span", { class: "ed-tip", text: "Press Enter at the end of a sentence and the full stop is added for you." }) : null, words, chars);
+    var pickBar = h("div", { class: "ed-tablebar hidden", role: "group", "aria-label": "Insert table: choose rows and columns" });
+    var cellBar = h("div", { class: "ed-tablebar hidden", role: "toolbar", "aria-label": "Table tools" });
+    var buttons = [], focusIdx = 0, savedRange = null, composing = false, timer = null, pending = false;
+
+    function count() {
+      var t = content.innerText || "";
+      words.textContent = "Words: " + (t.trim() ? t.trim().split(/\s+/).length : 0);
+      chars.textContent = "Characters: " + t.replace(/\n/g, "").length;
+    }
+    function capture() {
+      clearTimeout(timer); timer = null;
+      if (!pending) return;
+      pending = false;
+      c.answers[q.id] = boxHtml(content);
+      count(); refreshProgress(c, q.id); queueSave();
+    }
+    function schedule() { pending = true; clearTimeout(timer); timer = setTimeout(function () { if (!composing) capture(); }, 300); }
+    function commit() { pending = true; capture(); updateState(); }
+    c.flush = capture;
+
+    function currentCell() {
+      var sel = window.getSelection(); if (!sel || sel.rangeCount === 0) return null;
+      var n = sel.anchorNode; if (n && n.nodeType === 3) n = n.parentNode;
+      var cell = n && n.closest ? n.closest("td,th") : null;
+      return cell && content.contains(cell) ? cell : null;
+    }
+    function placeIn(cell) { if (!cell) return; var r = document.createRange(); r.selectNodeContents(cell); r.collapse(true); var s = window.getSelection(); s.removeAllRanges(); s.addRange(r); }
+    function makeCell() { var td = document.createElement("td"); td.innerHTML = "<br>"; return td; }
+    function updateState() {
+      buttons.forEach(function (b) { var cmd = b.getAttribute("data-cmd"); if (ED_STATE.indexOf(cmd) >= 0) { var on = false; try { on = document.queryCommandState(cmd); } catch (e) { on = false; } b.setAttribute("aria-pressed", String(!!on)); } });
+      var inCell = !!currentCell();
+      tableBtn.disabled = inCell; tableBtn.title = inCell ? "Already inside a table" : "Insert table";
+      cellBar.classList.toggle("hidden", !inCell);
+      if (inCell) { pickBar.classList.add("hidden"); tableBtn.setAttribute("aria-expanded", "false"); }
+    }
+    function run(cmd) { content.focus(); document.execCommand(cmd, false, null); commit(); }
+    function toolBtn(cmd, ic, title, extra) {
+      var b = h("button", { type: "button", class: "ed-btn" + (extra ? " is-text" : ""), "data-cmd": cmd, title: title, "aria-label": title, tabindex: buttons.length === 0 ? "0" : "-1" }, icon(ic, 15), extra || null);
+      if (ED_STATE.indexOf(cmd) >= 0) b.setAttribute("aria-pressed", "false");
+      b.addEventListener("mousedown", function (e) { e.preventDefault(); });
+      b.addEventListener("focus", function () { focusIdx = buttons.indexOf(b); buttons.forEach(function (x, i) { x.tabIndex = i === focusIdx ? 0 : -1; }); });
+      buttons.push(b);
+      return b;
+    }
+    ED_TOOLS.forEach(function (t) {
+      if (!t) { toolbar.appendChild(h("span", { class: "ed-sep", "aria-hidden": "true" })); return; }
+      var b = toolBtn(t[0], t[1], t[2]); b.addEventListener("click", function () { run(t[0]); }); toolbar.appendChild(b);
+    });
+    toolbar.appendChild(h("span", { class: "ed-sep", "aria-hidden": "true" }));
+    var tableBtn = toolBtn("table", "table", "Insert table", "Table");
+    tableBtn.setAttribute("aria-label", "Insert table"); tableBtn.setAttribute("aria-expanded", "false");
+    tableBtn.addEventListener("click", function () {
+      var sel = window.getSelection();
+      savedRange = sel && sel.rangeCount > 0 && content.contains(sel.getRangeAt(0).commonAncestorContainer) ? sel.getRangeAt(0).cloneRange() : null;
+      var open = pickBar.classList.contains("hidden");
+      pickBar.classList.toggle("hidden", !open); tableBtn.setAttribute("aria-expanded", String(open));
+      if (open) setTimeout(function () { rowsIn.focus(); }, 0);
+    });
+    toolbar.appendChild(tableBtn);
+    toolbar.addEventListener("keydown", function (e) {
+      if (["ArrowRight", "ArrowLeft", "Home", "End"].indexOf(e.key) < 0) return;
+      var live = buttons.filter(function (b) { return !b.disabled; }), i = live.indexOf(document.activeElement);
+      if (i < 0) return;
+      e.preventDefault();
+      var n = e.key === "Home" ? 0 : e.key === "End" ? live.length - 1 : (i + (e.key === "ArrowRight" ? 1 : -1) + live.length) % live.length;
+      live[n].focus();
+    });
+
+    // inline row/column picker (no prompt(): a native dialog would blur the window)
+    var rowsIn = h("input", { type: "number", min: "1", max: String(MAX_ROWS), value: "3" });
+    var colsIn = h("input", { type: "number", min: "1", max: String(MAX_COLS), value: "3" });
+    var clamp = function (v, lo, hi) { return Math.min(hi, Math.max(lo, parseInt(v, 10) || lo)); };
+    pickBar.appendChild(h("label", null, "Rows", rowsIn));
+    pickBar.appendChild(h("label", null, "Columns", colsIn));
+    pickBar.appendChild(h("button", { type: "button", class: "ed-btn is-text is-on", text: "Insert", onclick: function () {
+      var rows = clamp(rowsIn.value, 1, MAX_ROWS), cols = clamp(colsIn.value, 1, MAX_COLS);
+      content.focus();
+      var sel = window.getSelection(); sel.removeAllRanges();
+      if (savedRange) sel.addRange(savedRange); else { var r = document.createRange(); r.selectNodeContents(content); r.collapse(false); sel.addRange(r); }
+      var before = Array.from(content.querySelectorAll("table"));
+      var row = "<tr>" + new Array(cols + 1).join("<td><br></td>") + "</tr>";
+      document.execCommand("insertHTML", false, "<table><tbody>" + new Array(rows + 1).join(row) + "</tbody></table><p><br></p>");
+      var made = Array.from(content.querySelectorAll("table")).find(function (t) { return before.indexOf(t) < 0; });
+      if (made) placeIn(made.querySelector("td"));
+      pickBar.classList.add("hidden"); tableBtn.setAttribute("aria-expanded", "false");
+      commit();
+    } }));
+    pickBar.appendChild(h("button", { type: "button", class: "ed-btn is-text", text: "Cancel", onclick: function () { pickBar.classList.add("hidden"); tableBtn.setAttribute("aria-expanded", "false"); } }));
+
+    function addRowAfter(row, col) {
+      var table = row.closest("table"); if (table.rows.length >= MAX_ROWS) return null;
+      var nr = document.createElement("tr"); for (var i = 0; i < row.children.length; i++) nr.appendChild(makeCell());
+      row.after(nr); placeIn(nr.children[Math.min(col, nr.children.length - 1)]); return nr;
+    }
+    function tableOp(op) {
+      var cell = currentCell(); if (!cell) return;
+      var row = cell.parentElement, table = cell.closest("table"), col = Array.prototype.indexOf.call(row.children, cell), rows = Array.from(table.rows);
+      if (op === "rowAdd") addRowAfter(row, col);
+      else if (op === "rowDelete") { if (rows.length <= 1) table.remove(); else { var next = row.nextElementSibling || row.previousElementSibling; row.remove(); placeIn(next.children[Math.min(col, next.children.length - 1)]); } }
+      else if (op === "colAdd") { if (row.children.length >= MAX_COLS) return; rows.forEach(function (r) { var nc = makeCell(), ref = r.children[col]; if (ref) ref.after(nc); else r.appendChild(nc); }); placeIn(row.children[col + 1]); }
+      else if (op === "colDelete") { if (row.children.length <= 1) table.remove(); else { rows.forEach(function (r) { if (r.children[col]) r.children[col].remove(); }); placeIn(row.children[Math.min(col, row.children.length - 1)]); } }
+      else if (op === "tableDelete") table.remove();
+      commit();
+    }
+    cellBar.appendChild(h("span", { class: "ed-hint", text: "Table" }));
+    [["rowAdd", "Add row", "Add a row below"], ["colAdd", "Add column", "Add a column to the right"], ["rowDelete", "Delete row", "Delete this row"], ["colDelete", "Delete column", "Delete this column"], ["tableDelete", "Delete table", "Remove the whole table"]].forEach(function (t) {
+      var b = h("button", { type: "button", class: "ed-btn is-text" + (t[0] === "tableDelete" ? " is-danger" : ""), title: t[2], "aria-label": t[2], text: t[1] });
+      b.addEventListener("mousedown", function (e) { e.preventDefault(); });
+      b.addEventListener("click", function () { tableOp(t[0]); });
+      cellBar.appendChild(b);
+    });
+    cellBar.appendChild(h("span", { class: "ed-hint", text: "Tab moves between cells \u00b7 Ctrl+Enter leaves the table" }));
+
+    content.addEventListener("keydown", function (e) {
+      if (rtEnter(e, content, opts)) { schedule(); return; }
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+        var cell = currentCell();
+        if (cell) {
+          e.preventDefault();
+          var table = cell.closest("table"), after = table.nextElementSibling;
+          if (!after) { after = document.createElement("p"); after.innerHTML = "<br>"; table.after(after); commit(); }
+          placeIn(after); updateState();
+        }
+        return;
+      }
+      if (e.key !== "Tab") return;
+      var cur = currentCell(); if (!cur) return;
+      e.preventDefault();
+      var cells = Array.from(cur.closest("table").querySelectorAll("td,th")), i = cells.indexOf(cur);
+      if (e.shiftKey) { if (i > 0) placeIn(cells[i - 1]); }
+      else if (i < cells.length - 1) placeIn(cells[i + 1]);
+      else if (addRowAfter(cur.parentElement, 0)) commit();
+    });
+    content.addEventListener("beforeinput", function (e) { if (opts.capitals) rtBeforeInput(e, content); });
+    content.addEventListener("input", function (e) { if (opts.capitals) rtAfterInput(e, content); schedule(); });
+    content.addEventListener("compositionstart", function () { composing = true; });
+    content.addEventListener("compositionend", function () {
+      composing = false;
+      setTimeout(function () { if (opts.capitals && !composing) rtFixWord(content, 0, false); }, 0);
+      schedule();
+    });
+    content.addEventListener("blur", capture);
+    content.addEventListener("focus", function () { rtParagraphs(); updateState(); });
+    content.addEventListener("mouseup", updateState);
+    content.addEventListener("keyup", function (e) { if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"].indexOf(e.key) >= 0) updateState(); });
+    // Copy and paste are off in the exam, as online (SEB turns the clipboard off too).
+    ["paste", "drop", "copy", "cut"].forEach(function (ev) { content.addEventListener(ev, function (e) { e.preventDefault(); toast("Copy and paste are turned off during the exam."); }); });
+
+    content.innerHTML = answerHtml(c.answers[q.id]);
+    count();
+    box.appendChild(toolbar); box.appendChild(pickBar); box.appendChild(cellBar); box.appendChild(content); box.appendChild(status);
+    return box;
+  }
+
+  /* =====================================================================
+     the exam screen: same layout as the online exam
+  ===================================================================== */
+  function refreshProgress(c, qid) {
+    var total = c.content.questions.length, done = answeredCount(c);
+    var q = c.content.questions.find(function (x) { return String(x.id) === String(qid); });
+    var b = document.getElementById("qnav-" + qid);
+    if (b && q) { var on = isAnswered(c, q); if (on) b.setAttribute("data-answered", "true"); else b.removeAttribute("data-answered"); b.title = "Question " + b.textContent + (on ? ", answered" : ", not answered yet"); }
+    var v = document.getElementById("answered"); if (v) v.textContent = done + " of " + total;
+    var bar = document.getElementById("answered-bar"); if (bar) bar.style.width = (total ? Math.round((done / total) * 100) : 0) + "%";
+    var left = document.getElementById("confirm-left"); if (left) left.textContent = confirmText(c);
+  }
+  function confirmText(c) {
+    var left = c.content.questions.length - answeredCount(c);
+    return (left ? left + " question" + (left === 1 ? " is" : "s are") + " not answered. " : "All questions are answered. ") + "You cannot change your answers after submitting.";
+  }
+  function timerLow(left) { return left < 60000 ? "true" : left < 300000 ? "warn" : null; }
+  function themeButton() {
+    var dark = document.documentElement.getAttribute("data-theme") === "dark";
+    return h("button", { type: "button", class: "theme-btn", "aria-label": dark ? "Switch to light theme" : "Switch to dark theme", title: dark ? "Light theme" : "Dark theme", onclick: function () {
+      var next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      try { localStorage.setItem("oe-theme", next); } catch (e) { /* storage off */ }
+      if (S.current && S.current.flush) S.current.flush();
+      render();
+    } }, icon(dark ? "sun" : "moon", 16));
+  }
+  function goTo(c, i) {
+    if (c.flush) c.flush();
+    c.qi = Math.max(0, Math.min(c.content.questions.length - 1, i));
+    c.confirm = false;
+    render();
+    setTimeout(function () { var hd = document.getElementById("exam-question"); if (hd) hd.focus({ preventScroll: true }); window.scrollTo(0, 0); }, 0);
+  }
+  function saveLine(c) {
+    var a = c.attempt;
+    return a.saved_at ? "Saved on this computer at " + new Date(a.saved_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) + ". No internet needed." : "Answers are saved on this computer as you type. No internet needed.";
+  }
+  function renderExam() {
+    var c = S.current, content = c.content, a = c.attempt, qlist = content.questions, total = qlist.length;
+    if (c.qi == null) c.qi = 0;
+    var qi = Math.min(c.qi, total - 1), q = qlist[qi], onLast = qi === total - 1, left = endOf(c.paper, a) - now();
+    var page = h("main", { class: "te-page" });
+    page.appendChild(h("div", { class: "te-top" },
+      h("div", { style: "min-width:0" },
+        h("h1", { class: "te-title", text: content.title }),
+        h("div", { class: "te-meta" }, content.subject ? h("span", { text: content.subject }) : null, h("span", { id: "subline", text: subline(c) }), content.total_marks ? h("span", { text: content.total_marks + " marks" }) : null),
+        h("p", { class: "te-save", id: "save-line", "aria-live": "off" }, icon("tick", 13), h("span", { text: saveLine(c) }))),
+      h("div", { class: "te-top-right" },
+        chips(),
+        h("div", { class: "te-timer", role: "timer", tabindex: "0", "aria-live": "off", "aria-label": "Time remaining", "data-low": timerLow(left) }, icon("timer", 16), h("span", { id: "timer", text: countdown(left) })),
+        themeButton())));
+    if (content.instructions) page.appendChild(h("div", { class: "te-instructions", role: "note", "aria-label": "Exam instructions" }, icon("clipboard", 16), h("div", null, h("strong", { text: "Instructions" }), h("div", { html: safeHtml(content.instructions) }))));
+    if (!total) { page.appendChild(inline("warning", "This paper has no questions.")); $app.appendChild(page); return; }
+
+    var card = h("section", { class: "te-q", role: "group", "aria-labelledby": "exam-question" },
+      h("div", { class: "te-q-head" }, h("span", { class: "te-q-count", text: "Question " + (qi + 1) + " of " + total }), h("span", { class: "badge", text: q.marks + " mark" + (Number(q.marks) === 1 ? "" : "s") })),
+      h("h2", { class: "te-q-text", id: "exam-question", tabindex: "-1" }, h("span", { class: "sr-only", text: "Question " + (qi + 1) + " of " + total + ", " + (isAnswered(c, q) ? "answered" : "not answered") + ". " }), h("span", { html: safeHtml(q.question_text) })),
+      q.images && q.images.length ? h("div", { class: "te-q-images" }, q.images.map(function (im) { return h("img", { src: im.src, alt: "Diagram for question " + (qi + 1) }); })) : null);
+    if (q.question_type === "essay") {
+      if (content.drawing_paper) card.appendChild(inline(null, "The drawing pad is not available offline. Type your answer."));
+      card.appendChild(makeEditor(c, q, qi + 1));
+    } else {
+      c.flush = null;
+      var opts = h("div", { class: "te-opts", role: "radiogroup", "aria-labelledby": "exam-question" });
+      (q.options || []).forEach(function (o) {
+        var id = "o" + q.id + "_" + o.option_label, on = c.answers[q.id] === o.option_label;
+        var input = h("input", { type: "radio", class: "sr-only", name: "q" + q.id, id: id, value: o.option_label, checked: on });
+        var lab = h("label", { class: "te-opt", for: id, "data-on": on ? "true" : null }, input,
+          h("span", { class: "te-opt-letter", "aria-hidden": "true", text: o.option_label }),
+          h("span", { class: "sr-only", text: "Option " + o.option_label + ": " }),
+          h("span", { class: "te-opt-text", html: safeHtml(o.option_text) }));
+        input.addEventListener("change", function () {
+          c.answers[q.id] = o.option_label;
+          opts.querySelectorAll(".te-opt").forEach(function (l) { if (l === lab) l.setAttribute("data-on", "true"); else l.removeAttribute("data-on"); });
+          refreshProgress(c, q.id); queueSave();
+        });
+        opts.appendChild(lab);
+      });
+      card.appendChild(opts);
+    }
+    var nav = h("div", { class: "te-nav" },
+      h("button", { type: "button", class: "btn", disabled: qi === 0, "aria-label": qi === 0 ? "Previous question (you are on the first question)" : "Previous question, question " + qi, onclick: function () { goTo(c, qi - 1); } }, icon("left", 15), "Previous"),
+      h("button", { type: "button", class: "btn" + (onLast ? "" : " btn-primary"), disabled: onLast, "aria-label": onLast ? "Next question (you are on the last question)" : "Next question, question " + (qi + 2), onclick: function () { goTo(c, qi + 1); } }, "Next", icon("right", 15)));
+
+    var done = answeredCount(c);
+    var side = h("aside", { class: "te-side", "aria-label": "Exam progress" },
+      h("div", { class: "te-side-row" }, h("span", { class: "te-side-label", text: "Answered" }), h("span", { class: "te-side-value", id: "answered", text: done + " of " + total })),
+      h("div", { class: "te-bar" }, h("div", { id: "answered-bar", style: "width:" + Math.round((done / total) * 100) + "%" })));
+    var list = h("ul", { class: "te-qnav", "aria-labelledby": "qnav-label" });
+    qlist.forEach(function (qq, i) {
+      var ans = isAnswered(c, qq), cur = i === qi;
+      list.appendChild(h("li", null, h("button", { type: "button", class: "te-qnav-btn", id: "qnav-" + qq.id, "data-answered": ans ? "true" : null, "aria-current": cur ? "step" : null,
+        title: "Question " + (i + 1) + (ans ? ", answered" : ", not answered yet"), "aria-label": "Question " + (i + 1) + ", " + (ans ? "answered" : "not answered") + (cur ? ", current" : ""), text: String(i + 1), onclick: function () { goTo(c, i); } })));
+    });
+    side.appendChild(h("nav", { "aria-label": "Question navigator", style: "margin-top:18px" },
+      h("p", { class: "te-side-label", id: "qnav-label", style: "margin:0 0 10px", text: "Jump to question" }), list,
+      h("div", { class: "te-legend", "aria-hidden": "true" }, h("span", null, h("i", { "data-answered": "true" }), "Answered"), h("span", null, h("i"), "Not answered"), h("span", null, h("i", { "data-current": "true" }), "Current"))));
+    if (c.confirm && onLast) {
+      side.appendChild(h("div", { class: "te-confirm", "data-tone": done < total ? "warning" : null, role: "alertdialog", "aria-labelledby": "confirm-title", "aria-describedby": "confirm-left" },
+        h("h3", { id: "confirm-title", text: "Submit this paper?" }),
+        h("p", { id: "confirm-left", text: confirmText(c) }),
+        h("button", { type: "button", class: "btn btn-primary", id: "confirm-yes", onclick: function () { submitPaper(null); } }, icon("send", 15), "Yes, submit"),
+        h("button", { type: "button", class: "btn", onclick: function () { c.confirm = false; render(); }, text: "Keep writing" })));
+    } else {
+      side.appendChild(h("div", { class: "te-actions" },
+        h("button", { type: "button", class: "btn btn-primary", "aria-disabled": onLast ? null : "true", "aria-describedby": onLast ? null : "submit-hint",
+          onclick: function () { if (!onLast) return; if (c.flush) c.flush(); c.confirm = true; render(); setTimeout(function () { var y = document.getElementById("confirm-yes"); if (y) y.focus(); }, 0); } }, icon("send", 15), "Submit assessment")));
+      if (!onLast) side.appendChild(h("p", { class: "te-note", id: "submit-hint", text: "Go to the last question to submit." }));
+    }
+    page.appendChild(h("div", { class: "te-body" }, h("div", { class: "te-main" }, card, nav), side));
+    $app.appendChild(page);
   }
 
   function subline(c) { return c.paper.student.name + (c.attempt.extra_minutes ? " | +" + c.attempt.extra_minutes + " min added" : ""); }
@@ -1123,7 +1654,7 @@
       h("div", { class: "icon-circle", "data-tone": "success" }, icon("check", 20)),
       h("h1", { text: "Paper submitted" }),
       h("p", { class: "muted", style: "margin:0", text: (p ? p.meta.title + " is saved on this laptop" : "Saved") + (!useRoom() ? "." : roomLinked() ? " and on the invigilator laptop." : ". It will reach the invigilator laptop when the link is back.") }),
-      next.length ? inline(null, "Next: " + next.map(function (x) { return x.meta.title + " at " + hm(x.meta.from_ms); }).join(", ") + ". Stay offline.") : (ROOM_MODE ? inline(null, "The invigilator laptop sends your answers to the school.") : inline("warning", "That was your last paper today. Reconnect to the internet so your answers can be sent to the school.")),
+      next.length ? inline(null, "Next: " + next.map(function (x) { return x.meta.title + " at " + hm(x.meta.from_ms); }).join(", ") + ". Stay offline.") : (ROOM_MODE ? inline(null, "The invigilator laptop sends your answers to the school.") : lockOn() ? inline(null, "That was your last paper today. Your answers are sent to the school straight away. Stay on the school Wi-Fi.") : inline("warning", "That was your last paper today. Reconnect to the internet so your answers can be sent to the school.")),
       h("div", { class: "row" }, h("button", { class: "btn btn-primary", onclick: function () { S.view = "home"; render(); }, text: "Back to my papers" })))));
   }
 
@@ -1165,6 +1696,7 @@
       $app.innerHTML = ""; $app.appendChild(h("main", null, inline("danger", "This laptop's browser storage cannot be opened: " + (e && e.message ? e.message : e))));
     });
     window.addEventListener("beforeunload", function () { if (S.current) saveAnswers(); });
+    window.addEventListener("pagehide", function () { if (S.current) saveAnswers(); });
   }
   boot();
 })();

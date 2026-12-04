@@ -10,15 +10,23 @@
    - Does NOT clear browser data on start/end: the downloaded papers and the
      encrypted answers live in the browser's storage between the morning
      download and the exam. (SEB for Windows may still clear it when SEB is
-     restarted; the invigilator laptop then gives the paper back.) */
+     restarted; the invigilator laptop then gives the paper back.)
+   - Task bar, quit password and "block the internet" come from the school's
+     Safe Exam Browser settings (E-Assessments > Safe Exam Browser). */
 const crypto = require("crypto");
+const SEB = require("../../utils/sebSettings");
 
 const xmlEsc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const pemBody = (pem) => String(pem).replace(/-----(BEGIN|END) CERTIFICATE-----/g, "").replace(/\s+/g, "");
 
-function buildOfflineSebPlist({ startURL, quitURL, caCertPem, quitPassword = "" }) {
+/* settings: the school's Safe Exam Browser settings (utils/sebSettings.js).
+   allowUrls: addresses SEB must still reach when settings.block_internet is on
+   (the offline page's site and the school API). */
+function buildOfflineSebPlist({ startURL, quitURL, caCertPem, quitPassword = "", settings = null, allowUrls = [] }) {
   const bool = (k, v) => `<key>${k}</key><${v ? "true" : "false"}/>`;
+  const s = { ...SEB.DEFAULTS, ...(settings || {}) };
   const quitHash = quitPassword ? crypto.createHash("sha256").update(String(quitPassword), "utf8").digest("hex") : "";
+  const filter = SEB.urlFilterKeys({ enabled: !!s.block_internet, allow: SEB.allowList({ urls: [startURL, quitURL, ...allowUrls], settings: s }) });
   const caName = (() => {
     try { return new crypto.X509Certificate(caCertPem).subject.split("\n").find((l) => l.startsWith("CN="))?.slice(3) || "School exams CA"; } catch { return "School exams CA"; }
   })();
@@ -34,8 +42,7 @@ ${bool("allowQuit", true)}
 ${quitHash ? `<key>hashedQuitPassword</key><string>${quitHash}</string>` : ""}
 <key>quitURL</key><string>${xmlEsc(quitURL)}</string>
 ${bool("quitURLConfirm", false)}
-${bool("URLFilterEnable", false)}
-${bool("enableURLFilter", false)}
+${filter}
 <key>embeddedCertificates</key>
 <array>
 <dict>
@@ -45,7 +52,6 @@ ${bool("enableURLFilter", false)}
 </dict>
 </array>
 ${bool("pinEmbeddedCertificates", false)}
-${bool("allowSpellCheck", false)}
 ${bool("enableClipboard", false)}
 ${bool("allowCopy", false)}
 ${bool("allowPaste", false)}
@@ -62,10 +68,7 @@ ${bool("hideBrowserWindowToolbar", true)}
 ${bool("showNavigationButtons", false)}
 ${bool("showTaskBar", true)}
 <key>taskBarHeight</key><integer>40</integer>
-${bool("allowWlan", true)}
-${bool("showReloadButton", true)}
-${bool("browserWindowAllowReload", true)}
-${bool("showTime", true)}
+${SEB.taskBarKeys(s)}
 ${bool("showInputLanguage", false)}
 </dict></plist>`;
 }

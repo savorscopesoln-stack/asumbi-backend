@@ -73,6 +73,7 @@ const hasPendingResit = async (pool, assessmentId, studentId) => {
 const safeRecord = async (pool, args) => { try { return await assignmentEngine.recordBatch(pool, args); } catch (e) { console.error("ASSIGNMENT HISTORY ERROR:", e.message); return null; } };
 const { sendPdfBuffer } = require("../utils/reportExport");
 const { buildSebFile, inspectSebFile, MAX_SEB_BYTES } = require("../utils/sebConfigFile");
+const SEB_SCHOOL = require("../utils/sebSettings"); // school Safe Exam Browser settings (E-Assessments > Safe Exam Browser)
 const { checkSeb, sendSebBlocked, parseKeys: parseSebKeys, invalidateSebCache } = require("../utils/sebRestriction");
 const { checkStudentAccess, getPermittedStudents, toWallClock, isActiveStudent, isOfflinePaper } = require("../utils/examAccess");
 const { checkDesktopOnly, sendBlocked, invalidateDesktopOnlyCache, invalidateDeviceAccessCache } = require("../utils/deviceRestriction");
@@ -3814,11 +3815,14 @@ const downloadSebConfig = async (req, res) => {
       const k = String(req.query.k || "");
       const launch = /^[A-Za-z0-9._-]{20,2000}$/.test(k) ? `&k=${encodeURIComponent(k)}` : "";
       const startURL = `${origin}/offline-exams/index.html?api=${encodeURIComponent(offlineApiBase(req))}${launch}`;
+      const sebSettings = await SEB_SCHOOL.getSebSettings(a._pool, offlineRepo);
       const plist = buildOfflineSebPlist({
         startURL,
         quitURL: `${origin}/offline-exams/quit`,
         caCertPem: ca.certPem,
-        quitPassword: process.env.OFFLINE_EXAMS_SEB_QUIT_PASSWORD || "",
+        quitPassword: SEB_SCHOOL.effectiveQuitPassword(sebSettings),
+        settings: sebSettings,
+        allowUrls: [offlineApiBase(req)],
       });
       res.set({
         "Content-Type": "application/seb",
@@ -3895,8 +3899,11 @@ const downloadSebConfig = async (req, res) => {
     const startURL = `${origin}/take-assessment/${id}`;
 
     const bool = (k, v) => `<key>${k}</key><${v ? "true" : "false"}/>`;
-    // Quit password set on the assessment (admin screen). SEB wants the SHA-256 hex of it.
-    const quitPw = String(a.seb_quit_password || "");
+    // School Safe Exam Browser settings (E-Assessments > Safe Exam Browser): task bar
+    // switches and the school quit password.
+    const sebSettings = await SEB_SCHOOL.getSebSettings(a._pool, require("../services/offlineExams/repo"));
+    // Quit password set on the assessment (admin screen), else the school's. SEB wants the SHA-256 hex of it.
+    const quitPw = String(a.seb_quit_password || "").trim() || String(sebSettings.quit_password || "").trim();
     const quitHash = quitPw ? require("crypto").createHash("sha256").update(quitPw, "utf8").digest("hex") : "";
     const plist = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -3914,7 +3921,6 @@ ${quitHash ? `<key>hashedQuitPassword</key><string>${quitHash}</string>` : ""}
 ${bool("quitURLConfirm", false)}
 ${bool("URLFilterEnable", false)}
 ${bool("enableURLFilter", false)}
-${bool("allowSpellCheck", false)}
 ${bool("enableClipboard", false)}
 ${bool("allowCopy", false)}
 ${bool("allowPaste", false)}
@@ -3933,10 +3939,7 @@ ${bool("showNavigationButtons", false)}
 <!-- the only controls on the bar: network (Wi-Fi), battery, refresh and quit -->
 ${bool("showTaskBar", true)}
 <key>taskBarHeight</key><integer>40</integer>
-${bool("allowWlan", true)}
-${bool("showReloadButton", true)}
-${bool("browserWindowAllowReload", true)}
-${bool("showTime", false)}
+${SEB_SCHOOL.taskBarKeys(sebSettings)}
 ${bool("showInputLanguage", false)}
 </dict></plist>`;
 

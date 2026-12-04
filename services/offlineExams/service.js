@@ -210,6 +210,9 @@ async function buildPack(pool, repo, tenant, paper, { loadImage }) {
     duration_minutes: Number(paper.duration_minutes) || 0,
     total_marks: paper.total_marks,
     drawing_paper: !!(paper.music_paper || paper.art_paper),
+    // Typing help in the essay box, switched per paper exactly like online (default on).
+    auto_capitalize: paper.auto_capitalize == null ? true : !!paper.auto_capitalize,
+    auto_fullstop: paper.auto_fullstop == null ? true : !!paper.auto_fullstop,
     questions: questions.map((q) => ({
       id: q.id,
       question_text: q.question_text,
@@ -250,6 +253,8 @@ async function getSchoolSettings(pool, repo) {
   else roomLaptops = (await repo.listRooms(pool)).some((r) => r.is_active);
   return {
     enabled: s.enabled === "1",
+    // Safe Exam Browser blocks the internet during offline papers (E-Assessments > Safe Exam Browser).
+    internet_lock: s.seb_block_internet === "1",
     room_laptops: roomLaptops,
     room_laptops_set: s.room_laptops === "1" || s.room_laptops === "0",
     sync_after: SYNC_AFTER.includes(s.sync_after) ? s.sync_after : "last",
@@ -290,6 +295,7 @@ async function studentToday(pool, repo, { studentId, now = Date.now() }) {
     enabled: true,
     room_laptops: settings.room_laptops,
     sync_after: settings.sync_after,
+    internet_lock: settings.internet_lock,
     exam_rooms: examRooms,
     papers: rows.map((p) => ({
       ...paperMeta(p),
@@ -342,6 +348,18 @@ const escapeHtml = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
 const textToHtml = (text) =>
   String(text).replace(/\r\n?/g, "\n").split(/\n{2,}/).map((p) => `<p>${escapeHtml(p).replace(/\n/g, "<br>")}</p>`).join("");
 
+/* Essay answers: the offline page writes in the same ruled rich-text box as the online
+   exam, so it sends HTML (paragraphs, bold, lists, tables). Older pages and the
+   invigilator laptop's copies hold plain text. HTML is rebuilt from an allow-list
+   (utils/lmsHtml.js); plain text becomes paragraphs as before. */
+const { sanitizeHtml, htmlToText } = require("../../utils/lmsHtml");
+// Rich text from the ruled box (its first line can be loose text before the first <p>,
+// so a known tag anywhere counts). Older copies of the offline page sent plain text.
+const looksHtml = (s) => /<\/?(p|div|br|table|tr|td|ul|ol|li|h[1-6]|blockquote|pre|b|strong|i|em|u|s|strike|sub|sup|span)\b[^>]*>/i.test(String(s));
+const essayHtml = (val) => (looksHtml(val)
+  ? sanitizeHtml(String(val).replace(/<(\/?)div\b/gi, "<$1p").replace(/<(\/?)strike\b/gi, "<$1s"))
+  : textToHtml(val));
+const essayFilled = (val) => (looksHtml(val) ? htmlToText(val) !== "" || /<table/i.test(String(val)) : String(val).trim() !== "");
 function cleanAnswers(rawAnswers, questions) {
   const byId = new Map(questions.map((q) => [String(q.id), q]));
   const clean = {};
@@ -354,7 +372,7 @@ function cleanAnswers(rawAnswers, questions) {
       if (q.options.some((o) => String(o.option_label) === label)) clean[q.id] = label;
     } else {
       const text = String(val);
-      if (text.trim() && text.length <= MAX_TEXT_ANSWER) clean[q.id] = text;
+      if (essayFilled(text) && text.length <= MAX_TEXT_ANSWER) clean[q.id] = text;
     }
   }
   return clean;
@@ -365,7 +383,7 @@ function toSubmitArray(cleanMap, questions) {
   for (const q of questions) {
     if (!(q.id in cleanMap)) continue;
     if (q.question_type !== "essay") out.push({ question_id: q.id, selected_option: cleanMap[q.id] });
-    else out.push({ question_id: q.id, essay_answer: textToHtml(cleanMap[q.id]) });
+    else out.push({ question_id: q.id, essay_answer: essayHtml(cleanMap[q.id]) });
   }
   return out;
 }
@@ -956,7 +974,7 @@ async function redeemLaunch(pool, repo, { tenant, claims, deviceId, platform, lo
   return {
     ...out,
     student: { id: student.id, name: student.name || student.username, adm: student.admissionNo || "", username: student.username },
-    mode: { room_laptops: settings.room_laptops, sync_after: settings.sync_after, exam_rooms: examRooms },
+    mode: { room_laptops: settings.room_laptops, sync_after: settings.sync_after, internet_lock: settings.internet_lock, exam_rooms: examRooms },
     rooms,
   };
 }
@@ -966,7 +984,7 @@ const localIps = () => Object.values(os.networkInterfaces()).flat().filter((i) =
 module.exports = {
   OfflineError, MIN_PASSWORD_LENGTH, ROOM_COPY_AUTO_SUBMIT_HOURS, EAT_OFFSET_MS,
   schoolNow, toRealMs, dayBounds, paperMeta, ensureCa, issueRoomCertificate, isPrivateIPv4,
-  makeImageLoader, buildPack, studentToday, studentPack, assertDownloadable, signLaunch, verifyLaunch, redeemLaunch, LAUNCH_MINUTES, cleanAnswers, toSubmitArray, textToHtml,
+  makeImageLoader, buildPack, studentToday, studentPack, assertDownloadable, signLaunch, verifyLaunch, redeemLaunch, LAUNCH_MINUTES, cleanAnswers, toSubmitArray, textToHtml, essayHtml,
   finalizeCopies, syncFromStudent, roomToday, roomUpload, submitRoomCopy, autoSubmitOldRoomCopies,
   setOffline, staffOverview, allowedOrigins, pickOrigin, localIps,
   isEnabled, getSchoolSettings, setSchoolEnabled, setSchoolSettings, staffMainExams, staffMainExam, setMainExamOffline,

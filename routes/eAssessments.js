@@ -5,6 +5,7 @@ const { getMyMarkingOption, listMarkingOptions, setMarkingOption } = require("..
 const { getMarkingDeadline, listMarkingDeadlines, setMarkingDeadline } = require("../controllers/markingDeadline.controller");
 const { getZeroMarked, pushBackZeroMarked } = require("../controllers/zeroMarkReturn.controller");
 const { grantResitBulk } = require("../controllers/resitBulk.controller");
+const { getSchoolSebSettings, putSchoolSebSettings } = require("../controllers/sebSchoolSettings.controller");
 const { getReportCardOptions, putReportCardSource } = require("../utils/reportCardSource");
 const { getReportFormSubjectsAdmin, putReportFormSubjectsAdmin } = require("../utils/reportFormSubjects");
 const router = express.Router();
@@ -152,6 +153,9 @@ router.put("/admin/report-card-source", protect, requirePage("E-Assessments"), p
 // Subjects shown on the report form + which of them are optional (excluded from the average)
 router.get("/admin/report-form-subjects", protect, requirePage("E-Assessments"), getReportFormSubjectsAdmin);
 router.put("/admin/report-form-subjects", protect, requirePage("E-Assessments"), putReportFormSubjectsAdmin);
+// School Safe Exam Browser settings (every generated .seb file). Before the /admin/:id routes.
+router.get("/admin/seb-settings", protect, requirePage("E-Assessments"), getSchoolSebSettings);
+router.put("/admin/seb-settings", protect, requirePage("E-Assessments"), putSchoolSebSettings);
 router.put("/admin/:id/seb", protect, requirePage("E-Assessments"), setSebSettings);
 router.put("/admin/:id/seb-config", protect, requirePage("E-Assessments"), uploadSebConfig);
 router.delete("/admin/:id/seb-config", protect, requirePage("E-Assessments"), deleteSebConfig);

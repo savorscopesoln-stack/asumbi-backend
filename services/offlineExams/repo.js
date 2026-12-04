@@ -122,7 +122,8 @@ async function listEligibleStudents(pool, assessmentId) {
 
 async function getPaper(pool, assessmentId) {
   const r = await pool.request().input("aid", sql.Int, assessmentId).query(`
-    SELECT ${PAPER_COLUMNS}, ea.instructions, ea.session_instructions, ea.exam_password, ea.cover_page_url
+    SELECT ${PAPER_COLUMNS}, ea.instructions, ea.session_instructions, ea.exam_password, ea.cover_page_url,
+           ea.auto_capitalize, ea.auto_fullstop
     FROM ${PAPERS_FROM} WHERE ea.id = @aid`);
   return r.recordset[0] || null;
 }

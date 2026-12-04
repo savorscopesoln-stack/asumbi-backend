@@ -88,6 +88,7 @@ const ROUTE_ACTIONS = {
   "PUT /admin/:id/access":               { action: "set_student_access",        kind: "assessment" },
   "PUT /admin/students-activation/status": { action: "set_student_status",       kind: "none" },
   "PUT /admin/:id/security":             { action: "set_security_settings",   kind: "assessment" },
+  "PUT /admin/seb-settings":            { action: "set_school_seb_settings", kind: "none" },
   "PUT /admin/:id/seb":                  { action: "set_seb_settings",        kind: "assessment" },
   "PUT /admin/:id/seb-config":           { action: "set_seb_settings",        kind: "assessment" },
   "DELETE /admin/:id/seb-config":        { action: "set_seb_settings",        kind: "assessment" },
