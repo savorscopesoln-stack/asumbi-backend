@@ -18,6 +18,7 @@ require("./rankingTies.test.js");
 require("./scheduler.test.js");
 require("./studentDashboard.test.js");
 require("./reportExport.test.js");
+require("./examReportExtras.test.js");
 require("./optionalSubjects.test.js");
 require("./downloadAccess.test.js");
 require("./reportProfileWhileClosed.test.js");

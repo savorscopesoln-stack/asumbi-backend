@@ -92,6 +92,7 @@ async function getInstitutionHeader(pool) {
       phone: settings.phone || "",
       email: settings.email || "",
       website: settings.website || "",
+      motto: settings.motto || "",
       logoDiskPath,
       governmentLogoDiskPath,
       stampDiskPath,
@@ -103,7 +104,7 @@ async function getInstitutionHeader(pool) {
     };
   } catch (err) {
     console.error("⚠️ Could not load institution header for report export:", err.message);
-    return { schoolName: "", address: "", phone: "", email: "", website: "", logoDiskPath: null, governmentLogoDiskPath: null, stampDiskPath: null, reportTheme: null };
+    return { schoolName: "", address: "", phone: "", email: "", website: "", motto: "", logoDiskPath: null, governmentLogoDiskPath: null, stampDiskPath: null, reportTheme: null };
   }
 }
 
@@ -188,118 +189,211 @@ async function getClassTeachers(pool) {
    EXCEL
 ========================================================================= */
 
-/* Patches frozen header rows into an already-written .xlsx buffer.
-   freezeMap: { sheetName: numberOfRowsToFreeze }. See file header comment
-   for why this exists instead of a native write option. */
-async function applyFrozenHeaders(buffer, freezeMap) {
-  const entries = Object.entries(freezeMap).filter(([, n]) => n > 0);
-  if (!entries.length) return buffer;
+/* -------------------------------------------------------------------------
+   EXCEL — letterhead rows, a styled heading row, thin cell borders, real
+   percentage cells, frozen headings, autofilter, and print set-up (A4,
+   fit to page width, heading row repeated on every printed page, a
+   footer with the report name and "Page x of y").
 
-  const zip = await JSZip.loadAsync(buffer);
-  const wbXml = await zip.file("xl/workbook.xml").async("string");
-  const relsXml = await zip.file("xl/_rels/workbook.xml.rels").async("string");
-  const sheetEntries = [...wbXml.matchAll(/<sheet[^>]*name="([^"]*)"[^>]*r:id="(rId\d+)"/g)]
-    .map((m) => ({ name: m[1], rId: m[2] }));
-  const relEntries = [...relsXml.matchAll(/<Relationship[^>]*Id="(rId\d+)"[^>]*Target="([^"]*)"/g)]
-    .map((m) => ({ rId: m[1], target: m[2] }));
+   The community edition of `xlsx` writes neither styles nor print set-up,
+   so — exactly like the frozen panes before — the finished file is
+   post-processed (polishWorkbook): every cell gets one of the fixed
+   styles in STYLES_XML below, chosen from what addReportSheet recorded
+   about each row. Nothing is ever recomputed; only presentation changes.
+------------------------------------------------------------------------- */
+const XL = { DEFAULT: 0, SCHOOL: 1, TITLE: 2, MUTED: 3, HEAD: 4, TEXT: 5, NUM: 6, PCT: 7, TOT_TEXT: 8, TOT_NUM: 9, TOT_PCT: 10, NOTE: 11 };
+const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<fonts count="5">
+<font><sz val="11"/><color rgb="FF1F2937"/><name val="Calibri"/><family val="2"/></font>
+<font><b/><sz val="11"/><color rgb="FF111827"/><name val="Calibri"/><family val="2"/></font>
+<font><b/><sz val="14"/><color rgb="FF111827"/><name val="Calibri"/><family val="2"/></font>
+<font><sz val="10"/><color rgb="FF6B7280"/><name val="Calibri"/><family val="2"/></font>
+<font><b/><sz val="12"/><color rgb="FF111827"/><name val="Calibri"/><family val="2"/></font>
+</fonts>
+<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF3F4F6"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="4">
+<border><left/><right/><top/><bottom/><diagonal/></border>
+<border><left style="thin"><color rgb="FFD1D5DB"/></left><right style="thin"><color rgb="FFD1D5DB"/></right><top style="thin"><color rgb="FFD1D5DB"/></top><bottom style="thin"><color rgb="FFD1D5DB"/></bottom><diagonal/></border>
+<border><left style="thin"><color rgb="FFD1D5DB"/></left><right style="thin"><color rgb="FFD1D5DB"/></right><top style="thin"><color rgb="FFD1D5DB"/></top><bottom style="medium"><color rgb="FF6B7280"/></bottom><diagonal/></border>
+<border><left style="thin"><color rgb="FFD1D5DB"/></left><right style="thin"><color rgb="FFD1D5DB"/></right><top style="medium"><color rgb="FF6B7280"/></top><bottom style="thin"><color rgb="FFD1D5DB"/></bottom><diagonal/></border>
+</borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="12">
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+<xf numFmtId="0" fontId="1" fillId="2" borderId="2" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="9" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="1" fillId="0" borderId="3" xfId="0" applyFont="1" applyBorder="1"/>
+<xf numFmtId="0" fontId="1" fillId="0" borderId="3" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
+<xf numFmtId="9" fontId="1" fillId="0" borderId="3" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
+<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment wrapText="0"/></xf>
+</cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+<dxfs count="0"/><tableStyles count="0"/>
+</styleSheet>`;
 
-  for (const [sheetName, ySplit] of entries) {
-    const entry = sheetEntries.find((e) => e.name === sheetName);
-    if (!entry) continue;
-    const rel = relEntries.find((r) => r.rId === entry.rId);
-    if (!rel) continue;
-    const filePath = "xl/" + rel.target.replace(/^\/?/, "");
-    const file = zip.file(filePath);
-    if (!file) continue;
-    const xml = await file.async("string");
-    const topLeftCell = `A${ySplit + 1}`;
-    const paneXml = `<pane ySplit="${ySplit}" topLeftCell="${topLeftCell}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="${topLeftCell}" sqref="${topLeftCell}"/>`;
-    const replaced = xml.replace(/<sheetView([^>]*?)\/>/, (_m, attrs) => `<sheetView${attrs}>${paneXml}</sheetView>`);
-    if (replaced !== xml) zip.file(filePath, replaced);
+/* Keys printed on a report only when one of the codes actually appears in it. */
+const KEY_CODES = { AB: "Absent", CRNM: "Course Requirement Not Met" };
+function keyLineFor(rowLists) {
+  const found = new Set();
+  rowLists.forEach((rows) => (rows || []).forEach((row) => Object.values(row || {}).forEach((v) => {
+    if (typeof v === "string" && KEY_CODES[v.trim()]) found.add(v.trim());
+  })));
+  return found.size ? `Key: ${[...found].map((k) => `${k} = ${KEY_CODES[k]}`).join("; ")}.` : null;
+}
+
+const SCHOOL_TZ = process.env.SCHOOL_TIMEZONE || "Africa/Nairobi";
+function fmtStamp(d = new Date()) {
+  try {
+    return new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: SCHOOL_TZ }).format(d);
+  } catch (_) {
+    return d.toISOString().slice(0, 16).replace("T", " ");
   }
-  return zip.generateAsync({ type: "nodebuffer" });
 }
 
 /* One sheet's worth of a report. `columns`: [{ header, key, width, percent }].
-   `title`/`subtitle` become the first rows above the header (matching
-   §32's PDF header fields, kept consistent between the two formats).
-   `totals`: optional object of {key: value} rendered as a bold final
-   row — used for averages/pass-rate summaries (§31 "totals, percentages"). */
-function addReportSheet(workbook, { name, title, subtitle, columns, rows, totals, note }) {
+   Above the heading row: school name, report title, examination line,
+   generated stamp and — only when AB/CRNM appear in the rows — the key.
+   `totals`: optional {key: value} row, printed bold under a heavier rule.
+   Returns the layout facts polishWorkbook needs to style the sheet. */
+function addReportSheet(workbook, { name, title, subtitle, columns, rows, totals, note }, meta = {}) {
   const aoa = [];
-  if (title) aoa.push([title]);
-  if (subtitle) aoa.push([subtitle]);
-  aoa.push([`Generated: ${new Date().toLocaleString()}`]);
-  aoa.push(["Key: CRNM = Course Requirement Not Met; AB = Absent."]);
-  aoa.push([]);
+  const roles = []; // style role per row (index = 0-based row)
+  const push = (cells, role) => { aoa.push(cells); roles.push(role); };
+  if (meta.schoolName) push([meta.schoolName], "school");
+  if (title) push([title], "title");
+  const examLine = [meta.examinationName, meta.academicYear && `Academic year ${meta.academicYear}`].filter(Boolean).join("  ·  ");
+  if (examLine) push([examLine], "muted");
+  if (subtitle) push([subtitle], "muted");
+  push([`Generated: ${fmtStamp()}`], "muted");
+  const key = keyLineFor([rows]);
+  if (key) push([key], "muted");
+  push([], "blank");
   const headerRowIndex = aoa.length; // 0-based index of the column-header row
-  aoa.push(columns.map((c) => c.header));
+  push(columns.map((c) => c.header), "head");
+  const dataStart = aoa.length;
+  let dataRows = 0;
   if (note) {
-    aoa.push([note]);
+    push([note], "note");
   } else if (!rows.length) {
-    aoa.push(["No data available."]);
+    push(["No data available."], "note");
   } else {
-    rows.forEach((row) => aoa.push(columns.map((c) => row[c.key] ?? null)));
-    if (totals) aoa.push(columns.map((c) => (c.key in totals ? totals[c.key] : null)));
+    rows.forEach((row) => { push(columns.map((c) => row[c.key] ?? ""), "data"); dataRows += 1; });
+    if (totals) push(columns.map((c) => (c.key in totals ? totals[c.key] ?? "" : "")), "totals");
   }
 
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   ws["!cols"] = columns.map((c) => ({ wch: c.width || 16 }));
-  // Percentage columns get a real Excel number format (not just a "%"
-  // string) so totals/sorting/filtering behave like actual percentages
-  // (§31 "appropriate number formats"). Values are expected as plain
-  // numbers (e.g. 68.4), stored as 68.4/100 with format "0.00%". Applied
-  // to both the data rows and the totals row (if any) — a totals row
-  // left unconverted would show "70.25" right below cells reading
-  // "68.4%", which is worse than not formatting anything at all.
-  const allDataRows = totals ? [...rows, totals] : rows;
-  columns.forEach((c, colIdx) => {
-    if (!c.percent) return;
-    allDataRows.forEach((row, rowIdx) => {
-      const excelRow = headerRowIndex + 1 + rowIdx; // +1 to skip the header row itself
-      const cellRef = XLSX.utils.encode_cell({ r: excelRow, c: colIdx });
-      const cell = ws[cellRef];
-      if (cell && typeof cell.v === "number") {
-        cell.v = Math.floor(cell.v + 1e-9) / 100;
-        cell.z = "0%";
-      }
+  // Percentage columns hold real Excel percentages (68 -> 0.68, format 0%)
+  // so sorting, filtering and formulas treat them as numbers. Values are
+  // rounded DOWN to whole percentages — the school-wide rule (report
+  // cards, transcripts, every on-screen table).
+  const valueRows = dataRows + (totals && dataRows ? 1 : 0);
+  for (let r = 0; r < valueRows; r += 1) {
+    columns.forEach((c, colIdx) => {
+      const cell = ws[XLSX.utils.encode_cell({ r: dataStart + r, c: colIdx })];
+      if (!cell || typeof cell.v !== "number") return;
+      if (c.percent) { cell.v = Math.floor(cell.v + 1e-9) / 100; cell.z = "0%"; }
+      else if (!Number.isInteger(cell.v)) { cell.v = Math.floor(cell.v + 1e-9); }
     });
-  });
-  // Every other non-whole number (marks, means, averages…) is rounded to
-  // 2 decimal places too, so scores read consistently across all reports.
-  columns.forEach((c, colIdx) => {
-    if (c.percent) return;
-    allDataRows.forEach((row, rowIdx) => {
-      const cellRef = XLSX.utils.encode_cell({ r: headerRowIndex + 1 + rowIdx, c: colIdx });
-      const cell = ws[cellRef];
-      if (cell && typeof cell.v === "number" && !Number.isInteger(cell.v)) {
-        cell.v = Math.floor(cell.v + 1e-9);
-        cell.z = "0";
-      }
-    });
-  });
+  }
+  if (dataRows) {
+    const lastRow = dataStart + valueRows - 1;
+    ws["!autofilter"] = { ref: XLSX.utils.encode_range({ s: { r: headerRowIndex, c: 0 }, e: { r: lastRow, c: columns.length - 1 } }) };
+  }
+  const sheetName = name.slice(0, 31); // Excel sheet-name limit
+  XLSX.utils.book_append_sheet(workbook, ws, sheetName);
+  return { sheetName, roles, headerRowIndex, columns, title: title || name };
+}
 
-  // Basic autofilter on the header row, spanning the data (§31 "filters").
-  if (rows.length) {
-    const lastRow = headerRowIndex + rows.length + (totals ? 1 : 0);
-    const lastCol = columns.length - 1;
-    ws["!autofilter"] = { ref: XLSX.utils.encode_range({ s: { r: headerRowIndex, c: 0 }, e: { r: lastRow, c: lastCol } }) };
+const xmlEsc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/* Applies styles, frozen headings and print set-up to the finished file.
+   Every patch is a narrow regex on markup `xlsx` always emits; when a
+   pattern is not found that part is skipped, never forced. */
+async function polishWorkbook(buffer, infos, meta = {}) {
+  const zip = await JSZip.loadAsync(buffer);
+  let wbXml = await zip.file("xl/workbook.xml").async("string");
+  const relsXml = await zip.file("xl/_rels/workbook.xml.rels").async("string");
+  const sheetEntries = [...wbXml.matchAll(/<sheet[^>]*name="([^"]*)"[^>]*r:id="(rId\d+)"/g)].map((m) => ({ name: m[1], rId: m[2] }));
+  const relEntries = [...relsXml.matchAll(/<Relationship[^>]*Id="(rId\d+)"[^>]*Target="([^"]*)"/g)].map((m) => ({ rId: m[1], target: m[2] }));
+  const decode = (s) => s.replace(/&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+  const colIndex = (letters) => letters.split("").reduce((n, ch) => n * 26 + (ch.charCodeAt(0) - 64), 0) - 1;
+  const printTitles = [];
+
+  for (let i = 0; i < infos.length; i += 1) {
+    const info = infos[i];
+    const entry = sheetEntries.find((e) => decode(e.name) === info.sheetName);
+    const rel = entry && relEntries.find((r) => r.rId === entry.rId);
+    const file = rel && zip.file("xl/" + rel.target.replace(/^\/?(xl\/)?/, ""));
+    if (!file) continue;
+    let xml = await file.async("string");
+
+    // 1. cell styles
+    xml = xml.replace(/<c r="([A-Z]+)(\d+)"([^>]*?)(\/?)>/g, (_m, col, rowNum, attrs, selfClose) => {
+      const r = Number(rowNum) - 1;
+      const c = colIndex(col);
+      const role = info.roles[r];
+      const colDef = info.columns[c];
+      const isNumCell = !/\bt="(s|str|inlineStr)"/.test(attrs);
+      let s = XL.DEFAULT;
+      if (role === "school") s = XL.SCHOOL;
+      else if (role === "title") s = XL.TITLE;
+      else if (role === "muted") s = XL.MUTED;
+      else if (role === "note") s = XL.NOTE;
+      else if (role === "head") s = XL.HEAD;
+      else if (role === "data") s = colDef && colDef.percent && isNumCell ? XL.PCT : isNumCell ? XL.NUM : XL.TEXT;
+      else if (role === "totals") s = colDef && colDef.percent && isNumCell ? XL.TOT_PCT : isNumCell ? XL.TOT_NUM : XL.TOT_TEXT;
+      const cleaned = attrs.replace(/\s+s="\d+"/, "");
+      return `<c r="${col}${rowNum}"${s ? ` s="${s}"` : ""}${cleaned}${selfClose}>`;
+    });
+
+    // 2. frozen heading rows (everything down to the column headings)
+    const ySplit = info.headerRowIndex + 1;
+    const topLeft = `A${ySplit + 1}`;
+    xml = xml.replace(/<sheetView([^>]*?)\/>/, (_m, attrs) => `<sheetView${attrs}><pane ySplit="${ySplit}" topLeftCell="${topLeft}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="${topLeft}" sqref="${topLeft}"/></sheetView>`);
+
+    // 3. print set-up: fit all columns to one page wide, landscape when wide,
+    //    footer with the report name and page numbers.
+    const landscape = info.columns.length > 6;
+    const footerText = [meta.schoolName, info.title].filter(Boolean).join(" - ").replace(/&/g, "and").slice(0, 200);
+    const pageXml = `<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.6" header="0.3" footer="0.3"/>`
+      + `<pageSetup paperSize="9" orientation="${landscape ? "landscape" : "portrait"}" fitToWidth="1" fitToHeight="0"/>`
+      + `<headerFooter><oddFooter>${xmlEsc(`&L&8${footerText}&R&8Page &P of &N`)}</oddFooter></headerFooter>`;
+    if (!/<pageSetup/.test(xml)) {
+      xml = /<ignoredErrors/.test(xml) ? xml.replace(/<ignoredErrors/, `${pageXml}<ignoredErrors`) : xml.replace(/<\/worksheet>/, `${pageXml}</worksheet>`);
+    }
+    if (!/<sheetPr/.test(xml)) xml = xml.replace(/(<worksheet[^>]*>)/, `$1<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>`);
+    zip.file(file.name, xml);
+
+    const idx = sheetEntries.indexOf(entry);
+    printTitles.push(`<definedName name="_xlnm.Print_Titles" localSheetId="${idx}">'${xmlEsc(info.sheetName.replace(/'/g, "''"))}'!$${ySplit}:$${ySplit}</definedName>`);
   }
 
-  XLSX.utils.book_append_sheet(workbook, ws, name.slice(0, 31)); // Excel sheet-name limit
-  return headerRowIndex + 1; // rows to freeze (everything through the header row)
+  // 4. heading row repeated on every printed page
+  if (printTitles.length) {
+    if (/<definedNames>/.test(wbXml)) wbXml = wbXml.replace(/<\/definedNames>/, `${printTitles.join("")}</definedNames>`);
+    else wbXml = wbXml.replace(/<\/sheets>/, `</sheets><definedNames>${printTitles.join("")}</definedNames>`);
+    zip.file("xl/workbook.xml", wbXml);
+  }
+  zip.file("xl/styles.xml", STYLES_XML);
+  return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
 }
 
 /* Builds and returns the finished .xlsx Buffer for a multi-sheet report.
-   `sheets`: array of addReportSheet's options objects. */
-async function buildReportWorkbook(sheets) {
+   `sheets`: array of addReportSheet's options objects.
+   `meta` (optional): { schoolName, examinationName, academicYear } for the
+   letterhead rows at the top of every sheet. */
+async function buildReportWorkbook(sheets, meta = {}) {
   const workbook = XLSX.utils.book_new();
-  const freezeMap = {};
-  sheets.forEach((sheet) => {
-    freezeMap[sheet.name.slice(0, 31)] = addReportSheet(workbook, sheet);
-  });
+  const infos = sheets.map((sheet) => addReportSheet(workbook, sheet, meta || {}));
   const buffer = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" });
-  return applyFrozenHeaders(buffer, freezeMap);
+  return polishWorkbook(buffer, infos, meta || {});
 }
 
 function sendExcelBuffer(res, buffer, filename) {
@@ -312,257 +406,406 @@ function sendExcelBuffer(res, buffer, filename) {
    PDF
 ========================================================================= */
 
-/* Draws the §32 institutional header block: logo, institution name,
-   examination name, academic year, report title, generated date.
-   `theme` — resolved palette from resolveReportTheme(), used for the
-   rule line under the header so the very first thing on the page
-   already signals which school's report this is. */
-function drawPdfHeader(doc, institution, { examinationName, academicYear, reportTitle, subtitle }, theme) {
-  const startX = doc.page.margins.left;
-  const fullWidth = doc.page.width - doc.page.margins.left - doc.page.margins.right;
-  const LOGO_SIZE = 42;
-  const topY = doc.y;
-  let logoDrawn = false;
+/* =========================================================================
+   PDF — one house style for every server-generated report, matching the
+   browser table PDFs (utils/pdfExport.js on the frontend) and the
+   attendance report:
+
+     page 1      letterhead: logo left, government emblem right, school
+                 name / motto / contacts centred, one rule in the school's
+                 report colour (School Settings → Report theme)
+                 title block: report title + examination line on the left,
+                 a small details block on the right (class, candidates,
+                 generated, pages…); the AB / CRNM key only when used
+     body        sections, each optionally with a left-aligned heading:
+                   stats       a row of outlined figure cards
+                   fields      a label / value grid (candidate details…)
+                   columns     a table — tinted heading row repeated on every
+                               page, faint zebra, text columns wrap instead
+                               of shrinking, optional bold totals row
+                   timetable   the official day-by-day timetable
+                   signatures  signature lines kept together at the end
+     page 2+     a slim running header (school + report title)
+     every page  footer: report title · examination on the left,
+                 "Page x of y" on the right
+
+   Colour is kept to the letterhead rule and a light tint on heading rows,
+   so the documents photocopy cleanly. No coloured bands or one-sided
+   accent stripes (UI_RULES §1).
+========================================================================= */
+const PDF = {
+  M: 36,            // side margins
+  TOP: 58,          // top margin on every page (room for the running header)
+  BOTTOM: 50,       // bottom margin (room for the footer)
+  INK: "#111827",
+  BODY: "#1F2937",
+  MUTED: "#6B7280",
+  RULE: "#D1D5DB",
+  ROW_RULE: "#E5E7EB",
+  ZEBRA: "#F9FAFB",
+};
+
+const contentWidth = (doc) => doc.page.width - doc.page.margins.left - doc.page.margins.right;
+const bottomLimit = (doc) => doc.page.height - doc.page.margins.bottom;
+
+/* Cut `text` to fit `width` at the current font, ending in "…". */
+function clipText(doc, text, width) {
+  let s = String(text ?? "");
+  if (doc.widthOfString(s) <= width) return s;
+  while (s.length > 1 && doc.widthOfString(`${s}…`) > width) s = s.slice(0, -1);
+  return `${s.trimEnd()}…`;
+}
+
+function newPage(doc) {
+  doc.addPage();
+  doc.x = doc.page.margins.left;
+  doc.y = doc.page.margins.top;
+  return doc.y;
+}
+
+/* Letterhead (page 1 only). Returns the y below the rule. */
+function drawLetterhead(doc, institution, theme) {
+  const L = doc.page.margins.left;
+  const W = contentWidth(doc);
+  const top = 28;
+  const LOGO = 46;
+  let logo = false;
+  let gov = false;
   if (institution.logoDiskPath) {
-    try {
-      doc.image(institution.logoDiskPath, startX, topY, { width: LOGO_SIZE, height: LOGO_SIZE });
-      logoDrawn = true;
-    } catch (err) {
-      console.error("⚠️ Could not embed logo in PDF report:", err.message);
-    }
+    try { doc.image(institution.logoDiskPath, L, top, { fit: [LOGO, LOGO], align: "center", valign: "center" }); logo = true; } catch (err) { console.error("⚠️ Could not embed logo in PDF report:", err.message); }
   }
-  // Government emblem at the far RIGHT, balancing the school logo on the left.
-  let govDrawn = false;
   if (institution.governmentLogoDiskPath) {
-    try {
-      doc.image(institution.governmentLogoDiskPath, startX + fullWidth - LOGO_SIZE, topY, { fit: [LOGO_SIZE, LOGO_SIZE], align: "right", valign: "top" });
-      govDrawn = true;
-    } catch (err) {
-      console.error("⚠️ Could not embed government logo in PDF report:", err.message);
-    }
+    try { doc.image(institution.governmentLogoDiskPath, L + W - LOGO, top, { fit: [LOGO, LOGO], align: "center", valign: "center" }); gov = true; } catch (err) { console.error("⚠️ Could not embed government logo in PDF report:", err.message); }
   }
-  // Centre on the FULL page width. The school logo sits at the far left, the
-  // government logo at the far right, and the same room is reserved on BOTH
-  // sides, so the school name block stays truly central.
-  const inset = logoDrawn || govDrawn ? LOGO_SIZE + 10 : 0;
-  const textX = startX + inset;
-  const textWidth = fullWidth - inset * 2;
-  const centre = (text, size, font, color, x = startX, width = fullWidth) =>
-    doc.fontSize(size).font(font).fillColor(color).text(text, x, doc.y, { width, align: "center" });
-
-  doc.y = topY;
-  centre(institution.schoolName || "Institution", 13, "Helvetica-Bold", "#000", textX, textWidth);
-  if (institution.address) centre(institution.address, 8, "Helvetica", "#555", textX, textWidth);
-  const contact = [institution.phone && `Tel: ${institution.phone}`, institution.email && `Email: ${institution.email}`, institution.website].filter(Boolean).join("  |  ");
-  if (contact) centre(contact, 8, "Helvetica", "#555", textX, textWidth);
-  // clear the logo's bottom edge so the exam name never draws over it
-  if (logoDrawn || govDrawn) doc.y = Math.max(doc.y, topY + LOGO_SIZE + 2);
-  doc.x = startX;
-  doc.moveDown(0.4);
-  centre(examinationName || "", 11, "Helvetica-Bold", "#000");
-  if (academicYear) centre(`Academic Year: ${academicYear}`, 9, "Helvetica", "#000");
-  doc.moveDown(0.6);
-  centre(reportTitle, 12, "Helvetica-Bold", "#000");
-  if (subtitle) centre(subtitle, 9, "Helvetica", "#000");
-  centre(`Generated: ${new Date().toLocaleString()}`, 8, "Helvetica", "#777");
-  centre("Key: CRNM = Course Requirement Not Met; AB = Absent.", 8, "Helvetica-Bold", "#555");
-  doc.fillColor("#000");
-  doc.x = startX;
-  doc.moveDown(1);
-  // Rule under the header, themed to the school's report colour.
-  doc.moveTo(startX, doc.y).lineTo(doc.page.width - doc.page.margins.right, doc.y).strokeColor(theme.rule).stroke();
-  doc.moveDown(0.8);
-  doc.x = startX;
+  const inset = logo || gov ? LOGO + 10 : 0;
+  const tx = L + inset;
+  const tw = W - inset * 2;
+  doc.y = top + (logo || gov ? 2 : 0);
+  doc.font("Helvetica-Bold").fontSize(14.5).fillColor(PDF.INK)
+    .text(String(institution.schoolName || "").toUpperCase() || "INSTITUTION", tx, doc.y, { width: tw, align: "center" });
+  if (institution.motto) {
+    doc.moveDown(0.1);
+    doc.font("Helvetica-Oblique").fontSize(8.5).fillColor(PDF.MUTED).text(`"${institution.motto}"`, tx, doc.y, { width: tw, align: "center" });
+  }
+  const parts = [institution.address, institution.phone && `Tel: ${institution.phone}`, institution.email && `Email: ${institution.email}`, institution.website].filter(Boolean);
+  if (parts.length) {
+    // wrap only BETWEEN the parts, never leaving a "|" at the end of a line
+    doc.font("Helvetica").fontSize(8).fillColor(PDF.MUTED);
+    const lines = [];
+    parts.forEach((part) => {
+      const cur = lines[lines.length - 1];
+      if (cur !== undefined && doc.widthOfString(`${cur}  |  ${part}`) <= tw) lines[lines.length - 1] = `${cur}  |  ${part}`;
+      else lines.push(part);
+    });
+    doc.moveDown(0.15);
+    lines.forEach((line) => doc.text(line, tx, doc.y, { width: tw, align: "center" }));
+  }
+  const y = Math.max(doc.y, logo || gov ? top + LOGO : 0) + 6;
+  doc.moveTo(L, y).lineTo(L + W, y).lineWidth(1.2).strokeColor(theme.primary).stroke();
+  doc.lineWidth(1);
+  return y + 14;
 }
 
-/* Draws one line of text at an exact (x, y) inside a column of width `w`,
-   aligned left/center/right, and NEVER wrapped. pdfkit's own `width`
-   option wraps long text onto extra lines (even with lineBreak:false in
-   0.18), which is what made names and headers like "Position" / "Gender"
-   spill onto a second line and overlap the next row. Here the text is
-   measured and positioned by hand; the column widths chosen in
-   drawPdfTable guarantee it fits, and the ellipsis below is only a last
-   resort for a table too wide to fit even at the smallest font. */
-function drawCellText(doc, text, x, y, w, align) {
-  const PAD = 3;
-  let str = String(text);
-  const avail = Math.max(0, w - PAD * 2);
-  // A value that is still too wide (e.g. a long candidate name in a wide
-  // table) shrinks its OWN font until the whole text fits — it is only cut
-  // with an ellipsis if it cannot fit even at the 4.5pt floor.
-  const baseSize = doc._fontSize;
-  let size = baseSize;
-  while (doc.widthOfString(str) > avail && size > 4.5) {
-    size = Math.max(4.5, size - 0.25);
-    doc.fontSize(size);
-  }
-  if (doc.widthOfString(str) > avail) {
-    while (str.length > 1 && doc.widthOfString(str + "…") > avail) str = str.slice(0, -1);
-    str += "…";
-  }
-  const tw = doc.widthOfString(str);
-  let tx = x + PAD;
-  if (align === "center") tx = x + (w - tw) / 2;
-  else if (align === "right") tx = x + w - PAD - tw;
-  doc.text(str, tx, y + (baseSize - size) / 2, { lineBreak: false });
-  if (size !== baseSize) doc.fontSize(baseSize);
+/* Title block under the letterhead. `meta` = [[label, value], …] shown
+   right-aligned; "Generated" and "Pages" are always added. Returns
+   { y, pagesSlot } — the page count is written into the slot at the end. */
+function drawTitleBlock(doc, y, { reportTitle, examinationName, academicYear, subtitle, keyLine, meta = [] }) {
+  const L = doc.page.margins.left;
+  const W = contentWidth(doc);
+  const metaW = 176;
+  const titleW = W - metaW - 24;
+  doc.font("Helvetica-Bold").fillColor(PDF.INK);
+  let size = 16;
+  doc.fontSize(size);
+  while (size > 13 && doc.widthOfString(reportTitle) > titleW) { size -= 0.5; doc.fontSize(size); }
+  doc.text(reportTitle, L, y, { width: titleW });
+  const lines = [
+    [examinationName, academicYear && `Academic year ${academicYear}`].filter(Boolean).join("  ·  "),
+    subtitle,
+  ].filter(Boolean);
+  doc.font("Helvetica").fontSize(9.5).fillColor(PDF.MUTED);
+  lines.forEach((t) => { doc.text(t, L, doc.y + 3, { width: titleW }); });
+  if (keyLine) doc.font("Helvetica-Bold").fontSize(8).fillColor(PDF.MUTED).text(keyLine, L, doc.y + 4, { width: titleW });
+  const leftBottom = doc.y;
+
+  const rows = [...meta.filter((r) => r && r[1] != null && r[1] !== ""), ["Generated", fmtStamp()], ["Pages", ""]];
+  const mx = L + W - metaW;
+  let my = y + 2;
+  let pagesSlot = null;
+  rows.forEach(([label, value]) => {
+    doc.font("Helvetica").fontSize(7).fillColor(PDF.MUTED).text(String(label).toUpperCase(), mx, my + 1, { width: 72, characterSpacing: 0.3, lineBreak: false });
+    doc.font("Helvetica").fontSize(8.5).fillColor(PDF.BODY);
+    if (label === "Pages") pagesSlot = { x: mx + 72, y: my, w: metaW - 72 };
+    else doc.text(clipText(doc, value, metaW - 76), mx + 72, my, { width: metaW - 72, align: "right", lineBreak: false });
+    my += 13;
+  });
+  doc.x = L;
+  return { y: Math.max(leftBottom, my - 4) + 16, pagesSlot };
 }
 
-/* Formats a cell value for display (same rounding rules as before). */
+function drawSectionHeading(doc, y, heading, aside) {
+  const L = doc.page.margins.left;
+  const W = contentWidth(doc);
+  doc.font("Helvetica-Bold").fontSize(11).fillColor(PDF.INK);
+  const asideW = aside ? 160 : 0;
+  doc.text(clipText(doc, heading, W - asideW - 10), L, y, { lineBreak: false });
+  if (aside) doc.font("Helvetica").fontSize(8.5).fillColor(PDF.MUTED).text(clipText(doc, aside, asideW), L + W - asideW, y + 2, { width: asideW, align: "right", lineBreak: false });
+  return y + 17;
+}
+
+/* A row (or rows) of outlined figure cards. stats: [{ label, value, sub }] */
+function drawStats(doc, y, stats, perRowWanted) {
+  const L = doc.page.margins.left;
+  const W = contentWidth(doc);
+  const GAP = 8;
+  const perRow = Math.max(1, Math.min(stats.length, perRowWanted || 6));
+  const boxW = (W - GAP * (perRow - 1)) / perRow;
+  const hasSub = stats.some((s) => s.sub);
+  const boxH = hasSub ? 50 : 40;
+  for (let i = 0; i < stats.length; i += perRow) {
+    if (y + boxH > bottomLimit(doc)) y = newPage(doc);
+    stats.slice(i, i + perRow).forEach((s, j) => {
+      const x = L + j * (boxW + GAP);
+      doc.roundedRect(x, y, boxW, boxH, 3).lineWidth(0.75).strokeColor(PDF.RULE).stroke();
+      doc.font("Helvetica").fontSize(6.8).fillColor(PDF.MUTED).text(clipText(doc, String(s.label).toUpperCase(), boxW - 18), x + 9, y + 8, { characterSpacing: 0.3, lineBreak: false });
+      doc.font("Helvetica-Bold").fontSize(13).fillColor(PDF.INK).text(clipText(doc, s.value ?? "—", boxW - 18), x + 9, y + 19, { lineBreak: false });
+      if (s.sub) doc.font("Helvetica").fontSize(7.2).fillColor(PDF.MUTED).text(clipText(doc, s.sub, boxW - 18), x + 9, y + 36, { lineBreak: false });
+    });
+    y += boxH + GAP;
+  }
+  doc.lineWidth(1);
+  return y + 4;
+}
+
+/* Label / value grid inside one outlined box. fields: [[label, value], …] */
+function drawFields(doc, y, fields, columns = 2) {
+  const L = doc.page.margins.left;
+  const W = contentWidth(doc);
+  const PAD = 10;
+  const cols = Math.max(1, columns);
+  const cellW = (W - PAD * 2) / cols;
+  const rows = Math.ceil(fields.length / cols);
+  const CELL_H = 27;
+  const h = rows * CELL_H + PAD * 2 - 6;
+  if (y + h > bottomLimit(doc)) y = newPage(doc);
+  doc.roundedRect(L, y, W, h, 3).lineWidth(0.75).strokeColor(PDF.RULE).stroke();
+  fields.forEach(([label, value], i) => {
+    const x = L + PAD + (i % cols) * cellW;
+    const cy = y + PAD + Math.floor(i / cols) * CELL_H;
+    doc.font("Helvetica").fontSize(6.8).fillColor(PDF.MUTED).text(String(label).toUpperCase(), x, cy, { characterSpacing: 0.3, lineBreak: false });
+    doc.font("Helvetica-Bold").fontSize(9.5).fillColor(PDF.INK).text(clipText(doc, value == null || value === "" ? "—" : value, cellW - 12), x, cy + 10, { lineBreak: false });
+  });
+  doc.lineWidth(1);
+  return y + h + 12;
+}
+
+/* Formats a cell value for display — percentages and other non-whole
+   numbers are rounded DOWN to whole numbers (the school-wide rule). */
 function formatPdfCell(val, c) {
-  if (val == null || val === "") return "-";
+  if (val == null || val === "") return "—";
   if (typeof val === "number" && (c.percent || !Number.isInteger(val))) return String(Math.floor(val + 1e-9));
   return String(val);
 }
 
-/* Auto-paginating table: repeats the header row on every new page,
-   zebra-stripes data rows and keeps every cell on ONE line so nothing
-   wraps, overlaps or gets cut off (§32 "do not create unreadable giant
-   tables").
-
-   Column widths are measured from the real content (the longer of the
-   header or the widest value, plus padding). If that doesn't fit the
-   page, the font is stepped down (7.5pt → 5pt) until it does, so wide
-   reports such as the Nominal Roll (one column per subject) stay fully
-   visible with the full name on one line. Leftover space is shared out
-   proportionally so the table still spans the page edge to edge.
-   Number-like columns are centred, text columns (names…) left-aligned. */
-function drawPdfTable(doc, { columns, rows, theme }) {
-  const pageLeft = doc.page.margins.left;
-  const pageRight = doc.page.width - doc.page.margins.right;
-  const usableWidth = pageRight - pageLeft;
-  const rowHeight = 16;
-  const CELL_PADDING = 8;
-
-  const aligns = columns.map((c) => {
-    if (c.align) return c.align;
-    const numeric = rows.length > 0 && rows.every((r) => {
+/* Auto-paginating table. Column widths come from the real content; when
+   the natural widths do not fit, the font steps down (8.5 → 6pt) and then
+   text columns (names, subjects, remarks) WRAP onto a second line instead
+   of being shrunk or cut. Numbers are centred, text left-aligned. The
+   heading row is repeated on every page. `totals` = {key: value} adds a
+   bold closing row. */
+function drawPdfTable(doc, { columns, rows, totals, theme }) {
+  const L = doc.page.margins.left;
+  const W = contentWidth(doc);
+  const PAD_X = 4;
+  const PAD_Y = 3.6;
+  const allRows = totals ? [...rows, totals] : rows;
+  const isNumericCol = columns.map((c) => {
+    if (c.align) return c.align !== "left";
+    return rows.length > 0 && rows.every((r) => {
       const v = r[c.key];
-      return v == null || v === "" || /^[\d.,%\s\-—–]+$/.test(String(v));
+      return v == null || v === "" || /^[\d.,%/\s\-—–+]+$|^(AB|CRNM)$/.test(String(v));
     });
-    return numeric ? "center" : "left";
   });
+  const aligns = columns.map((c, i) => c.align || (isNumericCol[i] ? "center" : "left"));
 
-  const measure = (fs) => columns.map((c) => {
-    doc.fontSize(fs).font("Helvetica-Bold");
-    let max = doc.widthOfString(String(c.header ?? ""));
+  const measure = (fs) => columns.map((c, i) => {
+    doc.font("Helvetica-Bold").fontSize(fs);
+    const header = String(c.header ?? "");
+    const headFull = doc.widthOfString(header);
+    const headWord = Math.max(...header.split(/\s+/).map((w) => doc.widthOfString(w)), 0);
     doc.font("Helvetica");
-    rows.forEach((row) => {
-      const w = doc.widthOfString(formatPdfCell(row[c.key], c));
-      if (w > max) max = w;
-    });
-    return max + CELL_PADDING;
+    let body = 0;
+    allRows.forEach((row) => { body = Math.max(body, doc.widthOfString(formatPdfCell(row[c.key], c))); });
+    const pad = PAD_X * 2 + 1;
+    const natural = Math.max(body, headFull) + pad;
+    // text columns may wrap down to ~45% of their longest value (never below 46pt)
+    const minBody = isNumericCol[i] ? body : Math.min(body, Math.max(46, body * 0.45));
+    const min = Math.max(minBody, headWord) + pad;
+    return { natural, min };
   });
 
-  let fontSize = 7.5;
-  let natural = measure(fontSize);
-  while (natural.reduce((s, w) => s + w, 0) > usableWidth && fontSize > 5) {
-    fontSize = Math.max(5, fontSize - 0.25);
-    natural = measure(fontSize);
+  const n = columns.length;
+  let fontSize = n <= 6 ? 8.5 : n <= 10 ? 8 : n <= 14 ? 7.2 : 6.6;
+  let m = measure(fontSize);
+  const sum = (k) => m.reduce((s, x) => s + x[k], 0);
+  while (sum("natural") > W && fontSize > 6) { fontSize = Math.max(6, fontSize - 0.4); m = measure(fontSize); }
+
+  let widths;
+  if (sum("natural") <= W) {
+    // Fill the width evenly: every column grows by the same share of the
+    // spare room (plus a little in proportion to its own width), so short
+    // number columns get breathing space and no single text column balloons.
+    // Very small tables (≤ 3 columns) stay compact at 60% of the width.
+    const total = sum("natural");
+    const target = n <= 3 && total < W * 0.6 ? W * 0.6 : W;
+    const extra = Math.max(0, target - total);
+    widths = m.map((x) => x.natural + extra * (0.6 / n + 0.4 * (x.natural / total)));
+  } else if (sum("min") <= W) {
+    const spare = W - sum("min");
+    const want = m.reduce((s, x) => s + (x.natural - x.min), 0) || 1;
+    widths = m.map((x) => x.min + spare * ((x.natural - x.min) / want));
+  } else {
+    const k = W / sum("min");
+    widths = m.map((x) => x.min * k);
   }
-  const naturalTotal = natural.reduce((s, w) => s + w, 0);
-  // Small tables (a couple of short columns) would look silly stretched
-  // across a landscape page with the value flung to the far right, so
-  // they get a compact width and are centred; wide ones span the page.
-  const tableWidth = naturalTotal >= usableWidth * 0.7
-    ? usableWidth
-    : Math.min(usableWidth, Math.max(naturalTotal * 1.5, 280));
-  const tableLeft = pageLeft + (usableWidth - tableWidth) / 2;
-  const scale = naturalTotal > 0 ? tableWidth / naturalTotal : 1;
-  const colWidths = natural.map((w) => w * scale);
-  const textY = (top) => top + (rowHeight - fontSize) / 2 - 0.5;
-
-  let y = doc.y;
-
-  const drawHeaderRow = () => {
-    doc.rect(tableLeft, y, tableWidth, rowHeight).fill(theme.primary);
-    doc.fillColor(theme.onPrimary).fontSize(fontSize).font("Helvetica-Bold");
-    let x = tableLeft;
-    columns.forEach((c, i) => {
-      drawCellText(doc, c.header ?? "", x, textY(y), colWidths[i], aligns[i]);
-      x += colWidths[i];
+  const tableW = widths.reduce((s, w) => s + w, 0);
+  const lineGap = 0.6;
+  const cellHeight = (text, w, bold) => {
+    doc.font(bold ? "Helvetica-Bold" : "Helvetica").fontSize(fontSize);
+    return doc.heightOfString(text, { width: Math.max(4, w - PAD_X * 2), lineGap });
+  };
+  const rowHeight = (cells, bold) => Math.max(fontSize + PAD_Y * 2 + 2,
+    ...cells.map((t, i) => cellHeight(t, widths[i], bold) + PAD_Y * 2));
+  const drawCells = (cells, top, h, bold, color) => {
+    let x = L;
+    doc.font(bold ? "Helvetica-Bold" : "Helvetica").fontSize(fontSize).fillColor(color);
+    cells.forEach((t, i) => {
+      const w = widths[i] - PAD_X * 2;
+      const th = cellHeight(t, widths[i], bold);
+      doc.font(bold ? "Helvetica-Bold" : "Helvetica").fontSize(fontSize).fillColor(color);
+      doc.text(t, x + PAD_X, top + Math.max(PAD_Y, (h - th) / 2), { width: Math.max(4, w), align: aligns[i], lineGap });
+      x += widths[i];
     });
-    doc.fillColor("#000").font("Helvetica");
-    y += rowHeight;
   };
 
-  // Don't leave an orphaned header row at the bottom of a page.
-  if (y + rowHeight > doc.page.height - doc.page.margins.bottom - 20) {
-    doc.addPage();
-    y = doc.page.margins.top;
-  }
+  const headCells = columns.map((c) => String(c.header ?? ""));
+  const headH = rowHeight(headCells, true);
+  let y = doc.y;
+  const drawHead = () => {
+    doc.rect(L, y, tableW, headH).fill(theme.zebra);
+    drawCells(headCells, y, headH, true, PDF.INK);
+    doc.moveTo(L, y + headH).lineTo(L + tableW, y + headH).lineWidth(0.8).strokeColor(theme.primary).stroke();
+    y += headH;
+  };
 
-  drawHeaderRow();
+  const firstH = rows.length ? rowHeight(columns.map((c) => formatPdfCell(rows[0][c.key], c)), false) : 20;
+  if (y + headH + firstH > bottomLimit(doc)) y = newPage(doc);
+  drawHead();
 
   if (!rows.length) {
-    doc.fontSize(9).fillColor("#777").text("No data available.", pageLeft, y + 6, { width: usableWidth, align: "center" });
-    doc.fillColor("#000");
-    doc.x = pageLeft;
-    doc.y = y + rowHeight + 10;
+    doc.font("Helvetica-Oblique").fontSize(9).fillColor(PDF.MUTED).text("No data available.", L, y + 7, { width: tableW, align: "center" });
+    doc.x = L;
+    doc.y = y + 28;
     return;
   }
 
   rows.forEach((row, idx) => {
-    if (y + rowHeight > doc.page.height - doc.page.margins.bottom - 20) {
-      doc.addPage();
-      y = doc.page.margins.top;
-      drawHeaderRow();
-    }
-    if (idx % 2 === 1) {
-      doc.rect(tableLeft, y, tableWidth, rowHeight).fill(theme.zebra);
-    }
-    doc.fillColor("#000").fontSize(fontSize).font("Helvetica");
-    let x = tableLeft;
-    columns.forEach((c, i) => {
-      drawCellText(doc, formatPdfCell(row[c.key], c), x, textY(y), colWidths[i], aligns[i]);
-      x += colWidths[i];
-    });
-    y += rowHeight;
+    const cells = columns.map((c) => formatPdfCell(row[c.key], c));
+    const h = rowHeight(cells, false);
+    if (y + h > bottomLimit(doc)) { y = newPage(doc); drawHead(); }
+    if (idx % 2 === 1) doc.rect(L, y, tableW, h).fill(PDF.ZEBRA);
+    drawCells(cells, y, h, false, PDF.BODY);
+    doc.moveTo(L, y + h).lineTo(L + tableW, y + h).lineWidth(0.4).strokeColor(PDF.ROW_RULE).stroke();
+    y += h;
   });
 
-  // pdfkit's text cursor is left at the last cell's x; put it back at the
-  // left margin so whatever is drawn next (a section heading, a note)
-  // starts where the page starts instead of in the far-right column.
-  doc.x = pageLeft;
-  doc.y = y + 10;
-}
-
-/* Adds "Page X of N" to the bottom of every page. Call once, right
-   before ending the document. */
-function addPageNumbers(doc) {
-  const range = doc.bufferedPageRange();
-  for (let i = range.start; i < range.start + range.count; i++) {
-    doc.switchToPage(i);
-    // The footer sits inside the bottom margin. Without zeroing it, pdfkit sees
-    // text below the page's content area and appends a BLANK page for every
-    // footer written — i.e. one extra empty page per real page.
-    const savedBottom = doc.page.margins.bottom;
-    doc.page.margins.bottom = 0;
-    doc.fontSize(7).fillColor("#888").text(
-      `Page ${i + 1} of ${range.count}`,
-      doc.page.margins.left,
-      doc.page.height - savedBottom + 6,
-      { width: doc.page.width - doc.page.margins.left - doc.page.margins.right, align: "center", lineBreak: false }
-    );
-    doc.page.margins.bottom = savedBottom;
+  if (totals) {
+    const cells = columns.map((c) => (c.key in totals ? formatPdfCell(totals[c.key], c) : ""));
+    const h = rowHeight(cells, true);
+    if (y + h > bottomLimit(doc)) { y = newPage(doc); drawHead(); }
+    doc.moveTo(L, y).lineTo(L + tableW, y).lineWidth(0.8).strokeColor("#9CA3AF").stroke();
+    drawCells(cells, y, h, true, PDF.INK);
+    y += h;
   }
-  doc.fillColor("#000");
+  doc.lineWidth(1);
+  doc.x = L;
+  doc.y = y + 12;
 }
 
+/* Signature lines, kept together on one page. labels: ["Class teacher", …] */
+function drawSignatures(doc, y, labels) {
+  const L = doc.page.margins.left;
+  const W = contentWidth(doc);
+  const per = Math.min(3, labels.length);
+  const GAP = 28;
+  const w = (W - GAP * (per - 1)) / per;
+  const rowsNeeded = Math.ceil(labels.length / per);
+  if (y + rowsNeeded * 54 + 10 > bottomLimit(doc)) y = newPage(doc);
+  y += 18;
+  labels.forEach((label, i) => {
+    const x = L + (i % per) * (w + GAP);
+    const ly = y + Math.floor(i / per) * 54 + 22;
+    doc.moveTo(x, ly).lineTo(x + w, ly).lineWidth(0.6).strokeColor("#9CA3AF").stroke();
+    doc.font("Helvetica-Bold").fontSize(8.5).fillColor(PDF.INK).text(label, x, ly + 4, { width: w * 0.62, lineBreak: false });
+    doc.font("Helvetica").fontSize(7.5).fillColor(PDF.MUTED).text("Signature / date", x + w * 0.62, ly + 5, { width: w * 0.38, align: "right", lineBreak: false });
+  });
+  doc.lineWidth(1);
+  return y + rowsNeeded * 54 + 6;
+}
+
+/* Running header (page 2+), footer (every page) and the page count. */
+function addPageFurniture(doc, { schoolName, reportTitle, examinationName, pagesSlot }) {
+  const range = doc.bufferedPageRange();
+  for (let i = range.start; i < range.start + range.count; i += 1) {
+    doc.switchToPage(i);
+    // Writing inside the margins: zero them first, or pdfkit appends a
+    // blank page for every line written below the content area.
+    const saved = { ...doc.page.margins };
+    doc.page.margins.top = 0;
+    doc.page.margins.bottom = 0;
+    const L = saved.left;
+    const W = doc.page.width - saved.left - saved.right;
+    if (i > range.start) {
+      doc.font("Helvetica-Bold").fontSize(8).fillColor(PDF.INK);
+      doc.text(clipText(doc, String(schoolName || "").toUpperCase() || reportTitle, W / 2 - 10), L, 28, { lineBreak: false });
+      doc.font("Helvetica").fontSize(8).fillColor(PDF.MUTED);
+      const right = clipText(doc, reportTitle, W / 2 - 10);
+      doc.text(right, L + W - doc.widthOfString(right), 28, { lineBreak: false });
+      doc.moveTo(L, 40).lineTo(L + W, 40).lineWidth(0.5).strokeColor(PDF.RULE).stroke();
+    }
+    const fy = doc.page.height - 36;
+    doc.moveTo(L, fy).lineTo(L + W, fy).lineWidth(0.5).strokeColor(PDF.RULE).stroke();
+    doc.font("Helvetica").fontSize(7.5).fillColor(PDF.MUTED);
+    doc.text(clipText(doc, [reportTitle, examinationName, schoolName].filter(Boolean).join("  ·  "), W - 90), L, fy + 7, { lineBreak: false });
+    const pg = `Page ${i - range.start + 1} of ${range.count}`;
+    doc.text(pg, L + W - doc.widthOfString(pg), fy + 7, { lineBreak: false });
+    doc.page.margins.top = saved.top;
+    doc.page.margins.bottom = saved.bottom;
+  }
+  if (pagesSlot) {
+    doc.switchToPage(range.start);
+    const saved = doc.page.margins.bottom;
+    doc.page.margins.bottom = 0;
+    doc.font("Helvetica").fontSize(8.5).fillColor(PDF.BODY).text(String(range.count), pagesSlot.x, pagesSlot.y, { width: pagesSlot.w, align: "right", lineBreak: false });
+    doc.page.margins.bottom = saved;
+  }
+  doc.fillColor("#000").lineWidth(1);
+}
 
 /* ── Official-style examination timetable (matches the on-screen
    Timetable tab): # | Day / Date (merged down the day) | Time | S/N |
-   Subject | Duration | Venue, with green "Break" rows derived from the
+   Subject | Duration | Venue, with tinted "Break" rows derived from the
    gap between one session's end and the next one's start that day.
    `days` is [{ key: "2026-09-21", dayName, dateLabel, rows: [
      { type: "exam", time, sn, subject, duration, venue } |
      { type: "break", time, duration } ] }]. Built by SHAPES.timetable
    in mainExamExports.controller.js. Long days split across pages with
-   the day cell repeated on the continuation. ── */
+   the day cell repeated on the continuation; a day with a single short
+   paper gets enough height for its day and date. ── */
 function drawTimetablePdf(doc, { days }, theme) {
   const left = doc.page.margins.left;
-  const usable = doc.page.width - doc.page.margins.left - doc.page.margins.right;
-  const fixed = { num: 26, day: 100, time: 112, sn: 30, dur: 86, venue: 84 };
+  const usable = contentWidth(doc);
+  const fixed = { num: 26, day: 104, time: 112, sn: 30, dur: 90, venue: 96 };
   const subjW = usable - (fixed.num + fixed.day + fixed.time + fixed.sn + fixed.dur + fixed.venue);
   const X = {};
   let cx = left;
@@ -570,9 +813,8 @@ function drawTimetablePdf(doc, { days }, theme) {
     .forEach(([k, w]) => { X[k] = { x: cx, w }; cx += w; });
 
   const PAD = 4;
-  const LINE = "#7B8494";
-  const GREEN = "#C6E0B4";
-  const bottomLimit = () => doc.page.height - doc.page.margins.bottom - 20;
+  const LINE = PDF.RULE;
+  const BREAK_FILL = "#F3F4F6";
   let y = doc.y;
 
   const cell = (k, top, h, text, opts = {}) => {
@@ -580,18 +822,18 @@ function drawTimetablePdf(doc, { days }, theme) {
     if (opts.fill) doc.rect(x, top, w, h).fill(opts.fill);
     doc.lineWidth(0.5).strokeColor(LINE).rect(x, top, w, h).stroke();
     if (text != null && text !== "") {
-      doc.fillColor("#000").font(opts.bold ? "Helvetica-Bold" : "Helvetica").fontSize(opts.size || 8)
-        .text(String(text), x + PAD, top + PAD, { width: w - PAD * 2, align: opts.align || "left" });
+      doc.fillColor(opts.color || PDF.BODY).font(opts.bold ? "Helvetica-Bold" : opts.italic ? "Helvetica-Oblique" : "Helvetica").fontSize(opts.size || 8)
+        .text(String(text), x + PAD, top + PAD + 1, { width: w - PAD * 2, align: opts.align || "left" });
     }
   };
 
   const header = () => {
-    const h = 18;
-    doc.rect(left, y, usable, h).fill(theme.primary);
-    doc.fillColor(theme.onPrimary).font("Helvetica-Bold").fontSize(7.5);
+    const h = 19;
+    doc.rect(left, y, usable, h).fill(theme.zebra);
+    doc.fillColor(PDF.INK).font("Helvetica-Bold").fontSize(7.5);
     [["num", "#", "center"], ["day", "DAY / DATE"], ["time", "TIME"], ["sn", "S/N", "center"], ["subject", "SUBJECT"], ["dur", "DURATION"], ["venue", "VENUE"]]
-      .forEach(([k, label, align]) => doc.text(label, X[k].x + PAD, y + 5, { width: X[k].w - PAD * 2, align: align || "left" }));
-    doc.fillColor("#000");
+      .forEach(([k, label, align]) => doc.text(label, X[k].x + PAD, y + 6, { width: X[k].w - PAD * 2, align: align || "left", lineBreak: false }));
+    doc.moveTo(left, y + h).lineTo(left + usable, y + h).lineWidth(0.8).strokeColor(theme.primary).stroke();
     y += h;
   };
 
@@ -602,53 +844,63 @@ function drawTimetablePdf(doc, { days }, theme) {
     doc.font("Helvetica");
     const hd = doc.heightOfString(String(r.duration || ""), { width: fixed.dur - PAD * 2 });
     const hv = doc.heightOfString(String(r.venue || "-"), { width: fixed.venue - PAD * 2 });
-    return Math.max(18, Math.max(hs, hd, hv) + PAD * 2);
+    return Math.max(19, Math.max(hs, hd, hv) + PAD * 2 + 2);
+  };
+  const dayCellHeight = (day) => {
+    doc.font("Helvetica-Bold").fontSize(8);
+    const w = fixed.day - PAD * 2;
+    return doc.heightOfString(String(day.dayName || "").toUpperCase(), { width: w }) + 3 + doc.heightOfString(String(day.dateLabel || ""), { width: w }) + PAD * 2 + 2;
   };
 
   if (!days.length) {
-    doc.fontSize(9).fillColor("#777").text("No subjects scheduled yet.", left, y + 6);
+    doc.font("Helvetica-Oblique").fontSize(9).fillColor(PDF.MUTED).text("No subjects scheduled yet.", left, y + 6);
     doc.fillColor("#000");
     return;
   }
 
+  if (y + 60 > bottomLimit(doc)) y = newPage(doc);
   header();
 
   days.forEach((day, dayIdx) => {
+    const heights = day.rows.map(rowHeight);
+    const need = dayCellHeight(day);
+    const total = heights.reduce((s, h) => s + h, 0);
+    if (heights.length && total < need) heights[heights.length - 1] += need - total;
+    // keep a short day together on one page
+    if (total <= 200 && y + Math.max(total, need) > bottomLimit(doc)) { y = newPage(doc); header(); }
+
     let segment = [];
     let segTop = y;
-
     const flushSegment = () => {
       if (!segment.length) return;
-      const total = segment.reduce((sum, r) => sum + r.h, 0);
-      // merged # and Day/Date cells spanning the whole segment
-      cell("num", segTop, total, `${dayIdx + 1}.`, { bold: true, align: "center" });
+      const segH = segment.reduce((sum, r) => sum + r.h, 0);
+      cell("num", segTop, segH, `${dayIdx + 1}.`, { bold: true, align: "center" });
       const { x, w } = X.day;
-      doc.lineWidth(0.5).strokeColor(LINE).rect(x, segTop, w, total).stroke();
-      doc.fillColor("#000").font("Helvetica-Bold").fontSize(8)
-        .text(String(day.dayName || "").toUpperCase(), x + PAD, segTop + PAD, { width: w - PAD * 2 });
-      doc.text(day.dateLabel, x + PAD, doc.y + 4, { width: w - PAD * 2 });
+      doc.lineWidth(0.5).strokeColor(LINE).rect(x, segTop, w, segH).stroke();
+      doc.fillColor(PDF.INK).font("Helvetica-Bold").fontSize(8)
+        .text(String(day.dayName || "").toUpperCase(), x + PAD, segTop + PAD + 1, { width: w - PAD * 2 });
+      doc.font("Helvetica").fillColor(PDF.BODY).text(day.dateLabel, x + PAD, doc.y + 3, { width: w - PAD * 2 });
       segment = [];
     };
 
-    day.rows.forEach((r) => {
-      const h = rowHeight(r);
-      if (y + h > bottomLimit()) {
+    day.rows.forEach((r, ri) => {
+      const h = heights[ri];
+      if (y + h > bottomLimit(doc)) {
         flushSegment();
-        doc.addPage();
-        y = doc.page.margins.top;
+        y = newPage(doc);
         header();
         segTop = y;
       }
       if (r.type === "break") {
-        cell("time", y, h, r.time, { bold: true, fill: GREEN });
-        cell("sn", y, h, "", { fill: GREEN });
-        cell("subject", y, h, "Break", { bold: true, fill: GREEN });
-        cell("dur", y, h, r.duration, { bold: true, fill: GREEN });
-        cell("venue", y, h, "", { fill: GREEN });
+        cell("time", y, h, r.time, { fill: BREAK_FILL, color: PDF.MUTED });
+        cell("sn", y, h, "", { fill: BREAK_FILL });
+        cell("subject", y, h, "Break", { italic: true, fill: BREAK_FILL, color: PDF.MUTED });
+        cell("dur", y, h, r.duration, { fill: BREAK_FILL, color: PDF.MUTED });
+        cell("venue", y, h, "", { fill: BREAK_FILL });
       } else {
         cell("time", y, h, r.time);
         cell("sn", y, h, `${r.sn}.`, { align: "center" });
-        cell("subject", y, h, r.subject, { bold: true });
+        cell("subject", y, h, r.subject, { bold: true, color: PDF.INK });
         cell("dur", y, h, r.duration);
         cell("venue", y, h, r.venue || "-");
       }
@@ -658,70 +910,74 @@ function drawTimetablePdf(doc, { days }, theme) {
     flushSegment();
   });
 
-  doc.y = y + 10;
+  doc.lineWidth(1);
+  doc.x = left;
+  doc.y = y + 12;
 }
 
-/* Builds a full PDF report: header + one or more tables (with an
-   optional section heading between them, for reports like the Summary
-   that combine a few small tables — §30.1's "candidate statistics /
-   overall performance / grade distribution / subject summary" in one
-   document). Returns a Buffer. `landscape` defaults true since most of
-   these are wide result tables (§32). */
-function buildReportPdf({ institution, examinationName, academicYear, reportTitle, subtitle, sections, landscape = true }) {
-  // Resolved once per document — every header bar, rule line, and zebra
-  // stripe in this PDF (across every section) draws from this same
-  // palette, so a report can never come out half-themed.
+/* Builds a full PDF report and returns a Buffer.
+   sections: [{ heading?, aside?, text?, stats?, statsPerRow?, fields?,
+                fieldColumns?, columns?, rows?, totals?, timetable?,
+                signatures?, pageBreakBefore? }]
+   meta: extra [label, value] rows for the details block (e.g. Class).
+   `landscape` defaults true since most of these are wide result tables. */
+function buildReportPdf({ institution, examinationName, academicYear, reportTitle, subtitle, sections, landscape = true, meta = [] }) {
+  // Resolved once per document — the letterhead rule and every table
+  // heading in this PDF draw from the same palette.
   const theme = resolveReportTheme(institution?.reportTheme);
+  const inst = institution || {};
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ layout: landscape ? "landscape" : "portrait", margin: 36, size: "A4", bufferPages: true });
+    const doc = new PDFDocument({
+      layout: landscape ? "landscape" : "portrait",
+      size: "A4",
+      margins: { top: PDF.TOP, bottom: PDF.BOTTOM, left: PDF.M, right: PDF.M },
+      bufferPages: true,
+      info: { Title: [reportTitle, examinationName].filter(Boolean).join(" — "), Author: inst.schoolName || "", Creator: "Doravo Core" },
+    });
     const chunks = [];
     doc.on("data", (chunk) => chunks.push(chunk));
     doc.on("end", () => resolve(Buffer.concat(chunks)));
     doc.on("error", reject);
 
-    drawPdfHeader(doc, institution, { examinationName, academicYear, reportTitle, subtitle }, theme);
+    try {
+      let y = drawLetterhead(doc, inst, theme);
+      const keyLine = keyLineFor((sections || []).map((s) => s.rows));
+      const title = drawTitleBlock(doc, y, { reportTitle, examinationName, academicYear, subtitle, keyLine, meta });
+      y = title.y;
+      doc.y = y;
 
-    sections.forEach((section, idx) => {
-      if (idx > 0) doc.moveDown(0.8);
-      // If the heading (plus a little breathing room for what follows
-      // it) can no longer fit above the bottom margin, start this
-      // section on a fresh page instead of drawing an orphaned heading
-      // at the very bottom of the current one — pdfkit's own
-      // auto-pagination would otherwise decide where the break lands,
-      // sometimes leaving a near-empty trailing page. 60pt covers the
-      // heading line plus a table's header row.
-      if (section.heading && doc.y + 60 > doc.page.height - doc.page.margins.bottom) {
-        doc.addPage();
-      }
-      // Always draw from the left margin across the full content width:
-      // pdfkit keeps its text cursor wherever the last cell/column left
-      // it, which used to push headings into a narrow strip at the far
-      // right of the page.
-      const left = doc.page.margins.left;
-      const fullWidth = doc.page.width - doc.page.margins.left - doc.page.margins.right;
-      doc.x = left;
-      if (section.heading) {
-        doc.fontSize(10).font("Helvetica-Bold").fillColor("#000").text(section.heading, left, doc.y, { width: fullWidth, align: "center" });
-        doc.moveDown(0.3);
-      }
-      if (section.text) {
-        doc.fontSize(9).font("Helvetica").fillColor("#555").text(section.text, left, doc.y, { width: fullWidth, align: "center" });
-        doc.fillColor("#000");
-        doc.moveDown(0.3);
-      }
-      doc.x = left;
-      if (section.timetable) {
-        drawTimetablePdf(doc, section.timetable, theme);
-      } else if (section.columns && !(section.text && !(section.rows || []).length)) {
-        // a section that already says why it's empty (e.g. "Unavailable —
-        // no grading scale…") doesn't also need an empty table under it
-        drawPdfTable(doc, { columns: section.columns, rows: section.rows || [], theme });
-      }
-      doc.x = left;
-    });
+      (sections || []).forEach((section, idx) => {
+        const L = doc.page.margins.left;
+        const W = contentWidth(doc);
+        y = doc.y;
+        if (section.pageBreakBefore && idx > 0) y = newPage(doc);
+        else if (idx > 0) y += 8;
+        // never leave a heading alone at the foot of a page
+        if ((section.heading || section.text) && y + 70 > bottomLimit(doc)) y = newPage(doc);
+        if (section.heading) y = drawSectionHeading(doc, y, section.heading, section.aside);
+        if (section.text) {
+          doc.font("Helvetica").fontSize(8.5).fillColor(PDF.MUTED).text(section.text, L, y, { width: W, lineGap: 1 });
+          y = doc.y + 6;
+        }
+        doc.x = L;
+        doc.y = y;
+        if (section.stats && section.stats.length) { y = drawStats(doc, y, section.stats, section.statsPerRow); doc.y = y; }
+        if (section.fields && section.fields.length) { y = drawFields(doc, y, section.fields, section.fieldColumns); doc.y = y; }
+        if (section.timetable) {
+          drawTimetablePdf(doc, section.timetable, theme);
+        } else if (section.columns && !(section.text && !(section.rows || []).length)) {
+          // a section that already says why it is empty doesn't also need an empty table under it
+          drawPdfTable(doc, { columns: section.columns, rows: section.rows || [], totals: section.totals, theme });
+        }
+        if (section.signatures && section.signatures.length) { doc.y = drawSignatures(doc, doc.y, section.signatures); }
+        doc.x = L;
+      });
 
-    addPageNumbers(doc);
-    doc.end();
+      addPageFurniture(doc, { schoolName: inst.schoolName, reportTitle, examinationName, pagesSlot: title.pagesSlot });
+      doc.end();
+    } catch (err) {
+      reject(err);
+    }
   });
 }
 

@@ -2,6 +2,8 @@ const examPct = require("../utils/examPercentages");
 const sql = require("mssql");
 const combine = require("../utils/combinedSubjects");
 const { effScoreSql } = require("../utils/lmsExamShare"); // paper score with the LMS coursework share applied (final mark)
+const extras = require("../utils/examReportExtras");
+const { countFailedSubjects, getOverallResultWithFails } = require("../utils/grading");
 const {
   getMainExamAnalytics,
   getSubjectAnalytics,
@@ -124,6 +126,9 @@ const getSummaryReport = async (req, res) => {
     // lowest candidate and the other relevant stats, from the same Nominal
     // Roll rows (§51).
     const subjectAnalysis = computeSubjectAnalysis(nominalRoll, data.performance.pass_mark, gradingSystem);
+    // Grade distribution — overall results and grades per subject, from the
+    // same Nominal Roll rows and the school's Grading System.
+    const gradeDist = extras.computeGradeDistribution(nominalRoll, gradingSystem);
 
     // Class Performance Ranking — every scored candidate, ranked WITHIN
     // their own class/stream (class_position, from loadNominalRoll's
@@ -163,8 +168,10 @@ const getSummaryReport = async (req, res) => {
       examination: data.examination,
       candidate_stats: data.candidate_stats,
       performance: data.performance,
-      grade_distribution: data.grade_distribution,
-      grade_distribution_note: data.grade_distribution_note,
+      grade_distribution: gradeDist.candidates ? gradeDist.overall : null,
+      grade_distribution_note: gradeDist.candidates ? null : "No candidates have been scored yet.",
+      subject_grades: gradeDist.subjects,
+      grading: { system_name: gradingSystem.systemName || null, pass_mark: data.performance.pass_mark },
       subjects: data.subjects,
       overall_ranking: overallRanking,
       class_performance: classPerformance,
@@ -211,7 +218,7 @@ const getSubjectResultsReport = async (req, res) => {
       .input("classId", sql.Int, session.class_id || 0)
       .input("year", sql.Int, session.year_of_study || 0)
       .query(`
-        SELECT st.id AS student_id, st.name, st.admissionNo,
+        SELECT st.id AS student_id, st.name, st.admissionNo, st.studentClass,
           ${effScoreSql("sub", "ea")} AS score, sub.status AS submission_status
         FROM Students st
         LEFT JOIN Classes c ON c.id = @classId
@@ -223,26 +230,37 @@ const getSubjectResultsReport = async (req, res) => {
 
     const ended = ["ended", "marking", "completed"].includes(String(session.session_status || "").toLowerCase());
     const optionalSubject = (await examPct.loadOptionalMatcher(pool))(session.subject);
-    const rows = rowsResult.recordset.map((r) => ({
-      student_id: r.student_id,
-      name: r.name,
-      admission_no: r.admissionNo,
-      marks: r.score,
-      total_marks: session.total_marks,
+    const gradingSystem = await examPct.loadGradingSystem(pool);
+    const rows = rowsResult.recordset.map((r) => {
       // Reports show the % mark. A compulsory paper not sat (exam over) is
       // included as 0; an optional paper not sat stays blank.
-      percentage: r.score != null && session.total_marks > 0
+      const percentage = r.score != null && session.total_marks > 0
         ? round2((r.score / session.total_marks) * 100)
-        : (r.score == null && ended && !optionalSubject ? 0 : null),
-      grade: null, // §16 — no grading scale configured in this system yet
-      status: r.score != null ? "Completed" : (ended ? "Absent" : "Scheduled"),
-    }));
+        : (r.score == null && ended && !optionalSubject ? 0 : null);
+      // Grade and remark from the school's Grading System — only for a mark actually earned.
+      const g = r.score != null ? extras.gradeFor(percentage, gradingSystem) : { grade: null, remark: null };
+      return {
+        student_id: r.student_id,
+        name: r.name,
+        admission_no: r.admissionNo,
+        class: r.studentClass || null,
+        marks: r.score,
+        total_marks: session.total_marks,
+        percentage,
+        grade: g.grade,
+        remark: g.remark,
+        status: r.score != null ? "Completed" : (ended ? "Absent" : "Scheduled"),
+      };
+    });
+    // Position in this subject (ties share a place); only marks actually earned are ranked.
+    extras.assignPositions(rows.filter((r) => r.marks != null), { avgKey: "percentage", totalKey: "marks" });
 
     res.json({
       success: true,
       report: "subject_results",
       generated_at: new Date().toISOString(),
       subject: { session_id: session.session_id, subject: session.subject, total_marks: session.total_marks },
+      pass_mark: gradingSystem.passMark ?? null,
       rows,
     });
   } catch (err) {
@@ -269,16 +287,46 @@ const getStudentResultReport = async (req, res) => {
     });
     if (statusCode !== 200) return res.status(statusCode).json(data);
 
+    // Grade + remark per subject (Grading System), and the candidate's
+    // standing from the Nominal Roll — the same positions every ranking
+    // report shows. Standing is best-effort: a failure never blocks the slip.
+    const gradingSystem = await examPct.loadGradingSystem(pool);
+    const subjects = (data.subjects || []).map((s) => {
+      const g = s.status === "completed" ? extras.gradeFor(s.percentage, gradingSystem) : { grade: null, remark: null };
+      return { ...s, grade: g.grade, remark: g.remark };
+    });
+    let standing = null;
+    try {
+      const roll = await loadNominalRoll(pool, mainExamId);
+      const me = (roll.rows || []).find((r) => r.student_id === studentId);
+      if (me) {
+        const scored = (roll.rows || []).filter((r) => r.average_percentage != null);
+        standing = {
+          class: me.class || null,
+          result: me.result || null,
+          class_position: me.class_position ?? null,
+          class_size: scored.filter((r) => r.class === me.class).length,
+          overall_position: me.overall_position ?? null,
+          cohort_size: scored.length,
+        };
+      }
+    } catch (e) {
+      console.error("STUDENT RESULT STANDING (non-fatal):", e.message);
+    }
+
     res.json({
       success: true,
       report: "student_result",
       generated_at: new Date().toISOString(),
       student: data.student,
+      total_obtained: data.total_obtained,
+      total_possible: data.total_possible,
+      standing,
       overall_average: data.overall_average,
       subjects_completed: data.subjects_completed,
       subjects_absent: data.subjects_absent,
       subjects_upcoming: data.subjects_upcoming,
-      subjects: data.subjects,
+      subjects,
     });
   } catch (err) {
     console.error("GET STUDENT RESULT REPORT ERROR:", err);
@@ -373,7 +421,11 @@ const getClassResultsReport = async (req, res) => {
         const col = columnById.get(c.session_id);
         return { subject: col.subject, paper_label: col.paper_label || null, score: c.score ?? null, total_marks: c.total_marks, percentage, absent: !!c.absent, optional: !!c.optional, grade: null, ...(c.combined ? { combined: true } : {}) };
       });
-      const sum = examPct.summarisePercentages(examPct.countedWithoutSplitDuplicates(counted), gradingSystem);
+      const countedFinal = examPct.countedWithoutSplitDuplicates(counted);
+      const sum = examPct.summarisePercentages(countedFinal, gradingSystem);
+      // Overall result — same rule as the Nominal Roll / transcript (band of the
+      // average, unless the "minimum failed subjects" rule forces the fail label).
+      const failed = countFailedSubjects(countedFinal.map((x) => x.percentage), gradingSystem);
       return {
         student_id: st.id,
         name: st.name,
@@ -382,15 +434,20 @@ const getClassResultsReport = async (req, res) => {
         total_marks_obtained: sum.total,
         total_marks_possible: sum.possible,
         average_percentage: sum.average,
+        failed_subjects: failed,
+        result: sum.average != null ? getOverallResultWithFails(sum.average, failed, gradingSystem) : null,
         grade: null,
       };
     });
+    // Position within the class (ties share a place) — higher average, then higher total.
+    extras.assignPositions(rows, { totalKey: "total_marks_obtained", key: "class_position" });
 
     res.json({
       success: true,
       report: "class_results",
       generated_at: new Date().toISOString(),
       class: { id: klass.id, name: klass.name },
+      pass_mark: gradingSystem.passMark ?? null,
       subjects: columns,
       rows,
     });
@@ -403,9 +460,8 @@ const getClassResultsReport = async (req, res) => {
 /* =========================================================================
    5. GRADE DISTRIBUTION  (§30.5)
    GET /main-exams/:mainExamId/reports/grade-distribution
-   Reuses the same main-exam summary computation (§51) — currently
-   always "unavailable" because no grading-scale table exists in this
-   schema (§16's "do not hard-code" instruction), never invented here.
+   Overall results (DISTINCTION, CREDIT, …) and grades per subject, from
+   the Nominal Roll and the school's Grading System (§51).
 ========================================================================= */
 const getGradeDistributionReport = async (req, res) => {
   try {
@@ -413,16 +469,25 @@ const getGradeDistributionReport = async (req, res) => {
     const mainExamId = toInt(req.params.mainExamId);
     if (!mainExamId) return res.status(400).json({ success: false, message: "Invalid id" });
 
-    const { statusCode, data } = await runHandler(getMainExamAnalytics, { pool, params: { id: mainExamId } });
-    if (statusCode !== 200) return res.status(statusCode).json(data);
+    const exam = await pool.request().input("id", sql.Int, mainExamId)
+      .query(`SELECT id, name FROM main_examinations WHERE id = @id`);
+    const examination = exam.recordset[0];
+    if (!examination) return res.status(404).json({ success: false, message: "Main examination not found" });
+
+    // Same Nominal Roll + Grading System every other result report uses (§51).
+    const [roll, gradingSystem] = await Promise.all([loadNominalRoll(pool, mainExamId), examPct.loadGradingSystem(pool)]);
+    const gd = extras.computeGradeDistribution(roll, gradingSystem);
 
     res.json({
       success: true,
       report: "grade_distribution",
       generated_at: new Date().toISOString(),
-      examination: { id: data.examination.id, name: data.examination.name },
-      grade_distribution: data.grade_distribution,
-      note: data.grade_distribution_note,
+      examination: { id: examination.id, name: examination.name },
+      grading: { system_name: gradingSystem.systemName || null, pass_mark: gradingSystem.passMark ?? null },
+      candidates: gd.candidates,
+      grade_distribution: gd.candidates ? gd.overall : null,
+      subject_grades: gd.subjects,
+      note: gd.candidates ? null : "No candidates have been scored yet.",
     });
   } catch (err) {
     console.error("GET GRADE DISTRIBUTION REPORT ERROR:", err);
@@ -452,8 +517,11 @@ const getQuestionAnalysisReport = async (req, res) => {
     const discByQuestion = {};
     (data.discrimination || []).forEach((d) => { discByQuestion[d.question_id] = d; });
 
-    const rows = (data.questions || []).map((q) => ({
+    const rows = (data.questions || []).map((q, i) => ({
+      question_no: i + 1,
       question_id: q.question_id,
+      question_text: extras.plainText(q.question_text, 90),
+      avg_marks: q.avg_marks_awarded ?? null,
       question_type: q.question_type,
       marks: q.marks,
       attempts: q.attempts,
@@ -505,7 +573,7 @@ const getTopicAnalysisReport = async (req, res) => {
       generated_at: new Date().toISOString(),
       subject: { subject: session.subject },
       rows: [],
-      note: "Unavailable — this question schema has no topic/competency field yet (§23). Adding one would require a schema change, which is out of scope for this phase.",
+      note: "Not available: questions are not tagged with a topic or competency yet, so there is nothing to group by. Use Question analysis for a per-question breakdown.",
     });
   } catch (err) {
     console.error("GET TOPIC ANALYSIS REPORT ERROR:", err);
@@ -630,6 +698,110 @@ const getCandidateScheduleReport = async (req, res) => {
   }
 };
 
+/* =========================================================================
+   11. ABSENTEES AND MISSING MARKS
+   GET /main-exams/:mainExamId/reports/missing-marks
+   Every registered compulsory paper with no mark: absent (session over,
+   counted as 0) or still waiting for a mark — from the Nominal Roll.
+========================================================================= */
+const getMissingMarksReport = async (req, res) => {
+  try {
+    const pool = req.pool;
+    const mainExamId = toInt(req.params.mainExamId);
+    if (!mainExamId) return res.status(400).json({ success: false, message: "Invalid id" });
+    const exam = await pool.request().input("id", sql.Int, mainExamId).query(`SELECT id, name FROM main_examinations WHERE id = @id`);
+    if (!exam.recordset[0]) return res.status(404).json({ success: false, message: "Main examination not found" });
+    const roll = await loadNominalRoll(pool, mainExamId);
+    const mm = extras.computeMissingMarks(roll);
+    res.json({
+      success: true,
+      report: "missing_marks",
+      generated_at: new Date().toISOString(),
+      examination: exam.recordset[0],
+      candidates: (roll.rows || []).length,
+      by_subject: mm.by_subject,
+      rows: mm.rows,
+    });
+  } catch (err) {
+    console.error("GET MISSING MARKS REPORT ERROR:", err);
+    res.status(500).json({ success: false, message: "Server error generating missing marks report" });
+  }
+};
+
+/* =========================================================================
+   12. CLASS AND GENDER ANALYSIS
+   GET /main-exams/:mainExamId/reports/class-gender-analysis
+   Class means, gender means, and every subject's mean per class — the
+   first two straight from the Summary report, the matrix from the same
+   Nominal Roll (§51).
+========================================================================= */
+const getClassGenderReport = async (req, res) => {
+  try {
+    const { statusCode, data } = await runHandler(getSummaryReport, { pool: req.pool, params: req.params });
+    if (statusCode !== 200) return res.status(statusCode).json(data);
+    const matrix = extras.computeSubjectClassMatrix(data.nominal_roll);
+    res.json({
+      success: true,
+      report: "class_gender_analysis",
+      generated_at: new Date().toISOString(),
+      examination: data.examination,
+      performance: data.performance,
+      class_performance: data.class_performance,
+      gender_performance: data.gender_performance,
+      subject_class_means: matrix,
+    });
+  } catch (err) {
+    console.error("GET CLASS GENDER REPORT ERROR:", err);
+    res.status(500).json({ success: false, message: "Server error generating class and gender analysis" });
+  }
+};
+
+/* =========================================================================
+   13. PROGRESS AGAINST AN EARLIER EXAMINATION
+   GET /main-exams/:mainExamId/reports/exam-comparison?compare=<mainExamId>
+   Each candidate's mean and position in this examination against the
+   earlier one (matched by student), and each subject's mean (matched by
+   subject name). Both sides come from the Summary report itself (§51).
+========================================================================= */
+const getExamComparisonReport = async (req, res) => {
+  try {
+    const pool = req.pool;
+    const mainExamId = toInt(req.params.mainExamId);
+    const compareId = toInt(req.query.compare);
+    if (!mainExamId) return res.status(400).json({ success: false, message: "Invalid id" });
+    if (!compareId) return res.status(400).json({ success: false, message: "Choose the earlier examination to compare with." });
+    if (compareId === mainExamId) return res.status(400).json({ success: false, message: "Choose a different examination to compare with." });
+
+    const [cur, prev] = await Promise.all([
+      runHandler(getSummaryReport, { pool, params: { mainExamId } }),
+      runHandler(getSummaryReport, { pool, params: { mainExamId: compareId } }),
+    ]);
+    if (cur.statusCode !== 200) return res.status(cur.statusCode).json(cur.data);
+    if (prev.statusCode !== 200) return res.status(prev.statusCode === 404 ? 404 : prev.statusCode).json(prev.data);
+
+    const cmp = extras.compareExams(
+      { roll: cur.data.nominal_roll, subjectAnalysis: cur.data.subject_analysis },
+      { roll: prev.data.nominal_roll, subjectAnalysis: prev.data.subject_analysis },
+    );
+    const name = (d) => (d.examination && d.examination.name) || "";
+    res.json({
+      success: true,
+      report: "exam_comparison",
+      generated_at: new Date().toISOString(),
+      examination: { id: mainExamId, name: name(cur.data) },
+      previous_examination: { id: compareId, name: name(prev.data) },
+      current_mean: cur.data.performance ? cur.data.performance.mean : null,
+      previous_mean: prev.data.performance ? prev.data.performance.mean : null,
+      stats: cmp.stats,
+      students: cmp.students,
+      subjects: cmp.subjects,
+    });
+  } catch (err) {
+    console.error("GET EXAM COMPARISON REPORT ERROR:", err);
+    res.status(500).json({ success: false, message: "Server error generating examination comparison" });
+  }
+};
+
 module.exports = {
   getSummaryReport,
   getSubjectResultsReport,
@@ -640,6 +812,9 @@ module.exports = {
   getTopicAnalysisReport,
   getMarkingProgressReport,
   getCandidateScheduleReport,
+  getMissingMarksReport,
+  getClassGenderReport,
+  getExamComparisonReport,
   runHandler, // reused by mainExamExports.controller.js (Phase 12-13) so the
               // Excel/PDF exporters call the exact same report handlers
               // in-process rather than re-deriving their data (§51).

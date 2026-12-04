@@ -46,6 +46,9 @@ const {
   getTopicAnalysisReport,
   getMarkingProgressReport,
   getCandidateScheduleReport,
+  getMissingMarksReport,
+  getClassGenderReport,
+  getExamComparisonReport,
 } = require("../controllers/mainExamReports.controller");
 
 const { buildExportHandler } = require("../controllers/mainExamExports.controller");
@@ -175,6 +178,11 @@ router.get("/:mainExamId/reports/subjects/:subjectId/topic-analysis", getTopicAn
 router.get("/:mainExamId/reports/classes/:classId/results", getClassResultsReport);
 router.get("/:mainExamId/reports/students/:studentId/result", getStudentResultReport);
 router.get("/:mainExamId/reports/students/:studentId/schedule", getCandidateScheduleReport);
+// Newer reports: absentees / missing marks, class & gender analysis, and
+// progress against an earlier examination (?compare=<mainExamId>).
+router.get("/:mainExamId/reports/missing-marks", getMissingMarksReport);
+router.get("/:mainExamId/reports/class-gender-analysis", getClassGenderReport);
+router.get("/:mainExamId/reports/exam-comparison", getExamComparisonReport);
 
 /* ---------------- Excel / PDF export (§29, §31-§33 — Phase 12-13) ----------------
    Same URL shape as the JSON report routes just above, with /excel or
@@ -207,6 +215,12 @@ router.get("/:mainExamId/reports/students/:studentId/result/excel", buildExportH
 router.get("/:mainExamId/reports/students/:studentId/result/pdf", buildExportHandler("student-result", "pdf"));
 router.get("/:mainExamId/reports/students/:studentId/schedule/excel", buildExportHandler("candidate-schedule", "excel"));
 router.get("/:mainExamId/reports/students/:studentId/schedule/pdf", buildExportHandler("candidate-schedule", "pdf"));
+router.get("/:mainExamId/reports/missing-marks/excel", buildExportHandler("missing-marks", "excel"));
+router.get("/:mainExamId/reports/missing-marks/pdf", buildExportHandler("missing-marks", "pdf"));
+router.get("/:mainExamId/reports/class-gender-analysis/excel", buildExportHandler("class-gender-analysis", "excel"));
+router.get("/:mainExamId/reports/class-gender-analysis/pdf", buildExportHandler("class-gender-analysis", "pdf"));
+router.get("/:mainExamId/reports/exam-comparison/excel", buildExportHandler("exam-comparison", "excel"));
+router.get("/:mainExamId/reports/exam-comparison/pdf", buildExportHandler("exam-comparison", "pdf"));
 
 /* =========================================================================
    ROUTE-LEVEL ERROR HANDLER
