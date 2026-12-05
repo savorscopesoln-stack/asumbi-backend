@@ -25,6 +25,9 @@ const STATEMENTS = [
    )`,
   `IF NOT EXISTS (SELECT 1 FROM dbo.fee_settings WHERE id = 1)
    INSERT INTO dbo.fee_settings (id) VALUES (1)`,
+  // Course registration fee rule (locks.js): opens once this % of all charged fees is paid. 0 = general rule.
+  `IF COL_LENGTH(N'dbo.fee_settings', N'registration_min_percent') IS NULL
+   ALTER TABLE dbo.fee_settings ADD registration_min_percent DECIMAL(5,2) NOT NULL CONSTRAINT DF_fee_settings_reg_pct DEFAULT 0`,
 
   `IF OBJECT_ID(N'dbo.fee_charges', N'U') IS NULL
    CREATE TABLE dbo.fee_charges (

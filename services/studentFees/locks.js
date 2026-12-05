@@ -17,6 +17,7 @@ const LOCKABLE_FEATURES = [
   { key: "leave", label: "Leave-out requests", hint: "Requesting a leave-out / exeat" },
   { key: "council", label: "Student council voting", hint: "Voting in student council elections" },
   { key: "practicum", label: "Practicum", hint: "Practicum / teaching practice pages" },
+  { key: "registration", label: "Course registration", hint: "Registering for courses in the academic bulletin (Timetabling). Can open at a set percentage paid." },
 ];
 const FEATURE_KEYS = new Set(LOCKABLE_FEATURES.map((f) => f.key));
 
@@ -28,7 +29,9 @@ const DEFAULT_MESSAGE =
 
 /**
  * Pure decision. Inputs come from the repo:
- *   settings  { lock_enabled, lock_features[], lock_mode "amount"|"percent", lock_threshold, lock_message }
+ *   settings  { lock_enabled, lock_features[], lock_mode "amount"|"percent", lock_threshold, lock_message,
+ *               registration_min_percent }  — course registration opens once this % of all charged fees is paid
+ *               (0 = course registration follows the general rule above)
  *   totals    { charged, paid, dueCharged }  — dueCharged = charges already past due + grace
  *   override  { mode "lock"|"unlock", until_date "YYYY-MM-DD"|null } | null
  */
@@ -62,7 +65,24 @@ function evaluateLock({ settings, totals, override, today = todayISO() }) {
     // Locked while the overdue amount is above <threshold> (0 = any overdue amount).
     locked = overdue > threshold;
   }
-  return locked ? { ...base, locked: true, features, reason: "overdue" } : base;
+  let result = locked ? { ...base, locked: true, features, reason: "overdue" } : base;
+
+  // Course registration may have its own rule: it opens once <registration_min_percent>% of everything
+  // charged so far has been paid, whatever the general rule says.
+  const regPct = Math.min(100, Math.max(0, Number(s.registration_min_percent) || 0));
+  if (features.includes("registration") && regPct > 0) {
+    const paidPercent = charged > 0 ? Math.min(100, (paid / charged) * 100) : 100;
+    const regLocked = paidPercent < regPct;
+    const list = result.features.filter((k) => k !== "registration").concat(regLocked ? ["registration"] : []);
+    result = {
+      ...result,
+      features: list,
+      locked: list.length > 0,
+      reason: list.length ? (result.reason || "registration_percent") : null,
+      registration: { minPercent: regPct, paidPercent: round2(paidPercent), toPay: regLocked ? round2(Math.max(0, (charged * regPct) / 100 - paid)) : 0 },
+    };
+  }
+  return result;
 }
 
 const round2 = (n) => Math.round(n * 100) / 100;

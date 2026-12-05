@@ -89,7 +89,7 @@ function createStudentFeesRouter(deps = {}) {
 
   router.get("/me/access", ...student, wrap(async (req) => {
     const a = await svc(req).access(Number(req.user.id));
-    return { locked: a.locked, features: a.features, message: a.message, balance: a.balance, overdue: a.overdue };
+    return { locked: a.locked, features: a.features, message: a.message, balance: a.balance, overdue: a.overdue, registration: a.registration || null };
   }));
 
   router.post("/me/pay/mpesa", ...student, wrap((req) =>

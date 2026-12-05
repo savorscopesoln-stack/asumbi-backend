@@ -19,6 +19,7 @@ const PAGE_KEYS = [
   // their own Assessments screen (role-based, not a page key). Old grants are dropped by sanitizePermissions.
   "E-Assessments",
   "Practicum",
+  "Timetable",
   "Registration",
   "Users",
   "Password Reset",

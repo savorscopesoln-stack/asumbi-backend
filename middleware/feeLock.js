@@ -5,7 +5,7 @@
  *   app.use("/api/student/main-exams", requireFeesCleared("exams"), mainExamsStudentRoutes);
  *   app.use("/api/leave-outs", protect, requireFeesCleared("leave", { writesOnly: true }), leaveOutRoutes);
  *
- * Feature keys: results, transcripts, exams, lms, meals, leave, council, practicum
+ * Feature keys: results, transcripts, exams, lms, meals, leave, council, practicum, registration
  * (services/studentFees/locks.js). Nothing is ever locked until the admin switches the
  * feature on in Fees ▸ Locks & notices, so wiring a route is safe by default.
  *
@@ -73,6 +73,7 @@ function requireFeesCleared(feature, { writesOnly = false, except = null } = {})
           message: acc.message,
           balance: acc.balance,
           overdue: acc.overdue,
+          registration: acc.registration || null,
         });
       }
       return next();
@@ -97,7 +98,7 @@ async function checkFeesCleared({ pool, tenant = "default", studentId, feature, 
     if (!(await lockedFeatures(r, tenant)).includes(feature)) return null;
     const acc = await createFeesService({ repo: r, tenant }).access(id);
     if (acc.locked && acc.features.includes(feature)) {
-      return { code: "FEES_LOCKED", feature, message: acc.message, balance: acc.balance, overdue: acc.overdue };
+      return { code: "FEES_LOCKED", feature, message: acc.message, balance: acc.balance, overdue: acc.overdue, registration: acc.registration || null };
     }
     return null;
   } catch (e) {

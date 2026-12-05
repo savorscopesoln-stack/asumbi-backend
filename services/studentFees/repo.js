@@ -23,6 +23,7 @@ function settingsRow(r) {
     lock_features: parseJson(r.lock_features, []),
     lock_mode: r.lock_mode === "percent" ? "percent" : "amount",
     lock_threshold: num(r.lock_threshold),
+    registration_min_percent: num(r.registration_min_percent),
     lock_grace_days: Number(r.lock_grace_days) || 0,
     lock_message: r.lock_message || "",
     notify_on_payment: r.notify_on_payment === undefined ? true : !!r.notify_on_payment,
@@ -61,6 +62,7 @@ function createRepo(pool) {
         .input("lock_features", sql.NVarChar(sql.MAX), JSON.stringify(s.lock_features || []))
         .input("lock_mode", sql.NVarChar(16), s.lock_mode === "percent" ? "percent" : "amount")
         .input("lock_threshold", sql.Decimal(18, 2), s.lock_threshold || 0)
+        .input("reg_pct", sql.Decimal(5, 2), Math.min(100, Math.max(0, Number(s.registration_min_percent) || 0)))
         .input("lock_grace_days", sql.Int, s.lock_grace_days || 0)
         .input("lock_message", sql.NVarChar(500), s.lock_message || null)
         .input("notify_on_payment", sql.Bit, s.notify_on_payment ? 1 : 0)
@@ -70,7 +72,7 @@ function createRepo(pool) {
         .input("by", sql.NVarChar(100), by || null)
         .query(`UPDATE dbo.fee_settings SET
                   school_name = @school_name, lock_enabled = @lock_enabled, lock_features = @lock_features,
-                  lock_mode = @lock_mode, lock_threshold = @lock_threshold, lock_grace_days = @lock_grace_days,
+                  lock_mode = @lock_mode, lock_threshold = @lock_threshold, registration_min_percent = @reg_pct, lock_grace_days = @lock_grace_days,
                   lock_message = @lock_message, notify_on_payment = @notify_on_payment, notify_sms = @notify_sms,
                   reminders_enabled = @reminders_enabled, reminder_every_days = @reminder_every_days,
                   updated_by = @by, updated_at = SYSUTCDATETIME()

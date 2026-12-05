@@ -101,10 +101,12 @@ async function getInstitutionHeader(pool) {
       // every call site agrees on the same "unknown key" fallback
       // instead of each one re-implementing its own default.
       reportTheme: settings.reportTheme || null,
+      // Institution type (Finance): wording, layout and whether positions show on every server-made document.
+      profile: require("./institutionProfiles").profileFromSettings(settings),
     };
   } catch (err) {
     console.error("⚠️ Could not load institution header for report export:", err.message);
-    return { schoolName: "", address: "", phone: "", email: "", website: "", motto: "", logoDiskPath: null, governmentLogoDiskPath: null, stampDiskPath: null, reportTheme: null };
+    return { schoolName: "", address: "", phone: "", email: "", website: "", motto: "", logoDiskPath: null, governmentLogoDiskPath: null, stampDiskPath: null, reportTheme: null, profile: require("./institutionProfiles").profileFromSettings(null) };
   }
 }
 

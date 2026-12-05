@@ -375,6 +375,7 @@ app.use("/api/auth/passkey", require("./routes/passkey"));
 app.use("/api/auth", authRoutes);
 app.use("/api/assessments", protect, assessmentsRoutes);
 app.use("/api/practicum", protect, moduleGate("practicum"), requireFeesCleared("practicum"), practicumRoutes);
+app.use("/api/timetable", protect, moduleGate("timetable"), require("./routes/timetable")); // class timetables, course bulletin + registration, paper exam timetable
 app.use("/api/leave-outs", protect, moduleGate("boarding"), requireFeesCleared("leave", { writesOnly: true }), leaveOutRoutes);
 app.use("/api/portal-pages", protect, portalPagesRoutes);
 // Not wrapped in global `protect` — GET /api/website is intentionally
@@ -452,6 +453,15 @@ app.use("/api/student-council", moduleGate("council"), requireFeesCleared("counc
 app.use("/api/graduation", require("./routes/graduation"));
 app.use("/api/ranks", require("./routes/ranks"));
 app.use("/api/report-notes", require("./routes/reportNotes"));
+// CBE core competencies and values (class teacher / office), CBET unit mark sheet (TVET), multi-exam progress reports.
+app.use("/api/competencies", require("./routes/competencies"));
+app.use("/api/cbet-marks", require("./routes/cbetMarks"));
+{
+  const progress = require("./controllers/progressReport.controller");
+  app.get("/api/progress-reports", protect, requirePage("Reports"), progress.getProgress);
+  app.get("/api/progress-reports/pdf", protect, requirePage("Reports"), progress.downloadProgressPdf);
+  app.get("/api/progress-reports/excel", protect, requirePage("Reports"), progress.downloadProgressExcel);
+}
 
 // Student profile change-request queue — router applies protect/role
 // checks per-route internally (student submit/check vs admin review).
@@ -1251,6 +1261,10 @@ app.get("/api/report-card-source", protect, ownStudentIdForStudents, async (req,
     res.status(500).json({ mode: "none", id: null, name: null, subjects: [] });
   }
 });
+
+/* The learner's competency + values ratings and CBET unit marks for the report card (students: their own only). */
+app.get("/api/student/competencies", protect, ownStudentIdForStudents, requireFeesCleared("results"), require("./routes/competencies").studentCompetencies);
+app.get("/api/student/cbet-units", protect, ownStudentIdForStudents, requireFeesCleared("results"), require("./routes/cbetMarks").studentCbetUnits);
 
 app.get("/api/student/marks", protect, ownStudentIdForStudents, requireFeesCleared("results"), async (req, res) => {
   try {

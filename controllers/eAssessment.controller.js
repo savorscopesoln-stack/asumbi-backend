@@ -3,6 +3,7 @@ const crypto = require("crypto");
 const jwt = require("jsonwebtoken");
 const fs = require("fs");
 const path = require("path");
+const { cleanGradingPayload, saveGradingSystem } = require("../utils/gradingSave");
 const mammoth = require("mammoth");
 const { PDFDocument } = require("pdf-lib");
 const { notifyUsers, notifyOne } = require("../utils/notify");
@@ -6406,91 +6407,14 @@ const getGradingSystem = async (req, res) => {
 const updateGradingSystem = async (req, res) => {
   try {
     const pool = req.pool;
-    const { systemName, passMark, totalMarks, gradeBands, overallBands, minFailsForOverallFail, failOverallLabel } = req.body || {};
-
-    if (!Array.isArray(gradeBands) || gradeBands.length === 0) {
-      return res.status(400).json({ message: "At least one grade band is required" });
-    }
-    if (!Array.isArray(overallBands) || overallBands.length === 0) {
-      return res.status(400).json({ message: "At least one overall-result band is required" });
-    }
-
     // Normalize + validate every band before persisting — a bad row
     // here would silently break every report/result-slip in the app.
-    const cleanGradeBands = gradeBands
-      .map((b) => ({
-        minScore: Number(b.minScore),
-        grade: String(b.grade ?? "").trim(),
-        label: String(b.label ?? "").trim(),
-        remark: String(b.remark ?? "").trim(),
-      }))
-      .filter((b) => !Number.isNaN(b.minScore) && b.label)
-      .sort((a, b) => b.minScore - a.minScore);
-
-    const cleanOverallBands = overallBands
-      .map((b) => ({
-        minScore: Number(b.minScore),
-        label: String(b.label ?? "").trim(),
-      }))
-      .filter((b) => !Number.isNaN(b.minScore) && b.label)
-      .sort((a, b) => b.minScore - a.minScore);
-
-    if (!cleanGradeBands.length) return res.status(400).json({ message: "Grade bands are invalid" });
-    if (!cleanOverallBands.length) return res.status(400).json({ message: "Overall-result bands are invalid" });
-
-    // Total marks that can be achieved on a report (blank = not set → reports
-    // fall back to counted subjects x 100). Must be a whole number > 0.
-    let cleanTotalMarks = null;
-    if (totalMarks !== undefined && totalMarks !== null && String(totalMarks).trim() !== "") {
-      const n = Number(totalMarks);
-      if (!Number.isInteger(n) || n <= 0 || n > 1000000) {
-        return res.status(400).json({ message: "Total marks must be a whole number greater than 0 (or left blank)" });
-      }
-      cleanTotalMarks = n;
-    }
-
-    // "Minimum number of failed subjects" rule: when a student fails this many
-    // subjects (below the pass mark) the overall result becomes failOverallLabel,
-    // whatever the average. Blank / 0 = rule off.
-    let cleanMinFails = null;
-    if (minFailsForOverallFail !== undefined && minFailsForOverallFail !== null && String(minFailsForOverallFail).trim() !== "") {
-      const n = Number(minFailsForOverallFail);
-      if (!Number.isInteger(n) || n < 0 || n > 100) {
-        return res.status(400).json({ message: "Minimum failed subjects must be a whole number (or left blank to switch the rule off)" });
-      }
-      cleanMinFails = n > 0 ? n : null;
-    }
-    const cleanFailLabel = String(failOverallLabel ?? "").trim().slice(0, 50) || "FAIL";
-
-    await pool.request()
-      .input("systemName", sql.NVarChar, systemName || "Standard Grading")
-      .input("minFailsForOverallFail", sql.Int, cleanMinFails)
-      .input("failOverallLabel", sql.NVarChar, cleanFailLabel)
-      .input("totalMarks", sql.Int, cleanTotalMarks)
-      .input("passMark", sql.Int, Number.isFinite(Number(passMark)) ? parseInt(passMark, 10) : 40)
-      .input("gradeBandsJson", sql.NVarChar(sql.MAX), JSON.stringify(cleanGradeBands))
-      .input("overallBandsJson", sql.NVarChar(sql.MAX), JSON.stringify(cleanOverallBands))
-      .input("updatedBy", sql.Int, req.user?.id || null)
-      .query(`
-        IF EXISTS (SELECT * FROM GradingSystem WHERE id = 1)
-          UPDATE GradingSystem SET
-            systemName = @systemName,
-            passMark = @passMark,
-            totalMarks = @totalMarks,
-            minFailsForOverallFail = @minFailsForOverallFail,
-            failOverallLabel = @failOverallLabel,
-            gradeBandsJson = @gradeBandsJson,
-            overallBandsJson = @overallBandsJson,
-            updatedAt = GETDATE(),
-            updatedBy = @updatedBy
-          WHERE id = 1
-        ELSE
-          INSERT INTO GradingSystem (id, systemName, passMark, totalMarks, minFailsForOverallFail, failOverallLabel, gradeBandsJson, overallBandsJson, updatedBy)
-          VALUES (1, @systemName, @passMark, @totalMarks, @minFailsForOverallFail, @failOverallLabel, @gradeBandsJson, @overallBandsJson, @updatedBy)
-      `);
-
-    const result = await pool.request().query(`SELECT TOP 1 * FROM GradingSystem WHERE id = 1`);
-    const row = result.recordset[0];
+    // Rules live in utils/gradingSave.js (shared with the Finance
+    // institution-type switch, which can load a preset).
+    const checked = cleanGradingPayload(req.body || {});
+    if (!checked.ok) return res.status(400).json({ message: checked.message });
+    const row = await saveGradingSystem(pool, checked.value, req.user?.id || null);
+    if (!row) return res.status(500).json({ message: "Failed to update grading system" });
     res.json({
       success: true,
       id: row.id,

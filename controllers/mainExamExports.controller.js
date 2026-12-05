@@ -1,4 +1,5 @@
 const sql = require("mssql");
+const { applyProfileToShape } = require("../utils/profileWording");
 const {
   getSummaryReport,
   getSubjectResultsReport,
@@ -936,8 +937,9 @@ function buildExportHandler(reportKey, format) {
       const { statusCode, data } = await runHandler(config.handler, { pool, params, query: req.query });
       if (statusCode !== 200) return res.status(statusCode).json(data);
 
-      const shaped = config.shape(data);
       const [examInfo, institution] = await Promise.all([loadExamHeaderInfo(pool, mainExamId), getInstitutionHeader(pool)]);
+      // Institution type: learner / trainee wording, levels or ratings, and no position columns where positions are off (TTC unchanged).
+      const shaped = applyProfileToShape(config.shape(data), institution.profile);
       const filenameBase = `${slug(examInfo.name)}-${reportKey}`;
 
       if (format === "excel") {

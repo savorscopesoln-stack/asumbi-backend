@@ -12,6 +12,7 @@
      council     Student Council (M4)
      practicum   Practicum (M4)
      website     School Website (admin editing; the public site keeps working)
+     timetable   Timetabling: class timetable generator, course bulletin + registration, paper exam timetable
 
    `defaultOn: true` = a school with no row for that module has it ON (M5: every existing school keeps every
    page on deploy day; Finance then switches modules off per school or applies a plan). A read error also keeps
@@ -107,6 +108,18 @@ const MODULE_DEFS = {
     addons: [],
     pages: { admin: ["Practicum"], teacher: ["/teacher/practicum"] },
   },
+  timetable: {
+    label: "Timetabling",
+    desc: "Class timetable generator, course bulletin with student registration, paper examination timetable.",
+    defaultOn: true,
+    tiers: { base: [] },
+    addons: [],
+    pages: {
+      admin: ["Timetable"],
+      student: ["/student/my-timetable", "/student/course-registration"],
+      teacher: ["/teacher/timetable"],
+    },
+  },
   website: {
     label: "School Website",
     desc: "Edit the school's public website content.",
@@ -128,15 +141,15 @@ const PLANS = {
   },
   standard: {
     label: "Standard",
-    desc: "Basic plus Examinations, Learning (LMS base), Boarding & Welfare, Voting and the Website.",
-    modules: { attendance: {}, fees: {}, exams: {}, lms: { tier: "base" }, boarding: {}, council: {}, website: {} },
+    desc: "Basic plus Examinations, Learning (LMS base), Boarding & Welfare, Timetabling, Voting and the Website.",
+    modules: { attendance: {}, fees: {}, exams: {}, lms: { tier: "base" }, boarding: {}, council: {}, website: {}, timetable: {} },
     smsMonthlyQuota: 5000,
   },
   premium: {
     label: "Premium",
     desc: "Everything: Standard plus AI Marking, Secure Offline Exams, Practicum and LMS standard with all add-ons.",
     modules: {
-      attendance: {}, fees: {}, boarding: {}, council: {}, website: {}, practicum: {},
+      attendance: {}, fees: {}, boarding: {}, council: {}, website: {}, practicum: {}, timetable: {},
       exams: { addons: ["exams_ai", "exams_offline"] },
       lms: { tier: "standard", addons: ["lms_offline", "lms_guardian", "lms_live", "lms_scorm"] },
     },

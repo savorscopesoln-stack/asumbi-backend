@@ -114,6 +114,37 @@ test("lock rule: amount mode, percent mode, grace and overrides", () => {
   assert.equal(locks.evaluateLock({ settings: s, totals: t(0, 0, 0), override: { mode: "lock", until_date: null }, today }).locked, true, "manual lock even with no balance");
 });
 
+test("lock rule: course registration opens at a set percentage of all charged fees", () => {
+  const t = (charged, dueCharged, paid) => ({ charged, dueCharged, paid });
+  const base = { lock_enabled: true, lock_features: ["registration", "exams"], lock_mode: "amount", lock_threshold: 0 };
+  // no percentage: registration follows the general rule like any feature
+  const g = locks.evaluateLock({ settings: base, totals: t(40000, 20000, 10000) });
+  assert.deepEqual(g.features, ["registration", "exams"]);
+  assert.equal(g.registration, undefined);
+  // 50% rule: 10 000 of 40 000 paid = 25% -> registration locked, needs 10 000 more; exams follow the general rule
+  const r = { ...base, registration_min_percent: 50 };
+  const a = locks.evaluateLock({ settings: r, totals: t(40000, 20000, 10000) });
+  assert.equal(a.locked, true);
+  assert.deepEqual(a.features, ["exams", "registration"]);
+  assert.deepEqual(a.registration, { minPercent: 50, paidPercent: 25, toPay: 10000 });
+  // paid 20 000 = 50%: registration opens even though 0 overdue rule... nothing overdue here either
+  const b = locks.evaluateLock({ settings: r, totals: t(40000, 20000, 20000) });
+  assert.equal(b.locked, false);
+  assert.deepEqual(b.features, []);
+  // 50% paid but something overdue: exams paused, registration open (the percentage wins for registration)
+  const c = locks.evaluateLock({ settings: r, totals: t(40000, 30000, 20000) });
+  assert.deepEqual(c.features, ["exams"]);
+  assert.equal(c.registration.toPay, 0);
+  // nothing charged: never locked
+  assert.equal(locks.evaluateLock({ settings: r, totals: t(0, 0, 0) }).locked, false);
+  // locks switched off or registration not picked: the percentage does nothing
+  assert.equal(locks.evaluateLock({ settings: { ...r, lock_enabled: false }, totals: t(40000, 20000, 0) }).locked, false);
+  assert.deepEqual(locks.evaluateLock({ settings: { ...r, lock_features: ["exams"] }, totals: t(40000, 0, 0) }).features, []);
+  // an unlock override still lets the student register
+  assert.equal(locks.evaluateLock({ settings: r, totals: t(40000, 20000, 0), override: { mode: "unlock", until_date: null }, today: "2026-11-30" }).locked, false);
+  assert.ok(locks.FEATURE_KEYS.has("registration"));
+});
+
 /* =================== matching & recording =================== */
 test("payments match by account ref, narration, then a unique phone", async () => {
   const { svc } = setup();

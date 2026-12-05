@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 const { protect } = require("../middleware/authMiddleware");
 const { financeOnly } = require("../middleware/financeAuth");
+const { getInstitutionType, setInstitutionType } = require("../controllers/financeInstitutionType.controller");
 const {
   listInstitutions,
   getInstitutionWallet,
@@ -97,6 +98,11 @@ router.delete("/institutions/:tenantKey/trial", clearTrial);
 router.get("/institutions/:tenantKey/modules", getModules);
 router.put("/institutions/:tenantKey/modules/:moduleKey", setModule);
 router.put("/institutions/:tenantKey/plan", applyPlan); // M10: Basic / Standard / Premium
+
+/* Institution type (TTC, Junior School, Senior School, TVET, TTI): report wording, layout, grading presets
+   and rubric templates for that kind of institution — utils/institutionProfiles.js. */
+router.get("/institutions/:tenantKey/institution-type", getInstitutionType);
+router.put("/institutions/:tenantKey/institution-type", setInstitutionType);
 
 /* Which pages each portal (admin / student / teacher) shows this institution (Finance switches them on/off) — utils/tenantPageAccess.js. */
 router.get("/institutions/:tenantKey/pages", getPages);

@@ -1,4 +1,5 @@
 const PDFDocument = require("pdfkit");
+const { documentWords } = require("./profileWording");
 const { resolveReportTheme } = require("./reportThemes");
 
 /* =========================================================================
@@ -106,7 +107,7 @@ function drawInstitutionHeader(doc, institution, { title, subtitle }, theme, m) 
   if (logoDrawn || govDrawn) doc.y = Math.max(doc.y, topY + LOGO_SIZE);
   doc.x = startX;
   doc.moveDown(0.4);
-  centre("STUDENT ACADEMIC TRANSCRIPT", 11, "Helvetica-Bold", "#000");
+  centre(documentWords(institution.profile).transcriptTitle, 11, "Helvetica-Bold", "#000");
   centre(title, 9, "Helvetica-Bold", theme.primary);
   if (subtitle) centre(subtitle, 8, "Helvetica", "#555");
   doc.fillColor("#000");
@@ -122,17 +123,17 @@ function drawInstitutionHeader(doc, institution, { title, subtitle }, theme, m) 
    qualified for the award of ..." paragraph plays — names the
    student and the exam scope in one line before the particulars
    and table below. */
-function drawIntroParagraph(doc, student, title) {
+function drawIntroParagraph(doc, student, title, words) {
   const width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
   doc.fontSize(8.5).font("Helvetica").fillColor("#333").text(
-    `This is to confirm that the student named below sat for ${title} and attained the results shown below.`,
+    `This is to confirm that the ${(words || documentWords(null)).learner} named below sat for ${title} and attained the results shown below.`,
     { width, align: "left" }
   );
   doc.fillColor("#000");
   doc.moveDown(0.5);
 }
 
-function drawStudentInfo(doc, student, m) {
+function drawStudentInfo(doc, student, m, words = documentWords(null)) {
   const startX = doc.page.margins.left;
   const fullWidth = doc.page.width - doc.page.margins.left - doc.page.margins.right;
   // Student photo sits at the right edge of the particulars block; the three
@@ -170,11 +171,11 @@ function drawStudentInfo(doc, student, m) {
     doc.fillColor("#000").text(shown, x, y + 11 + (10 - size) / 2, { width: colWidth - 4, lineBreak: false });
   };
   // Only: name, gender, email, assessment number (the student's username), class, year of study.
-  field("Student Name", student.name, 0, 0);
+  field(words.nameLabel, student.name, 0, 0);
   field("Gender", student.gender, 1, 0);
   field("Email", student.email, 2, 0);
   field("Assessment No.", student.username || student.assessmentNumber, 0, 1);
-  field("Class", student.studentClass, 1, 1);
+  field(words.className, student.studentClass, 1, 1);
   field("Year of Study", student.yearOfStudy, 2, 1);
   if (hasPhoto) {
     const px = startX + fullWidth - photoW;
@@ -205,7 +206,7 @@ function drawStudentInfo(doc, student, m) {
    Row height is MEASURED per row: a long subject code or name wraps (up to
    MAX_CELL_LINES lines) and the row grows to hold it, so text can never
    spill over the row below. Everything is sized from the metrics `m`. */
-function drawExamTable(doc, exam, theme, m) {
+function drawExamTable(doc, exam, theme, m, words = documentWords(null), profile = null) {
   const pageLeft = doc.page.margins.left;
   const pageRight = doc.page.width - doc.page.margins.right;
   const usableWidth = pageRight - pageLeft;
@@ -228,7 +229,17 @@ function drawExamTable(doc, exam, theme, m) {
   doc.moveDown(0.2);
 
   let y = doc.y;
-  const headers = ["SUBJECT", "MARKS %", "POINTS", "DESCRIPTION"];
+  const headers = words.headers;
+  // Level / rating cells: TTC keeps the band label + description exactly as before; a points scale shows
+  // "EE1 (8)", a competence scale the rating + competence, other scales the grade + its label.
+  const legacy = !profile || profile.isTtc;
+  const competence = !legacy && profile.layout === "competence";
+  const levelCell = (s) => {
+    if (legacy || competence) return s.points || "—";
+    if (s.grade && s.grade !== "—") return s.bandPoints != null ? `${s.grade} (${s.bandPoints})` : s.grade;
+    return s.points || "—";
+  };
+  const descCell = (s) => (legacy || competence ? (s.result || "—") : (s.points || s.result || "—"));
   const aligns = ["left", "center", "center", "center"];
   const drawHeaderRow = () => {
     doc.rect(pageLeft, y, usableWidth, m.headH).fill(theme.primary);
@@ -250,8 +261,8 @@ function drawExamTable(doc, exam, theme, m) {
         return s.optional && !/\(\s*optional\s*\)/i.test(nm) ? `${nm} (Optional)` : nm;
       })(),
       s.absent ? "AB" : (s.percentage != null && !Number.isNaN(Number(s.percentage)) ? `${Math.floor(Number(s.percentage) + 1e-9)}%` : "—"),
-      s.absent ? "ABSENT" : (s.points || "—"),
-      s.absent ? "CRNM" : (s.result || "—"),
+      s.absent ? "ABSENT" : levelCell(s),
+      s.absent ? "CRNM" : descCell(s),
     ].map(String);
 
     // Measure first, so the row is exactly tall enough for its wrapped text.
@@ -316,9 +327,10 @@ function drawExamTable(doc, exam, theme, m) {
   doc.y = y + Math.max(3, 6 * m.s);
 
   // Aggregate points line — the subject grade codes summed (see transcript.controller.js).
-  if (exam.aggregatePoints != null) {
+  const pointsValue = profile && profile.totals === "gpa" ? exam.gpa : exam.aggregatePoints;
+  if (pointsValue != null && words.showPointsTotal) {
     doc.fontSize(8).font("Helvetica-Bold").fillColor("#555")
-      .text(`Aggregate Points: ${exam.aggregatePoints}`, pageLeft, doc.y, { width: usableWidth, align: "right" });
+      .text(`${words.pointsLabel}: ${pointsValue}`, pageLeft, doc.y, { width: usableWidth, align: "right" });
     doc.fillColor("#000");
   }
 
@@ -650,9 +662,9 @@ function addPageNumbers(doc) {
 /* Draws ONE student's whole transcript starting at the current page. */
 function renderStudentPage(doc, page, ctx, m) {
   drawInstitutionHeader(doc, ctx.institution, { title: ctx.title, subtitle: ctx.subtitle }, ctx.theme, m);
-  drawIntroParagraph(doc, page.student, ctx.title);
-  drawStudentInfo(doc, page.student, m);
-  page.exams.forEach((exam) => drawExamTable(doc, exam, ctx.theme, m));
+  drawIntroParagraph(doc, page.student, ctx.title, ctx.words);
+  drawStudentInfo(doc, page.student, m, ctx.words);
+  page.exams.forEach((exam) => drawExamTable(doc, exam, ctx.theme, m, ctx.words, ctx.profile));
   drawCumulativeSummary(doc, page, ctx.theme);
   // Key to the abbreviations used in the tables above.
   doc.x = doc.page.margins.left;
@@ -675,6 +687,8 @@ function buildTranscriptPdf({ institution, officials, classTeachers, title, subt
   const theme = resolveReportTheme(institution?.reportTheme);
   const ctx = {
     institution, title, subtitle, theme,
+    profile: institution?.profile || null,
+    words: documentWords(institution?.profile),
     signers: Array.isArray(officials) ? officials : [],
     classTeachers: Array.isArray(classTeachers) ? classTeachers : [],
   };

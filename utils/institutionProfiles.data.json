@@ -1,0 +1,2458 @@
+{
+  "version": 2,
+  "defaultType": "ttc",
+  "order": [
+    "ttc",
+    "primary",
+    "junior",
+    "senior",
+    "tvet",
+    "tti",
+    "cambridge",
+    "edexcel",
+    "ib",
+    "american"
+  ],
+  "types": {
+    "ttc": {
+      "label": "Teacher Training College",
+      "short": "TTC",
+      "desc": "Diploma in Teacher Education (Pre-Primary and Primary), DPTE and DSTE trainees. Assessed by KNEC: Distinction, Credit, Pass, Referred and CRNM.",
+      "body": "KNEC",
+      "curriculum": "KNEC teacher education (CBE-aligned DTE)",
+      "levels": [
+        "Year 1",
+        "Year 2",
+        "Year 3"
+      ],
+      "terms": {
+        "learner": "Student",
+        "learners": "Students",
+        "teacher": "Tutor",
+        "subject": "Learning area",
+        "subjects": "Learning areas",
+        "className": "Class",
+        "period": "Term",
+        "reportTitle": "Student Academic Report Card",
+        "idLabel": "Assessment Number"
+      },
+      "report": {
+        "layout": "knec_legacy",
+        "positions": true,
+        "totals": "marks"
+      },
+      "defaultGrading": "knec_college",
+      "gradingPresets": [
+        "knec_college",
+        "knec_modular",
+        "cbe_4level"
+      ],
+      "rubricTemplates": [
+        "ttc_practicum",
+        "ttc_micro_teaching",
+        "cbe_task"
+      ],
+      "assessment": [
+        [
+          "Continuous assessment",
+          "CATs, assignments and the college school-based assessments in terms 1 to 6."
+        ],
+        [
+          "Micro-teaching",
+          "A course on its own and a prerequisite for practicum (term 7)."
+        ],
+        [
+          "KNEC summative assessment",
+          "Written papers set by KNEC after coursework."
+        ],
+        [
+          "Practicum",
+          "Two school terms of teaching practice, assessed with lesson observations."
+        ],
+        [
+          "Results",
+          "Distinction, Credit or Pass per learning area. Referred units are resat; CRNM means a course requirement was not met."
+        ]
+      ],
+      "family": "kenya",
+      "competencies": false,
+      "cbetComponents": false
+    },
+    "junior": {
+      "label": "Junior School (CBE, Grades 7 to 9)",
+      "short": "Junior School",
+      "desc": "Competency Based Education for Grades 7, 8 and 9. Learning areas are reported with performance levels EE1 to BE2 and points; learners are not ranked.",
+      "body": "KNEC (SBA on the CBA portal, KJSEA at Grade 9)",
+      "curriculum": "Competency Based Education (CBE, formerly CBC)",
+      "levels": [
+        "Grade 7",
+        "Grade 8",
+        "Grade 9"
+      ],
+      "terms": {
+        "learner": "Learner",
+        "learners": "Learners",
+        "teacher": "Teacher",
+        "subject": "Learning area",
+        "subjects": "Learning areas",
+        "className": "Grade",
+        "period": "Term",
+        "reportTitle": "Learner's Progress Report",
+        "idLabel": "Assessment Number"
+      },
+      "report": {
+        "layout": "levels",
+        "positions": false,
+        "totals": "points"
+      },
+      "defaultGrading": "cbe_8level",
+      "gradingPresets": [
+        "cbe_8level",
+        "cbe_4level"
+      ],
+      "rubricTemplates": [
+        "cbe_task",
+        "cbe_project",
+        "cbe_oral"
+      ],
+      "assessment": [
+        [
+          "Formative assessment",
+          "Classwork, oral questions, observation, projects and practicals through the term, judged with EE / ME / AE / BE rubrics."
+        ],
+        [
+          "School-Based Assessment (SBA)",
+          "Grade 7 and 8 tasks from KNEC on the CBA portal. Together they make 20% of the KJSEA score."
+        ],
+        [
+          "KPSEA",
+          "The Grade 6 national assessment. 20% of the KJSEA score."
+        ],
+        [
+          "KJSEA",
+          "The national assessment at the end of Grade 9. 60% of the final score."
+        ],
+        [
+          "Reporting",
+          "Each learning area gets a level (EE1 8 points down to BE2 1 point). Nine learning areas give at most 72 points. No class positions; KNEC adds pathway suitability (STEM, Social Sciences, Arts and Sports Science)."
+        ]
+      ],
+      "family": "kenya",
+      "competencies": true,
+      "cbetComponents": false
+    },
+    "senior": {
+      "label": "Senior School (CBE Grades 10 to 12, and KCSE)",
+      "short": "Senior School",
+      "desc": "Grades 10 to 12 on STEM, Social Sciences or Arts and Sports Science pathways, reported with CBE performance levels. Schools still running Form 4 can switch to the KCSE 12-point scale.",
+      "body": "KNEC (SBA on the CBA portal, KCBE at Grade 12; KCSE for 8-4-4 candidates)",
+      "curriculum": "Competency Based Education (CBE); 8-4-4 until the last KCSE in 2027",
+      "levels": [
+        "Grade 10",
+        "Grade 11",
+        "Grade 12"
+      ],
+      "terms": {
+        "learner": "Learner",
+        "learners": "Learners",
+        "teacher": "Teacher",
+        "subject": "Subject",
+        "subjects": "Subjects",
+        "className": "Grade / Form",
+        "period": "Term",
+        "reportTitle": "Learner's Progress Report",
+        "idLabel": "Assessment Number"
+      },
+      "report": {
+        "layout": "levels",
+        "positions": false,
+        "totals": "points"
+      },
+      "defaultGrading": "cbe_8level",
+      "gradingPresets": [
+        "cbe_8level",
+        "cbe_4level",
+        "kcse_12point"
+      ],
+      "rubricTemplates": [
+        "cbe_project",
+        "cbe_csl",
+        "cbe_task",
+        "cbe_oral"
+      ],
+      "assessment": [
+        [
+          "Subjects",
+          "Four compulsory (English, Kiswahili or KSL, Mathematics, Community Service Learning) plus three pathway subjects."
+        ],
+        [
+          "Grade 10 SBA",
+          "Projects and practicals in term 2, written tests in term 3, uploaded to the KNEC CBA portal. 15% of the final score."
+        ],
+        [
+          "Grade 11 SBA",
+          "Same pattern as Grade 10. 15% of the final score."
+        ],
+        [
+          "Grade 12 summative (KCBE)",
+          "The national assessment. 70% of the final score."
+        ],
+        [
+          "Form 4 (8-4-4)",
+          "Switch the grading to KCSE 12-point: A (12) to E (1); the mean grade comes from seven subjects."
+        ]
+      ],
+      "family": "kenya",
+      "competencies": true,
+      "cbetComponents": false
+    },
+    "tvet": {
+      "label": "TVET college or polytechnic (CBET, TVET CDACC)",
+      "short": "TVET (CBET)",
+      "desc": "Competency Based Education and Training. Each unit of competency is rated Attained Mastery, Proficient, Competent or Not Yet Competent; trainees are not ranked.",
+      "body": "TVET CDACC",
+      "curriculum": "Competency Based Education and Training (CBET), KNQF levels 3 to 6",
+      "levels": [
+        "Level 3",
+        "Level 4",
+        "Level 5",
+        "Level 6"
+      ],
+      "terms": {
+        "learner": "Trainee",
+        "learners": "Trainees",
+        "teacher": "Trainer",
+        "subject": "Unit of competency",
+        "subjects": "Units of competency",
+        "className": "Course / Class",
+        "period": "Term",
+        "reportTitle": "Trainee Progress Report",
+        "idLabel": "Registration Number"
+      },
+      "report": {
+        "layout": "competence",
+        "positions": false,
+        "totals": "none"
+      },
+      "defaultGrading": "cdacc_cbet",
+      "gradingPresets": [
+        "cdacc_cbet",
+        "knec_modular"
+      ],
+      "rubricTemplates": [
+        "cbet_observation",
+        "cbet_portfolio",
+        "cbet_oral"
+      ],
+      "assessment": [
+        [
+          "Formative assessment",
+          "Internal assessments through the term on every element of the unit. 60% of the unit score."
+        ],
+        [
+          "Summative assessment",
+          "Focused on the critical aspects of the unit. 40% of the unit score."
+        ],
+        [
+          "Theory and practical",
+          "Weighted per curriculum, e.g. 10:90 at level 4, 30:70 or 40:60 at levels 5 and 6. Competent needs at least 40% in theory, at least 50% (60% in some curricula) in practicals and at least 50% overall."
+        ],
+        [
+          "Rating",
+          "80 to 100 Attained Mastery, 65 to 79 Proficient, 50 to 64 Competent, 49 and below Not Yet Competent."
+        ],
+        [
+          "Evidence",
+          "Portfolio of evidence: tools, observation checklists, photos and videos of critical points, industrial training logbook."
+        ],
+        [
+          "Certification",
+          "A certificate of competency per core unit; the national certificate once every unit is competent."
+        ]
+      ],
+      "family": "kenya",
+      "competencies": false,
+      "cbetComponents": true
+    },
+    "tti": {
+      "label": "Technical Training Institute (KNEC modular and CBET)",
+      "short": "TTI",
+      "desc": "Artisan, craft and diploma courses examined by KNEC per module (grades 1 to 7), with CBET courses under TVET CDACC.",
+      "body": "KNEC (modular courses) and TVET CDACC (CBET courses)",
+      "curriculum": "KNEC artisan, craft and diploma modules; CBET for CDACC courses",
+      "levels": [
+        "Module I",
+        "Module II",
+        "Module III"
+      ],
+      "terms": {
+        "learner": "Trainee",
+        "learners": "Trainees",
+        "teacher": "Trainer",
+        "subject": "Unit",
+        "subjects": "Units",
+        "className": "Course / Class",
+        "period": "Term",
+        "reportTitle": "Trainee Academic Report",
+        "idLabel": "Admission Number"
+      },
+      "report": {
+        "layout": "levels",
+        "positions": true,
+        "totals": "marks"
+      },
+      "defaultGrading": "knec_modular",
+      "gradingPresets": [
+        "knec_modular",
+        "cdacc_cbet"
+      ],
+      "rubricTemplates": [
+        "tti_practical",
+        "cbet_observation",
+        "cbet_portfolio"
+      ],
+      "assessment": [
+        [
+          "Continuous assessment",
+          "CATs, assignments and practicals set by the institute through the module."
+        ],
+        [
+          "KNEC module examination",
+          "Theory and practical papers at the end of each module."
+        ],
+        [
+          "Grades",
+          "1 and 2 Distinction, 3 and 4 Credit, 5 and 6 Pass, 7 Fail (below 40%)."
+        ],
+        [
+          "Progression",
+          "One or two failed units: referred, resit those units. Three or more: fail, repeat the module."
+        ],
+        [
+          "CBET courses",
+          "Switch the grading to TVET CDACC CBET for courses certified by CDACC."
+        ]
+      ],
+      "family": "kenya",
+      "competencies": false,
+      "cbetComponents": false
+    },
+    "primary": {
+      "label": "Primary School (CBE, PP1 to Grade 6)",
+      "short": "Primary School",
+      "desc": "Competency Based Education for Pre-primary (PP1, PP2) and Grades 1 to 6. Learning areas are reported with the four levels EE, ME, AE and BE; learners are not ranked.",
+      "body": "KNEC (SBA on the CBA portal, KPSEA at Grade 6)",
+      "curriculum": "Competency Based Education (CBE, formerly CBC)",
+      "levels": [
+        "PP1",
+        "PP2",
+        "Grade 1",
+        "Grade 2",
+        "Grade 3",
+        "Grade 4",
+        "Grade 5",
+        "Grade 6"
+      ],
+      "terms": {
+        "learner": "Learner",
+        "learners": "Learners",
+        "teacher": "Teacher",
+        "subject": "Learning area",
+        "subjects": "Learning areas",
+        "className": "Grade",
+        "period": "Term",
+        "reportTitle": "Learner's Progress Report",
+        "idLabel": "Assessment Number"
+      },
+      "report": {
+        "layout": "levels",
+        "positions": false,
+        "totals": "points"
+      },
+      "defaultGrading": "cbe_4level",
+      "gradingPresets": [
+        "cbe_4level",
+        "cbe_8level"
+      ],
+      "rubricTemplates": [
+        "cbe_task",
+        "cbe_project",
+        "cbe_oral"
+      ],
+      "assessment": [
+        [
+          "Formative assessment",
+          "Observation, oral questions, portfolios, projects and classroom tasks through the term, judged with EE / ME / AE / BE rubrics. Pre-primary is observed only, with no tests."
+        ],
+        [
+          "School-Based Assessment (SBA)",
+          "KNEC projects (Term 2) and written tests (Term 3) done in school and uploaded on the CBA portal. Grade 3 sits the KEYA integrated assessment (diagnostic only). SBA in Grades 4, 5 and 6 is 20% each of the KPSEA score."
+        ],
+        [
+          "KPSEA",
+          "The national assessment at the end of Grade 6: 40% of the KPSEA score, reported in the four levels per learning area. Every learner moves on to Grade 7; KPSEA is 20% of the KJSEA score."
+        ],
+        [
+          "Core competencies and values",
+          "The class teacher rates the seven core competencies and the eight national values every term (EE, ME, AE, BE)."
+        ],
+        [
+          "Reporting",
+          "Each learning area gets a level (EE 4, ME 3, AE 2, BE 1) with a short comment. No class positions."
+        ]
+      ],
+      "family": "kenya",
+      "competencies": true,
+      "cbetComponents": false
+    },
+    "cambridge": {
+      "label": "Cambridge International (Primary to A Level)",
+      "short": "Cambridge International",
+      "desc": "Cambridge Primary, Lower Secondary, IGCSE / O Level and International AS & A Level. Subjects are graded A* to G (IGCSE) or A* to E (AS & A Level).",
+      "body": "Cambridge International Education (Cambridge University Press & Assessment)",
+      "curriculum": "Cambridge Pathway",
+      "levels": [
+        "Cambridge Primary (Stages 1 to 6)",
+        "Lower Secondary (Stages 7 to 9)",
+        "IGCSE / O Level (Years 10 and 11)",
+        "AS & A Level (Years 12 and 13)"
+      ],
+      "terms": {
+        "learner": "Student",
+        "learners": "Students",
+        "teacher": "Teacher",
+        "subject": "Subject",
+        "subjects": "Subjects",
+        "className": "Year",
+        "period": "Term",
+        "reportTitle": "Student Progress Report",
+        "idLabel": "Candidate Number"
+      },
+      "report": {
+        "layout": "levels",
+        "positions": false,
+        "totals": "none",
+        "gradeHeader": "Grade"
+      },
+      "defaultGrading": "cambridge_igcse",
+      "gradingPresets": [
+        "cambridge_igcse",
+        "alevel_astar_e",
+        "gcse_9to1"
+      ],
+      "rubricTemplates": [
+        "intl_coursework",
+        "intl_practical",
+        "cbe_oral"
+      ],
+      "assessment": [
+        [
+          "Classwork and checkpoints",
+          "Cambridge Primary and Lower Secondary Checkpoint tests at the end of Stages 6 and 9 give a score from 0 to 6 per subject."
+        ],
+        [
+          "IGCSE / O Level",
+          "Graded A* to G (U = ungraded). C or better is the usual standard pass. Statements of results also show a percentage uniform mark (A* = 90 to 100, A = 80 to 89 and so on)."
+        ],
+        [
+          "AS & A Level",
+          "Graded A* to E (a to e at AS Level). E or better is a pass."
+        ],
+        [
+          "Reporting",
+          "Each subject gets a letter grade with an effort or attainment comment. Ranking is optional."
+        ]
+      ],
+      "family": "international",
+      "competencies": false,
+      "cbetComponents": false
+    },
+    "edexcel": {
+      "label": "British curriculum (Pearson Edexcel)",
+      "short": "British (Edexcel)",
+      "desc": "Pearson Edexcel iPrimary, iLowerSecondary, International GCSE (grades 9 to 1) and International A Level (A* to E).",
+      "body": "Pearson Edexcel",
+      "curriculum": "English National Curriculum (Key Stages 1 to 5)",
+      "levels": [
+        "Key Stage 1 and 2 (Years 1 to 6)",
+        "Key Stage 3 (Years 7 to 9)",
+        "International GCSE (Years 10 and 11)",
+        "International A Level (Years 12 and 13)"
+      ],
+      "terms": {
+        "learner": "Student",
+        "learners": "Students",
+        "teacher": "Teacher",
+        "subject": "Subject",
+        "subjects": "Subjects",
+        "className": "Year",
+        "period": "Term",
+        "reportTitle": "Student Progress Report",
+        "idLabel": "Candidate Number"
+      },
+      "report": {
+        "layout": "levels",
+        "positions": false,
+        "totals": "none",
+        "gradeHeader": "Grade"
+      },
+      "defaultGrading": "gcse_9to1",
+      "gradingPresets": [
+        "gcse_9to1",
+        "alevel_astar_e",
+        "cambridge_igcse"
+      ],
+      "rubricTemplates": [
+        "intl_coursework",
+        "intl_practical",
+        "cbe_oral"
+      ],
+      "assessment": [
+        [
+          "Classwork and progress tests",
+          "iPrimary and iLowerSecondary end-of-stage tests in English, Mathematics, Science and Computing."
+        ],
+        [
+          "International GCSE",
+          "Graded 9 (highest) to 1, U = ungraded. Grade 4 is a standard pass and grade 5 a strong pass. Grade boundaries change every series, so the school scale is a starting point."
+        ],
+        [
+          "International A Level",
+          "Graded A* to E, U = ungraded."
+        ],
+        [
+          "Reporting",
+          "Each subject gets a grade with a teacher comment; positions are optional."
+        ]
+      ],
+      "family": "international",
+      "competencies": false,
+      "cbetComponents": false
+    },
+    "ib": {
+      "label": "International Baccalaureate (PYP, MYP, DP)",
+      "short": "IB World School",
+      "desc": "IB Primary Years, Middle Years and Diploma Programmes. Subjects are graded 1 to 7; the Diploma totals up to 42 subject points plus 3 core points.",
+      "body": "International Baccalaureate Organization (IBO)",
+      "curriculum": "International Baccalaureate",
+      "levels": [
+        "PYP (ages 3 to 12)",
+        "MYP (Years 1 to 5)",
+        "DP (Years 1 and 2)"
+      ],
+      "terms": {
+        "learner": "Student",
+        "learners": "Students",
+        "teacher": "Teacher",
+        "subject": "Subject",
+        "subjects": "Subjects",
+        "className": "Grade / Year",
+        "period": "Term",
+        "reportTitle": "Student Progress Report",
+        "idLabel": "Candidate Number"
+      },
+      "report": {
+        "layout": "levels",
+        "positions": false,
+        "totals": "points",
+        "gradeHeader": "Grade",
+        "pointsHeader": "Points"
+      },
+      "defaultGrading": "ib_1to7",
+      "gradingPresets": [
+        "ib_1to7",
+        "alevel_astar_e"
+      ],
+      "rubricTemplates": [
+        "ib_criterion",
+        "intl_coursework",
+        "intl_practical"
+      ],
+      "assessment": [
+        [
+          "Criterion-based assessment",
+          "In the MYP each subject has four criteria (A to D) marked 0 to 8. The total out of 32 converts to a grade from 1 to 7 (1 to 5 = 1, 6 to 9 = 2, 10 to 14 = 3, 15 to 18 = 4, 19 to 23 = 5, 24 to 27 = 6, 28 to 32 = 7)."
+        ],
+        [
+          "Diploma Programme",
+          "Six subjects graded 1 to 7 plus up to 3 points for Theory of Knowledge and the Extended Essay; 24 points is the usual minimum for the diploma."
+        ],
+        [
+          "Approaches to learning",
+          "Thinking, communication, social, self-management and research skills, reported with comments."
+        ],
+        [
+          "Reporting",
+          "Each subject gets a grade 1 to 7. The percentage cut-offs in the school scale follow the MYP 32-point table. No ranking by default."
+        ]
+      ],
+      "family": "international",
+      "competencies": false,
+      "cbetComponents": false
+    },
+    "american": {
+      "label": "American curriculum (K to 12, GPA)",
+      "short": "American (GPA)",
+      "desc": "American-style K to 12 schools. Courses get letter grades A to F with grade points (A = 4.0) and a grade point average (GPA) each semester.",
+      "body": "School-based, with College Board (SAT, AP) and US accreditation (for example Cognia, MSA, WASC)",
+      "curriculum": "American / Common Core",
+      "levels": [
+        "Elementary (K to Grade 5)",
+        "Middle School (Grades 6 to 8)",
+        "High School (Grades 9 to 12)"
+      ],
+      "terms": {
+        "learner": "Student",
+        "learners": "Students",
+        "teacher": "Teacher",
+        "subject": "Course",
+        "subjects": "Courses",
+        "className": "Grade",
+        "period": "Semester",
+        "reportTitle": "Student Report Card",
+        "idLabel": "Student ID"
+      },
+      "report": {
+        "layout": "levels",
+        "positions": false,
+        "totals": "gpa",
+        "gradeHeader": "Letter",
+        "pointsHeader": "Grade points"
+      },
+      "defaultGrading": "us_letter_gpa",
+      "gradingPresets": [
+        "us_letter_gpa"
+      ],
+      "rubricTemplates": [
+        "us_standards",
+        "intl_coursework",
+        "intl_practical"
+      ],
+      "assessment": [
+        [
+          "Coursework",
+          "Homework, quizzes, projects, labs and tests through the semester make up the course percentage."
+        ],
+        [
+          "Letter grades and GPA",
+          "A 93 to 100 (4.0), A- 90 to 92 (3.7), B+ 87 to 89 (3.3) down to F below 65 (0.0). The GPA is the average of the grade points."
+        ],
+        [
+          "Standards-based reporting",
+          "Elementary grades often use 4 = exceeds, 3 = meets, 2 = approaching, 1 = beginning; the standards rubric template follows this."
+        ],
+        [
+          "Reporting",
+          "Each course gets a letter grade, its grade points and a comment; the GPA is shown. No ranking by default."
+        ]
+      ],
+      "family": "international",
+      "competencies": false,
+      "cbetComponents": false
+    }
+  },
+  "gradingPresets": {
+    "knec_college": {
+      "name": "KNEC college scale (grades 1 to 7)",
+      "desc": "The scale Doravo Core has always used: Distinction, Credit, Pass, Fail; overall Distinction, Credit, Pass or Referred.",
+      "passMark": 40,
+      "minFailsForOverallFail": null,
+      "failOverallLabel": "FAIL",
+      "gradeBands": [
+        {
+          "minScore": 80,
+          "grade": "1",
+          "label": "Distinction",
+          "remark": "Excellent Performance"
+        },
+        {
+          "minScore": 75,
+          "grade": "2",
+          "label": "Distinction",
+          "remark": "Good Performance"
+        },
+        {
+          "minScore": 70,
+          "grade": "3",
+          "label": "Credit",
+          "remark": "Good Performance"
+        },
+        {
+          "minScore": 60,
+          "grade": "4",
+          "label": "Credit",
+          "remark": "Fair Performance"
+        },
+        {
+          "minScore": 50,
+          "grade": "5",
+          "label": "Pass",
+          "remark": "Weak Performance"
+        },
+        {
+          "minScore": 40,
+          "grade": "6",
+          "label": "Pass",
+          "remark": "Needs Improvement"
+        },
+        {
+          "minScore": 0,
+          "grade": "7",
+          "label": "Fail",
+          "remark": "Needs Improvement"
+        }
+      ],
+      "overallBands": [
+        {
+          "minScore": 75,
+          "label": "DISTINCTION"
+        },
+        {
+          "minScore": 60,
+          "label": "CREDIT"
+        },
+        {
+          "minScore": 40,
+          "label": "PASS"
+        },
+        {
+          "minScore": 0,
+          "label": "REFERRED"
+        }
+      ]
+    },
+    "knec_modular": {
+      "name": "KNEC TVET modular (artisan, craft, diploma)",
+      "desc": "Grades 1 to 7 per unit. Three or more failed units fail the module; otherwise the overall class is Distinction, Credit, Pass or Referred.",
+      "passMark": 40,
+      "minFailsForOverallFail": 3,
+      "failOverallLabel": "FAIL",
+      "gradeBands": [
+        {
+          "minScore": 80,
+          "grade": "1",
+          "label": "Distinction",
+          "remark": "Excellent"
+        },
+        {
+          "minScore": 75,
+          "grade": "2",
+          "label": "Distinction",
+          "remark": "Very good"
+        },
+        {
+          "minScore": 70,
+          "grade": "3",
+          "label": "Credit",
+          "remark": "Good"
+        },
+        {
+          "minScore": 60,
+          "grade": "4",
+          "label": "Credit",
+          "remark": "Fairly good"
+        },
+        {
+          "minScore": 50,
+          "grade": "5",
+          "label": "Pass",
+          "remark": "Fair"
+        },
+        {
+          "minScore": 40,
+          "grade": "6",
+          "label": "Pass",
+          "remark": "Weak pass"
+        },
+        {
+          "minScore": 0,
+          "grade": "7",
+          "label": "Fail",
+          "remark": "Refer: resit this unit"
+        }
+      ],
+      "overallBands": [
+        {
+          "minScore": 75,
+          "label": "PASS WITH DISTINCTION"
+        },
+        {
+          "minScore": 60,
+          "label": "PASS WITH CREDIT"
+        },
+        {
+          "minScore": 40,
+          "label": "PASS"
+        },
+        {
+          "minScore": 0,
+          "label": "REFERRED"
+        }
+      ]
+    },
+    "cbe_8level": {
+      "name": "CBE 8-level performance scale (EE1 to BE2)",
+      "desc": "KNEC's scale for KJSEA and school-based assessment: EE1 90 to 100 (8 points) down to BE2 0 to 10 (1 point).",
+      "passMark": 41,
+      "minFailsForOverallFail": null,
+      "failOverallLabel": "BELOW EXPECTATION",
+      "gradeBands": [
+        {
+          "minScore": 90,
+          "grade": "EE1",
+          "points": 8,
+          "label": "Exceeding Expectation",
+          "remark": "Exceptional"
+        },
+        {
+          "minScore": 75,
+          "grade": "EE2",
+          "points": 7,
+          "label": "Exceeding Expectation",
+          "remark": "Very good"
+        },
+        {
+          "minScore": 58,
+          "grade": "ME1",
+          "points": 6,
+          "label": "Meeting Expectation",
+          "remark": "Good"
+        },
+        {
+          "minScore": 41,
+          "grade": "ME2",
+          "points": 5,
+          "label": "Meeting Expectation",
+          "remark": "Fair"
+        },
+        {
+          "minScore": 31,
+          "grade": "AE1",
+          "points": 4,
+          "label": "Approaching Expectation",
+          "remark": "Needs improvement"
+        },
+        {
+          "minScore": 21,
+          "grade": "AE2",
+          "points": 3,
+          "label": "Approaching Expectation",
+          "remark": "Below average"
+        },
+        {
+          "minScore": 11,
+          "grade": "BE1",
+          "points": 2,
+          "label": "Below Expectation",
+          "remark": "Well below average"
+        },
+        {
+          "minScore": 0,
+          "grade": "BE2",
+          "points": 1,
+          "label": "Below Expectation",
+          "remark": "Minimal"
+        }
+      ],
+      "overallBands": [
+        {
+          "minScore": 75,
+          "label": "EXCEEDING EXPECTATION"
+        },
+        {
+          "minScore": 41,
+          "label": "MEETING EXPECTATION"
+        },
+        {
+          "minScore": 21,
+          "label": "APPROACHING EXPECTATION"
+        },
+        {
+          "minScore": 0,
+          "label": "BELOW EXPECTATION"
+        }
+      ]
+    },
+    "cbe_4level": {
+      "name": "CBE 4-level rubric (EE, ME, AE, BE)",
+      "desc": "The four classroom rubric levels, on the same cut-offs as the 8-level scale: EE 4, ME 3, AE 2, BE 1.",
+      "passMark": 41,
+      "minFailsForOverallFail": null,
+      "failOverallLabel": "BELOW EXPECTATION",
+      "gradeBands": [
+        {
+          "minScore": 75,
+          "grade": "EE",
+          "points": 4,
+          "label": "Exceeding Expectation",
+          "remark": "Applies the competence confidently in new situations"
+        },
+        {
+          "minScore": 41,
+          "grade": "ME",
+          "points": 3,
+          "label": "Meeting Expectation",
+          "remark": "Demonstrates the competence as expected"
+        },
+        {
+          "minScore": 21,
+          "grade": "AE",
+          "points": 2,
+          "label": "Approaching Expectation",
+          "remark": "Developing; needs some support"
+        },
+        {
+          "minScore": 0,
+          "grade": "BE",
+          "points": 1,
+          "label": "Below Expectation",
+          "remark": "Needs direct support"
+        }
+      ],
+      "overallBands": [
+        {
+          "minScore": 75,
+          "label": "EXCEEDING EXPECTATION"
+        },
+        {
+          "minScore": 41,
+          "label": "MEETING EXPECTATION"
+        },
+        {
+          "minScore": 21,
+          "label": "APPROACHING EXPECTATION"
+        },
+        {
+          "minScore": 0,
+          "label": "BELOW EXPECTATION"
+        }
+      ]
+    },
+    "kcse_12point": {
+      "name": "KCSE 12-point scale (A to E)",
+      "desc": "8-4-4 secondary scale used for internal exams up to Form 4: A (12 points) to E (1 point); the overall result is the mean grade.",
+      "passMark": 40,
+      "minFailsForOverallFail": null,
+      "failOverallLabel": "E",
+      "gradeBands": [
+        {
+          "minScore": 80,
+          "grade": "A",
+          "points": 12,
+          "label": "Excellent",
+          "remark": "Excellent"
+        },
+        {
+          "minScore": 75,
+          "grade": "A-",
+          "points": 11,
+          "label": "Very good",
+          "remark": "Very good"
+        },
+        {
+          "minScore": 70,
+          "grade": "B+",
+          "points": 10,
+          "label": "Good",
+          "remark": "Good"
+        },
+        {
+          "minScore": 65,
+          "grade": "B",
+          "points": 9,
+          "label": "Good",
+          "remark": "Good"
+        },
+        {
+          "minScore": 60,
+          "grade": "B-",
+          "points": 8,
+          "label": "Fairly good",
+          "remark": "Fairly good"
+        },
+        {
+          "minScore": 55,
+          "grade": "C+",
+          "points": 7,
+          "label": "Average",
+          "remark": "Average"
+        },
+        {
+          "minScore": 50,
+          "grade": "C",
+          "points": 6,
+          "label": "Average",
+          "remark": "Average"
+        },
+        {
+          "minScore": 45,
+          "grade": "C-",
+          "points": 5,
+          "label": "Below average",
+          "remark": "Below average"
+        },
+        {
+          "minScore": 40,
+          "grade": "D+",
+          "points": 4,
+          "label": "Weak",
+          "remark": "Weak"
+        },
+        {
+          "minScore": 35,
+          "grade": "D",
+          "points": 3,
+          "label": "Weak",
+          "remark": "Weak"
+        },
+        {
+          "minScore": 30,
+          "grade": "D-",
+          "points": 2,
+          "label": "Poor",
+          "remark": "Poor"
+        },
+        {
+          "minScore": 0,
+          "grade": "E",
+          "points": 1,
+          "label": "Very poor",
+          "remark": "Very poor"
+        }
+      ],
+      "overallBands": [
+        {
+          "minScore": 80,
+          "label": "A"
+        },
+        {
+          "minScore": 75,
+          "label": "A-"
+        },
+        {
+          "minScore": 70,
+          "label": "B+"
+        },
+        {
+          "minScore": 65,
+          "label": "B"
+        },
+        {
+          "minScore": 60,
+          "label": "B-"
+        },
+        {
+          "minScore": 55,
+          "label": "C+"
+        },
+        {
+          "minScore": 50,
+          "label": "C"
+        },
+        {
+          "minScore": 45,
+          "label": "C-"
+        },
+        {
+          "minScore": 40,
+          "label": "D+"
+        },
+        {
+          "minScore": 35,
+          "label": "D"
+        },
+        {
+          "minScore": 30,
+          "label": "D-"
+        },
+        {
+          "minScore": 0,
+          "label": "E"
+        }
+      ]
+    },
+    "cdacc_cbet": {
+      "name": "TVET CDACC CBET rating",
+      "desc": "80 to 100 Attained Mastery, 65 to 79 Proficient, 50 to 64 Competent, 49 and below Not Yet Competent. One unit not yet competent makes the overall result Not Yet Competent.",
+      "passMark": 50,
+      "minFailsForOverallFail": 1,
+      "failOverallLabel": "NOT YET COMPETENT",
+      "gradeBands": [
+        {
+          "minScore": 80,
+          "grade": "C",
+          "label": "Attained Mastery",
+          "remark": "Competent"
+        },
+        {
+          "minScore": 65,
+          "grade": "C",
+          "label": "Proficient",
+          "remark": "Competent"
+        },
+        {
+          "minScore": 50,
+          "grade": "C",
+          "label": "Competent",
+          "remark": "Competent"
+        },
+        {
+          "minScore": 0,
+          "grade": "NYC",
+          "label": "Not Yet Competent",
+          "remark": "Further training and reassessment"
+        }
+      ],
+      "overallBands": [
+        {
+          "minScore": 80,
+          "label": "COMPETENT (ATTAINED MASTERY)"
+        },
+        {
+          "minScore": 65,
+          "label": "COMPETENT (PROFICIENT)"
+        },
+        {
+          "minScore": 50,
+          "label": "COMPETENT"
+        },
+        {
+          "minScore": 0,
+          "label": "NOT YET COMPETENT"
+        }
+      ]
+    },
+    "cambridge_igcse": {
+      "name": "Cambridge IGCSE (A* to G)",
+      "desc": "A* 90 to 100, A 80 to 89, B 70 to 79, C 60 to 69, D 50 to 59, E 40 to 49, F 30 to 39, G 20 to 29, U below 20 (the percentage uniform mark bands). C is used as the pass mark; change it if your school counts G as a pass.",
+      "passMark": 60,
+      "minFailsForOverallFail": null,
+      "failOverallLabel": "U",
+      "gradeBands": [
+        {
+          "minScore": 90,
+          "grade": "A*",
+          "label": "Outstanding",
+          "remark": "Outstanding"
+        },
+        {
+          "minScore": 80,
+          "grade": "A",
+          "label": "Excellent",
+          "remark": "Excellent"
+        },
+        {
+          "minScore": 70,
+          "grade": "B",
+          "label": "Very good",
+          "remark": "Very good"
+        },
+        {
+          "minScore": 60,
+          "grade": "C",
+          "label": "Good",
+          "remark": "Good, standard pass"
+        },
+        {
+          "minScore": 50,
+          "grade": "D",
+          "label": "Satisfactory",
+          "remark": "Below the standard pass"
+        },
+        {
+          "minScore": 40,
+          "grade": "E",
+          "label": "Weak",
+          "remark": "Weak"
+        },
+        {
+          "minScore": 30,
+          "grade": "F",
+          "label": "Poor",
+          "remark": "Poor"
+        },
+        {
+          "minScore": 20,
+          "grade": "G",
+          "label": "Very poor",
+          "remark": "Very poor"
+        },
+        {
+          "minScore": 0,
+          "grade": "U",
+          "label": "Ungraded",
+          "remark": "Ungraded"
+        }
+      ],
+      "overallBands": [
+        {
+          "minScore": 90,
+          "label": "A* OUTSTANDING"
+        },
+        {
+          "minScore": 80,
+          "label": "A EXCELLENT"
+        },
+        {
+          "minScore": 70,
+          "label": "B VERY GOOD"
+        },
+        {
+          "minScore": 60,
+          "label": "C GOOD"
+        },
+        {
+          "minScore": 50,
+          "label": "D SATISFACTORY"
+        },
+        {
+          "minScore": 40,
+          "label": "E WEAK"
+        },
+        {
+          "minScore": 30,
+          "label": "F POOR"
+        },
+        {
+          "minScore": 20,
+          "label": "G VERY POOR"
+        },
+        {
+          "minScore": 0,
+          "label": "U UNGRADED"
+        }
+      ]
+    },
+    "alevel_astar_e": {
+      "name": "AS & A Level (A* to E)",
+      "desc": "A* 90 to 100, A 80 to 89, B 70 to 79, C 60 to 69, D 50 to 59, E 40 to 49, U below 40. Used by Cambridge International AS & A Level and Pearson Edexcel International A Level. E is a pass.",
+      "passMark": 40,
+      "minFailsForOverallFail": null,
+      "failOverallLabel": "U",
+      "gradeBands": [
+        {
+          "minScore": 90,
+          "grade": "A*",
+          "label": "Outstanding",
+          "remark": "Outstanding"
+        },
+        {
+          "minScore": 80,
+          "grade": "A",
+          "label": "Excellent",
+          "remark": "Excellent"
+        },
+        {
+          "minScore": 70,
+          "grade": "B",
+          "label": "Very good",
+          "remark": "Very good"
+        },
+        {
+          "minScore": 60,
+          "grade": "C",
+          "label": "Good",
+          "remark": "Good"
+        },
+        {
+          "minScore": 50,
+          "grade": "D",
+          "label": "Satisfactory",
+          "remark": "Satisfactory"
+        },
+        {
+          "minScore": 40,
+          "grade": "E",
+          "label": "Pass",
+          "remark": "Pass"
+        },
+        {
+          "minScore": 0,
+          "grade": "U",
+          "label": "Ungraded",
+          "remark": "Ungraded"
+        }
+      ],
+      "overallBands": [
+        {
+          "minScore": 90,
+          "label": "A* OUTSTANDING"
+        },
+        {
+          "minScore": 80,
+          "label": "A EXCELLENT"
+        },
+        {
+          "minScore": 70,
+          "label": "B VERY GOOD"
+        },
+        {
+          "minScore": 60,
+          "label": "C GOOD"
+        },
+        {
+          "minScore": 50,
+          "label": "D SATISFACTORY"
+        },
+        {
+          "minScore": 40,
+          "label": "E PASS"
+        },
+        {
+          "minScore": 0,
+          "label": "U UNGRADED"
+        }
+      ]
+    },
+    "gcse_9to1": {
+      "name": "International GCSE (9 to 1)",
+      "desc": "9 is the highest grade and 1 the lowest; U is ungraded. Grade 4 is a standard pass and 5 a strong pass. Boundaries change every exam series, so these fixed cut-offs (9 from 90%, 8 from 80% and so on) are a school starting point.",
+      "passMark": 40,
+      "minFailsForOverallFail": null,
+      "failOverallLabel": "U",
+      "gradeBands": [
+        {
+          "minScore": 90,
+          "grade": "9",
+          "label": "Exceptional",
+          "remark": "Exceptional"
+        },
+        {
+          "minScore": 80,
+          "grade": "8",
+          "label": "Excellent",
+          "remark": "Excellent"
+        },
+        {
+          "minScore": 70,
+          "grade": "7",
+          "label": "Very good",
+          "remark": "Very good"
+        },
+        {
+          "minScore": 60,
+          "grade": "6",
+          "label": "Good",
+          "remark": "Good"
+        },
+        {
+          "minScore": 50,
+          "grade": "5",
+          "label": "Strong pass",
+          "remark": "Strong pass"
+        },
+        {
+          "minScore": 40,
+          "grade": "4",
+          "label": "Standard pass",
+          "remark": "Standard pass"
+        },
+        {
+          "minScore": 30,
+          "grade": "3",
+          "label": "Below pass",
+          "remark": "Below the standard pass"
+        },
+        {
+          "minScore": 20,
+          "grade": "2",
+          "label": "Weak",
+          "remark": "Weak"
+        },
+        {
+          "minScore": 10,
+          "grade": "1",
+          "label": "Very weak",
+          "remark": "Very weak"
+        },
+        {
+          "minScore": 0,
+          "grade": "U",
+          "label": "Ungraded",
+          "remark": "Ungraded"
+        }
+      ],
+      "overallBands": [
+        {
+          "minScore": 90,
+          "label": "9 EXCEPTIONAL"
+        },
+        {
+          "minScore": 80,
+          "label": "8 EXCELLENT"
+        },
+        {
+          "minScore": 70,
+          "label": "7 VERY GOOD"
+        },
+        {
+          "minScore": 60,
+          "label": "6 GOOD"
+        },
+        {
+          "minScore": 50,
+          "label": "5 STRONG PASS"
+        },
+        {
+          "minScore": 40,
+          "label": "4 STANDARD PASS"
+        },
+        {
+          "minScore": 30,
+          "label": "3 BELOW PASS"
+        },
+        {
+          "minScore": 20,
+          "label": "2 WEAK"
+        },
+        {
+          "minScore": 10,
+          "label": "1 VERY WEAK"
+        },
+        {
+          "minScore": 0,
+          "label": "U UNGRADED"
+        }
+      ]
+    },
+    "ib_1to7": {
+      "name": "IB grades (1 to 7)",
+      "desc": "The IB 1 to 7 scale with percentage cut-offs taken from the MYP 32-point table: 7 from 88%, 6 from 75%, 5 from 59%, 4 from 47%, 3 from 31%, 2 from 19%. Grade 4 (satisfactory) is the pass mark. Each grade is worth its own number of points.",
+      "passMark": 47,
+      "minFailsForOverallFail": null,
+      "failOverallLabel": "BELOW SATISFACTORY",
+      "gradeBands": [
+        {
+          "minScore": 88,
+          "grade": "7",
+          "label": "Excellent",
+          "remark": "Excellent",
+          "points": 7
+        },
+        {
+          "minScore": 75,
+          "grade": "6",
+          "label": "Very good",
+          "remark": "Very good",
+          "points": 6
+        },
+        {
+          "minScore": 59,
+          "grade": "5",
+          "label": "Good",
+          "remark": "Good",
+          "points": 5
+        },
+        {
+          "minScore": 47,
+          "grade": "4",
+          "label": "Satisfactory",
+          "remark": "Satisfactory",
+          "points": 4
+        },
+        {
+          "minScore": 31,
+          "grade": "3",
+          "label": "Mediocre",
+          "remark": "Mediocre",
+          "points": 3
+        },
+        {
+          "minScore": 19,
+          "grade": "2",
+          "label": "Poor",
+          "remark": "Poor",
+          "points": 2
+        },
+        {
+          "minScore": 0,
+          "grade": "1",
+          "label": "Very poor",
+          "remark": "Very poor",
+          "points": 1
+        }
+      ],
+      "overallBands": [
+        {
+          "minScore": 88,
+          "label": "EXCELLENT"
+        },
+        {
+          "minScore": 75,
+          "label": "VERY GOOD"
+        },
+        {
+          "minScore": 59,
+          "label": "GOOD"
+        },
+        {
+          "minScore": 47,
+          "label": "SATISFACTORY"
+        },
+        {
+          "minScore": 31,
+          "label": "MEDIOCRE"
+        },
+        {
+          "minScore": 19,
+          "label": "POOR"
+        },
+        {
+          "minScore": 0,
+          "label": "VERY POOR"
+        }
+      ]
+    },
+    "us_letter_gpa": {
+      "name": "US letter grades with GPA (A to F, 4.0 scale)",
+      "desc": "A 93 to 100 (4.0), A- 90 (3.7), B+ 87 (3.3), B 83 (3.0), B- 80 (2.7), C+ 77 (2.3), C 73 (2.0), C- 70 (1.7), D+ 67 (1.3), D 65 (1.0), F below 65 (0.0). D is the lowest passing grade.",
+      "passMark": 65,
+      "minFailsForOverallFail": null,
+      "failOverallLabel": "F",
+      "gradeBands": [
+        {
+          "minScore": 93,
+          "grade": "A",
+          "label": "Excellent",
+          "remark": "Excellent",
+          "points": 4.0
+        },
+        {
+          "minScore": 90,
+          "grade": "A-",
+          "label": "Excellent",
+          "remark": "Excellent",
+          "points": 3.7
+        },
+        {
+          "minScore": 87,
+          "grade": "B+",
+          "label": "Good",
+          "remark": "Good",
+          "points": 3.3
+        },
+        {
+          "minScore": 83,
+          "grade": "B",
+          "label": "Good",
+          "remark": "Good",
+          "points": 3.0
+        },
+        {
+          "minScore": 80,
+          "grade": "B-",
+          "label": "Good",
+          "remark": "Good",
+          "points": 2.7
+        },
+        {
+          "minScore": 77,
+          "grade": "C+",
+          "label": "Satisfactory",
+          "remark": "Satisfactory",
+          "points": 2.3
+        },
+        {
+          "minScore": 73,
+          "grade": "C",
+          "label": "Satisfactory",
+          "remark": "Satisfactory",
+          "points": 2.0
+        },
+        {
+          "minScore": 70,
+          "grade": "C-",
+          "label": "Satisfactory",
+          "remark": "Satisfactory",
+          "points": 1.7
+        },
+        {
+          "minScore": 67,
+          "grade": "D+",
+          "label": "Passing",
+          "remark": "Passing",
+          "points": 1.3
+        },
+        {
+          "minScore": 65,
+          "grade": "D",
+          "label": "Passing",
+          "remark": "Lowest passing grade",
+          "points": 1.0
+        },
+        {
+          "minScore": 0,
+          "grade": "F",
+          "label": "Failing",
+          "remark": "Failing",
+          "points": 0.0
+        }
+      ],
+      "overallBands": [
+        {
+          "minScore": 90,
+          "label": "A"
+        },
+        {
+          "minScore": 80,
+          "label": "B"
+        },
+        {
+          "minScore": 70,
+          "label": "C"
+        },
+        {
+          "minScore": 65,
+          "label": "D"
+        },
+        {
+          "minScore": 0,
+          "label": "F"
+        }
+      ]
+    }
+  },
+  "rubricTemplates": {
+    "cbe_task": {
+      "title": "CBE task rubric (EE, ME, AE, BE)",
+      "description": "Four-level rubric for a classroom task or assignment.",
+      "criteria": [
+        {
+          "title": "Knowledge and understanding",
+          "description": "Uses the facts and concepts of the strand correctly.",
+          "weight": 4
+        },
+        {
+          "title": "Application of skills",
+          "description": "Applies the skill to the task and to new situations.",
+          "weight": 4
+        },
+        {
+          "title": "Communication and collaboration",
+          "description": "Explains ideas clearly and works well with others.",
+          "weight": 4
+        },
+        {
+          "title": "Values and attitudes",
+          "description": "Shows responsibility, respect and integrity in the task.",
+          "weight": 4
+        }
+      ],
+      "levels": [
+        [
+          "Exceeding Expectation (EE)",
+          "Does it confidently and applies it in new situations.",
+          1
+        ],
+        [
+          "Meeting Expectation (ME)",
+          "Does it reliably, as expected at this grade.",
+          0.75
+        ],
+        [
+          "Approaching Expectation (AE)",
+          "Partly does it; needs some support.",
+          0.5
+        ],
+        [
+          "Below Expectation (BE)",
+          "Not yet doing it; needs direct support.",
+          0.25
+        ]
+      ]
+    },
+    "cbe_project": {
+      "title": "CBE project or practical (SBA)",
+      "description": "For projects and practicals scored as school-based assessment. Keep dated evidence (photos, logbook) with the scores.",
+      "criteria": [
+        {
+          "title": "Identifying the problem or need",
+          "description": "States a real problem and why it matters.",
+          "weight": 4
+        },
+        {
+          "title": "Planning and design",
+          "description": "Plan, materials and steps are clear and workable.",
+          "weight": 4
+        },
+        {
+          "title": "Carrying out the task",
+          "description": "Follows the plan safely and uses materials well.",
+          "weight": 4
+        },
+        {
+          "title": "Presentation of findings or product",
+          "description": "Presents the product or findings clearly.",
+          "weight": 4
+        },
+        {
+          "title": "Reflection",
+          "description": "Explains what worked, what did not and what to improve.",
+          "weight": 4
+        }
+      ],
+      "levels": [
+        [
+          "Exceeding Expectation (EE)",
+          "Complete, original and well evidenced.",
+          1
+        ],
+        [
+          "Meeting Expectation (ME)",
+          "Complete and correct.",
+          0.75
+        ],
+        [
+          "Approaching Expectation (AE)",
+          "Partly complete or with errors.",
+          0.5
+        ],
+        [
+          "Below Expectation (BE)",
+          "Little or no evidence.",
+          0.25
+        ]
+      ]
+    },
+    "cbe_oral": {
+      "title": "CBE oral and observation checklist",
+      "description": "For oral questions, presentations and teacher observation.",
+      "criteria": [
+        {
+          "title": "Accuracy of responses",
+          "description": "Answers are correct and relevant.",
+          "weight": 4
+        },
+        {
+          "title": "Fluency and confidence",
+          "description": "Speaks clearly and confidently.",
+          "weight": 4
+        },
+        {
+          "title": "Participation",
+          "description": "Takes part and responds to others.",
+          "weight": 4
+        }
+      ],
+      "levels": [
+        [
+          "Exceeding Expectation (EE)",
+          "",
+          1
+        ],
+        [
+          "Meeting Expectation (ME)",
+          "",
+          0.75
+        ],
+        [
+          "Approaching Expectation (AE)",
+          "",
+          0.5
+        ],
+        [
+          "Below Expectation (BE)",
+          "",
+          0.25
+        ]
+      ]
+    },
+    "cbe_csl": {
+      "title": "Community Service Learning project",
+      "description": "Compulsory CSL project in senior school, assessed from the evidence file.",
+      "criteria": [
+        {
+          "title": "Need statement",
+          "description": "Identifies a real community need with evidence.",
+          "weight": 4
+        },
+        {
+          "title": "Proposal and action plan",
+          "description": "Clear goals, roles, timeline and resources.",
+          "weight": 4
+        },
+        {
+          "title": "Implementation and logbook",
+          "description": "Dated logbook entries and photos of the work done.",
+          "weight": 4
+        },
+        {
+          "title": "Community partner acknowledgement",
+          "description": "Partner confirms the service was delivered.",
+          "weight": 4
+        },
+        {
+          "title": "Report and reflection",
+          "description": "Reports results and reflects on learning and values.",
+          "weight": 4
+        }
+      ],
+      "levels": [
+        [
+          "Exceeding Expectation (EE)",
+          "",
+          1
+        ],
+        [
+          "Meeting Expectation (ME)",
+          "",
+          0.75
+        ],
+        [
+          "Approaching Expectation (AE)",
+          "",
+          0.5
+        ],
+        [
+          "Below Expectation (BE)",
+          "",
+          0.25
+        ]
+      ]
+    },
+    "cbet_observation": {
+      "title": "CBET practical observation checklist",
+      "description": "Observation checklist for a unit of competency. Take photos or video at the critical points.",
+      "criteria": [
+        {
+          "title": "Safety and PPE",
+          "description": "Observes safety procedures and wears the right protective equipment throughout.",
+          "weight": 3
+        },
+        {
+          "title": "Tools, equipment and materials",
+          "description": "Selects and uses the right tools and materials correctly.",
+          "weight": 4
+        },
+        {
+          "title": "Performs the task to the performance criteria",
+          "description": "Each step meets the performance criteria in the occupational standard.",
+          "weight": 8
+        },
+        {
+          "title": "Quality of the finished work",
+          "description": "Work meets the specification and tolerances.",
+          "weight": 5
+        },
+        {
+          "title": "Housekeeping and documentation",
+          "description": "Cleans the work area and records the work done.",
+          "weight": 2
+        }
+      ],
+      "levels": [
+        [
+          "Competent",
+          "Meets the criterion fully.",
+          1
+        ],
+        [
+          "Not yet competent",
+          "Does not meet the criterion yet.",
+          0
+        ]
+      ]
+    },
+    "cbet_portfolio": {
+      "title": "Portfolio of evidence review",
+      "description": "Check the trainee's portfolio of evidence before final assessment.",
+      "criteria": [
+        {
+          "title": "Personal and unit details",
+          "description": "Name, registration number, course and units of competency.",
+          "weight": 2
+        },
+        {
+          "title": "Assessment tools and scripts",
+          "description": "Written and practical tools with the trainee's work.",
+          "weight": 4
+        },
+        {
+          "title": "Photos and videos of critical points",
+          "description": "Labelled with registration number, unit code and date.",
+          "weight": 4
+        },
+        {
+          "title": "Assessor checklists and feedback",
+          "description": "Signed observation checklists and feedback.",
+          "weight": 4
+        },
+        {
+          "title": "Industrial training logbook",
+          "description": "Completed and signed by the industry supervisor.",
+          "weight": 4
+        }
+      ],
+      "levels": [
+        [
+          "Complete",
+          "All evidence present and labelled.",
+          1
+        ],
+        [
+          "Partly complete",
+          "Some evidence missing or unlabelled.",
+          0.5
+        ],
+        [
+          "Missing",
+          "Evidence not provided.",
+          0
+        ]
+      ]
+    },
+    "cbet_oral": {
+      "title": "CBET oral assessment",
+      "description": "Oral questioning to confirm underpinning knowledge after a practical.",
+      "criteria": [
+        {
+          "title": "Explains the procedure",
+          "description": "Describes the steps and why they are done.",
+          "weight": 4
+        },
+        {
+          "title": "Safety and standards",
+          "description": "Explains the safety rules and standards that apply.",
+          "weight": 3
+        },
+        {
+          "title": "Fault finding and problem solving",
+          "description": "Explains what to do when something goes wrong.",
+          "weight": 3
+        }
+      ],
+      "levels": [
+        [
+          "Competent",
+          "",
+          1
+        ],
+        [
+          "Not yet competent",
+          "",
+          0
+        ]
+      ]
+    },
+    "tti_practical": {
+      "title": "Trade practical or project (KNEC modular)",
+      "description": "For practicals and trade projects in artisan, craft and diploma courses.",
+      "criteria": [
+        {
+          "title": "Planning and drawings",
+          "description": "Work plan, sketches or drawings and materials list.",
+          "weight": 4
+        },
+        {
+          "title": "Procedure and safety",
+          "description": "Follows a correct sequence and safe working practice.",
+          "weight": 4
+        },
+        {
+          "title": "Workmanship and accuracy",
+          "description": "Dimensions, fit and accuracy to the specification.",
+          "weight": 6
+        },
+        {
+          "title": "Finishing",
+          "description": "Quality of the final finish.",
+          "weight": 3
+        },
+        {
+          "title": "Report and time management",
+          "description": "Records results and finishes within the time.",
+          "weight": 3
+        }
+      ],
+      "levels": [
+        [
+          "Excellent",
+          "",
+          1
+        ],
+        [
+          "Good",
+          "",
+          0.75
+        ],
+        [
+          "Fair",
+          "",
+          0.5
+        ],
+        [
+          "Poor",
+          "",
+          0.25
+        ]
+      ]
+    },
+    "ttc_practicum": {
+      "title": "Practicum lesson observation (teaching practice)",
+      "description": "For tutors and cooperating teachers observing a trainee's lesson during practicum.",
+      "criteria": [
+        {
+          "title": "Professional documents",
+          "description": "Schemes of work, lesson plan and records of work are ready and correct.",
+          "weight": 4
+        },
+        {
+          "title": "Introduction",
+          "description": "Links to prior learning and states the learning outcomes.",
+          "weight": 4
+        },
+        {
+          "title": "Content and delivery",
+          "description": "Accurate content at the learners' level, clearly delivered.",
+          "weight": 4
+        },
+        {
+          "title": "Learner-centred methods",
+          "description": "Activities engage learners and develop core competencies.",
+          "weight": 4
+        },
+        {
+          "title": "Learning resources and ICT",
+          "description": "Uses relevant resources and digital tools well.",
+          "weight": 4
+        },
+        {
+          "title": "Assessment and feedback",
+          "description": "Checks learning during the lesson and gives feedback.",
+          "weight": 4
+        },
+        {
+          "title": "Classroom management",
+          "description": "Time, space and behaviour are well managed; all learners included.",
+          "weight": 4
+        },
+        {
+          "title": "Conclusion and reflection",
+          "description": "Summarises the lesson and reflects on what to improve.",
+          "weight": 4
+        }
+      ],
+      "levels": [
+        [
+          "Excellent",
+          "",
+          1
+        ],
+        [
+          "Good",
+          "",
+          0.75
+        ],
+        [
+          "Fair",
+          "",
+          0.5
+        ],
+        [
+          "Weak",
+          "",
+          0.25
+        ]
+      ]
+    },
+    "ttc_micro_teaching": {
+      "title": "Micro-teaching skill rubric",
+      "description": "For a short micro-teaching session focused on one teaching skill.",
+      "criteria": [
+        {
+          "title": "Set induction",
+          "description": "Gains attention and introduces the lesson.",
+          "weight": 4
+        },
+        {
+          "title": "Questioning",
+          "description": "Asks clear questions of different levels and handles answers.",
+          "weight": 4
+        },
+        {
+          "title": "Explaining and demonstrating",
+          "description": "Clear explanations and demonstrations.",
+          "weight": 4
+        },
+        {
+          "title": "Use of the chalkboard and resources",
+          "description": "Neat, organised and visible.",
+          "weight": 4
+        },
+        {
+          "title": "Closure",
+          "description": "Summarises and checks the outcome.",
+          "weight": 4
+        }
+      ],
+      "levels": [
+        [
+          "Excellent",
+          "",
+          1
+        ],
+        [
+          "Good",
+          "",
+          0.75
+        ],
+        [
+          "Fair",
+          "",
+          0.5
+        ],
+        [
+          "Weak",
+          "",
+          0.25
+        ]
+      ]
+    },
+    "intl_coursework": {
+      "title": "Coursework / extended task (4 levels)",
+      "description": "Research, essay or project marked against four criteria.",
+      "criteria": [
+        {
+          "title": "Knowledge and understanding",
+          "description": "Accurate subject knowledge and use of terms.",
+          "weight": 6
+        },
+        {
+          "title": "Analysis and evaluation",
+          "description": "Interprets evidence and reaches supported conclusions.",
+          "weight": 6
+        },
+        {
+          "title": "Communication",
+          "description": "Clear structure, language and referencing.",
+          "weight": 4
+        },
+        {
+          "title": "Research and planning",
+          "description": "Uses suitable sources and plans the work.",
+          "weight": 4
+        }
+      ],
+      "levels": [
+        [
+          "Excellent",
+          "Thorough, accurate and insightful throughout.",
+          1
+        ],
+        [
+          "Good",
+          "Mostly accurate with some depth.",
+          0.75
+        ],
+        [
+          "Satisfactory",
+          "Basic and partly accurate.",
+          0.5
+        ],
+        [
+          "Limited",
+          "Little relevant work shown.",
+          0.25
+        ]
+      ]
+    },
+    "intl_practical": {
+      "title": "Science practical (planning to evaluation)",
+      "description": "Practical skills as assessed in IGCSE and A Level science.",
+      "criteria": [
+        {
+          "title": "Planning",
+          "description": "States a testable question, variables and a safe method.",
+          "weight": 4
+        },
+        {
+          "title": "Observing and recording",
+          "description": "Takes accurate readings and records them in a suitable table.",
+          "weight": 4
+        },
+        {
+          "title": "Analysing",
+          "description": "Processes data, draws graphs and identifies patterns.",
+          "weight": 4
+        },
+        {
+          "title": "Evaluating",
+          "description": "Identifies errors and suggests improvements.",
+          "weight": 4
+        },
+        {
+          "title": "Safety",
+          "description": "Works safely and handles apparatus correctly.",
+          "weight": 2
+        }
+      ],
+      "levels": [
+        [
+          "Excellent",
+          "Fully meets the criterion.",
+          1
+        ],
+        [
+          "Good",
+          "Meets most of the criterion.",
+          0.75
+        ],
+        [
+          "Developing",
+          "Meets part of the criterion.",
+          0.5
+        ],
+        [
+          "Not yet",
+          "Does not meet the criterion yet.",
+          0.25
+        ]
+      ]
+    },
+    "ib_criterion": {
+      "title": "IB MYP criteria A to D (0 to 8)",
+      "description": "One strand per MYP criterion, each marked 0 to 8 (total out of 32 converts to grade 1 to 7).",
+      "criteria": [
+        {
+          "title": "Criterion A: Knowing and understanding",
+          "description": "",
+          "weight": 8
+        },
+        {
+          "title": "Criterion B",
+          "description": "Investigating / inquiring and designing (name it for the subject).",
+          "weight": 8
+        },
+        {
+          "title": "Criterion C",
+          "description": "Communicating / processing and evaluating (name it for the subject).",
+          "weight": 8
+        },
+        {
+          "title": "Criterion D",
+          "description": "Thinking critically / reflecting (name it for the subject).",
+          "weight": 8
+        }
+      ],
+      "levels": [
+        [
+          "Level 7 to 8",
+          "Excellent achievement of the strand.",
+          1
+        ],
+        [
+          "Level 5 to 6",
+          "Substantial achievement.",
+          0.75
+        ],
+        [
+          "Level 3 to 4",
+          "Adequate achievement.",
+          0.5
+        ],
+        [
+          "Level 1 to 2",
+          "Limited achievement.",
+          0.25
+        ],
+        [
+          "Level 0",
+          "Does not reach level 1.",
+          0
+        ]
+      ]
+    },
+    "us_standards": {
+      "title": "Standards-based rubric (4 to 1)",
+      "description": "4 Exceeds, 3 Meets, 2 Approaching, 1 Beginning, as used on US elementary report cards.",
+      "criteria": [
+        {
+          "title": "Understands the concept",
+          "description": "",
+          "weight": 4
+        },
+        {
+          "title": "Applies the skill",
+          "description": "",
+          "weight": 4
+        },
+        {
+          "title": "Explains reasoning",
+          "description": "",
+          "weight": 4
+        },
+        {
+          "title": "Work habits",
+          "description": "Completes work on time and participates.",
+          "weight": 4
+        }
+      ],
+      "levels": [
+        [
+          "4 Exceeds the standard",
+          "Applies it independently in new situations.",
+          1
+        ],
+        [
+          "3 Meets the standard",
+          "Does it independently.",
+          0.75
+        ],
+        [
+          "2 Approaching the standard",
+          "Does it with support.",
+          0.5
+        ],
+        [
+          "1 Beginning",
+          "Not yet showing it.",
+          0.25
+        ]
+      ]
+    }
+  },
+  "cbe": {
+    "levels": [
+      [
+        "EE",
+        "Exceeding Expectation"
+      ],
+      [
+        "ME",
+        "Meeting Expectation"
+      ],
+      [
+        "AE",
+        "Approaching Expectation"
+      ],
+      [
+        "BE",
+        "Below Expectation"
+      ]
+    ],
+    "competencies": [
+      [
+        "cc_comm",
+        "Communication and collaboration"
+      ],
+      [
+        "cc_ctps",
+        "Critical thinking and problem solving"
+      ],
+      [
+        "cc_ci",
+        "Creativity and imagination"
+      ],
+      [
+        "cc_cit",
+        "Citizenship"
+      ],
+      [
+        "cc_dl",
+        "Digital literacy"
+      ],
+      [
+        "cc_ltl",
+        "Learning to learn"
+      ],
+      [
+        "cc_se",
+        "Self-efficacy"
+      ]
+    ],
+    "values": [
+      [
+        "v_love",
+        "Love"
+      ],
+      [
+        "v_resp",
+        "Responsibility"
+      ],
+      [
+        "v_respect",
+        "Respect"
+      ],
+      [
+        "v_unity",
+        "Unity"
+      ],
+      [
+        "v_peace",
+        "Peace"
+      ],
+      [
+        "v_patriot",
+        "Patriotism"
+      ],
+      [
+        "v_sj",
+        "Social justice"
+      ],
+      [
+        "v_integ",
+        "Integrity"
+      ]
+    ],
+    "pcis": [
+      [
+        "pci_env",
+        "Environmental education and climate change"
+      ],
+      [
+        "pci_cit",
+        "Citizenship and social cohesion"
+      ],
+      [
+        "pci_fin",
+        "Financial literacy"
+      ],
+      [
+        "pci_health",
+        "Health education (HIV and AIDS, drugs)"
+      ],
+      [
+        "pci_safety",
+        "Safety and security"
+      ],
+      [
+        "pci_drr",
+        "Disaster risk reduction"
+      ],
+      [
+        "pci_life",
+        "Gender issues and life skills"
+      ],
+      [
+        "pci_support",
+        "Learner support and mentorship"
+      ]
+    ]
+  },
+  "cbet": {
+    "formativeWeight": 60,
+    "summativeWeight": 40,
+    "theoryPass": 40,
+    "practicalPass": 50,
+    "overallPass": 50,
+    "defaultTheoryWeight": 30,
+    "theoryWeights": [
+      [
+        10,
+        "10 : 90 (Level 3 and 4)"
+      ],
+      [
+        30,
+        "30 : 70 (Level 5 and 6)"
+      ],
+      [
+        40,
+        "40 : 60 (Level 6 knowledge-heavy units)"
+      ],
+      [
+        50,
+        "50 : 50"
+      ]
+    ]
+  }
+}

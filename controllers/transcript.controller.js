@@ -76,8 +76,9 @@ const loadTranscriptBranding = async (pool) => {
 };
 
 // One student's page, trimmed to what the screen needs (no photo buffers, no internal ids).
-const toViewPage = (page) => ({
+const toViewPage = (page, withIds = false) => ({
   student: {
+    ...(withIds ? { id: page.student.id } : {}), // only for staff-side callers (progress reports)
     name: page.student.name, admissionNo: page.student.admissionNo, username: page.student.username, email: page.student.email,
     studentClass: page.student.studentClass, gender: page.student.gender, assessmentNumber: page.student.assessmentNumber,
     yearOfStudy: page.student.yearOfStudy, photoUrl: page.student.photoUrl || null,
@@ -87,10 +88,11 @@ const toViewPage = (page) => ({
   cumulativeResult: page.cumulativeResult,
   exams: page.exams.map((e) => ({
     examName: e.examName, academic_year: e.academic_year, term: e.term,
-    average: e.average, overallResult: e.overallResult, totalMarks: e.totalMarks, totalPossible: e.totalPossible, aggregatePoints: e.aggregatePoints,
+    average: e.average, overallResult: e.overallResult, totalMarks: e.totalMarks, totalPossible: e.totalPossible, aggregatePoints: e.aggregatePoints, gpa: e.gpa ?? null,
+    mainExaminationId: e.mainExaminationId ?? null, startDate: e.start_date ?? null,
     subjects: e.subjects.map((s) => ({
       subjectCode: s.subjectCode, subjectName: s.subjectName, percentage: s.percentage == null ? null : Number(s.percentage),
-      absent: !!s.absent, optional: !!s.optional, points: s.points, result: s.result,
+      absent: !!s.absent, optional: !!s.optional, points: s.points, result: s.result, grade: s.grade, bandPoints: s.bandPoints ?? null,
     })),
   })),
 });
@@ -98,7 +100,7 @@ const toViewPage = (page) => ({
 /** Builds the transcript file for a selection. Returns { ok:true, buffer, filename, contentType } or { ok:false, status, message }.
  *  With `view: true` it stops before drawing the PDF and returns { ok:true, view, filename } instead: the SAME numbers as plain
  *  JSON (plus the school's branding), which the on-screen transcript (frontend TranscriptSheet) renders like a report card. */
-const buildTranscripts = async (pool, { scope, className, studentId, examId, separate, requirePhoto, allowedExamIds, selectedExamIds, view }) => {
+const buildTranscripts = async (pool, { scope, className, studentId, examId, separate, requirePhoto, allowedExamIds, selectedExamIds, view, withIds }) => {
   try {
     if (!["all", "class", "student"].includes(scope)) scope = "class";
     if (scope === "class" && !className) return fail(400, "A class is required for a per-class transcript");
@@ -220,6 +222,7 @@ const buildTranscripts = async (pool, { scope, className, studentId, examId, sep
       if (!examsMap.has(row.mainExaminationId)) {
         examsMap.set(row.mainExaminationId, {
           examName: row.examName, academic_year: row.academic_year, term: row.term, subjects: [],
+          mainExaminationId: row.mainExaminationId, start_date: row.start_date || null,
         });
       }
       examsMap.get(row.mainExaminationId).subjects.push({
@@ -240,7 +243,7 @@ const buildTranscripts = async (pool, { scope, className, studentId, examId, sep
     // that has released marks (for anyone in scope); exams not scheduled for them are dropped again below.
     const examMeta = new Map();
     [...marksRows, ...extraExamRows].forEach((row) => {
-      if (!examMeta.has(row.mainExaminationId)) examMeta.set(row.mainExaminationId, { examName: row.examName, academic_year: row.academic_year, term: row.term });
+      if (!examMeta.has(row.mainExaminationId)) examMeta.set(row.mainExaminationId, { examName: row.examName, academic_year: row.academic_year, term: row.term, mainExaminationId: row.mainExaminationId, start_date: row.start_date || null });
     });
     students.forEach((st) => {
       if (!byStudent.has(st.id)) byStudent.set(st.id, new Map());
@@ -329,21 +332,26 @@ const buildTranscripts = async (pool, { scope, className, studentId, examId, sep
             || String(a.subjectName).localeCompare(String(b.subjectName), undefined, { numeric: true });
         });
         const subjects = orderedSubjects.map((s) => {
-          if (s.absent) return { ...s, optional: false, grade: "—", points: "ABSENT", gradePoints: null, result: "CRNM" };
+          if (s.absent) return { ...s, optional: false, grade: "—", points: "ABSENT", gradePoints: null, bandPoints: null, result: "CRNM" };
           const band = s.percentage != null ? getGradeForScore(s.percentage, gradingSystem) : null;
           return {
             ...s,
             optional: isOptionalSubject(s),
             grade: band && band.grade !== "" && band.grade != null ? String(band.grade) : "—",
             points: band ? band.label : "—",
-            gradePoints: band ? Number(band.grade) : null,
+            // Scales with points per band (CBE EE1 = 8, KCSE A = 12, IB 7, GPA 4.0) sum those; the original KNEC
+            // scale has none, so its numeric grade code is summed exactly as before.
+            gradePoints: band ? (band.points != null ? Number(band.points) : Number(band.grade)) : null,
+            bandPoints: band && band.points != null ? Number(band.points) : null,
             result: s.percentage != null ? getOverallResultForScore(s.percentage, gradingSystem) : "—",
           };
         });
 
         const countedSubjectKeys = new Set(counted.map((x) => x.key));
         const gradePointsList = subjects.filter((s) => !s.split_group || countedSubjectKeys.has(s.subjectId)).map((s) => s.gradePoints).filter((n) => n != null && !Number.isNaN(n));
-        const aggregatePoints = gradePointsList.length ? gradePointsList.reduce((a, b) => a + b, 0) : null;
+        const aggregatePoints = gradePointsList.length ? Math.round(gradePointsList.reduce((a, b) => a + b, 0) * 100) / 100 : null;
+        // GPA scales (American) report the mean of the grade points instead of the sum.
+        const gpa = gradePointsList.length ? Math.round((gradePointsList.reduce((a, b) => a + b, 0) / gradePointsList.length) * 100) / 100 : null;
 
         return {
           ...exam,
@@ -354,6 +362,7 @@ const buildTranscripts = async (pool, { scope, className, studentId, examId, sep
           totalPossible,
           overallResult: subjects.some((x) => x.absent) ? "CRNM" : average != null ? getOverallResultWithFails(average, failedCount, gradingSystem) : "—",
           aggregatePoints,
+          gpa,
         };
       });
 
@@ -417,7 +426,7 @@ const buildTranscripts = async (pool, { scope, className, studentId, examId, sep
         view: {
           title, subtitle,
           branding: await loadTranscriptBranding(pool),
-          students: studentPages.map(toViewPage),
+          students: studentPages.map((p) => toViewPage(p, !!withIds)),
         },
       };
     }

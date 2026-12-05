@@ -53,7 +53,9 @@ const matchBand = (score, bands) => {
 function getGradeForScore(score, gradingSystem) {
   const bands = gradingSystem?.gradeBands?.length ? gradingSystem.gradeBands : DEFAULT_GRADING_SYSTEM.gradeBands;
   const band = matchBand(score, bands);
-  return band ? { grade: band.grade, label: band.label, remark: band.remark || "" } : { grade: "", label: "", remark: "" };
+  // points: optional (CBE 8-level, KCSE 12-point...). null when the band has none, as on the original KNEC scale.
+  const pts = band && band.points != null && band.points !== "" && Number.isFinite(Number(band.points)) ? Number(band.points) : null;
+  return band ? { grade: band.grade, label: band.label, remark: band.remark || "", points: pts } : { grade: "", label: "", remark: "", points: null };
 }
 
 function getOverallResultForScore(avg, gradingSystem) {

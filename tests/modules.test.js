@@ -28,6 +28,9 @@ test("registry: every page key / route exists where it should; the plans only us
   }
   assert.ok(R.PLANS.premium.modules.exams.addons.includes("exams_ai") && R.PLANS.premium.modules.exams.addons.includes("exams_offline"));
   assert.ok(!R.PLANS.basic.modules.exams && !R.PLANS.standard.modules.practicum, "plans differ");
+  // every module that is on by default is in Premium ("everything"), so applying it never switches one off
+  for (const [k, d] of Object.entries(R.MODULE_DEFS)) if (!d.always) assert.ok(R.PLANS.premium.modules[k], `premium lacks ${k}`);
+  assert.ok(R.PLANS.standard.modules.timetable, "timetabling is in Standard");
   assert.deepStrictEqual(M.MODULES.lms.tiers, R.MODULE_DEFS.lms.tiers, "LMS tiers unchanged");
   assert.deepStrictEqual(M.expandFlags("boarding", {}), [], "single-tier modules need no tier");
   assert.strictEqual(M.expandFlags("exams", { addons: ["lms_live"] }), null, "another module's add-on is refused");

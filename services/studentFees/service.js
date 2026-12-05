@@ -544,6 +544,7 @@ function createFeesService({ repo, tenant = "default", notifier, now = () => new
       lock_features: input.lock_features !== undefined ? locks.cleanFeatures(input.lock_features) : cur.lock_features,
       lock_mode: input.lock_mode === "percent" ? "percent" : input.lock_mode === "amount" ? "amount" : cur.lock_mode,
       lock_threshold: input.lock_threshold !== undefined ? Math.max(0, toAmount(input.lock_threshold) || 0) : cur.lock_threshold,
+      registration_min_percent: input.registration_min_percent !== undefined ? Math.min(100, Math.max(0, Number(input.registration_min_percent) || 0)) : (cur.registration_min_percent || 0),
       lock_grace_days: input.lock_grace_days !== undefined ? Math.min(365, Math.max(0, parseInt(input.lock_grace_days, 10) || 0)) : cur.lock_grace_days,
       lock_message: input.lock_message !== undefined ? String(input.lock_message).slice(0, 500) : cur.lock_message,
       notify_on_payment: input.notify_on_payment !== undefined ? !!input.notify_on_payment : cur.notify_on_payment,
@@ -557,7 +558,7 @@ function createFeesService({ repo, tenant = "default", notifier, now = () => new
     locks.invalidate(tenant);
     await repo.audit(by, "settings_saved", null, {
       lock_enabled: next.lock_enabled, lock_features: next.lock_features, lock_mode: next.lock_mode,
-      lock_threshold: next.lock_threshold, lock_grace_days: next.lock_grace_days,
+      lock_threshold: next.lock_threshold, lock_grace_days: next.lock_grace_days, registration_min_percent: next.registration_min_percent,
     });
     return settings();
   }

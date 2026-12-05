@@ -1,4 +1,7 @@
 const express = require("express");
+const { normaliseType, parseOptions, getType } = require("../utils/institutionProfiles");
+const CO = require("../utils/curriculumOptions");
+const { cleanGradingPayload, saveGradingSystem } = require("../utils/gradingSave");
 const { cacheResponse } = require("../utils/responseCache");
 const router = express.Router();
 const { protect, requirePage } = require("../middleware/authMiddleware");
@@ -65,6 +68,16 @@ async function ensureSchoolSettingsStorage(pool, sql, tenant) {
       ALTER TABLE SchoolSettings ADD finalYear INT NULL;
     IF NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'lastPromotedAt' AND Object_ID = Object_ID(N'SchoolSettings'))
       ALTER TABLE SchoolSettings ADD lastPromotedAt DATETIME NULL;
+    -- Institution type (utils/institutionProfiles.js). NULL = Teacher Training College, the original behaviour.
+    -- Written ONLY by Finance (controllers/financeInstitutionType.controller.js); PUT / below never touches it.
+    IF NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'institutionType' AND Object_ID = Object_ID(N'SchoolSettings'))
+      ALTER TABLE SchoolSettings ADD institutionType NVARCHAR(30) NULL;
+    IF NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'institutionOptions' AND Object_ID = Object_ID(N'SchoolSettings'))
+      ALTER TABLE SchoolSettings ADD institutionOptions NVARCHAR(400) NULL;
+    -- Curriculum setup (utils/curriculumOptions.js): the school's own choices inside its type.
+    -- Written by the school admin through PUT /curriculum; PUT / never touches it.
+    IF NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'curriculumOptions' AND Object_ID = Object_ID(N'SchoolSettings'))
+      ALTER TABLE SchoolSettings ADD curriculumOptions NVARCHAR(MAX) NULL;
   `);
   await pool.request().query(`
     IF NOT EXISTS (SELECT 1 FROM SchoolSettings WHERE id = 1)
@@ -117,6 +130,10 @@ module.exports = (poolPromise, sql) => {
         } catch {
           settingsRow.reportSubjects = [];
         }
+        // Institution type: always a known key (NULL / unknown = "ttc", the original behaviour).
+        settingsRow.institutionType = normaliseType(settingsRow.institutionType);
+        settingsRow.institutionOptions = parseOptions(settingsRow.institutionType, settingsRow.institutionOptions);
+        settingsRow.curriculumOptions = CO.normalise(settingsRow.institutionType, settingsRow.curriculumOptions);
       }
 
       // Same LEFT JOIN pattern as officials above — a class teacher
@@ -154,6 +171,52 @@ module.exports = (poolPromise, sql) => {
      list of color swatches. */
   router.get("/report-themes", (req, res) => {
     res.json({ themes: listReportThemes(), default: DEFAULT_THEME_KEY });
+  });
+
+  /* ================= CURRICULUM SETUP (admin) =================
+     The decisions each school makes inside its institution type (utils/curriculumOptions.js):
+     IGCSE pass grade, grade boundaries, CBET theory share, competency raters, PCIs, timetabling.
+       GET /curriculum  -> { type, options, catalog }
+       PUT /curriculum  body { ...options, applyGrading?: presetKey }
+     applyGrading replaces the grading scale with that preset plus the school's boundaries
+     (only presets this type may load). */
+  router.get("/curriculum", protect, requirePage("School Settings"), async (req, res) => {
+    try {
+      await ensureSchoolSettingsStorage(req.pool, sql, req.tenant);
+      const { type, options } = await CO.loadCurriculum(req.pool);
+      res.set("Cache-Control", "no-store");
+      res.json({ type, options, catalog: CO.setupCatalog(type), presets: getType(type).gradingPresets });
+    } catch (err) {
+      console.error("CURRICULUM SETUP LOAD:", err.message);
+      res.status(500).json({ message: "Could not load the curriculum setup" });
+    }
+  });
+
+  router.put("/curriculum", protect, requirePage("School Settings"), async (req, res) => {
+    try {
+      const pool = req.pool;
+      await ensureSchoolSettingsStorage(pool, sql, req.tenant);
+      const { type } = await CO.loadCurriculum(pool);
+      const v = CO.validate(type, req.body);
+      if (!v.ok) return res.status(400).json({ message: v.message });
+      const applyGrading = req.body && req.body.applyGrading ? String(req.body.applyGrading) : null;
+      if (applyGrading && !getType(type).gradingPresets.includes(applyGrading)) {
+        return res.status(400).json({ message: "That grading scale is not available for this institution type." });
+      }
+      await pool.request().input("o", sql.NVarChar(sql.MAX), JSON.stringify(v.value))
+        .query(`UPDATE SchoolSettings SET curriculumOptions = @o, updatedAt = GETDATE() WHERE id = 1`);
+      let gradingApplied = null;
+      if (applyGrading) {
+        const g = cleanGradingPayload(CO.presetWithOptions(applyGrading, v.value));
+        if (!g.ok) return res.status(400).json({ message: g.message || "Those grade boundaries do not make a valid scale." });
+        await saveGradingSystem(pool, g.value, req.user && req.user.id);
+        gradingApplied = g.value.systemName;
+      }
+      res.json({ success: true, type, options: v.value, gradingApplied });
+    } catch (err) {
+      console.error("CURRICULUM SETUP SAVE:", err.message);
+      res.status(500).json({ message: "Could not save the curriculum setup" });
+    }
   });
 
   /* ================= UPDATE SETTINGS (admin) ================= */
@@ -243,6 +306,9 @@ module.exports = (poolPromise, sql) => {
         } catch {
           savedSettings.reportSubjects = [];
         }
+        savedSettings.institutionType = normaliseType(savedSettings.institutionType);
+        savedSettings.institutionOptions = parseOptions(savedSettings.institutionType, savedSettings.institutionOptions);
+        savedSettings.curriculumOptions = CO.normalise(savedSettings.institutionType, savedSettings.curriculumOptions);
       }
       res.json({ success: true, settings: savedSettings });
     } catch (err) {
@@ -583,3 +649,5 @@ module.exports = (poolPromise, sql) => {
 
   return router;
 };
+
+module.exports.ensureSchoolSettingsStorage = ensureSchoolSettingsStorage;
