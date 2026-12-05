@@ -23,6 +23,7 @@
    validated against utils/institutionProfiles.data.json ("cbe").
 ========================================================================= */
 const express = require("express");
+const { requireRecentAuth, MARKS_WINDOW_S } = require("../utils/sessionToken"); // update 8: confirm it's you before saving marks
 const sql = require("mssql");
 const { protect } = require("../middleware/authMiddleware");
 const { DATA } = require("../utils/institutionProfiles");
@@ -206,7 +207,7 @@ router.get("/", async (req, res) => {
   }
 });
 
-router.put("/", async (req, res) => {
+router.put("/", requireRecentAuth("marks", { within: MARKS_WINDOW_S }), async (req, res) => {
   const v = validateSave(req.body);
   if (!v.ok) return res.status(400).json({ message: v.message });
   const { className, year, term, changes } = v.value;

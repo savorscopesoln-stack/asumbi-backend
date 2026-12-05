@@ -6,6 +6,7 @@ const { sql, poolPromise, getPool, listTenantKeys } = require("../config/db");
 const { protect, requirePage } = require("../middleware/authMiddleware");
 const { verifyToken } = require("../utils/totp");
 const FA = require("../utils/financeAccount");
+const { signSession, pwvOf, isLongSessionRole, LONG_TTL_S, requireRecentAuth } = require("../utils/sessionToken");
 
 // Password every admin-reset account is set back to. Kept as one named
 // constant so it's easy to change later without hunting through the file.
@@ -96,8 +97,7 @@ router.post("/login", loginGuard, async (req, res) => {
         return res.json({ mfaRequired: true, mfaToken });
       }
       const fu = FA.financeUser(home);
-      const token = jwt.sign({ id: null, username: fu.username, role: "finance", permissions: [], source: "Env", tenant: home, mustChangePassword: false, profileIncomplete: false },
-        process.env.JWT_SECRET || "doravo_core_secret", { expiresIn: "1d" });
+      const token = signSession({ id: null, username: fu.username, role: "finance", permissions: [], source: "Env", tenant: home, mustChangePassword: false, profileIncomplete: false }); // 1 day (finance)
       return res.json({ token, user: fu });
     }
 
@@ -248,21 +248,19 @@ router.post("/login", loginGuard, async (req, res) => {
     const mustChangePassword = !!user.mustChangePassword;
     const profileIncomplete = source === "Students" && !user.profileCompleted;
 
-    const token = jwt.sign(
-      {
-        id: user.id,
-        username: user.username,
-        role,
-        permissions,
-        source,
-        tenant,
-        mustChangePassword,
-        profileIncomplete,
-        isMaster: !!user.isMaster,
-      },
-      process.env.JWT_SECRET || "doravo_core_secret",
-      { expiresIn: "1d" }
-    );
+    // Students and teachers: 30-day sliding sign-in (the installed app); everyone else: 1 day. utils/sessionToken.js
+    const token = signSession({
+      id: user.id,
+      username: user.username,
+      role,
+      permissions,
+      source,
+      tenant,
+      mustChangePassword,
+      profileIncomplete,
+      isMaster: !!user.isMaster,
+      pwv: pwvOf(user.password),
+    });
 
     /* ================= RESPONSE ================= */
     return res.json({
@@ -473,11 +471,7 @@ router.post("/finance-mfa/verify", loginGuard, async (req, res) => {
     // Same claim shape /login issues for the finance role, so nothing downstream needs to know
     // this token came via the MFA step.
     const fu = FA.financeUser(decoded.tenant);
-    const token = jwt.sign(
-      { id: null, username: fu.username, role: "finance", permissions: [], source: "Env", tenant: fu.tenant, mustChangePassword: false, profileIncomplete: false },
-      process.env.JWT_SECRET || "doravo_core_secret",
-      { expiresIn: "1d" }
-    );
+    const token = signSession({ id: null, username: fu.username, role: "finance", permissions: [], source: "Env", tenant: fu.tenant, mustChangePassword: false, profileIncomplete: false }); // 1 day (finance)
     return res.json({ token, user: fu });
   } catch (err) {
     console.log("FINANCE MFA VERIFY ERROR:", err);
@@ -558,20 +552,19 @@ router.put("/change-password", protect, async (req, res) => {
     const profileIncomplete =
       req.user.source === "Students" && !account.profileCompleted;
 
-    const newToken = jwt.sign(
-      {
-        id: account.id,
-        username: account.username,
-        role: req.user.role,
-        permissions: req.user.permissions,
-        source: req.user.source,
-        tenant: req.user.tenant,
-        mustChangePassword: false,
-        profileIncomplete,
-      },
-      process.env.JWT_SECRET || "doravo_core_secret",
-      { expiresIn: "1d" }
-    );
+    // The old password was just typed, so this also counts as a fresh confirmation (auth_time = now).
+    const newToken = signSession({
+      id: account.id,
+      username: account.username,
+      role: req.user.role,
+      permissions: req.user.permissions,
+      source: req.user.source,
+      tenant: req.user.tenant,
+      mustChangePassword: false,
+      profileIncomplete,
+      isMaster: !!req.user.isMaster,
+      pwv: pwvOf(hashed), // this phone keeps its sign-in; every other device ends at its next refresh
+    });
 
     return res.json({
       message: "Password updated successfully",
@@ -596,6 +589,103 @@ router.put("/change-password", protect, async (req, res) => {
     return res.status(500).json({ message: "Server error" });
   }
 });
+
+/* =========================================================
+   KEEP SIGNED IN — sliding 30-day session (students + teachers)
+   The installed app calls this while online (at most a few times a
+   day). It swaps the current token for a fresh 30-day one WITHOUT
+   moving auth_time, so the "confirm it's you" rules keep counting
+   from the last real password / fingerprint entry. The account must
+   still exist. Every other role keeps its 1-day token (403).
+========================================================= */
+router.post("/refresh", protect, async (req, res) => {
+  try {
+    const u = req.user;
+    if (!isLongSessionRole(u.role) || u.examOnly) {
+      return res.status(403).json({ code: "REFRESH_NOT_ALLOWED", message: "This account signs in every day." });
+    }
+    const table = SOURCE_TABLE[u.source];
+    if (!table || !u.id) return res.status(401).json({ message: "Please sign in again." });
+    const r = await req.pool.request().input("id", sql.Int, u.id)
+      .query(`SELECT * FROM ${table} WHERE id = @id`);
+    const account = r.recordset[0];
+    if (!account) return res.status(401).json({ message: "Please sign in again." });
+    // Password changed or reset since this token was issued (lost / shared phone): end the long sign-in here.
+    const pwv = pwvOf(account.password);
+    if (u.pwv && pwv && u.pwv !== pwv) {
+      return res.status(401).json({ code: "PASSWORD_CHANGED", message: "Your password was changed. Sign in again with the new password." });
+    }
+    const mustChangePassword = !!account.mustChangePassword;
+    const profileIncomplete = u.source === "Students" && !account.profileCompleted;
+    const token = signSession({
+      id: u.id, username: u.username, role: u.role, permissions: u.permissions, source: u.source,
+      tenant: u.tenant, mustChangePassword, profileIncomplete, isMaster: !!u.isMaster, pwv,
+    }, { authTime: u.auth_time });
+    return res.json({ token, authTime: u.auth_time, expiresIn: LONG_TTL_S });
+  } catch (err) {
+    console.log("REFRESH ERROR:", err);
+    return res.status(500).json({ message: "Server error" });
+  }
+});
+
+/* =========================================================
+   CONFIRM IT'S YOU — password (fingerprint / face: routes/passkey.js)
+   Asked by the app before a critical action, or for any change once
+   the last confirmation is more than 12 hours old. On success the
+   same session is reissued with auth_time = now. Failed attempts are
+   limited like sign-in (10 per account per 10 minutes).
+========================================================= */
+const reauthKey = (u) => `reauth:${u.tenant || "default"}:${u.source}:${u.id}`;
+router.post("/reauth", protect, async (req, res) => {
+  try {
+    const u = req.user;
+    if (u.examOnly) return res.status(403).json({ message: "Not available during an exam session." });
+    const t = Date.now();
+    const key = reauthKey(u);
+    if (recentFails(key, t).length >= LOGIN_MAX_PER_USER) {
+      return res.status(429).json({ message: "Too many wrong attempts. Please wait 10 minutes and try again." });
+    }
+    const password = String(req.body?.password || "");
+    if (!password) return res.status(400).json({ message: "Enter your password." });
+
+    let ok = false;
+    let pwv = u.pwv;
+    if (u.source === "Env") {
+      ok = FA.isFinanceUsername(u.username) && (await FA.checkPassword(u.username, password));
+    } else {
+      const table = SOURCE_TABLE[u.source];
+      if (!table || !u.id) return res.status(400).json({ message: "Unable to determine account type for this user" });
+      const r = await req.pool.request().input("id", sql.Int, u.id).query(`SELECT * FROM ${table} WHERE id = @id`);
+      const account = r.recordset[0];
+      if (!account || !account.password) return res.status(401).json({ message: "Please sign in again." });
+      ok = await bcrypt.compare(password, account.password);
+      pwv = pwvOf(account.password);
+    }
+    if (!ok) {
+      loginFails.set(key, [...recentFails(key, t), t]);
+      return res.status(400).json({ code: "WRONG_PASSWORD", message: "That password is not correct." });
+    }
+    loginFails.delete(key);
+    const token = signSession({
+      id: u.id, username: u.username, role: u.role, permissions: u.permissions, source: u.source,
+      tenant: u.tenant, mustChangePassword: u.mustChangePassword, profileIncomplete: u.profileIncomplete, isMaster: !!u.isMaster, pwv,
+    });
+    return res.json({ token, authTime: Math.floor(Date.now() / 1000) });
+  } catch (err) {
+    console.log("REAUTH ERROR:", err);
+    return res.status(500).json({ message: "Server error" });
+  }
+});
+
+/* =========================================================
+   CRITICAL-ACTION CHECK for things the browser does on its own
+   (the official report card PDF is built on the phone). The page
+   calls this first; it answers 401 REAUTH_REQUIRED when the person
+   must confirm, then the page continues. ?action= names the action.
+========================================================= */
+router.post("/recent-auth", protect, (req, res, next) =>
+  requireRecentAuth(String(req.body?.action || "critical").slice(0, 40))(req, res, next),
+(req, res) => res.json({ ok: true }));
 
 /* =========================================================
    ADMIN: RESET ANY ACCOUNT'S PASSWORD TO THE DEFAULT

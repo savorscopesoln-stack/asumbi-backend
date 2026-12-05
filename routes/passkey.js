@@ -35,6 +35,7 @@ const express = require("express");
 const jwt = require("jsonwebtoken");
 const { sql, getPool, listTenantKeys } = require("../config/db");
 const { protect } = require("../middleware/authMiddleware");
+const { signSession, pwvOf } = require("../utils/sessionToken");
 
 const router = express.Router();
 const SECRET = () => process.env.JWT_SECRET || "doravo_core_secret";
@@ -290,10 +291,8 @@ router.post("/login/verify", async (req, res) => {
 
     const mustChangePassword = false;
     const profileIncomplete = source === "Students" && !user.profileCompleted;
-    const token = jwt.sign(
-      { id: user.id, username: user.username, role, permissions, source, tenant, mustChangePassword, profileIncomplete, isMaster: !!user.isMaster },
-      SECRET(), { expiresIn: "1d" }
-    );
+    // Same lifetime rules as the password login: 30 days (sliding) for students / teachers, 1 day otherwise.
+    const token = signSession({ id: user.id, username: user.username, role, permissions, source, tenant, mustChangePassword, profileIncomplete, isMaster: !!user.isMaster, pwv: pwvOf(user.password) });
     res.json({
       token,
       user: {
@@ -304,6 +303,74 @@ router.post("/login/verify", async (req, res) => {
   } catch (err) {
     console.error("PASSKEY LOGIN VERIFY ERROR:", err);
     res.status(401).json({ message: "Could not verify you. Try again or use your password." });
+  }
+});
+
+/* =========================================================
+   CONFIRM IT'S YOU with fingerprint / face (signed in already)
+   Same job as POST /api/auth/reauth, for a device that has a passkey
+   for THIS account: only this account's passkeys are offered, and the
+   signature must come from one of them. Success reissues the session
+   with auth_time = now (utils/sessionToken.js).
+========================================================= */
+router.post("/reauth/options", protect, async (req, res) => {
+  try {
+    const rp = resolveRp(req);
+    if (!rp) return res.status(400).json({ message: "Fingerprint / face isn't set up for this website address yet." });
+    if (req.user.examOnly) return res.status(403).json({ message: "Not available during an exam session." });
+    if (!TABLES[req.user.source]) return res.status(400).json({ message: "Unsupported account type." });
+    await ensureTable(req.pool, req.user.tenant);
+    const mine = await req.pool.request()
+      .input("s", sql.NVarChar(20), req.user.source).input("a", sql.Int, req.user.id)
+      .query("SELECT credentialId, transports FROM UserPasskeys WHERE source=@s AND accountId=@a");
+    if (!mine.recordset.length) return res.status(404).json({ code: "NO_PASSKEY", message: "Fingerprint / face isn't turned on for your account on this device. Use your password." });
+    const { generateAuthenticationOptions } = await swa();
+    const options = await generateAuthenticationOptions({
+      rpID: rp.rpID, userVerification: "required",
+      allowCredentials: mine.recordset.map((r) => ({ id: r.credentialId, transports: r.transports ? r.transports.split(",") : undefined })),
+    });
+    res.json({ options, challengeToken: signChallenge({ purpose: "reauth", ch: options.challenge, sid: req.user.id, src: req.user.source, tn: req.user.tenant || "default" }) });
+  } catch (err) {
+    console.error("PASSKEY REAUTH OPTIONS ERROR:", err);
+    res.status(500).json({ message: "Could not start fingerprint / face check." });
+  }
+});
+
+router.post("/reauth/verify", protect, async (req, res) => {
+  const fail = (code, message) => res.status(code).json({ message });
+  try {
+    const rp = resolveRp(req);
+    if (!rp) return fail(400, "This website address isn't allowed for passkeys.");
+    const ch = readChallenge(req.body?.challengeToken, "reauth");
+    if (!ch || ch.sid !== req.user.id || ch.src !== req.user.source || ch.tn !== (req.user.tenant || "default")) {
+      return fail(400, "That check expired. Please try again.");
+    }
+    const response = req.body?.response;
+    const credentialId = String(response?.id || "");
+    if (!credentialId) return fail(400, "Invalid request.");
+    await ensureTable(req.pool, req.user.tenant);
+    const r = await req.pool.request()
+      .input("cid", sql.NVarChar(400), credentialId).input("s", sql.NVarChar(20), req.user.source).input("a", sql.Int, req.user.id)
+      .query("SELECT * FROM UserPasskeys WHERE credentialId=@cid AND source=@s AND accountId=@a");
+    const row = r.recordset[0];
+    if (!row) return fail(400, "This fingerprint / face key belongs to a different account.");
+    const { verifyAuthenticationResponse } = await swa();
+    const v = await verifyAuthenticationResponse({
+      response, expectedChallenge: ch.ch, expectedOrigin: rp.origin, expectedRPID: rp.rpID, requireUserVerification: true,
+      credential: { id: row.credentialId, publicKey: fromB64(row.publicKey), counter: Number(row.counter) || 0, transports: row.transports ? row.transports.split(",") : undefined },
+    });
+    if (!v.verified) return fail(400, "Could not verify you. Try again or use your password.");
+    await req.pool.request().input("id", sql.Int, row.id).input("c", sql.BigInt, v.authenticationInfo.newCounter || 0)
+      .query("UPDATE UserPasskeys SET counter=@c, lastUsedAt=GETDATE() WHERE id=@id");
+    const u = req.user;
+    const token = signSession({
+      id: u.id, username: u.username, role: u.role, permissions: u.permissions, source: u.source,
+      tenant: u.tenant, mustChangePassword: u.mustChangePassword, profileIncomplete: u.profileIncomplete, isMaster: !!u.isMaster, pwv: u.pwv,
+    });
+    res.json({ token, authTime: Math.floor(Date.now() / 1000) });
+  } catch (err) {
+    console.error("PASSKEY REAUTH VERIFY ERROR:", err);
+    res.status(400).json({ message: "Could not verify you. Try again or use your password." });
   }
 });
 

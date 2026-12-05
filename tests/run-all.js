@@ -31,6 +31,8 @@ require("./tenantControl.test.js");
 require("./institutionProfiles.test.js");
 require("./cbeCbetProgress.test.js");
 require("./timetable.test.js");
+require("./paperExam.test.js");
+require("./sessionToken.test.js");
 require("./customInvoice.test.js");
 require("./aiMarkingLedger.test.js");
 require("./aiMarkingFinance.test.js");

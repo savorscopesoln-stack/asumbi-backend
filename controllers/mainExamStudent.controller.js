@@ -51,7 +51,7 @@ async function loadMySessions(pool, student, mainExamId = null) {
   const result = await request.query(`
     SELECT
       ess.id AS session_id, ess.subject, ess.status, ess.exam_date,
-      ess.start_time, ess.end_time, ess.venue, ess.e_assessment_id,
+      ess.start_time, ess.end_time, ess.venue, ess.e_assessment_id, ea.delivery,
       me.id AS main_examination_id, me.name AS main_examination_name
     FROM exam_subject_sessions ess
     JOIN e_assessments ea ON ea.id = ess.e_assessment_id
@@ -59,7 +59,9 @@ async function loadMySessions(pool, student, mainExamId = null) {
     LEFT JOIN Classes c ON c.id = ea.class_id
     WHERE ess.status <> 'draft'
       AND me.status <> 'archived'
-      AND ( (c.name IS NOT NULL AND c.name = @studentClass) OR ea.year_of_study = @yearOfStudy )
+      AND ( (c.name IS NOT NULL AND c.name = @studentClass) OR ea.year_of_study = @yearOfStudy
+            -- a paper-and-pen paper not set for one class is written by the exam's whole cohort
+            OR (ea.delivery = 'paper' AND ess.class_id IS NULL AND (me.cohort_year IS NULL OR me.cohort_year = @yearOfStudy)) )
       ${mainExamFilter}
     ORDER BY ess.start_time ASC, ess.id ASC
   `);
@@ -84,6 +86,14 @@ async function loadMySubmissions(pool, studentId, assessmentIds) {
 }
 
 function deriveDisplayStatus(session, submissionStatus) {
+  if (session.delivery === "paper") {
+    // written on paper: never opened online; done once the paper's time has passed
+    // (or once a mark is in). Marks reach the student on release (report card).
+    if (submissionStatus) return "completed";
+    const end = session.end_time ? new Date(session.end_time).getTime()
+      : session.exam_date ? new Date(session.exam_date).getTime() + 24 * 3600 * 1000 : null;
+    return end && end < Date.now() ? "completed" : "upcoming";
+  }
   if (submissionStatus === "marked" || submissionStatus === "released") return "completed";
   if (submissionStatus) return "completed"; // submitted, awaiting marking — done from the student's side
   if (session.status === "active") return "active";

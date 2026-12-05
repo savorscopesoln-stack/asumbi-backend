@@ -1,5 +1,6 @@
 const sql = require("mssql");
 const { logExamAudit } = require("../utils/examAuditLog");
+const paperExam = require("../utils/paperExam");
 
 /* =========================================================================
    SUBJECT / LEARNING AREA SCHEDULING (§4-§6 of the spec)
@@ -49,6 +50,14 @@ const toDateOnly = (v) => {
   return Number.isNaN(d.getTime()) ? null : d;
 };
 
+/* The last day for entering marks (paper-and-pen exams). Date only; "" clears it. undefined = not sent. */
+const marksDueOf = (v) => {
+  if (v === undefined) return undefined;
+  if (v === null || v === "") return null;
+  const d = new Date(String(v).slice(0, 10));
+  return Number.isNaN(d.getTime()) ? null : d;
+};
+
 /* Loads the parent Main Examination or null. Used everywhere below so a
    subject session can never be created/edited against a main exam id
    that doesn't exist. */
@@ -82,9 +91,14 @@ const normaliseTarget = (v) => {
 };
 
 // row = { start_time, end_time, e_assessment_id }. Returns an error message, or null when OK.
-async function checkCanMove(pool, row, target) {
+async function checkCanMove(pool, row, target, { paper = false } = {}) {
   if (target !== "scheduled") return null; // "done" needs nothing: it is just recording what already happened
   if (!row.start_time || !row.end_time) return "Set the exam date and its start and end time before scheduling it.";
+  if (paper) {
+    // paper and pen: there is nothing to attach; students write on paper and teachers enter the marks
+    if (new Date(row.end_time) <= wallClockNow()) return "This subject's end time has already passed, so it can't be scheduled. Move it to Done instead, or change its time.";
+    return null;
+  }
   if (!row.e_assessment_id) return "Attach an assessment (paper) before scheduling it.";
   const a = await pool.request().input("id", sql.Int, row.e_assessment_id)
     .query(`SELECT status, title FROM e_assessments WHERE id = @id`);
@@ -245,7 +259,11 @@ const addSubjectSession = async (req, res) => {
     });
     if (errors.length) return res.status(400).json({ success: false, message: errors[0], errors });
 
-    const moveError = await checkCanMove(pool, { start_time: startVal, end_time: endVal, e_assessment_id: toInt(e_assessment_id) }, target);
+    // In a paper-and-pen exam a paper is written on paper unless an online assessment is picked for it
+    // (it then runs online like any online paper and shows in the exam's "Online papers" subfolder).
+    const paperExamRow = paperExam.isPaperExam(mainExam);
+    const paper = paperExamRow && !toInt(e_assessment_id);
+    const moveError = await checkCanMove(pool, { start_time: startVal, end_time: endVal, e_assessment_id: toInt(e_assessment_id) }, target, { paper });
     if (moveError) return res.status(400).json({ success: false, message: moveError, errors: [moveError] });
 
     const derivedDuration = duration_minutes !== undefined && duration_minutes !== null
@@ -266,17 +284,19 @@ const addSubjectSession = async (req, res) => {
       .input("instructions", sql.NVarChar, instructions || null)
       .input("allowConcurrent", sql.Bit, allowConcurrent ? 1 : 0)
       .input("paperLabel", sql.NVarChar, paperLabel)
+      .input("marksDue", sql.DateTime, marksDueOf(req.body.marks_due) || null)
       // a subject that is going to be marked done is first stored as 'draft' and then closed by markSubjectDone
       .input("status", sql.NVarChar, target === "scheduled" ? "scheduled" : "draft")
       .query(`
         INSERT INTO exam_subject_sessions
-          (main_examination_id, e_assessment_id, subject, class_id, exam_date, start_time, end_time, duration_minutes, venue, max_marks, instructions, status, allow_concurrent, paper_label)
+          (main_examination_id, e_assessment_id, subject, class_id, exam_date, start_time, end_time, duration_minutes, venue, max_marks, instructions, status, allow_concurrent, paper_label, marks_due)
         OUTPUT INSERTED.id
         VALUES
-          (@mainExaminationId, @eAssessmentId, @subject, @classId, @examDate, @startTime, @endTime, @durationMinutes, @venue, @maxMarks, @instructions, @status, @allowConcurrent, @paperLabel)
+          (@mainExaminationId, @eAssessmentId, @subject, @classId, @examDate, @startTime, @endTime, @durationMinutes, @venue, @maxMarks, @instructions, @status, @allowConcurrent, @paperLabel, @marksDue)
       `);
 
     const id = result.recordset[0].id;
+    if (paperExamRow) await paperExam.ensurePaperAssessmentsForExam(pool, mainExamId, req.user?.id);
     if (target === "done") await markSubjectDone(pool, id, toInt(e_assessment_id));
 
     await logExamAudit(pool, {
@@ -369,6 +389,17 @@ const updateSubjectSession = async (req, res) => {
     // backend-is-the-source-of-truth rule and could orphan an
     // in-progress student attempt.
     if (["active", "ended", "marking", "completed"].includes(current.status)) {
+      // The marks date of a paper-and-pen paper can always be moved (it is about marking, not the sitting).
+      const onlyMarksDue = req.body && req.body.marks_due !== undefined && req.body.allow_concurrent === undefined && req.body.paper_label === undefined;
+      if (onlyMarksDue || (req.body && req.body.marks_due !== undefined && paperExam.isPaperExam(mainExam))) {
+        await pool.request().input("id", sql.Int, id).input("marksDue", sql.DateTime, marksDueOf(req.body.marks_due))
+          .query(`UPDATE exam_subject_sessions SET marks_due = @marksDue, updatedAt = GETDATE() WHERE id = @id`);
+        await logExamAudit(pool, {
+          mainExaminationId: mainExamId, examSubjectSessionId: id, action: "subject_session_marks_due_updated",
+          actorId: req.user?.id, actorRole: req.user?.role, details: { marks_due: req.body.marks_due || null },
+        });
+        if (onlyMarksDue) return res.json({ success: true, schedule_locked: true, message: "The date for marks was saved." });
+      }
       // The split / concurrent-paper setting only affects how reports group papers,
       // never the schedule, so it may still be set on a session that is live or finished
       // (needed for papers that were sat before the setting existed).
@@ -430,7 +461,8 @@ const updateSubjectSession = async (req, res) => {
       .input("venue", sql.NVarChar, body.venue !== undefined ? (body.venue || null) : current.venue)
       .input("maxMarks", sql.Int, body.max_marks !== undefined ? toInt(body.max_marks) : current.max_marks)
       .input("instructions", sql.NVarChar, body.instructions !== undefined ? (body.instructions || null) : current.instructions)
-      .input("eAssessmentId", sql.Int, body.e_assessment_id !== undefined ? toInt(body.e_assessment_id) : current.e_assessment_id)
+      .input("eAssessmentId", sql.Int, body.e_assessment_id !== undefined && !paperExam.isPaperExam(mainExam) ? toInt(body.e_assessment_id) : current.e_assessment_id)
+      .input("marksDue", sql.DateTime, body.marks_due !== undefined ? marksDueOf(body.marks_due) : current.marks_due)
       .input("allowConcurrent", sql.Bit, allowConcurrent ? 1 : 0)
       .input("paperLabel", sql.NVarChar, paperLabel);
 
@@ -440,9 +472,10 @@ const updateSubjectSession = async (req, res) => {
         start_time = @startTime, end_time = @endTime, duration_minutes = @durationMinutes,
         venue = @venue, max_marks = @maxMarks, instructions = @instructions,
         e_assessment_id = @eAssessmentId,
-        allow_concurrent = @allowConcurrent, paper_label = @paperLabel, updatedAt = GETDATE()
+        allow_concurrent = @allowConcurrent, paper_label = @paperLabel, marks_due = @marksDue, updatedAt = GETDATE()
       WHERE id = @id
     `);
+    if (paperExam.isPaperExam(mainExam)) await paperExam.ensurePaperAssessmentsForExam(pool, mainExamId, req.user?.id); // keeps title / out of in step
 
     await logExamAudit(pool, {
       mainExaminationId: mainExamId,
@@ -487,7 +520,15 @@ const moveSubjectStatus = async (req, res) => {
       return res.status(409).json({ success: false, message: `Only a draft subject can be moved. "${row.subject}" is already ${row.status}.` });
     }
 
-    const problem = await checkCanMove(pool, row, target);
+    const examRow = await loadMainExam(pool, mainExamId);
+    let paper = false;
+    if (paperExam.isPaperExam(examRow)) {
+      await paperExam.ensurePaperAssessmentsForExam(pool, mainExamId, req.user?.id);
+      const again = await paperExam.attachedState(pool, id);
+      if (again) row.e_assessment_id = again.e_assessment_id;
+      paper = paperExam.isPaperSession(examRow, again || row); // an online paper of a paper exam needs its approved assessment
+    }
+    const problem = await checkCanMove(pool, row, target, { paper });
     if (problem) return res.status(409).json({ success: false, message: problem });
 
     if (target === "scheduled") {
@@ -533,6 +574,19 @@ const attachAssessment = async (req, res) => {
     const eAssessmentId = toInt(req.body.e_assessment_id);
     if (!mainExamId || !id) return res.status(400).json({ success: false, message: "Invalid id" });
     if (!eAssessmentId) return res.status(400).json({ success: false, message: "e_assessment_id is required" });
+    // A paper-and-pen exam may use an online assessment for one of its papers. The paper's empty
+    // paper record is then removed; once marks are typed in for it, the paper stays paper and pen.
+    const examForAttach = await loadMainExam(pool, mainExamId);
+    let replacedPaperRecord = null;
+    if (paperExam.isPaperExam(examForAttach)) {
+      const st = await paperExam.attachedState(pool, id);
+      if (st && st.assessment_delivery === "paper") {
+        if (Number(st.subs) > 0) return res.status(409).json({ success: false, message: "Marks have already been entered for this paper under Marks entry, so it stays paper and pen. Clear them first to use an online assessment." });
+        replacedPaperRecord = st.e_assessment_id;
+      }
+      const picked = await pool.request().input("id", sql.Int, eAssessmentId).query(`SELECT delivery FROM e_assessments WHERE id = @id`);
+      if (picked.recordset[0] && picked.recordset[0].delivery === "paper") return res.status(400).json({ success: false, message: "Pick an online assessment." });
+    }
 
     // Phase 6 — must reference a real, existing assessment that has
     // cleared the EXISTING approval workflow (§14: "approval workflow
@@ -576,6 +630,7 @@ const attachAssessment = async (req, res) => {
       `);
 
     if (!result.recordset[0]) return res.status(404).json({ success: false, message: "Subject session not found" });
+    if (replacedPaperRecord) await paperExam.removePaperRecord(pool, replacedPaperRecord);
 
     await logExamAudit(pool, {
       mainExaminationId: mainExamId,
@@ -594,6 +649,42 @@ const attachAssessment = async (req, res) => {
 };
 
 /* =========================================================================
+   BACK TO PAPER AND PEN — DELETE /:mainExamId/subjects/:id/assessment
+   Paper-and-pen exams only: takes the online assessment off one paper so it is written on paper
+   again (its paper record comes back, and teachers enter the marks). Refused while the paper is
+   running or once students have submitted the online assessment.
+========================================================================= */
+const usePaperForSubject = async (req, res) => {
+  try {
+    const pool = req.pool;
+    const mainExamId = toInt(req.params.mainExamId);
+    const id = toInt(req.params.id);
+    if (!mainExamId || !id) return res.status(400).json({ success: false, message: "Invalid id" });
+    const exam = await loadMainExam(pool, mainExamId);
+    if (!exam) return res.status(404).json({ success: false, message: "Main examination not found" });
+    if (!paperExam.isPaperExam(exam)) return res.status(409).json({ success: false, message: "Only a paper of a paper-and-pen exam can go back to paper and pen." });
+    const st = await paperExam.attachedState(pool, id);
+    if (!st) return res.status(404).json({ success: false, message: "Subject session not found" });
+    if (!st.e_assessment_id || st.assessment_delivery === "paper") return res.json({ success: true, message: "This paper is already written on paper." });
+    if (st.status === "active") return res.status(409).json({ success: false, message: "This paper is running now. Wait until it ends." });
+    if (Number(st.subs) > 0) return res.status(409).json({ success: false, message: "Students have already submitted the online assessment for this paper, so it stays online." });
+    await pool.request().input("id", sql.Int, id).input("mid", sql.Int, mainExamId)
+      .query(`UPDATE exam_subject_sessions SET e_assessment_id = NULL, updatedAt = GETDATE() WHERE id = @id AND main_examination_id = @mid`);
+    await pool.request().input("aid", sql.Int, st.e_assessment_id)
+      .query(`UPDATE e_assessments SET active_status = 'Inactive' WHERE id = @aid`); // the online assessment is kept, just not opened for this paper
+    await paperExam.ensurePaperAssessmentsForExam(pool, mainExamId, req.user?.id);
+    await logExamAudit(pool, {
+      mainExaminationId: mainExamId, examSubjectSessionId: id, action: "subject_back_to_paper",
+      actorId: req.user?.id, actorRole: req.user?.role, details: { removed_e_assessment_id: st.e_assessment_id },
+    });
+    res.json({ success: true, message: "This paper is written on paper again. Teachers enter its marks under Marks entry." });
+  } catch (err) {
+    console.error("USE PAPER FOR SUBJECT ERROR:", err);
+    res.status(500).json({ success: false, message: "Server error changing the paper" });
+  }
+};
+
+/* =========================================================================
    REMOVE SUBJECT SESSION (safely — §41)
    Blocked once the session is live/past, same reasoning as the edit-lock
    above — never delete out from under a running or finished exam.
@@ -608,7 +699,7 @@ const deleteSubjectSession = async (req, res) => {
     const existing = await pool.request()
       .input("id", sql.Int, id)
       .input("mainExaminationId", sql.Int, mainExamId)
-      .query(`SELECT status, subject FROM exam_subject_sessions WHERE id = @id AND main_examination_id = @mainExaminationId`);
+      .query(`SELECT status, subject, e_assessment_id FROM exam_subject_sessions WHERE id = @id AND main_examination_id = @mainExaminationId`);
     const current = existing.recordset[0];
     if (!current) return res.status(404).json({ success: false, message: "Subject session not found" });
 
@@ -625,6 +716,12 @@ const deleteSubjectSession = async (req, res) => {
     }
 
     await pool.request().input("id", sql.Int, id).query(`DELETE FROM exam_subject_sessions WHERE id = @id`);
+    // a paper-and-pen paper's record goes with it when no marks were entered on it
+    if (current.e_assessment_id) {
+      await pool.request().input("aid", sql.Int, current.e_assessment_id).query(`
+        DELETE FROM e_assessments WHERE id = @aid AND delivery = 'paper'
+          AND NOT EXISTS (SELECT 1 FROM e_assessment_submissions x WHERE x.e_assessment_id = @aid)`);
+    }
 
     await logExamAudit(pool, {
       mainExaminationId: mainExamId,
@@ -805,6 +902,7 @@ const unpublishTimetable = async (req, res) => {
 };
 
 module.exports = {
+  usePaperForSubject,
   addSubjectSession,
   moveSubjectStatus,
   getSubjectSessions,

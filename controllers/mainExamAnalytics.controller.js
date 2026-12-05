@@ -106,7 +106,7 @@ async function loadSubjectsWithAssessment(pool, mainExaminationId) {
         ess.exam_date, ess.start_time, ess.end_time, ess.e_assessment_id,
         ess.report_code, ess.report_key, ess.report_combine_with, ess.allow_concurrent, ess.paper_label,
         ea.title AS assessment_title, ea.total_marks, ea.class_id, ea.year_of_study,
-        c.name AS class_name
+        c.name AS class_name, ea.delivery AS assessment_delivery
       FROM exam_subject_sessions ess
       LEFT JOIN e_assessments ea ON ea.id = ess.e_assessment_id
       LEFT JOIN Classes c ON c.id = ea.class_id
@@ -183,7 +183,8 @@ async function computeMainExaminationSummary(pool, id) {
       JOIN e_assessments ea ON ea.id = ess.e_assessment_id
       LEFT JOIN Classes c ON c.id = ea.class_id
       WHERE ess.main_examination_id = @mainExaminationId
-        AND ( (c.name IS NOT NULL AND c.name = st.studentClass) OR ea.year_of_study = st.yearOfStudy )
+        AND ( (c.name IS NOT NULL AND c.name = st.studentClass) OR ea.year_of_study = st.yearOfStudy
+          OR (ea.delivery = 'paper' AND EXISTS (SELECT 1 FROM e_assessment_submissions px WHERE px.e_assessment_id = ea.id AND px.student_id = st.id)) )
     )
   `);
   const registered = registeredResult.recordset[0]?.registered || 0;
@@ -279,7 +280,8 @@ async function computeMainExaminationSummary(pool, id) {
     LEFT JOIN Classes c ON c.id = ea.class_id
     CROSS JOIN Students st
     WHERE ess.main_examination_id = @mainExaminationId
-      AND ( (c.name IS NOT NULL AND c.name = st.studentClass) OR ea.year_of_study = st.yearOfStudy )
+      AND ( (c.name IS NOT NULL AND c.name = st.studentClass) OR ea.year_of_study = st.yearOfStudy
+          OR (ea.delivery = 'paper' AND EXISTS (SELECT 1 FROM e_assessment_submissions px WHERE px.e_assessment_id = ea.id AND px.student_id = st.id)) )
     GROUP BY ess.id
   `);
   const perSessionMap = {};
@@ -671,7 +673,8 @@ async function loadNominalRoll(pool, mainExaminationId) {
       JOIN e_assessments ea ON ea.id = ess.e_assessment_id
       LEFT JOIN Classes c ON c.id = ea.class_id
       WHERE ess.main_examination_id = @mainExaminationId
-        AND ( (c.name IS NOT NULL AND c.name = st.studentClass) OR ea.year_of_study = st.yearOfStudy )
+        AND ( (c.name IS NOT NULL AND c.name = st.studentClass) OR ea.year_of_study = st.yearOfStudy
+          OR (ea.delivery = 'paper' AND EXISTS (SELECT 1 FROM e_assessment_submissions px WHERE px.e_assessment_id = ea.id AND px.student_id = st.id)) )
     )
   `);
   const candidates = candidatesResult.recordset;
@@ -695,7 +698,9 @@ async function loadNominalRoll(pool, mainExaminationId) {
   const rows = candidates.map((st) => {
     const counted = [];
     const rawMarks = subjects.map((subj) => {
-      const registered = (subj.class_name && subj.class_name === st.studentClass) || subj.year_of_study === st.yearOfStudy;
+      const registered = (subj.class_name && subj.class_name === st.studentClass) || subj.year_of_study === st.yearOfStudy
+        // a mark entered for a paper-and-pen paper
+        || (subj.assessment_delivery === "paper" && scoreMap.has(`${st.student_id}:${subj.e_assessment_id}`));
       if (!registered) return { session_id: subj.session_id, not_registered: true, score: null, total_marks: subj.total_marks, percentage: null };
       const score = scoreMap.has(`${st.student_id}:${subj.e_assessment_id}`) ? scoreMap.get(`${st.student_id}:${subj.e_assessment_id}`) : null;
       const optional = isOptional(subj.subject);
@@ -797,7 +802,7 @@ const getSubjectAnalytics = async (req, res) => {
     const sessionResult = await pool.request()
       .input("id", sql.Int, subjectId).input("mainExamId", sql.Int, mainExamId)
       .query(`
-        SELECT ess.*, ea.title AS assessment_title, ea.total_marks, ea.class_id, ea.year_of_study, c.name AS class_name
+        SELECT ess.*, ea.title AS assessment_title, ea.total_marks, ea.class_id, ea.year_of_study, c.name AS class_name, ea.delivery AS assessment_delivery
         FROM exam_subject_sessions ess
         LEFT JOIN e_assessments ea ON ea.id = ess.e_assessment_id
         LEFT JOIN Classes c ON c.id = ea.class_id
@@ -828,11 +833,13 @@ const getSubjectAnalytics = async (req, res) => {
     const registeredResult = await pool.request()
       .input("classId", sql.Int, session.class_id || 0)
       .input("year", sql.Int, session.year_of_study || 0)
+      .input("paperEid", sql.Int, session.assessment_delivery === "paper" ? eAssessmentId : 0)
       .query(`
         SELECT COUNT(DISTINCT st.id) AS registered
         FROM Students st
         LEFT JOIN Classes c ON c.id = @classId
         WHERE (c.name IS NOT NULL AND c.name = st.studentClass) OR st.yearOfStudy = @year
+          OR EXISTS (SELECT 1 FROM e_assessment_submissions px WHERE px.e_assessment_id = @paperEid AND px.student_id = st.id)
       `);
     const registered = registeredResult.recordset[0]?.registered || 0;
 
@@ -1089,6 +1096,11 @@ const getSubjectAnalytics = async (req, res) => {
       time_analytics: timeAnalytics,
       time_analytics_note: timeAnalytics ? null : "Not enough data — no completed sessions have both a start and end timestamp yet.",
       marking,
+      // Paper and pen: written on paper, marks typed in per candidate. No questions, timings or online marking.
+      ...(session.assessment_delivery === "paper" ? {
+        paper: true,
+        paper_note: "Written on paper. Subject teachers entered one mark per candidate under Enter marks, so there is no question, time or marking analysis for this paper.",
+      } : {}),
     });
   } catch (err) {
     console.error("GET SUBJECT ANALYTICS ERROR:", err);
@@ -1125,6 +1137,7 @@ const getMainExamStudentAnalytics = async (req, res) => {
         JOIN e_assessments ea ON ea.id = ess.e_assessment_id
         LEFT JOIN Classes c ON c.id = ea.class_id
         WHERE (c.name IS NOT NULL AND c.name = st.studentClass) OR ea.year_of_study = st.yearOfStudy
+          OR (ea.delivery = 'paper' AND EXISTS (SELECT 1 FROM e_assessment_submissions px WHERE px.e_assessment_id = ea.id AND px.student_id = st.id))
       )
       SELECT
         r.student_id, st.name, st.admissionNo, r.session_id, r.subject, r.session_status,
@@ -1219,7 +1232,8 @@ const getStudentExaminationProfile = async (req, res) => {
         LEFT JOIN Classes c ON c.id = ea.class_id
         LEFT JOIN e_assessment_submissions sub ON sub.e_assessment_id = ess.e_assessment_id AND sub.student_id = @studentId
         WHERE ess.main_examination_id = @mainExaminationId
-          AND ( (c.name IS NOT NULL AND c.name = @studentClass) OR ea.year_of_study = @yearOfStudy )
+          AND ( (c.name IS NOT NULL AND c.name = @studentClass) OR ea.year_of_study = @yearOfStudy
+            OR (ea.delivery = 'paper' AND sub.id IS NOT NULL) )
         ORDER BY ess.start_time ASC, ess.id ASC
       `);
 

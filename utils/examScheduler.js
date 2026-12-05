@@ -84,7 +84,7 @@ async function activateDueSessions(pool, tenantKey, io) {
     .query(`
     SELECT ess.id, ess.main_examination_id, ess.subject, ess.start_time,
            ea.id AS e_assessment_id, ea.status AS assessment_status,
-           ea.title AS assessment_title, ea.class_id, ea.year_of_study
+           ea.title AS assessment_title, ea.class_id, ea.year_of_study, ea.delivery AS assessment_delivery
     FROM exam_subject_sessions ess
     LEFT JOIN e_assessments ea ON ea.id = ess.e_assessment_id
     WHERE ess.status = 'scheduled'
@@ -116,6 +116,8 @@ async function activateDueSessions(pool, tenantKey, io) {
           WHERE id = @id AND status = 'scheduled'
         `);
       if (!updated.recordset[0]) continue;
+      // Paper and pen (utils/paperExam.js): the sitting is on paper, so the record is never opened to students.
+      if (row.assessment_delivery === "paper") continue;
 
       await pool.request()
         .input("id", sql.Int, row.e_assessment_id)

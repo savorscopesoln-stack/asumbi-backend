@@ -57,6 +57,8 @@ const toIntOrNull = (v) => {
 async function requireFundableExamination(req, res, next) {
   try {
     const pool = req.pool;
+    // A paper-and-pen exam uses exam credits only when the office ticks "Use exam credits".
+    if (!require("../utils/paperExam").usesCredits(req.body)) { req.examFunding = null; return next(); }
     const cohortYear = toIntOrNull(req.body?.cohort_year);
     const studentIds = Array.isArray(req.body?.studentIds) ? req.body.studentIds : null;
 

@@ -91,7 +91,8 @@ async function isStudentRegistered(pool, source, studentId) {
       WHERE st.id = @sid AND EXISTS (
         SELECT 1 FROM e_assessments ea LEFT JOIN Classes c ON c.id = ea.class_id
         WHERE ${scope}
-          AND ( (c.name IS NOT NULL AND c.name = st.studentClass) OR (ea.year_of_study IS NOT NULL AND ea.year_of_study = st.yearOfStudy) )
+          AND ( (c.name IS NOT NULL AND c.name = st.studentClass) OR (ea.year_of_study IS NOT NULL AND ea.year_of_study = st.yearOfStudy)
+                OR (ea.delivery = 'paper' AND EXISTS (SELECT 1 FROM e_assessment_submissions px WHERE px.e_assessment_id = ea.id AND px.student_id = st.id)) )
       )`);
     return r.recordset.length > 0;
   } catch (err) {

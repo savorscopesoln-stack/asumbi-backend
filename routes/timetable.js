@@ -149,11 +149,47 @@ async function catalog(pool) {
   const known = new Set(classes.map((c) => String(c.name).trim().toLowerCase()));
   for (const c of studentClasses) if (!known.has(String(c.name).trim().toLowerCase())) classes.push({ id: `n:${c.name}`, name: c.name });
   const teachers = await safe(`SELECT id, name FROM Teachers ORDER BY name`);
-  const subjects = await safe(`SELECT id, name FROM Subjects ORDER BY name`);
+  // Subject initials are set in the Subjects table (Subjects.initials); the timetable only reads them.
+  let subjects = await safe(`SELECT id, name, initials FROM Subjects ORDER BY name`);
+  if (!subjects.length) subjects = await safe(`SELECT id, name FROM Subjects ORDER BY name`);
   return {
     classes: classes.map((c) => ({ id: String(c.id), name: c.name })),
     teachers: teachers.map((t) => ({ id: String(t.id), name: t.name })),
-    subjects: subjects.map((s) => ({ id: String(s.id), name: s.name })),
+    subjects: subjects.map((s) => ({ id: String(s.id), name: s.name, short: String(s.initials || "").trim().slice(0, 8) })),
+  };
+}
+
+/* What the timetable takes from the rest of the system (pure; see schoolLinks for the queries):
+   - every school subject's initials come from the Subjects table, and from nowhere else (a subject
+     the timetable added itself, not in the Subjects table, keeps what was typed for it);
+   - a teacher with no classes and no subjects set gets the ones in their teaching assignments
+     (TeacherSubjects), limited to the classes and subjects in the setup. Teachers with either list
+     set keep theirs: once the office edits them by hand, the timetable uses those. */
+function applySchoolLinks(project, links) {
+  if (!project || !links) return { project, filled: [] };
+  const initials = links.initials || new Map();
+  const classIds = new Set((project.classes || []).map((c) => String(c.id)));
+  const subjectIds = new Set((project.subjects || []).map((x) => String(x.id)));
+  const filled = [];
+  const subjects = (project.subjects || []).map((x) => (initials.has(String(x.id)) ? { ...x, short: initials.get(String(x.id)) } : x));
+  const teachers = (project.teachers || []).map((t) => {
+    if ((t.classIds || []).length || (t.subjectIds || []).length) return t;
+    const rows = (links.assignments || []).filter((a) => a.teacherId === String(t.id));
+    const cls = [...new Set(rows.map((a) => a.classId).filter((id) => classIds.has(id)))];
+    const sub = [...new Set(rows.map((a) => a.subjectId).filter((id) => subjectIds.has(id)))];
+    if (!cls.length && !sub.length) return t;
+    filled.push(String(t.id));
+    return { ...t, classIds: cls, subjectIds: sub };
+  });
+  return { project: { ...project, subjects, teachers }, filled };
+}
+async function schoolLinks(pool) {
+  const safe = async (q) => { try { return (await pool.request().query(q)).recordset; } catch { return null; } };
+  const subj = await safe(`SELECT id, initials FROM Subjects`);
+  const ts = await safe(`SELECT teacher_id, subject_id, class_id FROM TeacherSubjects`);
+  return {
+    initials: new Map((subj || []).map((x) => [String(x.id), String(x.initials || "").trim().slice(0, 8)])),
+    assignments: (ts || []).map((a) => ({ teacherId: String(a.teacher_id), subjectId: String(a.subject_id), classId: String(a.class_id) })),
   };
 }
 
@@ -193,8 +229,9 @@ async function publishedVersion(pool) {
 router.get("/project", office, async (req, res) => {
   try {
     noStore(res);
-    const project = await getStore(req.pool, "project", null);
-    res.json({ project: project || defaultProject(), saved: !!project, catalog: await catalog(req.pool), limits: T.LIMITS, setup: (await loadCurriculum(req.pool)).options });
+    const stored = await getStore(req.pool, "project", null);
+    const { project, filled } = applySchoolLinks(stored || defaultProject(), await schoolLinks(req.pool));
+    res.json({ project, saved: !!stored, filledFromAssignments: filled, catalog: await catalog(req.pool), limits: T.LIMITS, setup: (await loadCurriculum(req.pool)).options });
   } catch (err) { fail(res, "PROJECT", err, "Could not load the timetable setup"); }
 });
 
@@ -224,7 +261,8 @@ router.get("/assignments", office, async (req, res) => {
 });
 
 router.post("/check", office, async (req, res) => {
-  const v = T.normaliseProject(req.body && req.body.project ? req.body.project : await getStore(req.pool, "project", defaultProject()));
+  const raw = req.body && req.body.project ? req.body.project : await getStore(req.pool, "project", defaultProject());
+  const v = T.normaliseProject(applySchoolLinks(raw, await schoolLinks(req.pool)).project);
   if (!v.ok) return res.status(400).json({ message: v.message });
   res.json({ problems: T.checkInput(v.value), cards: T.buildCards(v.value).length });
 });
@@ -232,7 +270,7 @@ router.post("/check", office, async (req, res) => {
 router.post("/generate", office, async (req, res) => {
   try {
     const stored = await getStore(req.pool, "project", null);
-    const v = T.normaliseProject(stored);
+    const v = T.normaliseProject(stored ? applySchoolLinks(stored, await schoolLinks(req.pool)).project : stored);
     if (!stored || !v.ok) return res.status(400).json({ message: v.ok ? "Save the setup first." : v.message });
     if (!v.value.lessons.length) return res.status(400).json({ message: "Add lessons before generating." });
     const name = String((req.body && req.body.name) || "").trim().slice(0, 120) || `Timetable ${new Date().toISOString().slice(0, 16).replace("T", " ")}`;
@@ -674,3 +712,4 @@ module.exports = router;
 module.exports.ensureTimetableSchema = ensureTimetableSchema;
 module.exports.defaultProject = defaultProject;
 module.exports.publicProject = publicProject;
+module.exports.applySchoolLinks = applySchoolLinks;
