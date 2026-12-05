@@ -254,6 +254,212 @@ test("views: a class, teacher and room grid shows the lesson in every period it 
   assert.strictEqual(room, 2 * 3);
 });
 
+/* Groups (split classes), "run together" blocks (options, split practicals) and combined classes. */
+function groupedSchool() {
+  const raw = school({ classes: 4 });
+  const drop = new Set(["C2cre", "C3cre", "C0chem", "C0phy", "C1pe"]);
+  raw.lessons = raw.lessons.filter((l) => !drop.has(l.id));
+  raw.subjects.push({ id: "ire", name: "IRE" }, { id: "pe", name: "PE" });
+  raw.teachers.push({ id: "ireT", name: "Ire T" }, { id: "peB", name: "Pe B" }, { id: "peG", name: "Pe G" }, { id: "chemX", name: "Chem X" }, { id: "phyX", name: "Phy X" });
+  raw.rooms.push({ id: "labA", name: "Lab A" }, { id: "labB", name: "Lab B" });
+  raw.lessons.push(
+    // options: Form 2W + 2E students split into CRE and IRE, same periods
+    { id: "rCRE", subjectId: "cre", classIds: ["C2", "C3"], teacherIds: ["cre1"], perWeek: 3, group: "CRE", together: "Religion" },
+    { id: "rIRE", subjectId: "ire", classIds: ["C2", "C3"], teacherIds: ["ireT"], perWeek: 3, group: "IRE", together: "Religion" },
+    // Form 1W: whole-class chemistry and physics + practicals with the class split in half (A in one lab, B in the other, then swap)
+    { id: "C0chem", subjectId: "chem", classIds: ["C0"], teacherIds: ["chem0"], perWeek: 2 },
+    { id: "C0phy", subjectId: "phy", classIds: ["C0"], teacherIds: ["phy0"], perWeek: 2 },
+    { id: "pChemA", subjectId: "chem", classIds: ["C0"], teacherIds: ["chem0"], roomId: "labA", pattern: "2", group: "A", together: "Practical 1" },
+    { id: "pPhyB", subjectId: "phy", classIds: ["C0"], teacherIds: ["phyX"], roomId: "labB", pattern: "2", group: "B", together: "Practical 1" },
+    { id: "pPhyA", subjectId: "phy", classIds: ["C0"], teacherIds: ["phy0"], roomId: "labB", pattern: "2", group: "A", together: "Practical 2" },
+    { id: "pChemB", subjectId: "chem", classIds: ["C0"], teacherIds: ["chemX"], roomId: "labA", pattern: "2", group: "B", together: "Practical 2" },
+    // Form 1E: PE in two groups NOT linked: they must not share a period (the other half would be in two places)
+    { id: "peBoys", subjectId: "pe", classIds: ["C1"], teacherIds: ["peB"], perWeek: 1, group: "Boys" },
+    { id: "peGirls", subjectId: "pe", classIds: ["C1"], teacherIds: ["peG"], perWeek: 1, group: "Girls" },
+    // combined classes: one lesson for Form 1W and 1E together
+    { id: "joint", subjectId: "pe", classIds: ["C0", "C1"], teacherIds: ["peB"], perWeek: 1 },
+  );
+  raw.teachers.find((t) => t.id === "ireT").classIds = ["C2", "C3", "nope"];
+  raw.teachers.find((t) => t.id === "ireT").subjectIds = ["ire", "nope"];
+  return raw;
+}
+
+/* Clash check with group rules: a class may be in two cards at once only when both are groups of one "run together" block. */
+function verifyGroups(p, r) {
+  const cards = new Map(T.buildCards(p).map((c) => [c.id, c]));
+  const errs = [];
+  const at = new Map(); // "d-s" -> [card]
+  for (const pl of r.placements) {
+    const c = cards.get(pl.cardId);
+    for (let k = 0; k < c.len; k++) { const ds = `${pl.day}-${pl.slot + k}`; if (!at.has(ds)) at.set(ds, []); at.get(ds).push(c); }
+  }
+  for (const [ds, list] of at) {
+    const t = new Set(), rm = new Set(), cls = new Map(); // class -> [cards]
+    for (const c of list) {
+      c.teacherIds.forEach((x) => { if (t.has(x)) errs.push(`teacher ${x} ${ds}`); t.add(x); });
+      if (c.roomId) { if (rm.has(c.roomId)) errs.push(`room ${c.roomId} ${ds}`); rm.add(c.roomId); }
+      for (const cl of c.classIds) { if (!cls.has(cl)) cls.set(cl, []); cls.get(cl).push(c); }
+    }
+    for (const [cl, cs] of cls) {
+      if (cs.length < 2) continue;
+      const oneBlock = cs.every((c) => c.together && c.together === cs[0].together && c.group);
+      const distinct = new Set(cs.map((c) => c.group)).size === cs.length;
+      if (!oneBlock || !distinct) errs.push(`class ${cl} ${ds}: ${cs.map((c) => c.id).join("+")}`);
+    }
+  }
+  return errs;
+}
+
+test("groups and blocks: options and split practicals run at the same periods, groups never clash with their whole class", () => {
+  const v = T.normaliseProject(groupedSchool());
+  assert.ok(v.ok, v.message);
+  const p = v.value;
+  const ire = p.teachers.find((t) => t.id === "ireT");
+  assert.deepStrictEqual(ire.classIds, ["C2", "C3"]); // unknown ids dropped
+  assert.deepStrictEqual(ire.subjectIds, ["ire"]);
+  assert.strictEqual(p.lessons.find((l) => l.id === "pChemA").group, "A");
+  assert.strictEqual(p.lessons.find((l) => l.id === "pChemA").together, "Practical 1");
+  const r = T.generate(p, { seed: 4 });
+  assert.strictEqual(r.unplaced.length, 0, JSON.stringify(r.unplaced.slice(0, 3)));
+  assert.strictEqual(r.stats.placed, r.stats.cards);
+  assert.deepStrictEqual(verifyGroups(p, r), []);
+  const at = (id) => r.placements.filter((x) => x.lessonId === id).map((x) => `${x.day}-${x.slot}`).sort();
+  assert.deepStrictEqual(at("rCRE"), at("rIRE"));
+  assert.strictEqual(at("rCRE").length, 3);
+  assert.deepStrictEqual(at("pChemA"), at("pPhyB"));
+  assert.deepStrictEqual(at("pPhyA"), at("pChemB"));
+  // a block counts once a day: the three religion periods are on three different days
+  assert.strictEqual(new Set(at("rCRE").map((x) => x.split("-")[0])).size, 3);
+  // the class grid shows both halves of a practical in one period
+  const g = T.viewGrid(p, r.placements, "class", "C0");
+  const [d, sl] = at("pChemA")[0].split("-").map(Number);
+  assert.deepStrictEqual(g[d][sl].map((x) => x.group).sort(), ["A", "B"]);
+  // groups from different splits never meet: the A/B practical is never in the same period as anything else of Form 1W,
+  // and the unlinked PE groups of Form 1E never share a period
+  const peB = at("peBoys"), peG = at("peGirls");
+  assert.strictEqual(peB.filter((x) => peG.includes(x)).length, 0);
+  for (const cell of g.flat()) if (cell.length > 1) assert.ok(cell.every((x) => ["pChemA", "pPhyB", "pPhyA", "pChemB"].includes(x.lessonId)), JSON.stringify(cell));
+});
+
+test("groups and blocks: the period count per class counts parallel groups once; bad blocks are refused with a reason", () => {
+  const p = T.normaliseProject(groupedSchool()).value;
+  const need = T.classNeeds(p);
+  const wholeC1 = p.lessons.filter((l) => l.classIds.includes("C1") && !l.group).reduce((a, l) => a + l.perWeek, 0);
+  assert.strictEqual(need.get("C1"), wholeC1 + 2); // PE boys and girls are not linked: 1 + 1 separate periods
+  const wholeC2 = p.lessons.filter((l) => l.classIds.includes("C2") && !l.group).reduce((a, l) => a + l.perWeek, 0);
+  assert.strictEqual(need.get("C2"), wholeC2 + 3); // CRE / IRE option counted once
+
+  const bad = (mutate) => { const raw = groupedSchool(); mutate(raw); return T.normaliseProject(raw); };
+  const len = bad((raw) => { raw.lessons.find((l) => l.id === "rIRE").perWeek = 2; });
+  assert.strictEqual(len.ok, false);
+  assert.ok(/Religion.*same periods and doubles/.test(len.message), len.message);
+  const teacher = bad((raw) => { raw.lessons.find((l) => l.id === "rIRE").teacherIds = ["cre1"]; });
+  assert.ok(/cre 1 teaches both/.test(teacher.message), teacher.message);
+  const room = bad((raw) => { raw.lessons.find((l) => l.id === "pPhyB").roomId = "labA"; });
+  assert.ok(/Lab A is used by both/.test(room.message), room.message);
+  const whole = bad((raw) => { raw.lessons.find((l) => l.id === "rIRE").group = ""; });
+  assert.ok(/cannot be in two lessons at once.*group/.test(whole.message), whole.message);
+  const twice = bad((raw) => { raw.lessons.find((l) => l.id === "rIRE").group = "CRE"; });
+  assert.ok(/Form 2W CRE is in both/.test(twice.message), twice.message);
+  // one lesson alone under a name is just a lesson
+  assert.ok(bad((raw) => { raw.lessons.find((l) => l.id === "C0chem").together = "Lonely"; }).ok);
+});
+
+test("groups and blocks: a card of a block moves, locks and comes off with its block", async () => {
+  const p = T.normaliseProject(groupedSchool()).value;
+  const r = T.generate(p, { seed: 4 });
+  const cre = r.placements.find((x) => x.lessonId === "rCRE");
+  assert.deepStrictEqual(T.unitCardIds(p, cre.cardId).sort(), [cre.cardId, cre.cardId.replace("rCRE", "rIRE")].sort());
+  assert.deepStrictEqual(T.unitCardIds(p, "C0chem-1"), ["C0chem-1"]);
+  // find a free position for the whole block and move it there
+  let moved = null;
+  for (let d = 0; d < 5 && !moved; d++) for (let s = 0; s < 9 && !moved; s++) {
+    const m = T.moveCard(p, r.placements, cre.cardId, d, s);
+    if (m.ok && (d !== cre.day || s !== cre.slot)) moved = { m, d, s };
+  }
+  assert.ok(moved, "some free position exists");
+  const ire = moved.m.placements.find((x) => x.cardId === cre.cardId.replace("rCRE", "rIRE"));
+  assert.strictEqual(ire.day, moved.d);
+  assert.strictEqual(ire.slot, moved.s);
+  assert.strictEqual(moved.m.movedCardIds.length, 2);
+  assert.deepStrictEqual(verifyGroups(p, { placements: moved.m.placements }), []);
+  assert.strictEqual(moved.m.placements.length, r.placements.length);
+  // a group lesson cannot go where its whole class already is
+  const chemA = r.placements.find((x) => x.lessonId === "pChemA");
+  const wholeC0 = r.placements.find((x) => x.lessonId === "C0chem");
+  const into = T.checkMove(p, r.placements, chemA.cardId, wholeC0.day, wholeC0.slot);
+  assert.strictEqual(into.ok, false);
+  // routes: lock and take off act on the whole block
+  const version = { id: 9, name: "v", project: p, result: { ...r, placements: r.placements.map((x) => ({ ...x })) }, published: false };
+  const src = read("routes/timetable.js");
+  assert.ok(/T\.unitCardIds\(v\.project, cardId\)\.concat\(cardId\)[\s\S]*x\.locked = /.test(src));
+  assert.ok(/movedCardIds/.test(src));
+  assert.ok(version.result.placements.length > 0);
+  // the public copy keeps the group so students see "CHEM (A)"
+  const pub = tt.publicProject(p);
+  assert.strictEqual(pub.lessons.find((l) => l.id === "pChemA").group, "A");
+  assert.strictEqual(pub.teachers[0].classIds, undefined);
+});
+
+test("setup check: joint lessons, a teacher entered twice and lessons without a teacher are flagged; departments kept", () => {
+  const raw = school({ classes: 4 });
+  raw.lessons.push({ id: "jPE", subjectId: raw.subjects[0].id, classIds: ["C0", "C1", "C2"], teacherIds: [raw.teachers[0].id], perWeek: 1 });
+  raw.teachers.push({ id: "dup", name: ` ${raw.teachers[1].name.toUpperCase()} `, unavailable: [] });
+  raw.lessons.push({ id: "noT", subjectId: raw.subjects[1].id, classIds: ["C3"], teacherIds: [], perWeek: 1 });
+  raw.departments = [{ id: "sci", name: "Sciences", subjectIds: [raw.subjects[0].id, "nope"] }];
+  const v = T.normaliseProject(raw);
+  assert.ok(v.ok, v.message);
+  assert.deepStrictEqual(v.value.departments, [{ id: "sci", name: "Sciences", subjectIds: [raw.subjects[0].id] }]);
+  const probs = T.checkInput(v.value);
+  const joint = probs.find((x) => x.code === "joint");
+  assert.ok(joint && joint.lessonId === "jPE" && joint.level === "warning" && /taught together, at the same time/.test(joint.message));
+  assert.ok(probs.some((x) => x.code === "duplicate-teacher" && /listed 2 times/.test(x.message)));
+  assert.ok(probs.some((x) => x.code === "no-teacher" && /1 lesson has no teacher/.test(x.message)));
+  // separate lessons with one teacher never share a period (the generator's promise)
+  const r = T.generate(v.value, { seed: 5 });
+  assert.deepStrictEqual(verify(v.value, r).errs, []);
+  assert.strictEqual(T.normaliseProject({ ...raw, departments: undefined }).value.departments.length, 0);
+});
+
+test("reshuffle: same lessons in a new arrangement, locked cards stay, one step undo", async () => {
+  const p = T.normaliseProject(school({ classes: 4 })).value;
+  const r = T.generate(p, { seed: 11 });
+  r.seed = 11;
+  r.placements[0].locked = true;
+  let stored = { id: 3, name: "Term 1", project: JSON.stringify(p), result: JSON.stringify(r), published: 0 };
+  const { pool } = makeMockPool([
+    ["SELECT * FROM tt_versions WHERE id", () => [stored]],
+    ["UPDATE tt_versions SET result", (inp) => { stored = { ...stored, result: inp.r }; return []; }],
+  ]);
+  const user = { id: 1, role: "admin" };
+  const res = await call(tt, "post", "/versions/:id/reshuffle", { pool, user, params: { id: "3" }, body: {} });
+  assert.strictEqual(res.statusCode, 200, JSON.stringify(res.body));
+  assert.strictEqual(res.body.locked, 1);
+  const after = JSON.parse(stored.result);
+  assert.notStrictEqual(after.seed, 11);
+  assert.strictEqual(after.placements.length, r.placements.length);
+  assert.deepStrictEqual(after.placements.map((x) => x.cardId).sort(), r.placements.map((x) => x.cardId).sort());
+  const lockedNow = after.placements.find((x) => x.cardId === r.placements[0].cardId);
+  assert.ok(lockedNow.locked && lockedNow.day === r.placements[0].day && lockedNow.slot === r.placements[0].slot);
+  const moved = after.placements.filter((x) => { const o = r.placements.find((y) => y.cardId === x.cardId); return o.day !== x.day || o.slot !== x.slot; }).length;
+  assert.ok(moved > r.placements.length / 2, `most lessons move (${moved})`);
+  assert.deepStrictEqual(verify(p, after).errs, []);
+  assert.strictEqual(after.previous.seed, 11);
+  assert.strictEqual(after.previous.previous, undefined);
+  // the version as loaded hides the stored copy and says undo is possible
+  const got = await call(tt, "get", "/versions/:id", { pool, user, params: { id: "3" } });
+  assert.strictEqual(got.body.version.result.previous, undefined);
+  assert.strictEqual(got.body.version.result.canUndoReshuffle, true);
+  // undo brings the first arrangement back
+  const undo = await call(tt, "post", "/versions/:id/reshuffle", { pool, user, params: { id: "3" }, body: { undo: true } });
+  assert.strictEqual(undo.body.undone, true);
+  const back = JSON.parse(stored.result);
+  assert.strictEqual(back.seed, 11);
+  assert.deepStrictEqual(back.placements.map((x) => `${x.cardId}@${x.day}-${x.slot}`), r.placements.map((x) => `${x.cardId}@${x.day}-${x.slot}`));
+  const teacher = await call(tt, "post", "/versions/:id/reshuffle", { pool, user: { id: 2, role: "teacher" }, params: { id: "3" }, body: {} });
+  assert.ok(teacher.statusCode === 403 || teacher.statusCode === 401);
+});
+
 /* ---------------- Part B2: course bulletin ---------------- */
 const course = (id, code, meetings, extra = {}) => ({ id, code, title: code, credits: 3, capacity: null, classes: [], active: true, meetings, ...extra });
 

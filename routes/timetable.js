@@ -164,7 +164,7 @@ const publicProject = (p) => ({
   classes: p.classes.map((c) => ({ id: c.id, name: c.name })),
   teachers: p.teachers.map((t) => ({ id: t.id, name: t.name })),
   subjects: p.subjects.map((s) => ({ id: s.id, name: s.name, short: s.short })),
-  lessons: p.lessons.map((l) => ({ id: l.id, subjectId: l.subjectId, classIds: l.classIds, teacherIds: l.teacherIds, roomId: l.roomId, perWeek: l.perWeek, doubles: l.doubles })),
+  lessons: p.lessons.map((l) => ({ id: l.id, subjectId: l.subjectId, classIds: l.classIds, teacherIds: l.teacherIds, roomId: l.roomId, perWeek: l.perWeek, doubles: l.doubles, pattern: l.pattern || "", group: l.group || "", together: l.together || "" })),
 });
 
 async function loadVersion(pool, id) {
@@ -172,6 +172,12 @@ async function loadVersion(pool, id) {
   const v = r.recordset[0];
   if (!v) return null;
   return { id: v.id, name: v.name, published: !!v.published, created_at: v.created_at, created_by: v.created_by, updated_at: v.updated_at, project: parse(v.project, null), result: parse(v.result, null) };
+}
+/* A result as sent to the browser: the stored "before reshuffle" copy stays on the server. */
+function clientResult(result) {
+  if (!result || !result.previous) return result;
+  const { previous, ...rest } = result;
+  return { ...rest, canUndoReshuffle: true };
 }
 async function saveVersionResult(pool, id, result) {
   await pool.request().input("id", sql.Int, id).input("r", sql.NVarChar(sql.MAX), JSON.stringify(result))
@@ -263,6 +269,7 @@ router.get("/versions/:id", office, async (req, res) => {
     noStore(res);
     const v = await loadVersion(req.pool, toInt(req.params.id));
     if (!v) return res.status(404).json({ message: "Timetable not found." });
+    v.result = clientResult(v.result);
     res.json({ version: v });
   } catch (err) { fail(res, "VERSION", err, "Could not load the timetable"); }
 });
@@ -277,6 +284,31 @@ async function editable(req, res) {
   return v;
 }
 
+/* Reshuffle: the same lessons placed again in a new arrangement (a fresh random seed). Locked cards stay put.
+   The arrangement before is kept, so { undo: true } brings it back (one step). */
+router.post("/versions/:id/reshuffle", office, async (req, res) => {
+  try {
+    const v = await editable(req, res);
+    if (!v) return;
+    const cur = v.result || {};
+    if (req.body && req.body.undo) {
+      if (!cur.previous) return res.status(400).json({ message: "There is no earlier arrangement to go back to." });
+      const back = { ...cur.previous, previous: { ...cur, previous: undefined } };
+      await saveVersionResult(req.pool, v.id, back);
+      return res.json({ ok: true, undone: true, stats: back.stats, unplaced: (back.unplaced || []).length });
+    }
+    const locks = (cur.placements || []).filter((p) => p.locked).map((p) => ({ cardId: p.cardId, day: p.day, slot: p.slot }));
+    let seed = Math.floor(Math.random() * 1e9);
+    if (seed === cur.seed) seed += 1;
+    const result = T.generate(v.project, { locks, seed });
+    result.seed = seed;
+    const { previous, ...before } = cur; // keep one step back only
+    result.previous = before;
+    await saveVersionResult(req.pool, v.id, result);
+    res.json({ ok: true, stats: result.stats, unplaced: result.unplaced.length, relaxed: result.relaxed, locked: locks.length });
+  } catch (err) { fail(res, "RESHUFFLE", err, "Could not reshuffle the timetable"); }
+});
+
 router.put("/versions/:id/move", office, async (req, res) => {
   try {
     const v = await editable(req, res);
@@ -287,9 +319,10 @@ router.put("/versions/:id/move", office, async (req, res) => {
     const moved = T.moveCard(v.project, v.result.placements, cardId, day, slot, { swap: !!(req.body && req.body.swap) });
     if (!moved.ok) return res.status(409).json({ message: moved.message, conflicts: moved.conflicts || [] });
     v.result.placements = moved.placements;
-    v.result.unplaced = (v.result.unplaced || []).filter((u) => u.cardId !== cardId);
+    const movedIds = new Set(moved.movedCardIds || [cardId]);
+    v.result.unplaced = (v.result.unplaced || []).filter((u) => !movedIds.has(u.cardId));
     await saveVersionResult(req.pool, v.id, v.result);
-    res.json({ ok: true, result: v.result, swappedWith: moved.swappedWith || null });
+    res.json({ ok: true, result: clientResult(v.result), swappedWith: moved.swappedWith || null });
   } catch (err) { fail(res, "MOVE", err, "Could not move the card"); }
 });
 
@@ -300,9 +333,10 @@ router.put("/versions/:id/lock", office, async (req, res) => {
     const cardId = String((req.body && req.body.cardId) || "");
     const p = v.result.placements.find((x) => x.cardId === cardId);
     if (!p) return res.status(404).json({ message: "That card is not placed." });
-    p.locked = !!(req.body && req.body.locked);
+    const block = new Set(T.unitCardIds(v.project, cardId).concat(cardId)); // a "run together" block locks as one
+    v.result.placements.forEach((x) => { if (block.has(x.cardId)) x.locked = !!(req.body && req.body.locked); });
     await saveVersionResult(req.pool, v.id, v.result);
-    res.json({ ok: true, result: v.result });
+    res.json({ ok: true, result: clientResult(v.result) });
   } catch (err) { fail(res, "LOCK", err, "Could not lock the card"); }
 });
 
@@ -314,10 +348,12 @@ router.put("/versions/:id/unplace", office, async (req, res) => {
     const p = v.result.placements.find((x) => x.cardId === cardId);
     if (!p) return res.status(404).json({ message: "That card is not placed." });
     if (p.locked) return res.status(409).json({ message: "Unlock the card first." });
-    v.result.placements = v.result.placements.filter((x) => x.cardId !== cardId);
-    v.result.unplaced = [...(v.result.unplaced || []), { cardId, lessonId: p.lessonId, len: p.len, reason: "taken off by hand" }];
+    const block = new Set(T.unitCardIds(v.project, cardId).concat(cardId)); // a "run together" block comes off as one
+    const off = v.result.placements.filter((x) => block.has(x.cardId));
+    v.result.placements = v.result.placements.filter((x) => !block.has(x.cardId));
+    v.result.unplaced = [...(v.result.unplaced || []).filter((u) => !block.has(u.cardId)), ...off.map((x) => ({ cardId: x.cardId, lessonId: x.lessonId, len: x.len, reason: "taken off by hand" }))];
     await saveVersionResult(req.pool, v.id, v.result);
-    res.json({ ok: true, result: v.result });
+    res.json({ ok: true, result: clientResult(v.result) });
   } catch (err) { fail(res, "UNPLACE", err, "Could not take the card off"); }
 });
 

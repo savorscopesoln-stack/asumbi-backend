@@ -34,6 +34,22 @@
    3) doubles across short breaks. A final pass moves single cards to
    cheaper free positions. Locked cards stay where they are.
 
+   Groups and blocks (as in aSc):
+     - a lesson may be for one GROUP of its class(es) ("Group A", "Boys",
+       "CRE"). Groups of a class share a period ONLY inside a "run together"
+       block: a class may be split in different ways for different subjects
+       (A/B for practicals, History/Geography for options) and those groups
+       share students, so outside a block every lesson takes the whole class.
+     - lessons with the same "run together" name (TOGETHER) are one block:
+       their cards are always placed at the same periods (options, CRE/IRE,
+       a class split between two teachers). Every lesson of a block needs the
+       same periods and doubles, and a teacher or room is used once in it.
+     - combined classes = one lesson with several classes.
+     Internally the solver places UNITS: a lone card, or the k-th card of
+     every lesson in a block. Placements stay one per card.
+   Teachers may list the classes / subjects they teach (classIds,
+   subjectIds); the setup screen uses it to offer only those teachers.
+
    Positions are (day, slot): slot = index among the LESSON periods of the
    day (breaks and lunch are not slots). periodIndexOf() maps back.
 ========================================================================= */
@@ -106,6 +122,8 @@ function normaliseProject(raw) {
     id, name: str(t.name, 120) || id, unavailable: cleanUnavailable(t.unavailable),
     maxPerDay: int(t.maxPerDay, null) && int(t.maxPerDay) > 0 ? int(t.maxPerDay) : null,
     maxGapsPerDay: int(t.maxGapsPerDay, null) != null && int(t.maxGapsPerDay) >= 0 ? int(t.maxGapsPerDay) : null,
+    classIds: [...new Set((Array.isArray(t.classIds) ? t.classIds : []).map(idOf).filter(Boolean))],
+    subjectIds: [...new Set((Array.isArray(t.subjectIds) ? t.subjectIds : []).map(idOf).filter(Boolean))],
   }));
   if (!teachers.ok) return teachers;
   const subjects = uniq(p.subjects, "subjects", LIMITS.subjects, (s, id) => ({
@@ -117,6 +135,7 @@ function normaliseProject(raw) {
 
   const has = (list) => new Set(list.map((x) => x.id));
   const roomIds = has(rooms.value), classIds = has(classes.value), teacherIds = has(teachers.value), subjectIds = has(subjects.value);
+  teachers.value.forEach((t) => { t.classIds = t.classIds.filter((c) => classIds.has(c)); t.subjectIds = t.subjectIds.filter((x) => subjectIds.has(x)); });
   const lessons = uniq(p.lessons, "lessons", LIMITS.lessons, (l, id) => ({
     id,
     subjectId: idOf(l.subjectId),
@@ -126,6 +145,8 @@ function normaliseProject(raw) {
     perWeek: int(l.perWeek, 0),
     doubles: int(l.doubles, 0),
     pattern: str(l.pattern, 40).replace(/\s+/g, ""),
+    group: str(l.group, 40),
+    together: str(l.together, 40),
   }));
   if (!lessons.ok) return lessons;
   for (const l of lessons.value) {
@@ -142,6 +163,8 @@ function normaliseProject(raw) {
     l.perWeek = total;
     l.doubles = lens.filter((n) => n === 2).length;
   }
+  const blockProblem = checkBlocks(lessons.value, { subjects: subjects.value, classes: classes.value, teachers: teachers.value, rooms: rooms.value });
+  if (blockProblem) return { ok: false, message: blockProblem };
 
   const o = p.options && typeof p.options === "object" ? p.options : {};
   const options = {
@@ -151,7 +174,50 @@ function normaliseProject(raw) {
     difficultWeight: Math.min(20, Math.max(0, int(o.difficultWeight, 2))),
     allowRelax: o.allowRelax !== false,
   };
-  return { ok: true, value: { days, periods, rooms: rooms.value, classes: classes.value, teachers: teachers.value, subjects: subjects.value, lessons: lessons.value, options } };
+  // departments: named groups of subjects (Sciences = Biology + Chemistry + Physics) for department timetables
+  const departments = uniq(p.departments, "departments", 100, (d, id) => ({
+    id, name: str(d.name, 80) || id,
+    subjectIds: [...new Set((Array.isArray(d.subjectIds) ? d.subjectIds : []).map(idOf))].filter((x) => subjectIds.has(x)),
+  }));
+  if (!departments.ok) return departments;
+  return { ok: true, value: { days, periods, rooms: rooms.value, classes: classes.value, teachers: teachers.value, subjects: subjects.value, lessons: lessons.value, departments: departments.value, options } };
+}
+
+/* Lessons of each "run together" block: Map(name -> lessons[]), only names used by 2+ lessons. */
+function blocksOf(lessons) {
+  const m = new Map();
+  for (const l of lessons) if (l.together) { if (!m.has(l.together)) m.set(l.together, []); m.get(l.together).push(l); }
+  for (const [k, list] of m) if (list.length < 2) m.delete(k);
+  return m;
+}
+
+/* A block must be placeable as one: same blocks of periods, a teacher / room once, no class asked twice. -> message | null */
+function checkBlocks(lessons, { subjects = [], classes = [], teachers = [], rooms = [] } = {}) {
+  const nm = (list, id) => (list.find((x) => x.id === id) || {}).name || id;
+  const what = (l) => `${nm(subjects, l.subjectId)}${l.group ? ` (${l.group})` : ""}`;
+  for (const [name, list] of blocksOf(lessons)) {
+    const first = cardLengths(list[0]).join("");
+    for (const l of list.slice(1)) {
+      if (cardLengths(l).join("") !== first) return `Run together "${name}": every lesson needs the same periods and doubles (${what(list[0])} and ${what(l)} differ).`;
+    }
+    const seenT = new Map(), seenR = new Map(), whole = new Map(), groups = new Map();
+    for (const l of list) {
+      for (const t of l.teacherIds) { if (seenT.has(t)) return `Run together "${name}": ${nm(teachers, t)} teaches both ${what(seenT.get(t))} and ${what(l)} at the same time.`; seenT.set(t, l); }
+      if (l.roomId) { if (seenR.has(l.roomId)) return `Run together "${name}": ${nm(rooms, l.roomId)} is used by both ${what(seenR.get(l.roomId))} and ${what(l)}.`; seenR.set(l.roomId, l); }
+      for (const c of l.classIds) {
+        const key = `${c}|${l.group}`;
+        if (!l.group) {
+          if (whole.has(c) || [...groups.keys()].some((k) => k.startsWith(`${c}|`))) return `Run together "${name}": ${nm(classes, c)} cannot be in two lessons at once. Give each lesson a group (for example Group A and Group B).`;
+          whole.set(c, l);
+        } else {
+          if (whole.has(c)) return `Run together "${name}": ${nm(classes, c)} cannot be in two lessons at once. Give each lesson a group (for example Group A and Group B).`;
+          if (groups.has(key)) return `Run together "${name}": ${nm(classes, c)} ${l.group} is in both ${what(groups.get(key))} and ${what(l)}.`;
+          groups.set(key, l);
+        }
+      }
+    }
+  }
+  return null;
 }
 
 /* Indexes of lesson periods, and for each consecutive pair what lies between ("" | "break" | "lunch"). */
@@ -172,10 +238,42 @@ function buildCards(project) {
   const cards = [];
   for (const l of project.lessons) {
     cardLengths(l).forEach((len, i) => {
-      cards.push({ id: `${l.id}-${i + 1}`, lessonId: l.id, subjectId: l.subjectId, classIds: l.classIds, teacherIds: l.teacherIds, roomId: l.roomId, len });
+      cards.push({ id: `${l.id}-${i + 1}`, lessonId: l.id, subjectId: l.subjectId, classIds: l.classIds, teacherIds: l.teacherIds, roomId: l.roomId, group: l.group || "", together: l.together || "", len, index: i });
     });
   }
   return cards;
+}
+
+/* Units the solver places: a lone card, or the i-th card of every lesson of a block. -> { units, unitOf: Map(cardId -> unit) } */
+function buildUnits(project, cards = buildCards(project)) {
+  const blocks = blocksOf(project.lessons);
+  const blockOf = new Map();
+  for (const [name, list] of blocks) list.forEach((l) => blockOf.set(l.id, name));
+  const byKey = new Map();
+  const units = [];
+  for (const c of cards) {
+    const b = blockOf.get(c.lessonId);
+    const key = b ? `B:${b}:${c.index}` : `C:${c.id}`;
+    let u = byKey.get(key);
+    if (!u) { u = { id: c.id, key, block: b || "", lessonKey: b ? `B:${b}` : c.lessonId, len: c.len, members: [] }; byKey.set(key, u); units.push(u); }
+    u.members.push(c);
+  }
+  const unitOf = new Map();
+  for (const u of units) {
+    u.teacherIds = [...new Set(u.members.flatMap((m) => m.teacherIds))];
+    u.classIds = [...new Set(u.members.flatMap((m) => m.classIds))];
+    u.roomIds = [...new Set(u.members.map((m) => m.roomId).filter(Boolean))];
+    u.subjectIds = [...new Set(u.members.map((m) => m.subjectId))];
+    u.lessonIds = [...new Set(u.members.map((m) => m.lessonId))];
+    u.members.forEach((m) => unitOf.set(m.id, u));
+  }
+  return { units, unitOf };
+}
+
+/* Card ids that move / lock together with `cardId` (its block); [] when unknown. */
+function unitCardIds(project, cardId) {
+  const u = buildUnits(project).unitOf.get(cardId);
+  return u ? u.members.map((m) => m.id) : [];
 }
 
 /* Small seeded random generator (mulberry32) so a run can be repeated exactly. */
@@ -190,7 +288,7 @@ function rng(seed) {
   };
 }
 
-/* The working state of one generation run. */
+/* The working state of one generation run. st.cards holds UNITS (see buildUnits). */
 function makeState(project, relax) {
   const { S, between } = slotMap(project.periods);
   const D = project.days.length;
@@ -202,81 +300,85 @@ function makeState(project, relax) {
   project.classes.forEach((c) => c.unavailable.forEach((k) => unavailable.add(`c:${c.id}:${k}`)));
   return {
     project, relax, S, D, between, subj, teach, cls, unavailable,
-    occ: new Map(), // "t:<id>:d-s" | "c:<id>:d-s" | "r:<id>:d-s" -> cardId
-    pos: new Map(), // cardId -> { day, slot }
-    cards: new Map(),
-    lessonDay: new Map(), // "<lessonId>:<day>" -> count of cards that day
+    occ: new Map(), // "t:<id>:d-s" | "c:<class>:d-s" | "r:<id>:d-s" -> unitId (the groups of a block share their unit's key)
+    pos: new Map(), // unitId -> { day, slot, locked }
+    cards: new Map(), // unitId -> unit
+    lessonDay: new Map(), // "<lessonKey>:<day>" -> count of units that day
   };
 }
 
-const keysFor = (card, day, slot) => {
+/* Keys a unit occupies (and that must be free for it). */
+const keysFor = (unit, day, slot) => {
   const out = [];
-  for (let k = 0; k < card.len; k++) {
+  for (let k = 0; k < unit.len; k++) {
     const ds = `${day}-${slot + k}`;
-    card.teacherIds.forEach((t) => out.push(`t:${t}:${ds}`));
-    card.classIds.forEach((c) => out.push(`c:${c}:${ds}`));
-    if (card.roomId) out.push(`r:${card.roomId}:${ds}`);
+    unit.teacherIds.forEach((t) => out.push(`t:${t}:${ds}`));
+    unit.classIds.forEach((c) => out.push(`c:${c}:${ds}`));
+    unit.roomIds.forEach((r) => out.push(`r:${r}:${ds}`));
   }
   return out;
 };
 
-/* Static legality (ignores other cards except per-day counts). -> reason string | null */
-function staticReason(st, card, day, slot) {
-  if (slot < 0 || slot + card.len > st.S || day < 0 || day >= st.D) return "does not fit in the day";
-  const s = st.subj.get(card.subjectId) || {};
-  for (let k = 0; k < card.len - 1; k++) {
+const unitMaxPerDay = (st, unit) => Math.min(...unit.subjectIds.map((id) => (st.subj.get(id) || {}).maxPerDay || 1));
+
+/* Static legality (ignores other units except per-day counts). -> reason string | null */
+function staticReason(st, unit, day, slot) {
+  if (slot < 0 || slot + unit.len > st.S || day < 0 || day >= st.D) return "does not fit in the day";
+  const overBreak = unit.subjectIds.every((id) => (st.subj.get(id) || {}).doubleOverBreak);
+  for (let k = 0; k < unit.len - 1; k++) {
     const b = st.between[slot + k];
     if (b === "lunch") return "a block cannot run across lunch";
-    if (b === "break" && !s.doubleOverBreak && st.relax < 3) return "a block cannot run across a break";
+    if (b === "break" && !overBreak && st.relax < 3) return "a block cannot run across a break";
   }
-  for (let k = 0; k < card.len; k++) {
+  for (let k = 0; k < unit.len; k++) {
     const ds = `${day}-${slot + k}`;
-    for (const t of card.teacherIds) if (st.unavailable.has(`t:${t}:${ds}`)) return "teacher unavailable";
-    for (const c of card.classIds) if (st.unavailable.has(`c:${c}:${ds}`)) return "class unavailable";
+    for (const t of unit.teacherIds) if (st.unavailable.has(`t:${t}:${ds}`)) return "teacher unavailable";
+    for (const c of unit.classIds) if (st.unavailable.has(`c:${c}:${ds}`)) return "class unavailable";
   }
-  const maxPerDay = (s.maxPerDay || 1) + (st.relax >= 1 ? 1 : 0);
-  if ((st.lessonDay.get(`${card.lessonId}:${day}`) || 0) >= maxPerDay) return "this lesson is already on that day";
-  if (st.relax >= 1 && (st.lessonDay.get(`${card.lessonId}:${day}`) || 0) >= 1) {
+  const maxPerDay = unitMaxPerDay(st, unit) + (st.relax >= 1 ? 1 : 0);
+  const today = st.lessonDay.get(`${unit.lessonKey}:${day}`) || 0;
+  if (today >= maxPerDay) return "this lesson is already on that day";
+  if (st.relax >= 1 && today >= 1) {
     // relaxed: a second card that day must not touch the first one
     for (const [id, p] of st.pos) {
       const other = st.cards.get(id);
-      if (other.lessonId === card.lessonId && p.day === day && !(slot + card.len < p.slot || p.slot + other.len < slot)) return "this lesson is already next to that period";
+      if (other.lessonKey === unit.lessonKey && p.day === day && !(slot + unit.len < p.slot || p.slot + other.len < slot)) return "this lesson is already next to that period";
     }
   }
   if (st.relax < 2) {
-    for (const t of card.teacherIds) {
+    for (const t of unit.teacherIds) {
       const max = (st.teach.get(t) || {}).maxPerDay;
-      if (max && dayLoad(st, "t", t, day) + card.len > max) return "teacher's daily maximum";
+      if (max && dayLoad(st, "t", t, day) + unit.len > max) return "teacher's daily maximum";
     }
   }
   return null;
 }
 
+const busy = (st, kind, id, ds) => st.occ.has(`${kind}:${id}:${ds}`);
 function dayLoad(st, kind, id, day) {
   let n = 0;
-  for (let s = 0; s < st.S; s++) if (st.occ.has(`${kind}:${id}:${day}-${s}`)) n++;
+  for (let s = 0; s < st.S; s++) if (busy(st, kind, id, `${day}-${s}`)) n++;
   return n;
 }
 function dayGaps(st, kind, id, day, extra) {
-  let first = -1, last = -1, busy = 0;
+  let first = -1, last = -1, n = 0;
   for (let s = 0; s < st.S; s++) {
-    const on = st.occ.has(`${kind}:${id}:${day}-${s}`) || (extra && extra.has(s));
-    if (on) { if (first < 0) first = s; last = s; busy++; }
+    const on = busy(st, kind, id, `${day}-${s}`) || (extra && extra.has(s));
+    if (on) { if (first < 0) first = s; last = s; n++; }
   }
-  return first < 0 ? 0 : last - first + 1 - busy;
+  return first < 0 ? 0 : last - first + 1 - n;
 }
 
-/* Soft cost of putting `card` at (day, slot) given the current state. */
-function softCost(st, card, day, slot) {
+/* Soft cost of putting `unit` at (day, slot) given the current state. */
+function softCost(st, unit, day, slot) {
   const o = st.project.options;
-  const s = st.subj.get(card.subjectId) || {};
   let cost = 0;
-  if (s.difficult) cost += o.difficultWeight * slot;
+  if (unit.subjectIds.some((id) => (st.subj.get(id) || {}).difficult)) cost += o.difficultWeight * slot;
   // spread: penalise a card of the same lesson on the neighbouring days
-  for (const d of [day - 1, day + 1]) if ((st.lessonDay.get(`${card.lessonId}:${d}`) || 0) > 0) cost += o.spreadWeight;
-  const extra = new Set(Array.from({ length: card.len }, (_, k) => slot + k));
-  for (const c of card.classIds) cost += o.classGapWeight * (dayGaps(st, "c", c, day, extra) - dayGaps(st, "c", c, day));
-  for (const t of card.teacherIds) {
+  for (const d of [day - 1, day + 1]) if ((st.lessonDay.get(`${unit.lessonKey}:${d}`) || 0) > 0) cost += o.spreadWeight;
+  const extra = new Set(Array.from({ length: unit.len }, (_, k) => slot + k));
+  for (const c of unit.classIds) cost += o.classGapWeight * (dayGaps(st, "c", c, day, extra) - dayGaps(st, "c", c, day));
+  for (const t of unit.teacherIds) {
     const allowed = (st.teach.get(t) || {}).maxGapsPerDay;
     const after = dayGaps(st, "t", t, day, extra);
     const before = dayGaps(st, "t", t, day);
@@ -288,126 +390,128 @@ function softCost(st, card, day, slot) {
   return cost;
 }
 
-function place(st, card, day, slot, locked = false) {
-  for (const k of keysFor(card, day, slot)) st.occ.set(k, card.id);
-  st.pos.set(card.id, { day, slot, locked });
-  const lk = `${card.lessonId}:${day}`;
+function place(st, unit, day, slot, locked = false) {
+  for (const k of keysFor(unit, day, slot)) st.occ.set(k, unit.id);
+  st.pos.set(unit.id, { day, slot, locked });
+  const lk = `${unit.lessonKey}:${day}`;
   st.lessonDay.set(lk, (st.lessonDay.get(lk) || 0) + 1);
 }
-function unplace(st, card) {
-  const p = st.pos.get(card.id);
+function unplace(st, unit) {
+  const p = st.pos.get(unit.id);
   if (!p) return;
-  for (const k of keysFor(card, p.day, p.slot)) if (st.occ.get(k) === card.id) st.occ.delete(k);
-  st.pos.delete(card.id);
-  const lk = `${card.lessonId}:${p.day}`;
+  for (const k of keysFor(unit, p.day, p.slot)) if (st.occ.get(k) === unit.id) st.occ.delete(k);
+  st.pos.delete(unit.id);
+  const lk = `${unit.lessonKey}:${p.day}`;
   st.lessonDay.set(lk, Math.max(0, (st.lessonDay.get(lk) || 0) - 1));
 }
-const blockers = (st, card, day, slot) => {
+const blockers = (st, unit, day, slot) => {
   const set = new Set();
-  for (const k of keysFor(card, day, slot)) { const id = st.occ.get(k); if (id) set.add(id); }
+  for (const k of keysFor(unit, day, slot)) { const id = st.occ.get(k); if (id && id !== unit.id) set.add(id); }
   return set;
 };
 
-/* How hard a card is to place: fewer legal positions first, then longer and more shared. */
-function difficulty(st, card) {
+/* How hard a unit is to place: fewer legal positions first, then longer and more shared. */
+function difficulty(st, unit) {
   let legal = 0;
-  for (let d = 0; d < st.D; d++) for (let s = 0; s < st.S; s++) if (!staticReason(st, card, d, s)) legal++;
-  const teacherLoad = card.teacherIds.reduce((a, t) => a + (st.loads.get(`t:${t}`) || 0), 0);
-  return legal * 10 - card.len * 25 - (card.teacherIds.length + card.classIds.length) * 15 - teacherLoad;
+  for (let d = 0; d < st.D; d++) for (let s = 0; s < st.S; s++) if (!staticReason(st, unit, d, s)) legal++;
+  const teacherLoad = unit.teacherIds.reduce((a, t) => a + (st.loads.get(`t:${t}`) || 0), 0);
+  return legal * 10 - unit.len * 25 - (unit.teacherIds.length + unit.classIds.length) * 15 - teacherLoad;
 }
 
-function runOnce(project, cards, locks, relax, seed) {
+function runOnce(project, units, unitOf, locks, relax, seed) {
   const st = makeState(project, relax);
   const rand = rng(seed);
   st.loads = new Map();
-  cards.forEach((c) => {
-    st.cards.set(c.id, c);
-    c.teacherIds.forEach((t) => st.loads.set(`t:${t}`, (st.loads.get(`t:${t}`) || 0) + c.len));
-    c.classIds.forEach((x) => st.loads.set(`c:${x}`, (st.loads.get(`c:${x}`) || 0) + c.len));
+  units.forEach((u) => {
+    st.cards.set(u.id, u);
+    u.teacherIds.forEach((t) => st.loads.set(`t:${t}`, (st.loads.get(`t:${t}`) || 0) + u.len));
+    u.classIds.forEach((x) => st.loads.set(`c:${x}`, (st.loads.get(`c:${x}`) || 0) + u.len));
   });
   const lockProblems = [];
+  const lockedDone = new Set();
   for (const lk of locks) {
-    const card = st.cards.get(lk.cardId);
-    if (!card) continue;
-    const why = staticReason(st, card, lk.day, lk.slot);
-    const clash = blockers(st, card, lk.day, lk.slot);
-    if (why || clash.size) { lockProblems.push({ cardId: card.id, reason: why || "clashes with another locked card" }); continue; }
-    place(st, card, lk.day, lk.slot, true);
+    const unit = unitOf.get(lk.cardId);
+    if (!unit || lockedDone.has(unit.id)) continue;
+    lockedDone.add(unit.id);
+    const why = staticReason(st, unit, lk.day, lk.slot);
+    const clash = blockers(st, unit, lk.day, lk.slot);
+    if (why || clash.size) { lockProblems.push({ cardId: lk.cardId, reason: why || "clashes with another locked card" }); continue; }
+    place(st, unit, lk.day, lk.slot, true);
   }
   const lockedIds = new Set([...st.pos.keys()]);
-  let queue = cards.filter((c) => !lockedIds.has(c.id))
-    .map((c) => ({ c, k: difficulty(st, c) + rand() }))
-    .sort((a, b) => a.k - b.k).map((x) => x.c);
+  let queue = units.filter((u) => !lockedIds.has(u.id))
+    .map((u) => ({ u, k: difficulty(st, u) + rand() }))
+    .sort((a, b) => a.k - b.k).map((x) => x.u);
 
   const ejected = new Map();
-  const maxSteps = Math.max(2000, cards.length * 60);
+  const maxSteps = Math.max(2000, units.length * 60);
   let steps = 0;
   const unplaced = new Map();
   while (queue.length && steps < maxSteps) {
     steps++;
-    const card = queue.shift();
+    const unit = queue.shift();
     let best = null;
     let bestRepair = null;
     for (let d = 0; d < st.D; d++) {
       for (let s = 0; s < st.S; s++) {
-        if (staticReason(st, card, d, s)) continue;
-        const b = blockers(st, card, d, s);
-        const cost = softCost(st, card, d, s) + rand() * 0.5;
+        if (staticReason(st, unit, d, s)) continue;
+        const b = blockers(st, unit, d, s);
+        const cost = softCost(st, unit, d, s) + rand() * 0.5;
         if (!b.size) { if (!best || cost < best.cost) best = { d, s, cost }; continue; }
         if (best) continue; // a free position exists: no need to look at repairs
         if ([...b].some((id) => st.pos.get(id).locked)) continue;
         let pain = 0;
-        for (const id of b) pain += 10 * st.cards.get(id).len + 15 * (ejected.get(id) || 0);
+        for (const id of b) pain += 10 * st.cards.get(id).len * st.cards.get(id).members.length + 15 * (ejected.get(id) || 0);
         const r = pain + cost + rand() * 5;
         if (!bestRepair || r < bestRepair.r) bestRepair = { d, s, b, r };
       }
     }
-    if (best) { place(st, card, best.d, best.s); unplaced.delete(card.id); continue; }
-    if (!bestRepair) { unplaced.set(card.id, explain(st, card)); continue; }
+    if (best) { place(st, unit, best.d, best.s); unplaced.delete(unit.id); continue; }
+    if (!bestRepair) { unplaced.set(unit.id, explain(st, unit)); continue; }
     for (const id of bestRepair.b) {
       const other = st.cards.get(id);
       unplace(st, other);
       ejected.set(id, (ejected.get(id) || 0) + 1);
       queue.push(other);
     }
-    place(st, card, bestRepair.d, bestRepair.s);
-    unplaced.delete(card.id);
+    place(st, unit, bestRepair.d, bestRepair.s);
+    unplaced.delete(unit.id);
   }
-  for (const c of queue) if (!st.pos.has(c.id)) unplaced.set(c.id, explain(st, c));
+  for (const u of queue) if (!st.pos.has(u.id)) unplaced.set(u.id, explain(st, u));
 
-  improve(st, rand, Math.min(4000, cards.length * 8));
+  improve(st, rand, Math.min(4000, units.length * 8));
   return { st, unplaced, lockProblems };
 }
 
-/* Why a card cannot go anywhere (for the unplaced list). */
-function explain(st, card) {
+/* Why a unit cannot go anywhere (for the unplaced list). */
+function explain(st, unit) {
   const reasons = new Map();
   for (let d = 0; d < st.D; d++) for (let s = 0; s < st.S; s++) {
-    const r = staticReason(st, card, d, s) || (blockers(st, card, d, s).size ? "teacher, class or room already busy" : null);
+    const r = staticReason(st, unit, d, s) || (blockers(st, unit, d, s).size ? "teacher, class or room already busy" : null);
     if (r) reasons.set(r, (reasons.get(r) || 0) + 1);
   }
   const top = [...reasons.entries()].sort((a, b) => b[1] - a[1])[0];
   return top ? top[0] : "no free position";
 }
 
-/* Local search: move a card to a free position with a lower total cost. */
+/* Local search: move a unit to a free position with a lower total cost. */
 function improve(st, rand, rounds) {
   const movable = [...st.pos.entries()].filter(([, p]) => !p.locked).map(([id]) => st.cards.get(id));
   if (!movable.length) return;
   for (let i = 0; i < rounds; i++) {
-    const card = movable[Math.floor(rand() * movable.length)];
-    const p = st.pos.get(card.id);
+    const unit = movable[Math.floor(rand() * movable.length)];
+    const p = st.pos.get(unit.id);
     if (!p) continue;
-    unplace(st, card);
-    const here = softCost(st, card, p.day, p.slot);
+    unplace(st, unit);
+    const here = softCost(st, unit, p.day, p.slot);
     let best = { d: p.day, s: p.slot, cost: here };
     for (let tries = 0; tries < 12; tries++) {
       const d = Math.floor(rand() * st.D), s = Math.floor(rand() * st.S);
-      if (staticReason(st, card, d, s) || blockers(st, card, d, s).size) continue;
-      const cost = softCost(st, card, d, s);
+      if (staticReason(st, unit, d, s) || blockers(st, unit, d, s).size) continue;
+      const cost = softCost(st, unit, d, s);
       if (cost < best.cost - 0.01) best = { d, s, cost };
     }
-    place(st, card, best.d, best.s);
+    place(st, unit, best.d, best.s);
   }
 }
 
@@ -420,11 +524,17 @@ function totalCost(st) {
   const o = st.project.options;
   cost += gapsC * o.classGapWeight + gapsT * o.teacherGapWeight;
   for (const [id, p] of st.pos) {
-    const card = st.cards.get(id);
-    const s = st.subj.get(card.subjectId) || {};
-    if (s.difficult) cost += o.difficultWeight * p.slot;
+    const unit = st.cards.get(id);
+    if (unit.subjectIds.some((x) => (st.subj.get(x) || {}).difficult)) cost += o.difficultWeight * p.slot;
   }
   return { cost: Math.round(cost * 10) / 10, classGaps: gapsC, teacherGaps: gapsT };
+}
+
+/* Periods a week a class needs: every unit it is in, once (the groups of a block share their periods). */
+function classNeeds(project, units = buildUnits(project).units) {
+  const out = new Map(project.classes.map((c) => [c.id, 0]));
+  for (const u of units) for (const c of u.classIds) out.set(c, (out.get(c) || 0) + u.len);
+  return out;
 }
 
 /* Pure: check the input before generating (like aSc "Check input data"). -> problems[] */
@@ -432,31 +542,52 @@ function checkInput(project) {
   const { S } = slotMap(project.periods);
   const D = project.days.length;
   const problems = [];
+  const { units } = buildUnits(project);
   const load = new Map();
+  for (const u of units) {
+    u.teacherIds.forEach((t) => load.set(`t:${t}`, (load.get(`t:${t}`) || 0) + u.len));
+    u.roomIds.forEach((r) => load.set(`r:${r}`, (load.get(`r:${r}`) || 0) + u.len));
+  }
+  const warned = new Set();
   for (const l of project.lessons) {
-    l.classIds.forEach((c) => load.set(`c:${c}`, (load.get(`c:${c}`) || 0) + l.perWeek));
-    l.teacherIds.forEach((t) => load.set(`t:${t}`, (load.get(`t:${t}`) || 0) + l.perWeek));
-    if (l.roomId) load.set(`r:${l.roomId}`, (load.get(`r:${l.roomId}`) || 0) + l.perWeek);
+    const key = blocksOf(project.lessons).has(l.together) ? `B:${l.together}` : l.id;
+    if (warned.has(key)) continue;
+    warned.add(key);
     const lens = cardLengths(l);
     const subj = project.subjects.find((s) => s.id === l.subjectId) || {};
     const perDay = subj.maxPerDay || 1;
     if (lens.length > D * perDay) problems.push({ level: "warning", message: `${subj.name || l.subjectId} (${l.id}): ${lens.length} blocks a week but at most ${perDay} a day over ${D} days; the rule will need relaxing.` });
   }
+  const need = classNeeds(project, units);
   const name = (list, id) => (list.find((x) => x.id === id) || {}).name || id;
   for (const c of project.classes) {
     const avail = D * S - c.unavailable.length;
-    const need = load.get(`c:${c.id}`) || 0;
-    if (need > avail) problems.push({ level: "error", message: `${c.name}: ${need} periods a week but only ${avail} available.` });
+    const n = need.get(c.id) || 0;
+    if (n > avail) problems.push({ level: "error", message: `${c.name}: ${n} periods a week but only ${avail} available.` });
   }
   for (const t of project.teachers) {
     const avail = D * Math.min(S, t.maxPerDay || S) - t.unavailable.length;
-    const need = load.get(`t:${t.id}`) || 0;
-    if (need > avail) problems.push({ level: "error", message: `${t.name}: ${need} periods a week but only about ${Math.max(0, avail)} available.` });
+    const n = load.get(`t:${t.id}`) || 0;
+    if (n > avail) problems.push({ level: "error", message: `${t.name}: ${n} periods a week but only about ${Math.max(0, avail)} available.` });
   }
   for (const r of project.rooms) {
-    const need = load.get(`r:${r.id}`) || 0;
-    if (need > D * S) problems.push({ level: "error", message: `${name(project.rooms, r.id)}: ${need} periods a week but the week has ${D * S}.` });
+    const n = load.get(`r:${r.id}`) || 0;
+    if (n > D * S) problems.push({ level: "error", message: `${name(project.rooms, r.id)}: ${n} periods a week but the week has ${D * S}.` });
   }
+  // joint lessons: several classes on ONE lesson are taught together, at the same time. Easy to do by mistake.
+  for (const l of project.lessons) {
+    if (l.classIds.length < 2 || l.group || l.together) continue; // options across streams (a group / block) are meant to be joint
+    problems.push({ level: "warning", code: "joint", lessonId: l.id, message: `${name(project.subjects, l.subjectId)} for ${l.classIds.map((c) => name(project.classes, c)).join(", ")} is ONE joint lesson: these classes are taught together, at the same time. If each class has its own lessons, use Separate on the Lessons tab.` });
+  }
+  // the same person entered twice is two teachers to the generator, so they can be put in two classes at once
+  const byName = new Map();
+  for (const t of project.teachers) { const k = t.name.trim().toLowerCase().replace(/\s+/g, " "); if (!byName.has(k)) byName.set(k, []); byName.get(k).push(t); }
+  for (const list of byName.values()) {
+    if (list.length < 2) continue;
+    problems.push({ level: "warning", code: "duplicate-teacher", message: `${list[0].name} is listed ${list.length} times as different teachers. The generator treats them as different people and may put them in two classes at once. Keep one and move the lessons to it.` });
+  }
+  const noTeacher = project.lessons.filter((l) => !l.teacherIds.length);
+  if (noTeacher.length) problems.push({ level: "warning", code: "no-teacher", message: `${noTeacher.length} lesson${noTeacher.length === 1 ? " has" : "s have"} no teacher, so nothing stops them clashing with a teacher's other lessons: ${noTeacher.slice(0, 6).map((l) => `${name(project.subjects, l.subjectId)} (${l.classIds.map((c) => name(project.classes, c)).join(", ")})`).join("; ")}${noTeacher.length > 6 ? " …" : ""}.` });
   return problems;
 }
 
@@ -464,27 +595,31 @@ function checkInput(project) {
    -> { placements, unplaced, lockProblems, relaxed, stats, problems } */
 function generate(project, { locks = [], seed = 1, attempts = 3 } = {}) {
   const cards = buildCards(project);
+  const { units, unitOf } = buildUnits(project, cards);
   const problems = checkInput(project);
   const relaxSteps = project.options.allowRelax ? [0, 1, 2, 3] : [0];
   let best = null;
   for (const relax of relaxSteps) {
     for (let a = 0; a < attempts; a++) {
-      const run = runOnce(project, cards, locks, relax, seed + a * 7919 + relax * 104729);
+      const run = runOnce(project, units, unitOf, locks, relax, seed + a * 7919 + relax * 104729);
       const score = run.unplaced.size * 100000 + totalCost(run.st).cost;
       if (!best || score < best.score) best = { ...run, relax, score };
-      if (!run.unplaced.size && a >= 0) break;
+      if (!run.unplaced.size) break;
     }
     if (!best.unplaced.size) break;
   }
   const { st } = best;
   const RELAX_TEXT = ["", "the same lesson may appear twice a day (not back to back)", "teachers' daily maximum ignored", "blocks may run across short breaks"];
-  const placements = [...st.pos.entries()].map(([cardId, p]) => {
-    const c = st.cards.get(cardId);
-    return { cardId, lessonId: c.lessonId, day: p.day, slot: p.slot, len: c.len, locked: !!p.locked };
-  }).sort((a, b) => a.day - b.day || a.slot - b.slot || a.cardId.localeCompare(b.cardId));
+  const placements = [];
+  for (const [unitId, p] of st.pos) {
+    for (const c of st.cards.get(unitId).members) placements.push({ cardId: c.id, lessonId: c.lessonId, day: p.day, slot: p.slot, len: c.len, locked: !!p.locked });
+  }
+  placements.sort((a, b) => a.day - b.day || a.slot - b.slot || a.cardId.localeCompare(b.cardId));
+  const unplaced = [];
+  for (const [unitId, reason] of best.unplaced) for (const c of st.cards.get(unitId).members) unplaced.push({ cardId: c.id, lessonId: c.lessonId, len: c.len, reason });
   return {
     placements,
-    unplaced: [...best.unplaced.entries()].map(([cardId, reason]) => ({ cardId, lessonId: st.cards.get(cardId).lessonId, len: st.cards.get(cardId).len, reason })),
+    unplaced,
     lockProblems: best.lockProblems,
     relaxed: RELAX_TEXT.slice(1, best.relax + 1),
     stats: { cards: cards.length, placed: placements.length, ...totalCost(st) },
@@ -492,60 +627,61 @@ function generate(project, { locks = [], seed = 1, attempts = 3 } = {}) {
   };
 }
 
-/* Pure: rebuild a state from saved placements (to check a manual move). */
+/* Pure: rebuild a state from saved placements (to check a manual move). -> { st, unitOf } */
 function stateFrom(project, placements) {
   const st = makeState(project, 0);
-  const cards = buildCards(project);
-  cards.forEach((c) => st.cards.set(c.id, c));
+  const { units, unitOf } = buildUnits(project);
+  units.forEach((u) => st.cards.set(u.id, u));
   for (const p of placements || []) {
-    const card = st.cards.get(p.cardId);
-    if (card) place(st, card, p.day, p.slot, !!p.locked);
+    const unit = unitOf.get(p.cardId);
+    if (unit && !st.pos.has(unit.id)) place(st, unit, p.day, p.slot, !!p.locked);
   }
-  return st;
+  return { st, unitOf };
 }
 
-/* Pure: what stops `cardId` going to (day, slot)? -> { ok, conflicts:[{cardId?, message}] }
+/* Pure: what stops `cardId` (with the rest of its block) going to (day, slot)? -> { ok, conflicts:[{cardId?, message}] }
    ignore = card ids treated as absent (the other card of a swap). */
 function checkMove(project, placements, cardId, day, slot, ignore = []) {
-  const st = stateFrom(project, placements);
-  const card = st.cards.get(cardId);
-  if (!card) return { ok: false, conflicts: [{ message: "That card is not in this timetable any more." }] };
-  unplace(st, card);
-  for (const id of ignore) { const c = st.cards.get(id); if (c) unplace(st, c); }
+  const { st, unitOf } = stateFrom(project, placements);
+  const unit = unitOf.get(cardId);
+  if (!unit) return { ok: false, conflicts: [{ message: "That card is not in this timetable any more." }] };
+  unplace(st, unit);
+  for (const id of ignore) { const u = unitOf.get(id); if (u) unplace(st, u); }
   const conflicts = [];
-  const why = staticReason(st, card, day, slot);
+  const why = staticReason(st, unit, day, slot);
   if (why) conflicts.push({ message: why });
-  for (const id of blockers(st, card, day, slot)) conflicts.push({ cardId: id, message: "teacher, class or room already busy" });
+  for (const id of blockers(st, unit, day, slot)) conflicts.push({ cardId: id, message: "teacher, class or room already busy" });
   return { ok: conflicts.length === 0, conflicts };
 }
 
-/* Pure: apply a move (or a swap with the single card in the way). -> { ok, placements, message? } */
+/* Pure: apply a move (or a swap with the single unit in the way). A card of a block moves with its block.
+   -> { ok, placements, movedCardIds, message? } */
 function moveCard(project, placements, cardId, day, slot, { swap = false } = {}) {
   const list = (placements || []).map((p) => ({ ...p }));
-  const mine = list.find((p) => p.cardId === cardId);
+  const { unitOf } = buildUnits(project);
+  const unit = unitOf.get(cardId);
+  if (!unit) return { ok: false, message: "That card is not in this timetable any more." };
+  const memberIds = new Set(unit.members.map((m) => m.id));
+  const mine = list.find((p) => p.cardId === cardId) || list.find((p) => memberIds.has(p.cardId));
   const direct = checkMove(project, list, cardId, day, slot);
-  const card = buildCards(project).find((c) => c.id === cardId);
-  if (!card) return { ok: false, message: "That card is not in this timetable any more." };
-  const toPlaced = () => {
-    const rest = list.filter((p) => p.cardId !== cardId);
-    rest.push({ cardId, lessonId: card.lessonId, day, slot, len: card.len, locked: mine ? mine.locked : false });
-    return rest;
-  };
-  if (direct.ok) return { ok: true, placements: toPlaced() };
+  const putAt = (u, rest, d, s, locked) => { for (const m of u.members) rest.push({ cardId: m.id, lessonId: m.lessonId, day: d, slot: s, len: m.len, locked }); return rest; };
+  if (direct.ok) return { ok: true, placements: putAt(unit, list.filter((p) => !memberIds.has(p.cardId)), day, slot, mine ? !!mine.locked : false), movedCardIds: [...memberIds] };
   const others = [...new Set(direct.conflicts.filter((c) => c.cardId).map((c) => c.cardId))];
   const staticProblem = direct.conflicts.find((c) => !c.cardId);
   if (!swap || staticProblem || others.length !== 1 || !mine) {
     return { ok: false, message: staticProblem ? staticProblem.message : "That period is taken.", conflicts: direct.conflicts };
   }
-  const other = list.find((p) => p.cardId === others[0]);
-  if (other.locked) return { ok: false, message: "The card in that period is locked." };
+  const otherUnit = unitOf.get(others[0]);
+  const otherIds = new Set(otherUnit.members.map((m) => m.id));
+  const other = list.find((p) => otherIds.has(p.cardId));
+  if (!other) return { ok: false, message: "That period is taken.", conflicts: direct.conflicts };
+  if (list.some((p) => otherIds.has(p.cardId) && p.locked)) return { ok: false, message: "The card in that period is locked." };
   const a = checkMove(project, list, cardId, day, slot, [other.cardId]);
-  const withMine = list.filter((p) => p.cardId !== cardId && p.cardId !== other.cardId);
-  withMine.push({ ...mine, day, slot });
-  const b = checkMove(project, [...withMine, other], other.cardId, mine.day, mine.slot);
+  const withMine = putAt(unit, list.filter((p) => !memberIds.has(p.cardId)), day, slot, !!mine.locked);
+  const b = checkMove(project, withMine, other.cardId, mine.day, mine.slot);
   if (!a.ok || !b.ok) return { ok: false, message: "The two cards cannot swap places.", conflicts: [...a.conflicts, ...b.conflicts] };
-  withMine.push({ ...other, day: mine.day, slot: mine.slot });
-  return { ok: true, placements: withMine, swappedWith: other.cardId };
+  const done = putAt(otherUnit, withMine.filter((p) => !otherIds.has(p.cardId)), mine.day, mine.slot, false);
+  return { ok: true, placements: done, swappedWith: other.cardId, movedCardIds: [...memberIds, ...otherIds] };
 }
 
 /* Pure: the grid for one class / teacher / room. -> rows[day][slot] = [{cardId, subjectId, ...}] */
@@ -558,12 +694,12 @@ function viewGrid(project, placements, kind, id) {
     if (!c) continue;
     const hit = kind === "class" ? c.classIds.includes(id) : kind === "teacher" ? c.teacherIds.includes(id) : c.roomId === id;
     if (!hit) continue;
-    for (let k = 0; k < c.len; k++) if (grid[p.day] && grid[p.day][p.slot + k]) grid[p.day][p.slot + k].push({ cardId: c.id, lessonId: c.lessonId, subjectId: c.subjectId, classIds: c.classIds, teacherIds: c.teacherIds, roomId: c.roomId, part: k, len: c.len });
+    for (let k = 0; k < c.len; k++) if (grid[p.day] && grid[p.day][p.slot + k]) grid[p.day][p.slot + k].push({ cardId: c.id, lessonId: c.lessonId, subjectId: c.subjectId, classIds: c.classIds, teacherIds: c.teacherIds, roomId: c.roomId, group: c.group, part: k, len: c.len });
   }
   return grid;
 }
 
 module.exports = {
-  LIMITS, DAY_NAMES, normaliseProject, cardLengths, slotMap, periodIndexOf, buildCards, checkInput,
+  LIMITS, DAY_NAMES, normaliseProject, cardLengths, slotMap, periodIndexOf, buildCards, buildUnits, unitCardIds, classNeeds, checkBlocks, checkInput,
   generate, checkMove, moveCard, viewGrid, rng,
 };
