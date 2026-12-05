@@ -162,7 +162,7 @@ const publicProject = (p) => ({
   days: p.days, periods: p.periods,
   rooms: p.rooms.map((r) => ({ id: r.id, name: r.name })),
   classes: p.classes.map((c) => ({ id: c.id, name: c.name })),
-  teachers: p.teachers.map((t) => ({ id: t.id, name: t.name })),
+  teachers: p.teachers.map((t) => ({ id: t.id, name: t.name, code: t.code || "" })),
   subjects: p.subjects.map((s) => ({ id: s.id, name: s.name, short: s.short })),
   lessons: p.lessons.map((l) => ({ id: l.id, subjectId: l.subjectId, classIds: l.classIds, teacherIds: l.teacherIds, roomId: l.roomId, perWeek: l.perWeek, doubles: l.doubles, pattern: l.pattern || "", group: l.group || "", together: l.together || "" })),
 });
@@ -300,7 +300,7 @@ router.post("/versions/:id/reshuffle", office, async (req, res) => {
     const locks = (cur.placements || []).filter((p) => p.locked).map((p) => ({ cardId: p.cardId, day: p.day, slot: p.slot }));
     let seed = Math.floor(Math.random() * 1e9);
     if (seed === cur.seed) seed += 1;
-    const result = T.generate(v.project, { locks, seed });
+    const result = T.generate(v.project, { locks, seed, avoid: cur.placements || [] }); // same lessons, different periods
     result.seed = seed;
     const { previous, ...before } = cur; // keep one step back only
     result.previous = before;

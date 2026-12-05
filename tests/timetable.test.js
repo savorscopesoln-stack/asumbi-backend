@@ -611,4 +611,63 @@ test("default week is valid and the public copy hides teacher constraints", () =
   assert.strictEqual(pub.teachers[0].maxPerDay, undefined);
 });
 
+/* ---------------- spread through the day, reshuffle variety, setup fields ---------------- */
+test("lessons spread through the day: a class with free periods still has lessons in the afternoon; a lesson changes time across its days", () => {
+  const raw = school({ classes: 6 });
+  raw.lessons.forEach((l) => { if (l.perWeek >= 4) l.perWeek -= 1; }); // 8 free periods a week per class
+  const p = T.normaliseProject(raw).value;
+  assert.strictEqual(p.options.daySpreadWeight, 4, "on by default");
+  const r = T.generate(p, { seed: 5 });
+  assert.deepStrictEqual(verify(p, r).errs, []);
+  assert.strictEqual(r.unplaced.length, 0);
+  const { S } = T.slotMap(p.periods);
+  let after = 0, all = 0;
+  const cards = new Map(T.buildCards(p).map((c) => [c.id, c]));
+  for (const pl of r.placements) for (let k = 0; k < cards.get(pl.cardId).len; k++) { all++; if (pl.slot + k >= S - 3) after++; }
+  assert.ok(after / all > 0.25, `afternoon share ${after}/${all}`);
+  // the same lesson rarely starts at the same period on two days
+  const by = new Map();
+  r.placements.forEach((pl) => { if (!by.has(pl.lessonId)) by.set(pl.lessonId, []); by.get(pl.lessonId).push(pl); });
+  let pairs = 0, same = 0;
+  for (const list of by.values()) for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { if (list[i].day !== list[j].day) { pairs++; if (list[i].slot === list[j].slot) same++; } }
+  assert.ok(same / pairs < 0.15, `same time ${same}/${pairs}`);
+  // switched off: the old behaviour (free periods drift to the end of the day) is still available
+  const off = T.normaliseProject({ ...raw, options: { daySpreadWeight: 0 } }).value;
+  assert.strictEqual(off.options.daySpreadWeight, 0);
+  assert.deepStrictEqual(verify(off, T.generate(off, { seed: 5 })).errs, []);
+});
+
+test("reshuffle variety: with `avoid`, almost every card gets a different period and nothing clashes", () => {
+  const p = T.normaliseProject(school({ classes: 6 })).value;
+  const a = T.generate(p, { seed: 3 });
+  const b = T.generate(p, { seed: 4, avoid: a.placements });
+  assert.deepStrictEqual(verify(p, b).errs, []);
+  assert.strictEqual(b.placements.length, a.placements.length);
+  const was = new Map(a.placements.map((x) => [x.cardId, `${x.day}-${x.slot}`]));
+  const moved = b.placements.filter((x) => was.get(x.cardId) !== `${x.day}-${x.slot}`).length;
+  assert.ok(moved / b.placements.length > 0.9, `moved ${moved}/${b.placements.length}`);
+  assert.ok(read("routes/timetable.js").includes("avoid: cur.placements"), "the reshuffle route avoids the previous arrangement");
+});
+
+test("setup fields: games periods, teacher codes, lesson rows and combined lessons are kept; a combined lesson is not reported as joint", () => {
+  const raw = school({ classes: 2 });
+  raw.periods.push({ label: "Games", start: "16:00", end: "17:00", kind: "games" });
+  raw.periods.splice(10, 0, { label: "Games", start: "14:40", end: "15:00", kind: "games" }); // between lessons 7 and 8
+  raw.teachers[0].code = "T 01";
+  raw.lessons[0] = { ...raw.lessons[0], row: "W1", rowTeachers: [raw.teachers[0].id, "ghost"] };
+  raw.lessons.push({ id: "PE", subjectId: "eng", classIds: ["C0", "C1"], teacherIds: ["eng0"], perWeek: 1, combined: true });
+  const n = T.normaliseProject(raw);
+  assert.ok(n.ok, n.message);
+  const p = n.value;
+  assert.ok(p.periods.some((x) => x.kind === "games"));
+  assert.strictEqual(T.slotMap(p.periods).between[6], "lunch", "a double never runs across games");
+  assert.strictEqual(p.teachers[0].code, "T 01");
+  assert.strictEqual(p.lessons[0].row, "W1");
+  assert.deepStrictEqual(p.lessons[0].rowTeachers, [raw.teachers[0].id], "unknown teachers dropped from a row");
+  assert.strictEqual(p.lessons.find((l) => l.id === "PE").combined, true);
+  assert.ok(!T.checkInput(p).some((x) => x.code === "joint"), "combined on purpose: no joint warning");
+  const pub = tt.publicProject(p);
+  assert.strictEqual(pub.teachers[0].code, "T 01", "codes reach teachers' and students' timetables");
+});
+
 void makeReq;

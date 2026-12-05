@@ -23,7 +23,12 @@
      - lessons of one subject spread over the week (not on neighbouring days);
      - difficult subjects early in the day;
      - few gaps in a class's day (free lessons at the end of the day);
-     - few gaps in a teacher's day (above their allowance).
+     - few gaps in a teacher's day (above their allowance);
+     - lessons spread through the day: each class's and teacher's lessons
+       use every period of the day evenly across the week (not all in the
+       morning), and a lesson is at a different time on each of its days.
+   A reshuffle also avoids the periods each card had before, so the new
+   timetable really is different.
 
    Method: most constrained cards first, each to its best legal position;
    when a card has no legal position, the cards blocking its cheapest
@@ -55,7 +60,7 @@
 ========================================================================= */
 
 const LIMITS = { days: 7, periods: 16, rooms: 300, classes: 300, teachers: 600, subjects: 400, lessons: 3000, perWeek: 40 };
-const KINDS = new Set(["lesson", "break", "lunch"]);
+const KINDS = new Set(["lesson", "break", "lunch", "games"]); // games: like lunch, nothing is taught and no double runs across it
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
@@ -119,7 +124,7 @@ function normaliseProject(raw) {
   const classes = uniq(p.classes, "classes", LIMITS.classes, (c, id) => ({ id, name: str(c.name, 80) || id, unavailable: cleanUnavailable(c.unavailable) }));
   if (!classes.ok) return classes;
   const teachers = uniq(p.teachers, "teachers", LIMITS.teachers, (t, id) => ({
-    id, name: str(t.name, 120) || id, unavailable: cleanUnavailable(t.unavailable),
+    id, name: str(t.name, 120) || id, code: str(t.code, 12), unavailable: cleanUnavailable(t.unavailable),
     maxPerDay: int(t.maxPerDay, null) && int(t.maxPerDay) > 0 ? int(t.maxPerDay) : null,
     maxGapsPerDay: int(t.maxGapsPerDay, null) != null && int(t.maxGapsPerDay) >= 0 ? int(t.maxGapsPerDay) : null,
     classIds: [...new Set((Array.isArray(t.classIds) ? t.classIds : []).map(idOf).filter(Boolean))],
@@ -147,6 +152,9 @@ function normaliseProject(raw) {
     pattern: str(l.pattern, 40).replace(/\s+/g, ""),
     group: str(l.group, 40),
     together: str(l.together, 40),
+    row: str(l.row, 40), // groups lessons that are edited as one row on the Lessons tab (one subject for several classes)
+    rowTeachers: [...new Set((Array.isArray(l.rowTeachers) ? l.rowTeachers : []).map(idOf).filter(Boolean))], // that row's teachers
+    combined: l.combined === true, // several classes taught together ON PURPOSE (not reported as a possible mistake)
   }));
   if (!lessons.ok) return lessons;
   for (const l of lessons.value) {
@@ -154,6 +162,7 @@ function normaliseProject(raw) {
     if (!subjectIds.has(l.subjectId)) return { ok: false, message: `${name}: choose a subject.` };
     if (!l.classIds.length || l.classIds.some((c) => !classIds.has(c))) return { ok: false, message: `${name}: choose at least one class.` };
     if (l.teacherIds.some((t) => !teacherIds.has(t))) return { ok: false, message: `${name}: unknown teacher.` };
+    l.rowTeachers = l.rowTeachers.filter((t) => teacherIds.has(t));
     if (l.roomId && !roomIds.has(l.roomId)) return { ok: false, message: `${name}: unknown room.` };
     const lens = cardLengths(l);
     if (!lens) return { ok: false, message: `${name}: periods per week and doubles do not fit (or the pattern is not like 2111).` };
@@ -172,6 +181,7 @@ function normaliseProject(raw) {
     teacherGapWeight: Math.min(20, Math.max(0, int(o.teacherGapWeight, 3))),
     spreadWeight: Math.min(20, Math.max(0, int(o.spreadWeight, 3))),
     difficultWeight: Math.min(20, Math.max(0, int(o.difficultWeight, 2))),
+    daySpreadWeight: Math.min(20, Math.max(0, int(o.daySpreadWeight, 4))),
     allowRelax: o.allowRelax !== false,
   };
   // departments: named groups of subjects (Sciences = Biology + Chemistry + Physics) for department timetables
@@ -227,7 +237,7 @@ function slotMap(periods) {
   const between = [];
   for (let s = 0; s < lessonIdx.length - 1; s++) {
     const inside = periods.slice(lessonIdx[s] + 1, lessonIdx[s + 1]).map((x) => x.kind);
-    between.push(inside.includes("lunch") ? "lunch" : inside.includes("break") ? "break" : "");
+    between.push(inside.includes("lunch") || inside.includes("games") ? "lunch" : inside.includes("break") ? "break" : "");
   }
   return { lessonIdx, between, S: lessonIdx.length };
 }
@@ -304,6 +314,9 @@ function makeState(project, relax) {
     pos: new Map(), // unitId -> { day, slot, locked }
     cards: new Map(), // unitId -> unit
     lessonDay: new Map(), // "<lessonKey>:<day>" -> count of units that day
+    col: new Map(), // "c:<class>:<slot>" | "t:<teacher>:<slot>" -> periods taught at that slot over the week
+    lessonSlot: new Map(), // "<lessonKey>:<slot>" -> units of that lesson starting at that slot (any day)
+    avoid: null, // reshuffle: Map(cardId -> { day, slot }) of the previous arrangement
   };
 }
 
@@ -385,24 +398,51 @@ function softCost(st, unit, day, slot) {
     const over = (n) => Math.max(0, n - (allowed == null ? 1 : allowed));
     cost += o.teacherGapWeight * (after - before) * 0.5 + o.teacherGapWeight * 2 * (over(after) - over(before));
   }
-  // a class's free periods belong at the end of the day: small pull towards early slots
-  cost += slot * 0.15;
+  const w = o.daySpreadWeight;
+  if (w > 0) {
+    // spread through the day: prefer periods this class / teacher has used least so far this week
+    for (let k = 0; k < unit.len; k++) {
+      for (const c of unit.classIds) cost += w * 0.25 * (st.col.get(`c:${c}:${slot + k}`) || 0);
+      for (const t of unit.teacherIds) cost += w * 0.15 * (st.col.get(`t:${t}:${slot + k}`) || 0);
+    }
+    // the same lesson at a different time on each of its days
+    const at = (s) => st.lessonSlot.get(`${unit.lessonKey}:${s}`) || 0;
+    cost += w * 0.8 * at(slot) + w * 0.25 * (at(slot - 1) + at(slot + 1));
+  } else {
+    cost += slot * 0.15; // no spreading asked for: free periods drift to the end of the day
+  }
+  if (st.avoid) {
+    // reshuffle: stay away from where each card was before
+    for (const m of unit.members) {
+      const a = st.avoid.get(m.id);
+      if (!a) continue;
+      if (a.day === day && a.slot === slot) cost += 6;
+      else if (a.slot === slot) cost += 1.5;
+    }
+  }
   return cost;
 }
 
+const bump = (m, k, by) => m.set(k, Math.max(0, (m.get(k) || 0) + by));
+function track(st, unit, day, slot, by) {
+  bump(st.lessonDay, `${unit.lessonKey}:${day}`, by);
+  bump(st.lessonSlot, `${unit.lessonKey}:${slot}`, by);
+  for (let k = 0; k < unit.len; k++) {
+    unit.classIds.forEach((c) => bump(st.col, `c:${c}:${slot + k}`, by));
+    unit.teacherIds.forEach((t) => bump(st.col, `t:${t}:${slot + k}`, by));
+  }
+}
 function place(st, unit, day, slot, locked = false) {
   for (const k of keysFor(unit, day, slot)) st.occ.set(k, unit.id);
   st.pos.set(unit.id, { day, slot, locked });
-  const lk = `${unit.lessonKey}:${day}`;
-  st.lessonDay.set(lk, (st.lessonDay.get(lk) || 0) + 1);
+  track(st, unit, day, slot, 1);
 }
 function unplace(st, unit) {
   const p = st.pos.get(unit.id);
   if (!p) return;
   for (const k of keysFor(unit, p.day, p.slot)) if (st.occ.get(k) === unit.id) st.occ.delete(k);
   st.pos.delete(unit.id);
-  const lk = `${unit.lessonKey}:${p.day}`;
-  st.lessonDay.set(lk, Math.max(0, (st.lessonDay.get(lk) || 0) - 1));
+  track(st, unit, p.day, p.slot, -1);
 }
 const blockers = (st, unit, day, slot) => {
   const set = new Set();
@@ -418,8 +458,9 @@ function difficulty(st, unit) {
   return legal * 10 - unit.len * 25 - (unit.teacherIds.length + unit.classIds.length) * 15 - teacherLoad;
 }
 
-function runOnce(project, units, unitOf, locks, relax, seed) {
+function runOnce(project, units, unitOf, locks, relax, seed, avoid) {
   const st = makeState(project, relax);
+  st.avoid = avoid || null;
   const rand = rng(seed);
   st.loads = new Map();
   units.forEach((u) => {
@@ -527,6 +568,12 @@ function totalCost(st) {
     const unit = st.cards.get(id);
     if (unit.subjectIds.some((x) => (st.subj.get(x) || {}).difficult)) cost += o.difficultWeight * p.slot;
   }
+  const w = o.daySpreadWeight;
+  if (w > 0) {
+    const pairs = (n) => (n * (n - 1)) / 2;
+    for (const [k, n] of st.col) cost += w * (k[0] === "c" ? 0.25 : 0.15) * pairs(n);
+    for (const n of st.lessonSlot.values()) cost += w * 0.8 * pairs(n);
+  }
   return { cost: Math.round(cost * 10) / 10, classGaps: gapsC, teacherGaps: gapsT };
 }
 
@@ -576,7 +623,7 @@ function checkInput(project) {
   }
   // joint lessons: several classes on ONE lesson are taught together, at the same time. Easy to do by mistake.
   for (const l of project.lessons) {
-    if (l.classIds.length < 2 || l.group || l.together) continue; // options across streams (a group / block) are meant to be joint
+    if (l.classIds.length < 2 || l.group || l.together || l.combined) continue; // options across streams (a group / block) are meant to be joint
     problems.push({ level: "warning", code: "joint", lessonId: l.id, message: `${name(project.subjects, l.subjectId)} for ${l.classIds.map((c) => name(project.classes, c)).join(", ")} is ONE joint lesson: these classes are taught together, at the same time. If each class has its own lessons, use Separate on the Lessons tab.` });
   }
   // the same person entered twice is two teachers to the generator, so they can be put in two classes at once
@@ -593,7 +640,8 @@ function checkInput(project) {
 
 /* Pure: generate. locks = [{cardId, day, slot}] (e.g. the locked cards of the version being reworked).
    -> { placements, unplaced, lockProblems, relaxed, stats, problems } */
-function generate(project, { locks = [], seed = 1, attempts = 3 } = {}) {
+function generate(project, { locks = [], seed = 1, attempts = 3, avoid = null } = {}) {
+  const avoidMap = Array.isArray(avoid) && avoid.length ? new Map(avoid.map((p) => [p.cardId, { day: p.day, slot: p.slot }])) : null;
   const cards = buildCards(project);
   const { units, unitOf } = buildUnits(project, cards);
   const problems = checkInput(project);
@@ -601,7 +649,7 @@ function generate(project, { locks = [], seed = 1, attempts = 3 } = {}) {
   let best = null;
   for (const relax of relaxSteps) {
     for (let a = 0; a < attempts; a++) {
-      const run = runOnce(project, units, unitOf, locks, relax, seed + a * 7919 + relax * 104729);
+      const run = runOnce(project, units, unitOf, locks, relax, seed + a * 7919 + relax * 104729, avoidMap);
       const score = run.unplaced.size * 100000 + totalCost(run.st).cost;
       if (!best || score < best.score) best = { ...run, relax, score };
       if (!run.unplaced.size) break;
