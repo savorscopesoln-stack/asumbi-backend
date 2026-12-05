@@ -13,6 +13,10 @@
      practicum   Practicum (M4)
      website     School Website (admin editing; the public site keeps working)
      timetable   Timetabling: class timetable generator, course bulletin + registration, paper exam timetable
+     guides      Interactive guides (update 11 / 12): the Guides button, the Guides pages and the Show me / Guide me
+                 walk-throughs. In every plan and on by default; Finance can switch it off for one school.
+                 No API to gate (the guides live in the frontend): the switch reaches the app through
+                 GET /api/tenant/modules (useModules) and the student/teacher Guides pages below.
 
    `defaultOn: true` = a school with no row for that module has it ON (M5: every existing school keeps every
    page on deploy day; Finance then switches modules off per school or applies a plan). A read error also keeps
@@ -120,6 +124,16 @@ const MODULE_DEFS = {
       teacher: ["/teacher/timetable"],
     },
   },
+  guides: {
+    label: "Interactive guides",
+    desc: "The Guides button and the Show me / Guide me walk-throughs that show staff, teachers and students each task on the real screens. In every plan.",
+    defaultOn: true,
+    tiers: { base: [] },
+    addons: [],
+    // The admin Guides page is open to every staff account, so it is not a sub-admin page key (utils/pages.js);
+    // the admin portal reads the switch from useModules instead.
+    pages: { student: ["/student/guides"], teacher: ["/teacher/guides"] },
+  },
   website: {
     label: "School Website",
     desc: "Edit the school's public website content.",
@@ -135,21 +149,21 @@ const MODULE_DEFS = {
 const PLANS = {
   basic: {
     label: "Basic",
-    desc: "Core (students, staff, academics and report cards, notifications) plus Attendance and Fees.",
-    modules: { attendance: {}, fees: {} },
+    desc: "Core (students, staff, academics and report cards, notifications) plus Attendance, Fees and the interactive guides.",
+    modules: { attendance: {}, fees: {}, guides: {} },
     smsMonthlyQuota: 1000,
   },
   standard: {
     label: "Standard",
     desc: "Basic plus Examinations, Learning (LMS base), Boarding & Welfare, Timetabling, Voting and the Website.",
-    modules: { attendance: {}, fees: {}, exams: {}, lms: { tier: "base" }, boarding: {}, council: {}, website: {}, timetable: {} },
+    modules: { attendance: {}, fees: {}, guides: {}, exams: {}, lms: { tier: "base" }, boarding: {}, council: {}, website: {}, timetable: {} },
     smsMonthlyQuota: 5000,
   },
   premium: {
     label: "Premium",
     desc: "Everything: Standard plus AI Marking, Secure Offline Exams, Practicum and LMS standard with all add-ons.",
     modules: {
-      attendance: {}, fees: {}, boarding: {}, council: {}, website: {}, practicum: {}, timetable: {},
+      attendance: {}, fees: {}, guides: {}, boarding: {}, council: {}, website: {}, practicum: {}, timetable: {},
       exams: { addons: ["exams_ai", "exams_offline"] },
       lms: { tier: "standard", addons: ["lms_offline", "lms_guardian", "lms_live", "lms_scorm"] },
     },

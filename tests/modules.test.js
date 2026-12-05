@@ -126,6 +126,20 @@ test("server.js: every module's API mounts carry its gate; the public website an
   assert.ok(/app\.use\("\/api\/lms", requireFeesCleared\("lms"\), require\("\.\/routes\/lms"\)\)/.test(s), "LMS keeps its own requireModule inside");
 });
 
+test("guides (update 12): on by default and in every plan; Finance can switch them off per school", async () => {
+  const g = R.MODULE_DEFS.guides;
+  assert.ok(g && g.defaultOn && !g.always, "guides is a switchable module, on by default");
+  for (const [pk, plan] of Object.entries(R.PLANS)) assert.ok(plan.modules.guides, `${pk} includes guides`);
+  assert.deepStrictEqual(g.pages, { student: ["/student/guides"], teacher: ["/teacher/guides"] }, "admin Guides is not a sub-admin page key");
+  const none = await M.getModuleStatus(makeMockPool([["FROM tenant_modules", () => []]]).pool, tenant(), "guides");
+  assert.strictEqual(none.enabled, true, "a school with no row keeps its guides");
+  const off = R.unlicensedPages({ guides: { enabled: false, flags: [] } });
+  assert.ok(off.student.includes("/student/guides") && off.teacher.includes("/teacher/guides"));
+  const on = R.unlicensedPages(Object.fromEntries(Object.keys(R.MODULE_DEFS).map((k) => [k, { enabled: true, flags: M.allFlags(k) }])));
+  assert.ok(!on.student.includes("/student/guides"));
+  assert.ok(M.expandFlags("guides", {}) && M.expandFlags("guides", {}).length === 0, "switching on needs no tier");
+});
+
 test("SMS allowance: counted per EAT month; blocks only when a set allowance is reached; refunds; read errors let SMS through", async () => {
   const Q = require("../utils/smsQuota");
   assert.strictEqual(Q.periodOf(Date.parse("2026-11-30T22:30:00Z")), "2026-12", "EAT is UTC+3");
