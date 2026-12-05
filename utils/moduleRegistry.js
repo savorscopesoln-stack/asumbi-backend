@@ -25,6 +25,17 @@
 
    Page keys: admin = utils/pages.js keys; student/teacher = portal routes (same keys tenant_page_access uses).
    Keep in sync with frontend/src/modules.js.
+
+   FEATURES (update 13): every module's pages are split into features that Finance can switch off one by
+   one while the rest of the module keeps running (e.g. Boarding: Leave-outs, Gate, Meal cards, Kitchen).
+     key, label, desc   shown in Finance -> Modules & plan under the module
+     pages              the pages that make up the feature; switching it off switches these pages off for
+                        that school (stored in tenant_page_access, so menus, links and Portal pages follow)
+     api                API mounts that belong only to this feature: blocked with 403 FEATURE_OFF while it is
+                        off (middleware/featureGate.js). Features whose data other pages also read have none:
+                        their screens are hidden and blocked by link, their data stays readable.
+     offNote            what else stops, shown before Finance confirms
+   Every page of a module is in exactly one of its features (tests/modules.test.js).
 ========================================================================= */
 
 const MODULE_DEFS = {
@@ -50,6 +61,17 @@ const MODULE_DEFS = {
     },
     // Pages that also need an add-on.
     flagPages: { exams_offline: { admin: ["Invigilator"], teacher: ["/teacher/exam-room"] } },
+    features: [
+      { key: "online", label: "Online exams and main examinations", desc: "E-Assessments and main examinations for admins, teachers and students.",
+        pages: { admin: ["E-Assessments"], student: ["/student/e-assessments"], teacher: ["/teacher/e-assessments"] },
+        offNote: "Report cards that take marks from a main examination keep their saved marks, but no new exams can be set or sat." },
+      { key: "results", label: "Student results summary", desc: "The students' results summary page.", pages: { student: ["/student/results"] } },
+      { key: "exam-timetable", label: "Student exam timetable", desc: "The students' exam timetable page.", pages: { student: ["/student/timetable"] } },
+      { key: "marking-board", label: "Marking board", desc: "The teachers' marking board.", pages: { teacher: ["/teacher/marking-leaderboard"] } },
+      { key: "wallet", label: "Examination wallet", desc: "Exam and AI-marking credits for the school.", pages: { admin: ["Wallet"] } },
+      { key: "invigilation", label: "Invigilation and exam rooms", desc: "Invigilation for admins and the teachers' exam room (also needs Secure Offline Exams).",
+        pages: { admin: ["Invigilator"], teacher: ["/teacher/exam-room"] } },
+    ],
   },
   lms: {
     label: "Learning (LMS)",
@@ -67,6 +89,12 @@ const MODULE_DEFS = {
       student: ["/student/learning", "/student/planner", "/student/announcements", "/student/courses"],
       teacher: ["/teacher/courses"],
     },
+    features: [
+      { key: "courses", label: "Courses and lessons", desc: "LMS administration, the teachers' courses and the students' learning pages.",
+        pages: { admin: ["LMS"], student: ["/student/learning", "/student/courses"], teacher: ["/teacher/courses"] } },
+      { key: "planner", label: "Student planner", desc: "The students' planner of due work.", pages: { student: ["/student/planner"] } },
+      { key: "announcements", label: "Course announcements", desc: "The students' announcements page.", pages: { student: ["/student/announcements"] } },
+    ],
   },
   attendance: {
     label: "Attendance",
@@ -79,6 +107,13 @@ const MODULE_DEFS = {
       student: ["/student/attendance"],
       teacher: ["/teacher/attendance", "/teacher/attendance-report", "/teacher/attendance-checkin"],
     },
+    features: [
+      { key: "register", label: "Class register", desc: "Teachers take the daily register.", pages: { teacher: ["/teacher/attendance"] },
+        offNote: "No new registers are taken, so attendance reports stop growing." },
+      { key: "reports", label: "Attendance reports", desc: "Attendance report for admins and teachers.", pages: { admin: ["AttendanceReport"], teacher: ["/teacher/attendance-report"] } },
+      { key: "checkin", label: "QR and passcode check-in", desc: "Students check in by QR code or passcode.", pages: { teacher: ["/teacher/attendance-checkin"] } },
+      { key: "student-view", label: "Student attendance page", desc: "Students see their own attendance.", pages: { student: ["/student/attendance"] } },
+    ],
   },
   fees: {
     label: "Fees & Finance",
@@ -87,6 +122,10 @@ const MODULE_DEFS = {
     tiers: { base: [] },
     addons: [],
     pages: { admin: ["Fees"], student: ["/student/fees"] },
+    features: [
+      { key: "admin", label: "Fees administration", desc: "Fee structures, billing, payments, statements and fee locks for the school office.", pages: { admin: ["Fees"] } },
+      { key: "student", label: "Student fees and online payment", desc: "Students see their fee statement and pay online.", pages: { student: ["/student/fees"] } },
+    ],
   },
   boarding: {
     label: "Boarding & Welfare",
@@ -95,6 +134,20 @@ const MODULE_DEFS = {
     tiers: { base: [] },
     addons: [],
     pages: { admin: ["Leave-out", "Gate", "Meals", "Kitchen"], student: ["/student/meals", "/student/leave"] },
+    features: [
+      { key: "leave", label: "Leave-outs", desc: "Students ask for leave; staff approve it and give leave.",
+        pages: { admin: ["Leave-out"], student: ["/student/leave"] }, api: ["/api/leave-outs"],
+        offNote: "Students can't ask for leave and staff can't approve it. The gate still checks codes approved before." },
+      { key: "gate", label: "Gate", desc: "Gate staff check leave-out codes and record students going out and coming back.",
+        pages: { admin: ["Gate"] }, api: ["/api/gate"],
+        offNote: "Nobody can check leave-out codes at the gate, and gate movements are no longer recorded." },
+      { key: "meals", label: "Meal cards", desc: "Meal cards, meals left and the students' daily meal codes.",
+        pages: { admin: ["Meals"], student: ["/student/meals"] }, api: ["/api/meals"],
+        offNote: "Students lose their meal card and daily meal codes, so the kitchen has no new codes to serve." },
+      { key: "kitchen", label: "Kitchen", desc: "Kitchen staff serve meals by meal code.",
+        pages: { admin: ["Kitchen"] }, api: ["/api/kitchen"],
+        offNote: "Meals can no longer be served by code; meal cards keep their balance." },
+    ],
   },
   council: {
     label: "Voting",
@@ -103,6 +156,10 @@ const MODULE_DEFS = {
     tiers: { base: [] },
     addons: [],
     pages: { admin: ["Student Council"], student: ["/student/council"] },
+    features: [
+      { key: "admin", label: "Election administration", desc: "Create elections, check applications and see results.", pages: { admin: ["Student Council"] } },
+      { key: "voting", label: "Student voting", desc: "Students apply, vote and see results.", pages: { student: ["/student/council"] }, offNote: "Students cannot apply, vote or see results until it is switched on again." },
+    ],
   },
   practicum: {
     label: "Practicum",
@@ -111,6 +168,10 @@ const MODULE_DEFS = {
     tiers: { base: [] },
     addons: [],
     pages: { admin: ["Practicum"], teacher: ["/teacher/practicum"] },
+    features: [
+      { key: "admin", label: "Practicum administration", desc: "Regions, schools, placements and supervisors.", pages: { admin: ["Practicum"] } },
+      { key: "teacher", label: "Supervisor assessments", desc: "Supervisors score their own trainees.", pages: { teacher: ["/teacher/practicum"] } },
+    ],
   },
   timetable: {
     label: "Timetabling",
@@ -123,6 +184,11 @@ const MODULE_DEFS = {
       student: ["/student/my-timetable", "/student/course-registration"],
       teacher: ["/teacher/timetable"],
     },
+    features: [
+      { key: "timetables", label: "Class timetables", desc: "Timetable generator, course bulletin and the exam timetable, and everyone's own timetable.",
+        pages: { admin: ["Timetable"], student: ["/student/my-timetable"], teacher: ["/teacher/timetable"] } },
+      { key: "registration", label: "Course registration", desc: "Students register for courses from the bulletin.", pages: { student: ["/student/course-registration"] } },
+    ],
   },
   guides: {
     label: "Interactive guides",
@@ -133,6 +199,10 @@ const MODULE_DEFS = {
     // The admin Guides page is open to every staff account, so it is not a sub-admin page key (utils/pages.js);
     // the admin portal reads the switch from useModules instead.
     pages: { student: ["/student/guides"], teacher: ["/teacher/guides"] },
+    features: [
+      { key: "student", label: "Student guides", desc: "Guides in the student portal.", pages: { student: ["/student/guides"] } },
+      { key: "teacher", label: "Teacher guides", desc: "Guides in the teacher portal.", pages: { teacher: ["/teacher/guides"] } },
+    ],
   },
   website: {
     label: "School Website",
@@ -141,6 +211,9 @@ const MODULE_DEFS = {
     tiers: { base: [] },
     addons: [],
     pages: { admin: ["Website"] },
+    features: [
+      { key: "editor", label: "Website editor", desc: "Edit the school's public website.", pages: { admin: ["Website"] } },
+    ],
   },
 };
 
@@ -200,4 +273,41 @@ function moduleForPage(portal, pageKey) {
   return null;
 }
 
-module.exports = { MODULE_DEFS, PLANS, unlicensedPages, moduleForPage };
+/* ---- features (update 13) ---- */
+const PORTAL_LIST = ["admin", "student", "teacher"];
+const featuresOf = (moduleKey) => (MODULE_DEFS[moduleKey] && MODULE_DEFS[moduleKey].features) || [];
+function findFeature(moduleKey, featureKey) {
+  return featuresOf(moduleKey).find((f) => f.key === featureKey) || null;
+}
+/* Pure: [{ portal, key }] for every page of a feature. */
+function featurePages(feature) {
+  const out = [];
+  for (const p of PORTAL_LIST) for (const k of ((feature && feature.pages) || {})[p] || []) out.push({ portal: p, key: k });
+  return out;
+}
+/* Pure: "on" | "off" | "partly" from Finance's switched-off pages ({ admin: [...], student: [...], teacher: [...] }).
+   off = every page of the feature is switched off; partly = some (switched one by one in Page access). */
+function featureState(feature, financeOff) {
+  const pages = featurePages(feature);
+  const offCount = pages.filter(({ portal, key }) => ((financeOff || {})[portal] || []).includes(key)).length;
+  if (!pages.length || offCount === 0) return "on";
+  return offCount === pages.length ? "off" : "partly";
+}
+/* Pure: { moduleKey: { featureKey: state } } for every module that has features. */
+function featureStates(financeOff) {
+  const out = {};
+  for (const key of Object.keys(MODULE_DEFS)) {
+    const list = featuresOf(key);
+    if (list.length) out[key] = Object.fromEntries(list.map((f) => [f.key, featureState(f, financeOff)]));
+  }
+  return out;
+}
+/* Pure: the feature that owns an API mount ("/api/gate"), if any. */
+function featureForApi(mount) {
+  for (const [moduleKey, def] of Object.entries(MODULE_DEFS)) {
+    for (const f of def.features || []) if ((f.api || []).includes(mount)) return { moduleKey, feature: f };
+  }
+  return null;
+}
+
+module.exports = { MODULE_DEFS, PLANS, unlicensedPages, moduleForPage, featuresOf, findFeature, featurePages, featureState, featureStates, featureForApi };

@@ -209,3 +209,81 @@ test("Finance applies a plan: every module row written (outside the plan = OFF),
   assert.strictEqual(q.status, 400);
   assert.ok(read("routes/finance.js").includes('router.put("/institutions/:tenantKey/plan", applyPlan)'));
 });
+
+/* ---- update 13: features inside a module ---- */
+test("features: every page of a module is in exactly one feature; keys unique; API mounts belong to one feature", () => {
+  const seenApi = new Set();
+  for (const [mk, def] of Object.entries(R.MODULE_DEFS)) {
+    const pages = []; for (const p of ["admin", "student", "teacher"]) for (const k of (def.pages || {})[p] || []) pages.push(`${p}:${k}`);
+    const fp = (def.features || []).flatMap(R.featurePages).map((x) => `${x.portal}:${x.key}`);
+    assert.deepStrictEqual([...fp].sort(), [...pages].sort(), `${mk}: features cover its pages exactly once`);
+    const keys = (def.features || []).map((f) => f.key);
+    assert.strictEqual(new Set(keys).size, keys.length, `${mk}: duplicate feature key`);
+    for (const f of def.features || []) {
+      assert.ok(f.label && f.desc, `${mk}.${f.key} label/desc`);
+      for (const a of f.api || []) { assert.ok(!seenApi.has(a), `${a} in two features`); seenApi.add(a); }
+    }
+  }
+  const b = R.featuresOf("boarding").map((f) => f.key);
+  assert.deepStrictEqual(b, ["leave", "gate", "meals", "kitchen"], "boarding: leave-outs, gate, meal cards, kitchen");
+});
+
+test("features: state is on / partly / off from Finance's page switches", () => {
+  const leave = R.findFeature("boarding", "leave");
+  assert.strictEqual(R.featureState(leave, { admin: [], student: [] }), "on");
+  assert.strictEqual(R.featureState(leave, { admin: ["Leave-out"], student: [] }), "partly");
+  assert.strictEqual(R.featureState(leave, { admin: ["Leave-out"], student: ["/student/leave"] }), "off");
+  const all = R.featureStates({ admin: ["Gate"], student: [], teacher: [] });
+  assert.deepStrictEqual(all.boarding, { leave: "on", gate: "off", meals: "on", kitchen: "on" });
+  assert.deepStrictEqual(R.featureForApi("/api/gate").feature.key, "gate");
+});
+
+test("Finance switches one feature: every page of it is written, audited; others untouched; unknown feature 404", async () => {
+  const pages = {}; const audit = [];
+  const { pool } = makeMockPool([
+    ["MERGE tenant_page_access", (inp) => { pages[`${inp.p}:${inp.k}`] = !!inp.en; return []; }],
+    ["FROM tenant_page_access", () => Object.entries(pages).map(([k, en]) => ({ portal: k.split(":")[0], page_key: k.slice(k.indexOf(":") + 1), enabled: en }))],
+    ["finance_audit", (inp) => { audit.push(inp); return []; }],
+  ]);
+  const off = await withStubs(async (C) => callCtl(C.setFeature, { params: { tenantKey: "feat-t", moduleKey: "boarding", featureKey: "meals" }, body: { enabled: false } }))(pool);
+  assert.strictEqual(off.status, 200, JSON.stringify(off.body));
+  assert.deepStrictEqual(pages, { "admin:Meals": false, "student:/student/meals": false });
+  assert.deepStrictEqual(off.body.features.boarding, { leave: "on", gate: "on", meals: "off", kitchen: "on" });
+  const on = await withStubs(async (C) => callCtl(C.setFeature, { params: { tenantKey: "feat-t", moduleKey: "boarding", featureKey: "meals" }, body: { enabled: true } }))(pool);
+  assert.strictEqual(on.body.features.boarding.meals, "on");
+  const bad = await withStubs(async (C) => callCtl(C.setFeature, { params: { tenantKey: "feat-t", moduleKey: "boarding", featureKey: "laundry" }, body: { enabled: false } }))(pool);
+  assert.strictEqual(bad.status, 404);
+  const noBody = await withStubs(async (C) => callCtl(C.setFeature, { params: { tenantKey: "feat-t", moduleKey: "boarding", featureKey: "gate" }, body: {} }))(pool);
+  assert.strictEqual(noBody.status, 400);
+  assert.ok(read("routes/finance.js").includes('router.put("/institutions/:tenantKey/modules/:moduleKey/features/:featureKey", setFeature)'));
+});
+
+test("featureGate: blocks a switched-off feature's API with FEATURE_OFF; partly off, other features and devices pass", async () => {
+  const { featureGate } = require("../middleware/featureGate");
+  const P = require("../utils/tenantPageAccess");
+  const token = jwt.sign({ id: 5, role: "admin", tenant: "gate-f" }, SECRET);
+  const mk = (rows) => { P.invalidatePageAccessCache("gate-t"); return makeMockPool([["FROM tenant_page_access", () => rows]]).pool; };
+  const r = (portal, page_key) => ({ portal, page_key, enabled: false });
+  let pool = mk([r("admin", "Gate")]);
+  const gate = await runGate(featureGate("boarding", "gate"), { pool, token });
+  assert.deepStrictEqual([gate.status, gate.body.code, gate.body.feature], [403, "FEATURE_OFF", "gate"]);
+  P.invalidatePageAccessCache("gate-t");
+  assert.strictEqual((await runGate(featureGate("boarding", "leave"), { pool, token })).next, true, "another feature keeps running");
+  P.invalidatePageAccessCache("gate-t");
+  assert.strictEqual((await runGate(featureGate("boarding", "gate"), { pool })).next, true, "no token: the route's own auth decides");
+  pool = mk([r("admin", "Leave-out")]);
+  assert.strictEqual((await runGate(featureGate("boarding", "leave"), { pool, token })).next, true, "partly off does not block the API");
+  pool = mk([r("admin", "Leave-out"), r("student", "/student/leave")]);
+  assert.strictEqual((await runGate(featureGate("boarding", "leave"), { pool, token })).status, 403);
+  P.invalidatePageAccessCache("gate-t");
+  const broken = { request() { return { input() { return this; }, async query() { throw new Error("down"); } }; } };
+  assert.strictEqual((await runGate(featureGate("boarding", "leave"), { pool: broken, token })).next, true, "read error fails open");
+  P.invalidatePageAccessCache("gate-t");
+  assert.throws(() => featureGate("boarding", "laundry"));
+  const s = read("server.js");
+  for (const [mount, f] of [["/api/leave-outs", "leave"], ["/api/meals", "meals"], ["/api/gate", "gate"], ["/api/kitchen", "kitchen"]]) {
+    const line = s.split("\n").find((l) => l.startsWith(`app.use("${mount}",`));
+    assert.ok(line && line.includes(`featureGate("boarding", "${f}")`), `${mount} carries its feature gate`);
+    assert.ok(R.featureForApi(mount) && R.featureForApi(mount).feature.key === f);
+  }
+});

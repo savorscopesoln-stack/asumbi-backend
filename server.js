@@ -374,6 +374,7 @@ app.get("/", (req, res) => {
 // Passkeys (fingerprint / face / device-PIN sign-in) — mounted before the general /api/auth router.
 // Separately licensed modules (utils/moduleRegistry.js). Unlicensed -> 403 MODULE_NOT_LICENSED.
 const { moduleGate } = require("./middleware/moduleGate");
+const { featureGate } = require("./middleware/featureGate"); // update 13: one feature of a module switched off by Finance
 app.use("/api/auth/passkey", require("./routes/passkey"));
 app.use("/api/auth", authRoutes);
 app.use("/api/exam-mode", require("./routes/examMode")); // update 10: exam mode (GET /status is public: every device of the school saves it)
@@ -381,7 +382,7 @@ app.use("/api/offline-school", require("./routes/offlineSchool")); // update 10:
 app.use("/api/assessments", protect, assessmentsRoutes);
 app.use("/api/practicum", protect, moduleGate("practicum"), requireFeesCleared("practicum"), practicumRoutes);
 app.use("/api/timetable", protect, moduleGate("timetable"), require("./routes/timetable")); // class timetables, course bulletin + registration, paper exam timetable
-app.use("/api/leave-outs", protect, moduleGate("boarding"), requireFeesCleared("leave", { writesOnly: true }), leaveOutRoutes);
+app.use("/api/leave-outs", protect, moduleGate("boarding"), featureGate("boarding", "leave"), requireFeesCleared("leave", { writesOnly: true }), leaveOutRoutes);
 app.use("/api/portal-pages", protect, portalPagesRoutes);
 // Not wrapped in global `protect` — GET /api/website is intentionally
 // public (the separate Next.js marketing site fetches it with no user
@@ -400,9 +401,9 @@ app.use("/api/contact", contactRoutes); // public POSTs (contact form + newslett
 app.use("/analytics", protect, authorize("teacher", "sub_admin", "sub_admin_2"), analyticsRoute); // D19: staff only (admin passes authorize automatically)
 app.use("/api/register", registerRoutes);
 app.use("/api/admissions", require("./routes/admissions")()); // full student admission + hostels (protects internally: Registration page; hostels need the boarding module)
-app.use("/api/meals", protect, moduleGate("boarding"), requireFeesCleared("meals"), mealRoutes);
-app.use("/api/gate", protect, moduleGate("boarding"), gateRoutes);
-app.use("/api/kitchen", protect, moduleGate("boarding"), kitchenRoutes);
+app.use("/api/meals", protect, moduleGate("boarding"), featureGate("boarding", "meals"), requireFeesCleared("meals"), mealRoutes);
+app.use("/api/gate", protect, moduleGate("boarding"), featureGate("boarding", "gate"), gateRoutes);
+app.use("/api/kitchen", protect, moduleGate("boarding"), featureGate("boarding", "kitchen"), kitchenRoutes);
 app.use("/api/attendance", protect, moduleGate("attendance"), attendanceRoutes);
 // QR + face check-in, RFID card scanning and class reports with face photos (protects internally).
 app.use("/api/attendance-checkin", moduleGate("attendance"), require("./routes/attendanceCheckin")());

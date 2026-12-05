@@ -32,7 +32,7 @@ const {
   reverseAiMarkingEntry,
 } = require("../controllers/aiMarkingFinance.controller");
 const { getTrial, setTrial, clearTrial } = require("../controllers/financeTrial.controller");
-const { getModules, setModule, applyPlan } = require("../controllers/financeModules.controller");
+const { getModules, setModule, applyPlan, setFeature } = require("../controllers/financeModules.controller");
 const { getPages, setPages } = require("../controllers/financePageAccess.controller");
 const analytics = require("../controllers/aiMarkingAnalytics.controller");
 const { finance: aiFinanceLimit } = require("../middleware/aiMarkingRateLimit");
@@ -97,6 +97,7 @@ router.delete("/institutions/:tenantKey/trial", clearTrial);
 /* Separately licensed modules (LMS ...) — see utils/tenantModules.js. */
 router.get("/institutions/:tenantKey/modules", getModules);
 router.put("/institutions/:tenantKey/modules/:moduleKey", setModule);
+router.put("/institutions/:tenantKey/modules/:moduleKey/features/:featureKey", setFeature); // update 13: one feature of a module
 router.put("/institutions/:tenantKey/plan", applyPlan); // M10: Basic / Standard / Premium
 
 /* Institution type (TTC, Junior School, Senior School, TVET, TTI): report wording, layout, grading presets

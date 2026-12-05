@@ -2,7 +2,8 @@ const db = require("../config/db");
 const financeController = require("./finance.controller");
 const { logFinanceAudit } = require("../utils/financeAuditLog");
 const M = require("../utils/tenantModules");
-const { MODULE_DEFS, PLANS } = require("../utils/moduleRegistry");
+const { MODULE_DEFS, PLANS, findFeature, featurePages, featureStates } = require("../utils/moduleRegistry");
+const P = require("../utils/tenantPageAccess");
 const { smsUsage, cleanQuota } = require("../utils/smsQuota");
 
 /* What the Finance "Modules & plan" panel needs to draw itself (labels come from utils/moduleRegistry.js). */
@@ -10,7 +11,17 @@ const registryForUi = () => Object.fromEntries(Object.entries(M.MODULES).map(([k
   tiers: Object.keys(v.tiers), addons: v.addons,
   label: MODULE_DEFS[k].label, desc: MODULE_DEFS[k].desc, always: !!MODULE_DEFS[k].always,
   defaultOn: !!MODULE_DEFS[k].defaultOn, addonLabels: MODULE_DEFS[k].addonLabels || {},
+  // update 13: the features inside the module that can be switched off one by one
+  features: (MODULE_DEFS[k].features || []).map((f) => ({ key: f.key, label: f.label, desc: f.desc, offNote: f.offNote || null,
+    pages: featurePages(f), blocksApi: !!(f.api && f.api.length) })),
 }]));
+
+/* Feature states for one school: { moduleKey: { featureKey: "on"|"off"|"partly" } } (from Finance's page switches). */
+async function readFeatureStates(pool, tenantKey) {
+  await P.ensureTenantPageAccessSchema(pool);
+  P.invalidatePageAccessCache(tenantKey);
+  return featureStates(await P.getDisabledPages(pool, tenantKey));
+}
 const plansForUi = () => Object.fromEntries(Object.entries(PLANS).map(([k, p]) => [k, { label: p.label, desc: p.desc, modules: Object.keys(p.modules), smsMonthlyQuota: p.smsMonthlyQuota }]));
 
 /* The core row carries the plan name and the SMS allowance. Any single-module change makes the plan "custom". */
@@ -42,7 +53,7 @@ function createHandlers({ getPool, assertValidTenant }) {
       await M.ensureTenantModulesSchema(pool);
       M.invalidateModuleCache(tenantKey);
       res.json({ success: true, tenantKey, modules: await M.listModules(pool, tenantKey),
-        registry: registryForUi(), plans: plansForUi(), sms: await smsUsage(pool) });
+        registry: registryForUi(), plans: plansForUi(), sms: await smsUsage(pool), features: await readFeatureStates(pool, tenantKey) });
     } catch (err) { fail(res, err, "Server error loading modules"); }
   };
 
@@ -125,7 +136,35 @@ function createHandlers({ getPool, assertValidTenant }) {
     }
   };
 
-  return { getModules, setModule, applyPlan };
+  /* update 13 — one feature of a module on or off for this school. body: { enabled: boolean }
+     Writes every page of the feature to tenant_page_access (the same switches as Finance -> Page access), so
+     menus, links, Portal pages and the feature's own API (middleware/featureGate.js) all follow. Data is kept. */
+  const setFeature = async (req, res) => {
+    try {
+      const { tenantKey, moduleKey, featureKey } = req.params;
+      assertValidTenant(tenantKey);
+      const feature = findFeature(moduleKey, featureKey);
+      if (!feature) return res.status(404).json({ success: false, message: "Unknown feature" });
+      if (typeof req.body?.enabled !== "boolean") return res.status(400).json({ success: false, message: "Send enabled: true or false" });
+      const enabled = req.body.enabled;
+      const pages = featurePages(feature).filter((pg) => !(enabled === false && P.isLocked(pg.portal, pg.key)));
+      const pool = await getPool(tenantKey);
+      await P.ensureTenantPageAccessSchema(pool);
+      const actorId = Number(req.user?.id) || null;
+      for (const pg of pages) await P.setPageAccess(pool, { portal: pg.portal, pageKey: pg.key, enabled, actorId });
+      await logFinanceAudit(pool, {
+        action: enabled ? "feature_enabled" : "feature_disabled", actorId, actorRole: "finance",
+        details: { moduleKey, featureKey, pages: pages.map((pg) => `${pg.portal}:${pg.key}`) },
+      });
+      P.invalidatePageAccessCache(tenantKey);
+      res.json({ success: true, tenantKey, features: await readFeatureStates(pool, tenantKey) });
+    } catch (err) {
+      console.error("FINANCE SET FEATURE ERROR:", err);
+      fail(res, err, "Server error saving the feature");
+    }
+  };
+
+  return { getModules, setModule, applyPlan, setFeature };
 }
 
 const handlers = createHandlers({
