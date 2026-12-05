@@ -1,5 +1,4 @@
 const express = require("express");
-const { requireRecentAuth, MARKS_WINDOW_S } = require("../utils/sessionToken"); // update 8: confirm it's you before saving marks
 const router = express.Router();
 const { authorize } = require("../middleware/authMiddleware");
 
@@ -262,7 +261,7 @@ if (Array.isArray(a.subjects)) {
 /* =========================================================
    MARKS SAVE (FIXED - NO subjectId)
 ========================================================= */
-router.post("/marks/save", staffOnly, requireRecentAuth("marks", { within: MARKS_WINDOW_S }), async (req, res) => {
+router.post("/marks/save", staffOnly, async (req, res) => {
   try {
     const pool = req.pool;
     const { assessmentId, data } = req.body;

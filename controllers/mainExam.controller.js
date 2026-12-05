@@ -1,5 +1,4 @@
 const sql = require("mssql");
-const paperExam = require("../utils/paperExam");
 const { effScoreSql } = require("../utils/lmsExamShare"); // paper score with the LMS coursework share applied (final mark)
 const crypto = require("crypto");
 const { logExamAudit } = require("../utils/examAuditLog");
@@ -59,7 +58,6 @@ const createMainExamination = async (req, res) => {
       description,
       start_date,
       end_date,
-      delivery_mode, // 'online' (default) or 'paper' — see utils/paperExam.js
       studentIds, // optional Phase 5 addition — explicit subset of the eligible cohort to fund now; defaults to the whole eligible cohort when omitted (see examFunding.service.js's fundNewExamination)
     } = req.body;
 
@@ -86,13 +84,12 @@ const createMainExamination = async (req, res) => {
       .input("start_date", sql.Date, startDateVal)
       .input("end_date", sql.Date, endDateVal)
       .input("created_by", sql.Int, req.user?.id || null)
-      .input("delivery_mode", sql.NVarChar, paperExam.normaliseDelivery(delivery_mode) || "online")
       .query(`
         INSERT INTO main_examinations
-          (name, academic_year, cohort_year, programme, department, term, description, start_date, end_date, status, created_by, delivery_mode)
+          (name, academic_year, cohort_year, programme, department, term, description, start_date, end_date, status, created_by)
         OUTPUT INSERTED.id
         VALUES
-          (@name, @academic_year, @cohort_year, @programme, @department, @term, @description, @start_date, @end_date, 'draft', @created_by, @delivery_mode)
+          (@name, @academic_year, @cohort_year, @programme, @department, @term, @description, @start_date, @end_date, 'draft', @created_by)
       `);
 
     const id = result.recordset[0].id;
@@ -109,24 +106,21 @@ const createMainExamination = async (req, res) => {
        is deleted — a compensating action so a creation request that
        didn't get funded never leaves behind an examination that
        LOOKS like it exists but was never actually paid for. */
-    let funding = { reserved: 0, availableCredits: null };
-    // A paper-and-pen exam uses exam credits only when the office asked for it (reserve_credits).
-    if (paperExam.usesCredits(req.body)) {
-      try {
-        funding = await fundNewExamination(pool, {
-          mainExaminationId: id,
-          cohortYear: cohortYearVal,
-          studentIds: Array.isArray(studentIds) ? studentIds : null,
-          actorId: req.user?.id,
-          actorRole: req.user?.role,
-        });
-      } catch (fundErr) {
-        await pool.request().input("id", sql.Int, id).query(`DELETE FROM main_examinations WHERE id = @id`);
-        if (fundErr instanceof WalletError) {
-          return res.status(400).json({ success: false, code: fundErr.code, message: fundErr.message });
-        }
-        throw fundErr;
+    let funding;
+    try {
+      funding = await fundNewExamination(pool, {
+        mainExaminationId: id,
+        cohortYear: cohortYearVal,
+        studentIds: Array.isArray(studentIds) ? studentIds : null,
+        actorId: req.user?.id,
+        actorRole: req.user?.role,
+      });
+    } catch (fundErr) {
+      await pool.request().input("id", sql.Int, id).query(`DELETE FROM main_examinations WHERE id = @id`);
+      if (fundErr instanceof WalletError) {
+        return res.status(400).json({ success: false, code: fundErr.code, message: fundErr.message });
       }
+      throw fundErr;
     }
 
     await logExamAudit(pool, {
@@ -134,7 +128,7 @@ const createMainExamination = async (req, res) => {
       action: "main_examination_created",
       actorId: req.user?.id,
       actorRole: req.user?.role,
-      details: { name, studentsFunded: funding.reserved, delivery: paperExam.normaliseDelivery(delivery_mode) || "online", credits: paperExam.usesCredits(req.body) },
+      details: { name, studentsFunded: funding.reserved },
     });
 
     res.status(201).json({ success: true, id, funding: { studentsFunded: funding.reserved, availableCredits: funding.availableCredits } });
@@ -237,7 +231,7 @@ const updateMainExamination = async (req, res) => {
 
     const existing = await pool.request()
       .input("id", sql.Int, id)
-      .query(`SELECT id, status AS current_status, delivery_mode FROM main_examinations WHERE id = @id`);
+      .query(`SELECT id, status AS current_status FROM main_examinations WHERE id = @id`);
     if (!existing.recordset[0]) {
       return res.status(404).json({ success: false, message: "Main examination not found" });
     }
@@ -255,12 +249,6 @@ const updateMainExamination = async (req, res) => {
       end_date,
       status,
     } = req.body;
-    const currentDelivery = paperExam.isPaperExam(existing.recordset[0]) ? "paper" : "online";
-    const deliveryVal = paperExam.normaliseDelivery(req.body.delivery_mode);
-    if (deliveryVal && deliveryVal !== currentDelivery) {
-      const blocked = await paperExam.checkDeliveryChange(pool, id, currentDelivery, deliveryVal);
-      if (blocked) return res.status(409).json({ success: false, message: blocked });
-    }
 
     if (name !== undefined && !String(name).trim()) {
       return res.status(400).json({ success: false, message: "Examination name cannot be empty" });
@@ -303,7 +291,6 @@ const updateMainExamination = async (req, res) => {
     maybeSet("start_date", startDateVal, sql.Date);
     maybeSet("end_date", endDateVal, sql.Date);
     maybeSet("status", status, sql.NVarChar);
-    maybeSet("delivery_mode", deliveryVal, sql.NVarChar);
 
     if (sets.length === 0) {
       return res.status(400).json({ success: false, message: "No fields to update" });
@@ -311,9 +298,6 @@ const updateMainExamination = async (req, res) => {
     sets.push("updatedAt = GETDATE()");
 
     await request.query(`UPDATE main_examinations SET ${sets.join(", ")} WHERE id = @id`);
-    // Paper and pen: every paper gets its record (so its marks follow the release protocol); back to online: drop the empty ones.
-    if (deliveryVal === "online" && currentDelivery === "paper") await paperExam.removePaperAssessments(pool, id);
-    else await paperExam.ensurePaperAssessmentsForExam(pool, id, req.user?.id);
 
     await logExamAudit(pool, {
       mainExaminationId: id,
@@ -582,9 +566,8 @@ const getMainExaminationDashboard = async (req, res) => {
       .query(`
         SELECT
           ess.id, ess.subject, ess.status, ess.exam_date, ess.start_time, ess.end_time,
-          ess.duration_minutes, ess.venue, ess.e_assessment_id, ess.marks_due, ess.max_marks,
-          ess.allow_concurrent, ess.paper_label, ess.instructions, ess.class_id AS session_class_id,
-          ea.title AS assessment_title, ea.total_marks, ea.class_id, ea.year_of_study, ea.delivery AS assessment_delivery,
+          ess.duration_minutes, ess.venue, ess.e_assessment_id,
+          ea.title AS assessment_title, ea.total_marks, ea.class_id, ea.year_of_study,
           c.name AS class_name
         FROM exam_subject_sessions ess
         LEFT JOIN e_assessments ea ON ea.id = ess.e_assessment_id
@@ -643,8 +626,7 @@ const getMainExaminationDashboard = async (req, res) => {
             JOIN e_assessments ea ON ea.id = ess.e_assessment_id
             LEFT JOIN Classes c ON c.id = ea.class_id
             WHERE ess.main_examination_id = @mainExaminationId
-              AND ( (c.name IS NOT NULL AND c.name = st.studentClass) OR ea.year_of_study = st.yearOfStudy
-          OR (ea.delivery = 'paper' AND EXISTS (SELECT 1 FROM e_assessment_submissions px WHERE px.e_assessment_id = ea.id AND px.student_id = st.id)) )
+              AND ( (c.name IS NOT NULL AND c.name = st.studentClass) OR ea.year_of_study = st.yearOfStudy )
           )
         `);
       candidateCount = candidatesResult.recordset[0]?.candidate_count || 0;

@@ -1,5 +1,4 @@
 const express = require("express");
-const { requireRecentAuth, MARKS_WINDOW_S } = require("../utils/sessionToken"); // update 8: confirm it's you before saving marks
 const { cacheResponse } = require("../utils/responseCache");
 const { getMarkingLeaderboard } = require("../controllers/markingLeaderboard.controller");
 const { getMyMarkingOption, listMarkingOptions, setMarkingOption } = require("../controllers/markingOption.controller");
@@ -277,8 +276,8 @@ router.get("/marking/next", protect, authorize("teacher"), getNextSubmissionForM
 router.get("/marking/all/:id", protect, authorize("teacher"), getAllSubmissionsForMarking);
 router.get("/marking/submission/:id", protect, authorize("teacher"), getSubmissionForMarking);
 router.get("/marking/:id", protect, authorize("teacher"), getSubmissionForMarking);
-router.post("/save-marking", protect, authorize("teacher"), requireRecentAuth("marks", { within: MARKS_WINDOW_S }), saveMarking);
-router.post("/save-marking/bulk", protect, authorize("teacher"), requireRecentAuth("marks", { within: MARKS_WINDOW_S }), saveMarkingBulk);
+router.post("/save-marking", protect, authorize("teacher"), saveMarking);
+router.post("/save-marking/bulk", protect, authorize("teacher"), saveMarkingBulk);
 
 // Marking-session cache — draft autosave so marking survives a refresh,
 // a closed tab, or continuing on a different device (see the controller

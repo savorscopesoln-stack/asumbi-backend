@@ -122,8 +122,6 @@ const protect = (req, res, next) => {
 
       iat: decoded?.iat || null,
       exp: decoded?.exp || null,
-      // When this person last proved who they are (password / passkey). See utils/sessionToken.js.
-      auth_time: decoded?.auth_time || decoded?.iat || null,
 
       mustChangePassword: !!decoded?.mustChangePassword,
       profileIncomplete: !!decoded?.profileIncomplete,
@@ -202,15 +200,6 @@ const protect = (req, res, next) => {
         message: "Please complete your profile before continuing.",
       });
     }
-
-    /* =====================================================
-       RECENT SIGN-IN (students and teachers, 30-day sessions)
-       Anything that changes data asks them to confirm it's them
-       again once the last password / fingerprint entry is more than
-       12 hours old (utils/sessionToken.js). Reading never does.
-    ===================================================== */
-    const stale = require("../utils/sessionToken").staleCheck(req);
-    if (stale) return res.status(401).json(stale);
 
     return trialGate(req, res, next);
   } catch (err) {

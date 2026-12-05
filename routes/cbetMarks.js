@@ -17,7 +17,6 @@
    (trainers enter marks for their units, exactly like Marks entry).
 ========================================================================= */
 const express = require("express");
-const { requireRecentAuth, MARKS_WINDOW_S } = require("../utils/sessionToken"); // update 8: confirm it's you before saving marks
 const sql = require("mssql");
 const { protect } = require("../middleware/authMiddleware");
 const C = require("../utils/cbetMarks");
@@ -137,7 +136,7 @@ router.get("/", async (req, res) => {
   }
 });
 
-router.put("/", requireRecentAuth("marks", { within: MARKS_WINDOW_S }), async (req, res) => {
+router.put("/", async (req, res) => {
   const v = validateSave(req.body);
   if (!v.ok) return res.status(400).json({ message: v.message });
   const { className, subjectId, year, term, theoryWeight, marks } = v.value;

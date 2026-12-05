@@ -644,7 +644,7 @@ const SHAPES = {
     return {
       title: "Marking Progress",
       landscape: false,
-      excelSheets: [{ name: "Marking Progress", title: "Marking Progress", columns, rows, totals, note: !rows.length && data.note ? data.note : null }],
+      excelSheets: [{ name: "Marking Progress", title: "Marking Progress", columns, rows, totals }],
       pdfSections: [
         { stats: [
           { label: "Scripts", value: t.s },
@@ -653,7 +653,6 @@ const SHAPES = {
           { label: "Overall progress", value: pctTxt(overall), sub: `${rows.filter((r) => r.state === "Complete").length} of ${rows.length} subjects complete` },
         ], statsPerRow: 4 },
         { heading: "By subject", columns, rows, totals },
-        ...(data.note ? [{ text: data.note }] : []),
       ],
     };
   },

@@ -410,7 +410,6 @@ app.use("/api/e-assessments/ai-marking", moduleGate("exams", { flag: "exams_ai" 
 const EXAM_IN_PROGRESS = /(^|\/)(submit|autosave|save|violation|violation-photo|heartbeat|ping|progress)(\/|$)|\/\d+\/autosave/i;
 app.use("/api/e-assessments", moduleGate("exams"), requireFeesCleared("exams", { except: EXAM_IN_PROGRESS }), eAssessmentRoutes); // already protects internally
 app.use("/api/main-exams", moduleGate("exams"), mainExamsRoutes); // already protects internally (protect + requirePage("E-Assessments"))
-app.use("/api/paper-marks", moduleGate("exams"), require("./routes/paperMarks")); // paper-and-pen main exams: teachers enter marks (protects internally: teachers + admins)
 app.use("/api/combined-results", moduleGate("exams"), require("./routes/combinedResults"));
 // LMS coursework share in an assessment (e.g. LMS 30% + paper 70%). Needs BOTH modules. Staff only (protects internally). Rules: utils/lmsExamShare.js
 app.use("/api/lms-exam-share", moduleGate("exams"), moduleGate("lms"), require("./routes/lmsExamShare")); // staff only (protects internally): every paper of one main exam combined, for the report pages
@@ -1584,19 +1583,19 @@ app.put("/api/student/profile", protect, studentStrict, async (req, res) => {
        from login, and `protect` reads that straight off the token —
        so a fresh one (with the flag cleared) has to go back to the
        frontend for every route to unblock immediately. */
-    // tenant is carried over (it was missing, which sent a student of a second school to the default
-    // school's database after this step); auth_time too, so this is not counted as a new confirmation.
-    const newToken = require("./utils/sessionToken").signSession({
-      id: profile.id,
-      username: req.user.username,
-      role: req.user.role,
-      permissions: req.user.permissions,
-      source: req.user.source,
-      tenant: req.user.tenant,
-      mustChangePassword: false,
-      profileIncomplete: false,
-      pwv: req.user.pwv,
-    }, { authTime: req.user.auth_time });
+    const newToken = jwt.sign(
+      {
+        id: profile.id,
+        username: req.user.username,
+        role: req.user.role,
+        permissions: req.user.permissions,
+        source: req.user.source,
+        mustChangePassword: false,
+        profileIncomplete: false,
+      },
+      process.env.JWT_SECRET || "doravo_core_secret",
+      { expiresIn: "1d" }
+    );
 
     res.json({
       message: "Profile updated",
@@ -1755,7 +1754,7 @@ app.get("/api/student/summary", protect, ownStudentIdForStudents, async (req, re
   }
 });
 
-app.post("/api/marks/save", protect, authorize("teacher", "admin"), require("./utils/sessionToken").requireRecentAuth("marks", { within: require("./utils/sessionToken").MARKS_WINDOW_S }), async (req, res) => {
+app.post("/api/marks/save", protect, authorize("teacher", "admin"), async (req, res) => {
   try {
     const pool = req.pool;
     const { assessmentId, data, subjectId } = req.body;

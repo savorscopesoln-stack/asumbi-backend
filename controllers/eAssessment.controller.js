@@ -493,15 +493,7 @@ const getEAssessments = async (req, res) => {
         )` : ""}
       ORDER BY ${isStudent ? `CASE WHEN ${SQL_IS_ACTIVE} THEN 0 ELSE 1 END, ea.available_from ASC, ` : ""}ea.id DESC
     `);
-    // Paper-and-pen papers (delivery = 'paper', utils/paperExam.js) have no questions and are never
-    // opened online, so they stay off every list of papers to sit, set or mark. Their released marks
-    // count like any other: the student's Results summary asks for them with ?include_paper=1 and
-    // gets each released paper mark (flagged paper: true; there is no marked paper to open).
-    const withPaper = isStudent && String(req.query?.include_paper || "") === "1";
-    const rows = (result.recordset || [])
-      .filter((r) => r.delivery !== "paper" || (withPaper && String(r.my_submission_status || "").toLowerCase() === "released"))
-      .map((r) => (r.delivery === "paper" ? { ...r, paper: true } : r))
-      .map((r) => redactForRole(r, req.user?.role));
+    const rows = (result.recordset || []).map((r) => redactForRole(r, req.user?.role));
 
     // Attach each assessment's permitted question-setter teacher ids
     // (admin/sub_admin only need this — it's what pre-fills the "Teachers
@@ -3298,7 +3290,7 @@ const getStudentResult = async (req, res) => {
       .input("studentId", sql.Int, studentId)
       .query(`
         SELECT s.*, a.title AS assessment_title, a.subject AS assessment_subject,
-               a.total_marks AS total_marks, t.name AS teacher_name, a.delivery AS assessment_delivery
+               a.total_marks AS total_marks, t.name AS teacher_name
         FROM e_assessment_submissions s
         LEFT JOIN e_assessments a ON a.id = s.e_assessment_id
         LEFT JOIN Teachers t ON t.id = a.teacher_id
@@ -3307,18 +3299,6 @@ const getStudentResult = async (req, res) => {
 
     const submission = fixTotalMarks(subResult.recordset[0] || null);
     if (!submission) return res.json({ submission: null, released: false, questions: [] });
-    // Written on paper: there is no marked paper to show, only the released mark.
-    if (submission.assessment_delivery === "paper") {
-      const released = submission.status === "released";
-      return res.json({
-        paper: true, released, questions: [],
-        message: "This paper was written on paper, so there is no marked paper to open. Your mark is on your Results summary and your report card.",
-        submission: released ? {
-          id: submission.id, status: submission.status, score: submission.score, total_marks: submission.total_marks,
-          assessment_title: submission.assessment_title, assessment_subject: submission.assessment_subject, released_at: submission.released_at,
-        } : null,
-      });
-    }
 
     // Marks/answers are only ever shown to the student once the submission
     // has actually been released (see releaseMarks/bulkReleaseMarks) — a
@@ -4382,15 +4362,6 @@ const toggleEAssessmentActive = async (req, res) => {
     const current = await pool.request().input("id", sql.Int, id)
       .query(`SELECT active_status, class_id, year_of_study, title FROM e_assessments WHERE id = @id`);
     if (!current.recordset.length) return res.status(404).json({ message: "Assessment not found" });
-    // A paper-and-pen paper (utils/paperExam.js) is sat on paper: it is never opened online.
-    let paperDelivery = false;
-    try {
-      const d = await pool.request().input("id", sql.Int, id).query(`SELECT delivery AS paper_delivery FROM e_assessments WHERE id = @id`);
-      paperDelivery = !!(d.recordset && d.recordset[0] && d.recordset[0].paper_delivery === "paper");
-    } catch (_) { /* column not added yet: no paper-and-pen papers exist */ }
-    if (paperDelivery) {
-      return res.status(409).json({ message: "This is a paper-and-pen paper. Students write it on paper and the subject teachers enter the marks, so it is never opened online." });
-    }
 
     // Phase 6 — Main Examination integration guard: once an assessment is
     // attached to a Main Examination subject session (mainExams routes'
@@ -4896,8 +4867,6 @@ LEFT JOIN (
   FROM e_assessment_questions GROUP BY e_assessment_id
 ) qt ON qt.e_assessment_id = s.e_assessment_id
 WHERE ${notArchived("s.e_assessment_id")}
-  -- paper-and-pen marks are typed in, not marked online: they are not scripts to assign or mark
-  AND ISNULL(a.delivery, '') <> 'paper'
 ORDER BY s.submitted_at DESC
     `);
     res.json(result.recordset);
@@ -5677,19 +5646,8 @@ const requestRemark = async (req, res) => {
           remark_requested_by = @requested_by, remark_requested_role = @requested_role
       FROM e_assessment_submissions s
       WHERE s.id = @submission_id${ownOnly ? " AND s.student_id = @student_id" : ""}${teacherOnly ? " AND " + TEACHER_SUB_ACCESS : ""}
-        -- a paper-and-pen mark was marked by hand and typed in: there is no online script to re-mark
-        AND NOT EXISTS (SELECT 1 FROM e_assessments pa WHERE pa.id = s.e_assessment_id AND pa.delivery = 'paper')
     `);
-    if (!upd.rowsAffected || !upd.rowsAffected[0]) {
-      let paperMark = false;
-      try {
-        const d = await pool.request().input("sid", sql.Int, submission_id).query(
-          `SELECT TOP 1 a.delivery AS paper_delivery FROM e_assessment_submissions s JOIN e_assessments a ON a.id = s.e_assessment_id WHERE s.id = @sid`);
-        paperMark = !!(d.recordset && d.recordset[0] && d.recordset[0].paper_delivery === "paper");
-      } catch (_) { /* older database: no paper-and-pen papers */ }
-      if (paperMark) return res.status(409).json({ message: "This paper was written on paper and marked by hand. Speak to your subject teacher about the mark." });
-      return res.status(404).json({ message: "Submission not found" });
-    }
+    if (!upd.rowsAffected || !upd.rowsAffected[0]) return res.status(404).json({ message: "Submission not found" });
 
     res.status(201).json({ success: true, message: "Remark request created successfully" });
   } catch (err) {
@@ -5964,10 +5922,7 @@ const PAST_EXAM_STATS_SQL = `
     (SELECT COUNT(DISTINCT ess.e_assessment_id) FROM exam_subject_sessions ess WHERE ess.main_examination_id = me.id AND ess.e_assessment_id IS NOT NULL) AS paper_count,
     (SELECT COUNT(*) FROM e_assessment_submissions s WHERE s.e_assessment_id IN (SELECT e_assessment_id FROM exam_subject_sessions WHERE main_examination_id = me.id AND e_assessment_id IS NOT NULL)) AS submission_count,
     (SELECT COUNT(*) FROM e_assessment_submissions s WHERE s.status = 'released' AND s.e_assessment_id IN (SELECT e_assessment_id FROM exam_subject_sessions WHERE main_examination_id = me.id AND e_assessment_id IS NOT NULL)) AS released_count,
-    (SELECT COUNT(*) FROM exam_subject_sessions ess WHERE ess.main_examination_id = me.id AND ess.status = 'active') AS active_sessions,
-    ISNULL(me.delivery_mode, 'online') AS delivery_mode,
-    (SELECT COUNT(*) FROM exam_subject_sessions ess JOIN e_assessments ea ON ea.id = ess.e_assessment_id
-       WHERE ess.main_examination_id = me.id AND ISNULL(ea.delivery, '') <> 'paper') AS online_paper_count
+    (SELECT COUNT(*) FROM exam_subject_sessions ess WHERE ess.main_examination_id = me.id AND ess.status = 'active') AS active_sessions
   FROM main_examinations me`;
 
 const withEligibility = (r) => {
@@ -6001,9 +5956,7 @@ const getPastExamFolder = async (req, res) => {
     const exam = (await pool.request().input("id", sql.Int, id).query(`${PAST_EXAM_STATS_SQL} WHERE me.id = @id`)).recordset[0];
     if (!exam) return res.status(404).json({ message: "Exam not found" });
     const papers = (await pool.request().input("id", sql.Int, id).query(`
-      SELECT DISTINCT ea.id, ea.title, ea.subject, ea.total_marks, c.name AS class_name,
-             ISNULL(ea.delivery, 'online') AS delivery, ess.id AS session_id, ess.paper_label, ess.exam_date,
-             ess.start_time, ess.marks_due, ess.status AS session_status, ea.status AS assessment_status
+      SELECT DISTINCT ea.id, ea.title, ea.subject, ea.total_marks, c.name AS class_name
       FROM exam_subject_sessions ess
       JOIN e_assessments ea ON ea.id = ess.e_assessment_id
       LEFT JOIN Classes c ON c.id = ea.class_id

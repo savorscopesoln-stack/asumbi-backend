@@ -2397,39 +2397,6 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       ALTER TABLE exam_subject_sessions ADD allow_concurrent BIT NOT NULL DEFAULT 0
     `);
 
-    /* ---------------- paper-and-pen main examinations ----------------
-       main_examinations.delivery_mode: 'online' (default, as before) or 'paper'. In a paper exam
-       every paper is still scheduled like an online one (date, time, venue: the exam timetable),
-       but students write on paper and the subject teachers type the marks in (routes/paperMarks.js).
-       exam_subject_sessions.marks_due: the last day teachers may enter or change marks for a paper.
-       e_assessments.delivery = 'paper': the record behind a paper so its marks follow the normal
-       marked -> released protocol; it has no questions and is never opened to students. */
-    await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'delivery_mode' AND Object_ID = Object_ID(N'main_examinations'))
-      ALTER TABLE main_examinations ADD delivery_mode NVARCHAR(20) NOT NULL DEFAULT 'online'
-    `);
-    await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'marks_due' AND Object_ID = Object_ID(N'exam_subject_sessions'))
-      ALTER TABLE exam_subject_sessions ADD marks_due DATETIME NULL
-    `);
-    await pool.request().query(`
-      IF OBJECT_ID(N'e_assessments') IS NOT NULL
-        AND NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'delivery' AND Object_ID = Object_ID(N'e_assessments'))
-      ALTER TABLE e_assessments ADD delivery NVARCHAR(20) NULL
-    `);
-    await pool.request().query(`
-      IF OBJECT_ID(N'e_assessment_submissions') IS NOT NULL
-        AND NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'entered_by' AND Object_ID = Object_ID(N'e_assessment_submissions'))
-      ALTER TABLE e_assessment_submissions ADD entered_by INT NULL
-    `);
-    /* Subjects.initials: the short form of a subject (MAT, ENG, CHEM). Set by the school in the
-       Subjects table; only the class timetable uses it. */
-    await pool.request().query(`
-      IF OBJECT_ID(N'Subjects') IS NOT NULL
-        AND NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'initials' AND Object_ID = Object_ID(N'Subjects'))
-      ALTER TABLE Subjects ADD initials NVARCHAR(10) NULL
-    `);
-
     /* ---------------- exam_audit_log ----------------
        Factual event trail for Main Examination actions (§53) —
        created/scheduled/activated/ended/results-published/etc.

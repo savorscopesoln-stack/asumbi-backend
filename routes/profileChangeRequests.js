@@ -1,5 +1,4 @@
 const express = require("express");
-const { requireRecentAuth } = require("../utils/sessionToken"); // update 8: confirm it's you before critical actions
 const router = express.Router();
 const { sql } = require("../config/db");
 const { protect, authorize, requirePage, studentStrict } = require("../middleware/authMiddleware");
@@ -19,7 +18,7 @@ const { protect, authorize, requirePage, studentStrict } = require("../middlewar
    Only one pending request per student at a time — resubmitting
    while one is still pending just overwrites the proposed values on
    that same pending row instead of piling up duplicates. */
-router.post("/", protect, studentStrict, requireRecentAuth("change_contact"), async (req, res) => {
+router.post("/", protect, studentStrict, async (req, res) => {
   try {
     const pool = req.pool;
     const studentId = req.user.id;

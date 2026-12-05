@@ -1,5 +1,4 @@
 const express = require("express");
-const { requireRecentAuth } = require("../utils/sessionToken"); // update 8: confirm it's you before critical actions
 const router = express.Router();
 const { sql } = require("../config/db");
 const { protect, requirePage, authorize, studentStrict } = require("../middleware/authMiddleware");
@@ -1460,7 +1459,7 @@ router.get("/student/elections/:id/vote-status", protect, studentOnly, async (re
 
 // POST /api/student-council/student/elections/:id/vote
 // Body: { selections: [{ postId, candidateId }, ...] }
-router.post("/student/elections/:id/vote", protect, studentOnly, requireRecentAuth("vote"), async (req, res) => {
+router.post("/student/elections/:id/vote", protect, studentOnly, async (req, res) => {
   const pool = req.pool;
   const electionId = toInt(req.params.id);
   const studentId = req.user.id; // never trust a studentId from the body — use the authenticated user

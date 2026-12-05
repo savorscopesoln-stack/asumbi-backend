@@ -149,47 +149,11 @@ async function catalog(pool) {
   const known = new Set(classes.map((c) => String(c.name).trim().toLowerCase()));
   for (const c of studentClasses) if (!known.has(String(c.name).trim().toLowerCase())) classes.push({ id: `n:${c.name}`, name: c.name });
   const teachers = await safe(`SELECT id, name FROM Teachers ORDER BY name`);
-  // Subject initials are set in the Subjects table (Subjects.initials); the timetable only reads them.
-  let subjects = await safe(`SELECT id, name, initials FROM Subjects ORDER BY name`);
-  if (!subjects.length) subjects = await safe(`SELECT id, name FROM Subjects ORDER BY name`);
+  const subjects = await safe(`SELECT id, name FROM Subjects ORDER BY name`);
   return {
     classes: classes.map((c) => ({ id: String(c.id), name: c.name })),
     teachers: teachers.map((t) => ({ id: String(t.id), name: t.name })),
-    subjects: subjects.map((s) => ({ id: String(s.id), name: s.name, short: String(s.initials || "").trim().slice(0, 8) })),
-  };
-}
-
-/* What the timetable takes from the rest of the system (pure; see schoolLinks for the queries):
-   - every school subject's initials come from the Subjects table, and from nowhere else (a subject
-     the timetable added itself, not in the Subjects table, keeps what was typed for it);
-   - a teacher with no classes and no subjects set gets the ones in their teaching assignments
-     (TeacherSubjects), limited to the classes and subjects in the setup. Teachers with either list
-     set keep theirs: once the office edits them by hand, the timetable uses those. */
-function applySchoolLinks(project, links) {
-  if (!project || !links) return { project, filled: [] };
-  const initials = links.initials || new Map();
-  const classIds = new Set((project.classes || []).map((c) => String(c.id)));
-  const subjectIds = new Set((project.subjects || []).map((x) => String(x.id)));
-  const filled = [];
-  const subjects = (project.subjects || []).map((x) => (initials.has(String(x.id)) ? { ...x, short: initials.get(String(x.id)) } : x));
-  const teachers = (project.teachers || []).map((t) => {
-    if ((t.classIds || []).length || (t.subjectIds || []).length) return t;
-    const rows = (links.assignments || []).filter((a) => a.teacherId === String(t.id));
-    const cls = [...new Set(rows.map((a) => a.classId).filter((id) => classIds.has(id)))];
-    const sub = [...new Set(rows.map((a) => a.subjectId).filter((id) => subjectIds.has(id)))];
-    if (!cls.length && !sub.length) return t;
-    filled.push(String(t.id));
-    return { ...t, classIds: cls, subjectIds: sub };
-  });
-  return { project: { ...project, subjects, teachers }, filled };
-}
-async function schoolLinks(pool) {
-  const safe = async (q) => { try { return (await pool.request().query(q)).recordset; } catch { return null; } };
-  const subj = await safe(`SELECT id, initials FROM Subjects`);
-  const ts = await safe(`SELECT teacher_id, subject_id, class_id FROM TeacherSubjects`);
-  return {
-    initials: new Map((subj || []).map((x) => [String(x.id), String(x.initials || "").trim().slice(0, 8)])),
-    assignments: (ts || []).map((a) => ({ teacherId: String(a.teacher_id), subjectId: String(a.subject_id), classId: String(a.class_id) })),
+    subjects: subjects.map((s) => ({ id: String(s.id), name: s.name })),
   };
 }
 
@@ -198,9 +162,9 @@ const publicProject = (p) => ({
   days: p.days, periods: p.periods,
   rooms: p.rooms.map((r) => ({ id: r.id, name: r.name })),
   classes: p.classes.map((c) => ({ id: c.id, name: c.name })),
-  teachers: p.teachers.map((t) => ({ id: t.id, name: t.name, code: t.code || "" })),
+  teachers: p.teachers.map((t) => ({ id: t.id, name: t.name })),
   subjects: p.subjects.map((s) => ({ id: s.id, name: s.name, short: s.short })),
-  lessons: p.lessons.map((l) => ({ id: l.id, subjectId: l.subjectId, classIds: l.classIds, teacherIds: l.teacherIds, roomId: l.roomId, perWeek: l.perWeek, doubles: l.doubles, pattern: l.pattern || "", group: l.group || "", together: l.together || "" })),
+  lessons: p.lessons.map((l) => ({ id: l.id, subjectId: l.subjectId, classIds: l.classIds, teacherIds: l.teacherIds, roomId: l.roomId, perWeek: l.perWeek, doubles: l.doubles })),
 });
 
 async function loadVersion(pool, id) {
@@ -208,12 +172,6 @@ async function loadVersion(pool, id) {
   const v = r.recordset[0];
   if (!v) return null;
   return { id: v.id, name: v.name, published: !!v.published, created_at: v.created_at, created_by: v.created_by, updated_at: v.updated_at, project: parse(v.project, null), result: parse(v.result, null) };
-}
-/* A result as sent to the browser: the stored "before reshuffle" copy stays on the server. */
-function clientResult(result) {
-  if (!result || !result.previous) return result;
-  const { previous, ...rest } = result;
-  return { ...rest, canUndoReshuffle: true };
 }
 async function saveVersionResult(pool, id, result) {
   await pool.request().input("id", sql.Int, id).input("r", sql.NVarChar(sql.MAX), JSON.stringify(result))
@@ -229,9 +187,8 @@ async function publishedVersion(pool) {
 router.get("/project", office, async (req, res) => {
   try {
     noStore(res);
-    const stored = await getStore(req.pool, "project", null);
-    const { project, filled } = applySchoolLinks(stored || defaultProject(), await schoolLinks(req.pool));
-    res.json({ project, saved: !!stored, filledFromAssignments: filled, catalog: await catalog(req.pool), limits: T.LIMITS, setup: (await loadCurriculum(req.pool)).options });
+    const project = await getStore(req.pool, "project", null);
+    res.json({ project: project || defaultProject(), saved: !!project, catalog: await catalog(req.pool), limits: T.LIMITS, setup: (await loadCurriculum(req.pool)).options });
   } catch (err) { fail(res, "PROJECT", err, "Could not load the timetable setup"); }
 });
 
@@ -261,8 +218,7 @@ router.get("/assignments", office, async (req, res) => {
 });
 
 router.post("/check", office, async (req, res) => {
-  const raw = req.body && req.body.project ? req.body.project : await getStore(req.pool, "project", defaultProject());
-  const v = T.normaliseProject(applySchoolLinks(raw, await schoolLinks(req.pool)).project);
+  const v = T.normaliseProject(req.body && req.body.project ? req.body.project : await getStore(req.pool, "project", defaultProject()));
   if (!v.ok) return res.status(400).json({ message: v.message });
   res.json({ problems: T.checkInput(v.value), cards: T.buildCards(v.value).length });
 });
@@ -270,7 +226,7 @@ router.post("/check", office, async (req, res) => {
 router.post("/generate", office, async (req, res) => {
   try {
     const stored = await getStore(req.pool, "project", null);
-    const v = T.normaliseProject(stored ? applySchoolLinks(stored, await schoolLinks(req.pool)).project : stored);
+    const v = T.normaliseProject(stored);
     if (!stored || !v.ok) return res.status(400).json({ message: v.ok ? "Save the setup first." : v.message });
     if (!v.value.lessons.length) return res.status(400).json({ message: "Add lessons before generating." });
     const name = String((req.body && req.body.name) || "").trim().slice(0, 120) || `Timetable ${new Date().toISOString().slice(0, 16).replace("T", " ")}`;
@@ -307,7 +263,6 @@ router.get("/versions/:id", office, async (req, res) => {
     noStore(res);
     const v = await loadVersion(req.pool, toInt(req.params.id));
     if (!v) return res.status(404).json({ message: "Timetable not found." });
-    v.result = clientResult(v.result);
     res.json({ version: v });
   } catch (err) { fail(res, "VERSION", err, "Could not load the timetable"); }
 });
@@ -322,31 +277,6 @@ async function editable(req, res) {
   return v;
 }
 
-/* Reshuffle: the same lessons placed again in a new arrangement (a fresh random seed). Locked cards stay put.
-   The arrangement before is kept, so { undo: true } brings it back (one step). */
-router.post("/versions/:id/reshuffle", office, async (req, res) => {
-  try {
-    const v = await editable(req, res);
-    if (!v) return;
-    const cur = v.result || {};
-    if (req.body && req.body.undo) {
-      if (!cur.previous) return res.status(400).json({ message: "There is no earlier arrangement to go back to." });
-      const back = { ...cur.previous, previous: { ...cur, previous: undefined } };
-      await saveVersionResult(req.pool, v.id, back);
-      return res.json({ ok: true, undone: true, stats: back.stats, unplaced: (back.unplaced || []).length });
-    }
-    const locks = (cur.placements || []).filter((p) => p.locked).map((p) => ({ cardId: p.cardId, day: p.day, slot: p.slot }));
-    let seed = Math.floor(Math.random() * 1e9);
-    if (seed === cur.seed) seed += 1;
-    const result = T.generate(v.project, { locks, seed, avoid: cur.placements || [] }); // same lessons, different periods
-    result.seed = seed;
-    const { previous, ...before } = cur; // keep one step back only
-    result.previous = before;
-    await saveVersionResult(req.pool, v.id, result);
-    res.json({ ok: true, stats: result.stats, unplaced: result.unplaced.length, relaxed: result.relaxed, locked: locks.length });
-  } catch (err) { fail(res, "RESHUFFLE", err, "Could not reshuffle the timetable"); }
-});
-
 router.put("/versions/:id/move", office, async (req, res) => {
   try {
     const v = await editable(req, res);
@@ -357,10 +287,9 @@ router.put("/versions/:id/move", office, async (req, res) => {
     const moved = T.moveCard(v.project, v.result.placements, cardId, day, slot, { swap: !!(req.body && req.body.swap) });
     if (!moved.ok) return res.status(409).json({ message: moved.message, conflicts: moved.conflicts || [] });
     v.result.placements = moved.placements;
-    const movedIds = new Set(moved.movedCardIds || [cardId]);
-    v.result.unplaced = (v.result.unplaced || []).filter((u) => !movedIds.has(u.cardId));
+    v.result.unplaced = (v.result.unplaced || []).filter((u) => u.cardId !== cardId);
     await saveVersionResult(req.pool, v.id, v.result);
-    res.json({ ok: true, result: clientResult(v.result), swappedWith: moved.swappedWith || null });
+    res.json({ ok: true, result: v.result, swappedWith: moved.swappedWith || null });
   } catch (err) { fail(res, "MOVE", err, "Could not move the card"); }
 });
 
@@ -371,10 +300,9 @@ router.put("/versions/:id/lock", office, async (req, res) => {
     const cardId = String((req.body && req.body.cardId) || "");
     const p = v.result.placements.find((x) => x.cardId === cardId);
     if (!p) return res.status(404).json({ message: "That card is not placed." });
-    const block = new Set(T.unitCardIds(v.project, cardId).concat(cardId)); // a "run together" block locks as one
-    v.result.placements.forEach((x) => { if (block.has(x.cardId)) x.locked = !!(req.body && req.body.locked); });
+    p.locked = !!(req.body && req.body.locked);
     await saveVersionResult(req.pool, v.id, v.result);
-    res.json({ ok: true, result: clientResult(v.result) });
+    res.json({ ok: true, result: v.result });
   } catch (err) { fail(res, "LOCK", err, "Could not lock the card"); }
 });
 
@@ -386,12 +314,10 @@ router.put("/versions/:id/unplace", office, async (req, res) => {
     const p = v.result.placements.find((x) => x.cardId === cardId);
     if (!p) return res.status(404).json({ message: "That card is not placed." });
     if (p.locked) return res.status(409).json({ message: "Unlock the card first." });
-    const block = new Set(T.unitCardIds(v.project, cardId).concat(cardId)); // a "run together" block comes off as one
-    const off = v.result.placements.filter((x) => block.has(x.cardId));
-    v.result.placements = v.result.placements.filter((x) => !block.has(x.cardId));
-    v.result.unplaced = [...(v.result.unplaced || []).filter((u) => !block.has(u.cardId)), ...off.map((x) => ({ cardId: x.cardId, lessonId: x.lessonId, len: x.len, reason: "taken off by hand" }))];
+    v.result.placements = v.result.placements.filter((x) => x.cardId !== cardId);
+    v.result.unplaced = [...(v.result.unplaced || []), { cardId, lessonId: p.lessonId, len: p.len, reason: "taken off by hand" }];
     await saveVersionResult(req.pool, v.id, v.result);
-    res.json({ ok: true, result: clientResult(v.result) });
+    res.json({ ok: true, result: v.result });
   } catch (err) { fail(res, "UNPLACE", err, "Could not take the card off"); }
 });
 
@@ -712,4 +638,3 @@ module.exports = router;
 module.exports.ensureTimetableSchema = ensureTimetableSchema;
 module.exports.defaultProject = defaultProject;
 module.exports.publicProject = publicProject;
-module.exports.applySchoolLinks = applySchoolLinks;

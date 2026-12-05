@@ -23,7 +23,6 @@ const {
   getSubjectSessionById,
   updateSubjectSession,
   attachAssessment,
-  usePaperForSubject,
   deleteSubjectSession,
   getTimetable,
   publishTimetable,
@@ -120,7 +119,6 @@ router.post("/:mainExamId/subjects", addSubjectSession);
 router.get("/:mainExamId/subjects/:id", getSubjectSessionById);
 router.put("/:mainExamId/subjects/:id", updateSubjectSession);
 router.put("/:mainExamId/subjects/:id/assessment", attachAssessment);
-router.delete("/:mainExamId/subjects/:id/assessment", usePaperForSubject); // paper-and-pen exams: the paper is written on paper again
 // Move a draft subject to Scheduled or Done at any time (also lets a subject be added already scheduled/done)
 router.put("/:mainExamId/subjects/:id/status", moveSubjectStatus);
 router.delete("/:mainExamId/subjects/:id", deleteSubjectSession);
