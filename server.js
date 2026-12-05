@@ -156,7 +156,7 @@ const corsOptions = {
     callback(new Error("Not allowed by CORS: " + origin));
   },
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization", "X-Client-Device", "X-SafeExamBrowser-RequestHash", "X-SafeExamBrowser-ConfigKeyHash"],
+  allowedHeaders: ["Content-Type", "Authorization", "X-Client-Device", "X-SafeExamBrowser-RequestHash", "X-SafeExamBrowser-ConfigKeyHash", "X-Offline-Computer", "X-Offline-Op", "X-Db-Tenant"], // update 10: offline school computers + the exam-mode status of a signed-out device
   // Main Examination Excel/PDF exports (Phase 12-13) set Content-Disposition
   // for the download filename; without exposing it cross-origin, the browser
   // can still download the file's bytes but the frontend can't read the
@@ -336,6 +336,9 @@ app.use(async (req, res, next) => {
 /* Any write to /api drops that school's cached reads (see utils/responseCache.js). Must come after
    the DB middleware above (it needs req.tenant) and before every route. */
 app.use("/api", invalidateOnWrite);
+/* Update 10, offline school: a change sent again by an approved computer is not saved twice, and while the
+   school is offline-ready every change notes which record it touched (clash check). Runs after the route answered. */
+app.use("/api", require("./middleware/offlineSchool").offlineWrites);
 
 /* =========================================================
    SAFE HELPERS
@@ -373,6 +376,8 @@ app.get("/", (req, res) => {
 const { moduleGate } = require("./middleware/moduleGate");
 app.use("/api/auth/passkey", require("./routes/passkey"));
 app.use("/api/auth", authRoutes);
+app.use("/api/exam-mode", require("./routes/examMode")); // update 10: exam mode (GET /status is public: every device of the school saves it)
+app.use("/api/offline-school", require("./routes/offlineSchool")); // update 10: offline-ready school, computer keys, clashes
 app.use("/api/assessments", protect, assessmentsRoutes);
 app.use("/api/practicum", protect, moduleGate("practicum"), requireFeesCleared("practicum"), practicumRoutes);
 app.use("/api/timetable", protect, moduleGate("timetable"), require("./routes/timetable")); // class timetables, course bulletin + registration, paper exam timetable
@@ -410,6 +415,7 @@ app.use("/api/e-assessments/ai-marking", moduleGate("exams", { flag: "exams_ai" 
 const EXAM_IN_PROGRESS = /(^|\/)(submit|autosave|save|violation|violation-photo|heartbeat|ping|progress)(\/|$)|\/\d+\/autosave/i;
 app.use("/api/e-assessments", moduleGate("exams"), requireFeesCleared("exams", { except: EXAM_IN_PROGRESS }), eAssessmentRoutes); // already protects internally
 app.use("/api/main-exams", moduleGate("exams"), mainExamsRoutes); // already protects internally (protect + requirePage("E-Assessments"))
+app.use("/api/paper-marks", moduleGate("exams"), require("./routes/paperMarks")); // paper-and-pen main exams: teachers enter marks (protects internally: teachers + admins)
 app.use("/api/combined-results", moduleGate("exams"), require("./routes/combinedResults"));
 // LMS coursework share in an assessment (e.g. LMS 30% + paper 70%). Needs BOTH modules. Staff only (protects internally). Rules: utils/lmsExamShare.js
 app.use("/api/lms-exam-share", moduleGate("exams"), moduleGate("lms"), require("./routes/lmsExamShare")); // staff only (protects internally): every paper of one main exam combined, for the report pages
@@ -1583,19 +1589,19 @@ app.put("/api/student/profile", protect, studentStrict, async (req, res) => {
        from login, and `protect` reads that straight off the token —
        so a fresh one (with the flag cleared) has to go back to the
        frontend for every route to unblock immediately. */
-    const newToken = jwt.sign(
-      {
-        id: profile.id,
-        username: req.user.username,
-        role: req.user.role,
-        permissions: req.user.permissions,
-        source: req.user.source,
-        mustChangePassword: false,
-        profileIncomplete: false,
-      },
-      process.env.JWT_SECRET || "doravo_core_secret",
-      { expiresIn: "1d" }
-    );
+    // tenant is carried over (it was missing, which sent a student of a second school to the default
+    // school's database after this step); auth_time too, so this is not counted as a new confirmation.
+    const newToken = require("./utils/sessionToken").signSession({
+      id: profile.id,
+      username: req.user.username,
+      role: req.user.role,
+      permissions: req.user.permissions,
+      source: req.user.source,
+      tenant: req.user.tenant,
+      mustChangePassword: false,
+      profileIncomplete: false,
+      pwv: req.user.pwv,
+    }, { authTime: req.user.auth_time });
 
     res.json({
       message: "Profile updated",
@@ -1754,7 +1760,7 @@ app.get("/api/student/summary", protect, ownStudentIdForStudents, async (req, re
   }
 });
 
-app.post("/api/marks/save", protect, authorize("teacher", "admin"), async (req, res) => {
+app.post("/api/marks/save", protect, authorize("teacher", "admin"), require("./utils/sessionToken").requireRecentAuth("marks", { within: require("./utils/sessionToken").MARKS_WINDOW_S }), async (req, res) => {
   try {
     const pool = req.pool;
     const { assessmentId, data, subjectId } = req.body;

@@ -360,13 +360,16 @@ const getClassResultsReport = async (req, res) => {
     const classYear = yearResult.recordset[0]?.yearOfStudy || 0;
 
     const subjectsResult = await pool.request()
-      .input("mainExamId", sql.Int, mainExamId).input("classId", sql.Int, classId).input("year", sql.Int, classYear)
+      .input("mainExamId", sql.Int, mainExamId).input("classId", sql.Int, classId).input("year", sql.Int, classYear).input("pclass", sql.NVarChar, klass.name)
       .query(`
         SELECT ess.id AS session_id, ess.subject, ess.report_key, ess.allow_concurrent, ess.paper_label, ess.status AS session_status, ess.e_assessment_id, ea.total_marks
         FROM exam_subject_sessions ess
         JOIN e_assessments ea ON ea.id = ess.e_assessment_id
         WHERE ess.main_examination_id = @mainExamId
-          AND (ea.class_id = @classId OR ea.year_of_study = @year)
+          AND (ea.class_id = @classId OR ea.year_of_study = @year
+               -- a paper-and-pen paper with marks entered for this class
+               OR (ea.delivery = 'paper' AND EXISTS (SELECT 1 FROM e_assessment_submissions px JOIN Students pst ON pst.id = px.student_id
+                                                     WHERE px.e_assessment_id = ea.id AND pst.studentClass = @pclass)))
         ORDER BY ess.start_time ASC, ess.id ASC
       `);
     const subjects = subjectsResult.recordset;
@@ -533,13 +536,27 @@ const getQuestionAnalysisReport = async (req, res) => {
       discrimination_label: discByQuestion[q.question_id]?.label ?? (data.discrimination_note ? "Insufficient data" : null),
     }));
 
+    // A paper-and-pen paper has no online questions: its marks are one total per candidate.
+    let paperNote = null;
+    if (!rows.length) {
+      try {
+        const pr = await pool.request().input("sid", sql.Int, subjectId).input("mid", sql.Int, mainExamId).query(`
+          SELECT TOP 1 ea.delivery FROM exam_subject_sessions ess JOIN e_assessments ea ON ea.id = ess.e_assessment_id
+          WHERE ess.id = @sid AND ess.main_examination_id = @mid`);
+        if (pr.recordset[0] && pr.recordset[0].delivery === "paper") {
+          paperNote = "This paper was written on paper and its marks were entered as one total per candidate, so there is no question-by-question breakdown. Use Subject results for its marks.";
+        }
+      } catch (_) { /* older database without the delivery column */ }
+    }
+
     res.json({
       success: true,
       report: "question_analysis",
       generated_at: new Date().toISOString(),
       subject: data.subject ? { subject: data.subject.subject } : null,
       rows,
-      discrimination_note: data.discrimination_note,
+      discrimination_note: paperNote || data.discrimination_note,
+      ...(paperNote ? { paper: true } : {}),
     });
   } catch (err) {
     console.error("GET QUESTION ANALYSIS REPORT ERROR:", err);
@@ -615,7 +632,20 @@ const getMarkingProgressReport = async (req, res) => {
       result.recordset.forEach((r) => { markingMap[r.e_assessment_id] = r; });
     }
 
-    const rows = data.subjects.map((s) => {
+    // Paper-and-pen papers are marked by hand and their marks typed in (Enter marks), so they have
+    // no online marking progress. They are left out; the count says how many were left out.
+    const paperIds = new Set();
+    if (eAssessmentIds.length) {
+      try {
+        const pr = pool.request();
+        const ph = eAssessmentIds.map((v, i) => { pr.input(`pp${i}`, sql.Int, v); return `@pp${i}`; }).join(",");
+        (await pr.query(`SELECT id FROM e_assessments WHERE delivery = 'paper' AND id IN (${ph})`)).recordset
+          .forEach((r) => paperIds.add(Number(r.id)));
+      } catch (_) { /* older database without the delivery column: no paper papers */ }
+    }
+    const paperPapers = data.subjects.filter((s) => paperIds.has(Number(s.e_assessment_id))).length;
+
+    const rows = data.subjects.filter((s) => !paperIds.has(Number(s.e_assessment_id))).map((s) => {
       const m = markingMap[s.e_assessment_id] || { total_submissions: 0, marked: 0, unmarked: 0 };
       return {
         session_id: s.session_id,
@@ -627,7 +657,11 @@ const getMarkingProgressReport = async (req, res) => {
       };
     });
 
-    res.json({ success: true, report: "marking_progress", generated_at: new Date().toISOString(), rows });
+    res.json({
+      success: true, report: "marking_progress", generated_at: new Date().toISOString(), rows,
+      paper_papers: paperPapers,
+      note: paperPapers ? `${paperPapers} paper${paperPapers === 1 ? " is" : "s are"} written on paper and marked by hand, so ${paperPapers === 1 ? "it is" : "they are"} not shown here.` : null,
+    });
   } catch (err) {
     console.error("GET MARKING PROGRESS REPORT ERROR:", err);
     res.status(500).json({ success: false, message: "Server error generating marking progress report" });
@@ -671,7 +705,8 @@ const getCandidateScheduleReport = async (req, res) => {
         LEFT JOIN Classes c ON c.id = ea.class_id
         LEFT JOIN e_assessment_submissions sub ON sub.e_assessment_id = ess.e_assessment_id AND sub.student_id = @studentId
         WHERE ess.main_examination_id = @mainExamId
-          AND ( (c.name IS NOT NULL AND c.name = @studentClass) OR ea.year_of_study = @yearOfStudy )
+          AND ( (c.name IS NOT NULL AND c.name = @studentClass) OR ea.year_of_study = @yearOfStudy
+            OR (ea.delivery = 'paper' AND sub.id IS NOT NULL) )
         ORDER BY ess.start_time ASC, ess.id ASC
       `);
 

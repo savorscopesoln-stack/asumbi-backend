@@ -8,6 +8,7 @@
  * Provider callbacks are in routes/studentFeesHooks.js (public, token-checked).
  */
 const express = require("express");
+const { requireRecentAuth } = require("../utils/sessionToken"); // update 8: confirm it's you before critical actions
 const multer = require("multer");
 const { createRepo } = require("../services/studentFees/repo");
 const { createFeesService } = require("../services/studentFees/service");
@@ -92,10 +93,10 @@ function createStudentFeesRouter(deps = {}) {
     return { locked: a.locked, features: a.features, message: a.message, balance: a.balance, overdue: a.overdue, registration: a.registration || null };
   }));
 
-  router.post("/me/pay/mpesa", ...student, wrap((req) =>
+  router.post("/me/pay/mpesa", ...student, requireRecentAuth("pay_fees"), wrap((req) =>
     svc(req).startStk(Number(req.user.id), { phone: req.body?.phone, amount: req.body?.amount })));
 
-  router.post("/me/pay/card", ...student, wrap((req) =>
+  router.post("/me/pay/card", ...student, requireRecentAuth("pay_fees"), wrap((req) =>
     svc(req).startCard(Number(req.user.id), { amount: req.body?.amount, email: req.body?.email, phone: req.body?.phone, returnUrl: req.body?.returnUrl })));
 
   router.get("/me/intents/:id", ...student, wrap((req) => svc(req).intentStatus(Number(req.user.id), id(req.params.id))));
