@@ -455,6 +455,75 @@ router.get("/transcript", async (req, res) => {
   }
 });
 
+/* ------------------------------------------------------ personal reports */
+// Update 22: individualised reports on the download link — the learner's own progress report (every exam
+// compared) and performance report (one exam against the class mean / best). Same session, window and fee
+// rules as the transcript; the school chooses which are offered (Report Download Link → Individual reports).
+//   GET /personal/:kind/view[?examId=]   JSON drawn on screen (not logged: viewing is not downloading)
+//   GET /personal/:kind[?examId=]        the registered PDF — written to the download history
+const PERSONAL_KINDS = new Set(["progress", "performance"]);
+const openPersonalSession = async (req, res) => {
+  const kind = String(req.params.kind || "");
+  if (!PERSONAL_KINDS.has(kind)) { res.status(404).json({ message: "Unknown report." }); return null; }
+  if (tooMany(req)) { res.status(429).json({ message: "Too many attempts. Please wait a minute and try again." }); return null; }
+  const header = req.headers.authorization || "";
+  let session;
+  try { session = verifyReportSession(header.startsWith("Bearer ") ? header.slice(7) : ""); }
+  catch (e) {
+    res.status(401).json({ message: e.name === "TokenExpiredError" ? "Your session timed out. Please open the page again." : "Please open the page again." });
+    return null;
+  }
+  const pool = await getPool(session.tenant || "default");
+  const r = await pool.request().input("id", sql.Int, Number(session.id)).query(`SELECT id, status, name, username, studentClass, photoUrl FROM Students WHERE id = @id`);
+  const student = r.recordset[0];
+  if (!student) { res.status(404).json({ message: "This student record could not be found." }); return null; }
+  if (!isActiveStudent(student.status)) { res.status(403).json({ message: "Your account isn't active. Please contact the school office." }); return null; }
+  const feeBlock = await checkFeesCleared({ pool, tenant: session.tenant || "default", studentId: student.id, feature: "transcripts" });
+  if (feeBlock) { res.status(402).json(feeBlock); return null; }
+  const gate = await checkDownload(pool, kind);
+  if (!gate.ok) { res.status(gate.status).json({ code: gate.code, message: gate.message }); return null; }
+  if (!photoOk(student, gate.access)) { res.status(409).json({ code: "PHOTO_REQUIRED", message: PHOTO_PROMPT }); return null; }
+  return { kind, session, pool, student, gate };
+};
+const personalBuild = (ctx, opts) => {
+  const ctrl = require("../controllers/progressReport.controller");
+  const examId = parseInt(opts.examId, 10) > 0 ? parseInt(opts.examId, 10) : null;
+  return ctx.kind === "progress"
+    ? ctrl.learnerProgress(ctx.pool, Number(ctx.student.id), { view: opts.view, issuer: opts.issuer })
+    : ctrl.learnerPerformance(ctx.pool, Number(ctx.student.id), { view: opts.view, issuer: opts.issuer, examId });
+};
+const personalFailure = (res, r) => res.status(r.status || 500).json({ message: r.status === 404 ? "This report isn't available yet — no released marks were found." : (r.message || "Could not prepare the report.") });
+
+router.get("/personal/:kind/view", async (req, res) => {
+  try {
+    const ctx = await openPersonalSession(req, res);
+    if (!ctx) return;
+    const r = await personalBuild(ctx, { view: true, examId: req.query.examId });
+    if (!r.ok) return personalFailure(res, r);
+    res.setHeader("Cache-Control", "no-store");
+    return res.json({ kind: ctx.kind, ...r.view });
+  } catch (err) {
+    console.log("REPORT ACCESS PERSONAL VIEW ERROR:", err);
+    res.status(500).json({ message: "Could not prepare your report. Please try again." });
+  }
+});
+
+router.get("/personal/:kind", async (req, res) => {
+  try {
+    const ctx = await openPersonalSession(req, res);
+    if (!ctx) return;
+    const issuer = { pool: ctx.pool, tenant: req.tenant || ctx.session.tenant || "default", user: { id: null, role: "student" }, get: (h) => req.get(h), protocol: req.protocol };
+    const r = await personalBuild(ctx, { view: false, examId: req.query.examId, issuer });
+    if (!r.ok) return personalFailure(res, r);
+    await logDownload(ctx.pool, { student: ctx.student, kind: ctx.kind, method: `${ctx.kind}-pdf`, source: ctx.session.src === "link" ? "report-link" : "download-page", req });
+    const { sendPdfBuffer } = require("../utils/reportExport");
+    return sendPdfBuffer(res, r.buffer, r.filename);
+  } catch (err) {
+    console.log("REPORT ACCESS PERSONAL ERROR:", err);
+    res.status(500).json({ message: "Could not prepare your report. Please try again." });
+  }
+});
+
 /* ------------------------------------------------------------------- log */
 // The report form is built into a PDF in the student's browser, so the page tells the server when the student
 // actually downloads (or prints) it and we write it to the download history. Report-only session required.

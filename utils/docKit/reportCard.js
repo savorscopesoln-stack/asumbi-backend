@@ -15,6 +15,7 @@
    Returns a Promise<Buffer>.
 ========================================================================= */
 const PDFDocument = require("pdfkit");
+const { sortByCode } = require("../subjectOrder");
 const { SAVANNAH: S, registerFonts, safeText } = require("./theme");
 const { beads, guilloche, microLine, watermark, seal, protectOptions } = require("./security");
 const { qrVector, crest, initialsOf } = require("./draw");
@@ -43,6 +44,9 @@ function normaliseCard(raw = {}) {
     teacher: str(s && s.teacher, 60),
     optional: !!(s && s.optional),
   }));
+  // Update 22: every report card and slip lists subjects by code, smallest first (no code: last, by name).
+  const ordered = sortByCode(subjects);
+  subjects.splice(0, subjects.length, ...ordered);
   const sum = r.summary || {};
   return {
     title: str(r.title, 60) || "Report Form",
@@ -266,7 +270,11 @@ function drawCard(doc, F, inst, card, sec) {
   const maxP = card.maxPoints;
   const steps = maxP >= 4 ? maxP : 10;
   const segW = Math.min(8.5, 104 / steps), segGap = Math.min(1.8, segW * 0.22);
-  const cx = { sub: L + 4, mk: L + 150, lad: L + 160, gr: R - 34 };
+  // Update 22: a CODE column before the subject whenever the card has codes (shown in compact mode too).
+  const hasCodes = card.subjects.some((s) => s.code);
+  const cw = hasCodes ? 26 : 0;
+  const cx = { code: L + 4, sub: L + 4 + cw, mk: L + 150, lad: L + 160, gr: R - 34 };
+  if (hasCodes) lab(doc, F, "CODE", cx.code, y);
   lab(doc, F, card.labels.subject, cx.sub, y);
   RT(doc, "MARK", cx.mk, y, { font: F.bold, size: 6.1, color: S.muted, spacing: 0.9 });
   lab(doc, F, maxP >= 4 ? `${card.labels.points} ladder · ${card.labels.remark}` : `Out of 100 · ${card.labels.remark}`, cx.lad, y);
@@ -275,9 +283,10 @@ function drawCard(doc, F, inst, card, sec) {
   card.subjects.forEach((s, i) => {
     if (i % 2 === 0) doc.rect(L, y, MW, rh).fillColor(S.cream).fill();
     const top = y + (compact ? 3 : 6);
-    T(doc, clip(doc, s.name, F.bold, compact ? 7.4 : 8, 140), cx.sub, top, { font: F.bold, size: compact ? 7.4 : 8, color: S.ink });
-    const sub2 = [s.code, s.teacher, s.optional ? "optional" : ""].filter(Boolean).join(" · ");
-    if (!compact && sub2) T(doc, clip(doc, sub2, F.body, 6.1, 136), cx.sub, top + 11, { font: F.body, size: 6.1, color: S.muted });
+    if (hasCodes && s.code) T(doc, clip(doc, s.code, F.head, compact ? 7.2 : 7.8, cw - 3), cx.code, top + 0.3, { font: F.head, size: compact ? 7.2 : 7.8, color: S.mid });
+    T(doc, clip(doc, s.name, F.bold, compact ? 7.4 : 8, cx.mk - 24 - cx.sub), cx.sub, top, { font: F.bold, size: compact ? 7.4 : 8, color: S.ink });
+    const sub2 = [s.teacher, s.optional ? "optional" : ""].filter(Boolean).join(" · ");
+    if (!compact && sub2) T(doc, clip(doc, sub2, F.body, 6.1, cx.mk - 24 - cx.sub), cx.sub, top + 11, { font: F.body, size: 6.1, color: S.muted });
     const shown = s.score !== null ? String(Math.floor(s.score)) : (s.note || "-");
     RT(doc, shown, cx.mk, top + (compact ? 0 : 2), { font: F.head, size: s.score !== null ? (compact ? 10 : 12) : 7.4, color: s.score !== null ? S.ink : S.terra });
     const ld = ladderOf(s, maxP);
@@ -399,7 +408,9 @@ function drawSlip(doc, F, inst, card, sec, top) {
     col.forEach((s, i) => {
       if (i % 2 === 0) doc.rect(x, yy, colW, rh).fillColor(S.cream).fill();
       const ty = yy + (rh - 8) / 2;
-      T(doc, clip(doc, s.name, F.body, 7.4, colW - 92), x + 5, ty, { font: F.body, size: 7.4, color: S.ink });
+      const scw = card.subjects.some((q) => q.code) ? 24 : 0; // update 22: code before the name
+      if (scw && s.code) T(doc, clip(doc, s.code, F.head, 7, scw - 3), x + 5, ty, { font: F.head, size: 7, color: S.mid });
+      T(doc, clip(doc, s.name, F.body, 7.4, colW - 92 - scw), x + 5 + scw, ty, { font: F.body, size: 7.4, color: S.ink });
       const shown = s.score !== null ? String(Math.floor(s.score)) : (s.note || "-");
       RT(doc, shown, x + colW - 40, ty - 0.5, { font: F.head, size: 8.4, color: s.score !== null ? S.ink : S.terra });
       const ld = ladderOf(s, card.maxPoints);

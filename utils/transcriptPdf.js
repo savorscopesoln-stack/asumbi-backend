@@ -1,5 +1,6 @@
 const PDFDocument = require("pdfkit");
 const { documentWords } = require("./profileWording");
+const { sortByCode } = require("./subjectOrder");
 const { SAVANNAH: S, FALLBACK, registerFonts, safeText } = require("./docKit/theme");
 const { guilloche, microLine, watermark, securityThread, beads, seal, protectOptions } = require("./docKit/security");
 const { qrVector, crest, initialsOf } = require("./docKit/draw");
@@ -224,11 +225,31 @@ function drawStudentInfo(doc, student, m, words = documentWords(null)) {
    Row height is MEASURED per row: a long subject code or name wraps (up to
    MAX_CELL_LINES lines) and the row grows to hold it, so text can never
    spill over the row below. Everything is sized from the metrics `m`. */
+/* Update 22: "End of Term 1 — 2026", not "End of Term 1 — Term 1 — 2026": the term (and year) are left out
+   when the exam's name already says them. Mirrors frontend src/utils/examHeading.js. */
+const hWords = (v) => String(v == null ? "" : v).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+function examHeading(exam = {}) {
+  const name = String(exam.examName || "").trim();
+  let term = String(exam.term || "").trim();
+  if (term) {
+    if (/^\d+$/.test(term)) term = `Term ${term}`;
+    const t = hWords(term);
+    if (t && ` ${hWords(name)} `.includes(` ${t} `)) term = "";
+  }
+  const year = String(exam.academic_year || "").trim();
+  return [name, term, year && !hWords(name).split(" ").includes(hWords(year)) ? year : ""].filter(Boolean).join(" — ");
+}
+
 function drawExamTable(doc, exam, theme, m, words = documentWords(null), profile = null) {
+  // Update 22: every caller gets the subjects in code order (smallest first), not only the transcript controller.
+  exam = { ...exam, subjects: sortByCode(exam.subjects || [], { code: (x) => x.subjectCode, name: (x) => x.subjectName }) };
   const pageLeft = doc.page.margins.left;
   const pageRight = doc.page.width - doc.page.margins.right;
   const usableWidth = pageRight - pageLeft;
-  const colW = [0.44, 0.16, 0.20, 0.20].map((w) => usableWidth * w);
+  // Update 22: a CODE column first whenever any subject in this exam has a code (rows are already in code order).
+  const hasCodes = exam.subjects.some((s) => String(s.subjectCode || "").trim());
+  const o = hasCodes ? 1 : 0;
+  const colW = (hasCodes ? [0.10, 0.34, 0.16, 0.20, 0.20] : [0.44, 0.16, 0.20, 0.20]).map((w) => usableWidth * w);
   const colX = [];
   colW.reduce((x, w) => { colX.push(x); return x + w; }, pageLeft);
   const bottomLimit = () => doc.page.height - doc.page.margins.bottom - 20;
@@ -239,7 +260,7 @@ function drawExamTable(doc, exam, theme, m, words = documentWords(null), profile
     doc.addPage();
   }
 
-  const examLabel = [exam.examName, exam.term, exam.academic_year].filter(Boolean).join(" — ");
+  const examLabel = examHeading(exam);
   doc.fontSize(Math.max(8.5, 9.5 * m.s)).font(F.bold).fillColor(theme.primary)
     .text(examLabel, pageLeft, doc.y, { width: usableWidth });
   doc.fillColor(S.ink);
@@ -247,7 +268,7 @@ function drawExamTable(doc, exam, theme, m, words = documentWords(null), profile
   doc.moveDown(0.2);
 
   let y = doc.y;
-  const headers = words.headers;
+  const headers = hasCodes ? ["CODE", ...words.headers] : words.headers;
   // Level / rating cells: TTC keeps the band label + description exactly as before; a points scale shows
   // "EE1 (8)", a competence scale the rating + competence, other scales the grade + its label.
   const legacy = !profile || profile.isTtc;
@@ -258,7 +279,7 @@ function drawExamTable(doc, exam, theme, m, words = documentWords(null), profile
     return s.points || "—";
   };
   const descCell = (s) => (legacy || competence ? (s.result || "—") : (s.points || s.result || "—"));
-  const aligns = ["left", "center", "center", "center"];
+  const aligns = hasCodes ? ["left", "left", "center", "center", "center"] : ["left", "center", "center", "center"];
   const drawHeaderRow = () => {
     doc.rect(pageLeft, y, usableWidth, m.headH).fill(theme.primary);
     doc.fillColor(theme.onPrimary).fontSize(m.headFont).font(F.bold);
@@ -273,6 +294,7 @@ function drawExamTable(doc, exam, theme, m, words = documentWords(null), profile
 
   exam.subjects.forEach((s, idx) => {
     const cells = [
+      ...(hasCodes ? [String(s.subjectCode || "").trim() || "—"] : []),
       (() => {
         const nm = String(s.subjectName || "-").replace(/\s+/g, " ").trim();
         // optional subjects are labelled; they count toward the average when listed (i.e. the student took them)
@@ -287,7 +309,7 @@ function drawExamTable(doc, exam, theme, m, words = documentWords(null), profile
     doc.fontSize(m.font).font(F.body);
     const lh = doc.currentLineHeight(true);
     const maxH = lh * MAX_CELL_LINES + 0.5;
-    const heights = cells.map((val, i) => (i < 1
+    const heights = cells.map((val, i) => (i < 1 + o
       ? Math.min(maxH, Math.max(lh, doc.heightOfString(val, { width: colW[i] - 8 })))
       : lh));
     const rowH = Math.max(m.minRowH, Math.max(...heights) + 2 * m.pad);
@@ -304,7 +326,7 @@ function drawExamTable(doc, exam, theme, m, words = documentWords(null), profile
     cells.forEach((val, i) => {
       const textY = y + (rowH - heights[i]) / 2;
       const opts = { width: colW[i] - 8, align: aligns[i], ellipsis: true };
-      if (i < 1) doc.text(val, colX[i] + 4, textY, { ...opts, height: maxH });
+      if (i < 1 + o) doc.text(val, colX[i] + 4, textY, { ...opts, height: maxH });
       else doc.text(val, colX[i] + 4, textY, { ...opts, lineBreak: false });
     });
     y += rowH;
@@ -319,10 +341,10 @@ function drawExamTable(doc, exam, theme, m, words = documentWords(null), profile
     doc.rect(pageLeft, y, usableWidth, m.minRowH).fill(theme.zebra);
     doc.fillColor(S.ink).fontSize(m.font).font(F.bold);
     const ty = y + (m.minRowH - doc.currentLineHeight(true)) / 2;
-    doc.text("TOTAL MARKS", pageLeft + 4, ty, { width: colW[0] - 8, lineBreak: false });
+    doc.text("TOTAL MARKS", pageLeft + 4, ty, { width: colX[1 + o] - pageLeft - 8, lineBreak: false });
     doc.text(
       `${Math.floor(Number(exam.totalMarks) + 1e-9)}${exam.totalPossible ? ` / ${exam.totalPossible}` : ""}`,
-      colX[1] + 4, ty, { width: colW[1] - 8, align: "center", lineBreak: false }
+      colX[1 + o] + 4, ty, { width: colW[1 + o] - 8, align: "center", lineBreak: false }
     );
     doc.font(F.body);
     y += m.minRowH;
@@ -336,9 +358,9 @@ function drawExamTable(doc, exam, theme, m, words = documentWords(null), profile
   doc.rect(pageLeft, y, usableWidth, m.minRowH).fill(theme.primary);
   doc.fillColor(theme.onPrimary).fontSize(m.font).font(F.bold);
   const ay = y + (m.minRowH - doc.currentLineHeight(true)) / 2;
-  doc.text("EXAM AVERAGE", pageLeft + 4, ay, { width: colW[0] - 8, lineBreak: false });
-  doc.text(exam.average != null ? `${Math.floor(Number(exam.average) + 1e-9)}%` : (exam.subjects.some((x) => x.absent) ? "AB" : "—"), colX[1] + 4, ay, { width: colW[1] - 8, align: "center", lineBreak: false });
-  doc.text(exam.overallResult || "—", colX[2], ay, { width: colW[2] + colW[3] - 4, align: "center", lineBreak: false });
+  doc.text("EXAM AVERAGE", pageLeft + 4, ay, { width: colX[1 + o] - pageLeft - 8, lineBreak: false });
+  doc.text(exam.average != null ? `${Math.floor(Number(exam.average) + 1e-9)}%` : (exam.subjects.some((x) => x.absent) ? "AB" : "—"), colX[1 + o] + 4, ay, { width: colW[1 + o] - 8, align: "center", lineBreak: false });
+  doc.text(exam.overallResult || "—", colX[2 + o], ay, { width: colW[2 + o] + colW[3 + o] - 4, align: "center", lineBreak: false });
   doc.fillColor(S.ink).font(F.body);
   y += m.minRowH;
 

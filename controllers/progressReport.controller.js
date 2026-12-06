@@ -117,7 +117,9 @@ function learnerSections(L, ctx, first) {
     points: e.points ?? "—", position: e.position != null ? `${e.position} of ${e.classSize}` : "—",
   }));
 
+  const hasCodes = progress.subjects.some((s) => s.code); // update 22: a Code column when subjects have codes
   const subjCols = [
+    ...(hasCodes ? [{ header: "Code", key: "code", width: 8 }] : []),
     { header: words.subject, key: "name", width: 26 },
     ...shown.map((e, i) => ({ header: shortExam(e.name), key: `e${i}`, width: 11 })),
     { header: "Change", key: "change", width: 8 },
@@ -126,7 +128,7 @@ function learnerSections(L, ctx, first) {
     { header: "Mean", key: "mean", width: 8 },
   ];
   const subjRows = progress.subjects.map((s) => {
-    const row = { name: s.name, change: signed(s.change), trend: TREND[s.trend] || "—", best: s.best ? s.best.pct : "—", mean: s.mean ?? "—" };
+    const row = { code: s.code || "—", name: s.name, change: signed(s.change), trend: TREND[s.trend] || "—", best: s.best ? s.best.pct : "—", mean: s.mean ?? "—" };
     shown.forEach((_, i) => { row[`e${i}`] = cellText(s.cells[i + offset], profile); });
     return row;
   });
@@ -227,12 +229,12 @@ const downloadProgressExcel = async (req, res) => {
       return row;
     });
     const subjCols = [
-      { header: "Admission No", key: "adm", width: 16 }, { header: "Name", key: "name", width: 26 }, { header: r.words.subject, key: "subject", width: 26 },
+      { header: "Admission No", key: "adm", width: 16 }, { header: "Name", key: "name", width: 26 }, { header: "Code", key: "code", width: 9 }, { header: r.words.subject, key: "subject", width: 26 },
       { header: "Previous", key: "prev", width: 10 }, { header: "Latest", key: "latest", width: 10 }, { header: "Change", key: "chg", width: 10 },
       { header: "Trend", key: "trend", width: 10 }, { header: "Best", key: "best", width: 8 }, { header: "Mean", key: "mean", width: 8 },
     ];
     const subjRows = r.learners.flatMap((L) => L.progress.subjects.map((s) => ({
-      adm: L.student.admissionNo, name: L.student.name, subject: s.name, prev: s.previous ?? "—", latest: s.latest ?? "—",
+      adm: L.student.admissionNo, name: L.student.name, code: s.code || "", subject: s.name, prev: s.previous ?? "—", latest: s.latest ?? "—",
       chg: signed(s.change), trend: TREND[s.trend] || "—", best: s.best ? s.best.pct : "—", mean: s.mean ?? "—",
     })));
     const buffer = await buildReportWorkbook([
@@ -247,4 +249,113 @@ const downloadProgressExcel = async (req, res) => {
   }
 };
 
-module.exports = { loadProgress, learnerSections, getProgress, downloadProgressPdf, downloadProgressExcel };
+/* ================= Update 22: individual reports for the report download link =================
+   The learner's OWN progress report (all exams compared) and performance report (one exam against the
+   class) — drawn on the server, registered with a verification code + QR like every official document.
+   `issuer` is a request-shaped object { pool, tenant, user, get, protocol } (the public link has no login). */
+const { buildPerformance, performanceRemarks } = require("../utils/learnerPerformance");
+
+async function learnerProgress(pool, studentId, { issuer = null, view = false } = {}) {
+  const r = await loadProgress(pool, { scope: "student", studentId });
+  if (!r.ok) return r;
+  const L = r.learners[0];
+  if (view) return { ok: true, view: { words: r.words, profile: { layout: r.profile.layout, totals: r.profile.totals, showPositions: r.profile.showPositions }, branding: r.branding, learner: { student: publicStudent(L.student), progress: L.progress, remarks: L.remarks } } };
+  const sections = learnerSections(L, r, true);
+  const security = issuer ? await require("../utils/docKit/registry").issueForRequest(issuer, {
+    type: "progress-report", ref: `student:${L.student.id}:all`, title: `${r.words.Learner} Progress Report`, holderName: L.student.name,
+    lines: [["Scope", r.words.Learner], ["Examinations", L.progress.exams.length], ["Issued through", "Report download link"]],
+    content: sections.map((sec) => ({ h: sec.heading || null, rows: sec.rows || [], stats: sec.stats || [] })),
+  }) : null;
+  const buffer = await buildReportPdf({
+    security, institution: r.institution, examinationName: "All examinations", reportTitle: `${r.words.Learner} Progress Report`,
+    subtitle: L.student.name, sections, landscape: Math.min(L.progress.exams.length, MAX_EXAM_COLUMNS) > 5,
+  });
+  return { ok: true, buffer, filename: `${slug(`progress-report-${L.student.name}`) || "progress-report"}.pdf` };
+}
+
+const publicStudent = (st = {}) => ({ name: st.name, admissionNo: st.admissionNo, studentClass: st.studentClass, yearOfStudy: st.yearOfStudy, photoUrl: st.photoUrl || null });
+
+async function loadPerformance(pool, studentId, examId = null) {
+  const institution = await getInstitutionHeader(pool);
+  const profile = institution.profile;
+  const words = documentWords(profile);
+  const st = (await pool.request().input("id", sql.Int, studentId).query(`SELECT id, studentClass FROM Students WHERE id = @id`)).recordset[0];
+  if (!st) return { ok: false, status: 404, message: "Learner not found." };
+  // The class gives the means and bests; only aggregates leave buildPerformance.
+  const built = await buildTranscripts(pool, st.studentClass
+    ? { scope: "class", className: st.studentClass, view: true, withIds: true }
+    : { scope: "student", studentId, view: true, withIds: true });
+  if (!built.ok) return { ok: false, status: built.status, message: built.message };
+  const perf = buildPerformance(studentId, built.view.students, { examId, showPositions: !!profile.showPositions });
+  if (!perf) return { ok: false, status: 404, message: "No released examination results yet." };
+  const me = built.view.students.find((p) => Number(p.student.id) === Number(studentId));
+  return { ok: true, institution, profile, words, branding: built.view.branding, student: me.student, perf, remarks: performanceRemarks(perf, words) };
+}
+
+const pctText = (v) => (v == null ? "—" : `${v}%`);
+const signedOne = (n) => (n == null ? "—" : n > 0 ? `+${n}` : String(n));
+const STATUS_TEXT = { above: "Above class", level: "Near class mean", below: "Below class", none: "—" };
+
+function performanceSections(r) {
+  const { perf: p, words, student } = r;
+  const hasCodes = p.subjects.some((x) => x.code);
+  const showPos = !!r.profile.showPositions;
+  return [
+    {
+      heading: student.name || words.Learner,
+      aside: [student.admissionNo && `Adm. ${student.admissionNo}`, student.studentClass].filter(Boolean).join(" · "),
+      stats: [
+        { label: "Average", value: pctText(p.average), sub: p.result || null },
+        { label: "Class mean", value: pctText(p.classMean), sub: p.average != null && p.classMean != null ? `${signedOne(Math.round((p.average - p.classMean) * 10) / 10)} vs class` : null },
+        { label: "Class best", value: pctText(p.classBest) },
+        showPos && p.position ? { label: "Class position", value: `${p.position.position} of ${p.position.size}` } : { label: `${words.subject === "Subject" ? "Subjects" : (r.profile.terms?.subjects || "Subjects")} sat`, value: `${p.sat} of ${p.total}` },
+        p.previous ? { label: "Change from last", value: signedOne(p.previous.change), sub: p.previous.name } : { label: "Above class mean", value: `${p.bands.above}`, sub: `of ${p.total}` },
+      ],
+      statsPerRow: 5,
+    },
+    {
+      heading: `${words.subject} by ${words.subject.toLowerCase()} against the class`,
+      aside: "Standing: 5+ marks from the mean",
+      columns: [
+        ...(hasCodes ? [{ header: "Code", key: "code" }] : []),
+        { header: words.subject, key: "name" },
+        { header: "Mark (%)", key: "pct", align: "right" },
+        { header: "Level", key: "grade", align: "center" },
+        { header: "Class mean", key: "classMean", align: "right" },
+        { header: "Difference", key: "diff", align: "right" },
+        { header: "Class best", key: "classBest", align: "right" },
+        ...(showPos ? [{ header: "Position", key: "position", align: "center" }] : []),
+        { header: "Standing", key: "status" },
+      ],
+      rows: p.subjects.map((x) => ({
+        code: x.code || "—", name: x.name, pct: x.absent ? "AB" : x.pct ?? "—", grade: x.grade || "—", classMean: x.classMean ?? "—",
+        diff: signedOne(x.diff), classBest: x.classBest ?? "—", position: x.position ? `${x.position} of ${x.size}` : "—", status: STATUS_TEXT[x.status],
+      })),
+    },
+    {
+      heading: "Your marks against the class mean",
+      bars: { items: p.subjects.filter((x) => x.pct != null).map((x) => ({ label: x.code ? `${x.code} ${x.name}` : x.name, value: x.pct, sub: x.classMean != null ? `mean ${x.classMean}` : undefined })), max: 100, unit: "%", mark: p.classMean, markLabel: "class mean average" },
+    },
+    // An analysis for the learner, not a signed report form: no signature row (keeps it to one page).
+    { heading: "Remarks", text: r.remarks },
+  ];
+}
+
+async function learnerPerformance(pool, studentId, { examId = null, issuer = null, view = false } = {}) {
+  const r = await loadPerformance(pool, studentId, examId);
+  if (!r.ok) return r;
+  if (view) return { ok: true, view: { words: r.words, profile: { layout: r.profile.layout, showPositions: !!r.profile.showPositions }, branding: r.branding, student: publicStudent(r.student), performance: r.perf, remarks: r.remarks } };
+  const sections = performanceSections(r);
+  const security = issuer ? await require("../utils/docKit/registry").issueForRequest(issuer, {
+    type: "analysis", ref: `performance:${studentId}:${r.perf.exam.id}`, title: `${r.words.Learner} Performance Report: ${r.perf.exam.name}`, holderName: r.student.name,
+    lines: [["Examination", r.perf.exam.name], ["Average", pctText(r.perf.average)], ["Issued through", "Report download link"]],
+    content: sections.map((sec) => ({ h: sec.heading || null, rows: sec.rows || [], stats: sec.stats || [] })),
+  }) : null;
+  const buffer = await buildReportPdf({
+    security, institution: r.institution, examinationName: r.perf.exam.name, academicYear: r.perf.exam.year,
+    reportTitle: `${r.words.Learner} Performance Report`, subtitle: r.student.name, sections, landscape: false,
+  });
+  return { ok: true, buffer, filename: `${slug(`performance-report-${r.student.name}-${r.perf.exam.name}`) || "performance-report"}.pdf` };
+}
+
+module.exports = { loadProgress, learnerSections, getProgress, downloadProgressPdf, downloadProgressExcel, learnerProgress, learnerPerformance, loadPerformance, performanceSections };

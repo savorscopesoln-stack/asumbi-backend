@@ -21,3 +21,14 @@ BEGIN
   CREATE INDEX IX_issued_documents_ref ON issued_documents(doc_type, ref_key, content_hash);
 END
 GO
+
+-- Update 22: who revoked a document (the Issued documents register shows it). Also added on first use by registry.ensureTable().
+IF COL_LENGTH('issued_documents', 'revoked_by') IS NULL ALTER TABLE issued_documents ADD revoked_by INT NULL;
+IF COL_LENGTH('issued_documents', 'revoked_by_name') IS NULL ALTER TABLE issued_documents ADD revoked_by_name NVARCHAR(120) NULL;
+GO
+
+-- Update 22: which individual reports the report download link offers (NULL = progress and performance, '' = none).
+-- Also added on first use by downloadAccess.ensureTable().
+IF OBJECT_ID('ReportDownloadAccess', 'U') IS NOT NULL AND COL_LENGTH('ReportDownloadAccess', 'personalReports') IS NULL
+  ALTER TABLE ReportDownloadAccess ADD personalReports NVARCHAR(60) NULL;
+GO

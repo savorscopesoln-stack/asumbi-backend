@@ -93,7 +93,10 @@ async function ensureTable(pool) {
       );
       CREATE UNIQUE INDEX UX_issued_documents_code ON issued_documents(code);
       CREATE INDEX IX_issued_documents_ref ON issued_documents(doc_type, ref_key, content_hash);
-    END`);
+    END
+    -- update 22: who revoked a document (a clear record of valid and revoked documents)
+    IF COL_LENGTH('issued_documents', 'revoked_by') IS NULL ALTER TABLE issued_documents ADD revoked_by INT NULL;
+    IF COL_LENGTH('issued_documents', 'revoked_by_name') IS NULL ALTER TABLE issued_documents ADD revoked_by_name NVARCHAR(120) NULL;`);
   ensured.add(pool);
 }
 
@@ -124,19 +127,38 @@ function sqlRepo(pool) {
       const r = await pool.request().input("c", sql.Char(14), code).query(`SELECT TOP 1 * FROM issued_documents WHERE code=@c`);
       return r.recordset[0] || null;
     },
-    async list({ type = null, q = null, limit = 50, offset = 0 } = {}) {
+    /* status: "valid" | "revoked" | null (all). from / to: issued between (Date). */
+    async list({ type = null, q = null, status = null, from = null, to = null, limit = 50, offset = 0 } = {}) {
       await ensureTable(pool);
       const r = pool.request().input("lim", sql.Int, limit).input("off", sql.Int, offset);
-      const where = [];
-      if (type) { r.input("t", sql.NVarChar(40), type); where.push("doc_type = @t"); }
-      if (q) { r.input("q", sql.NVarChar(80), `%${q}%`); where.push("(doc_no LIKE @q OR code LIKE @q OR title LIKE @q OR holder LIKE @q)"); }
-      const res = await r.query(`SELECT * FROM issued_documents ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY id DESC OFFSET @off ROWS FETCH NEXT @lim ROWS ONLY`);
-      return res.recordset;
+      const where = sqlWhere(r, sql, { type, q, status, from, to });
+      const res = await r.query(`SELECT * FROM issued_documents ${where} ORDER BY id DESC OFFSET @off ROWS FETCH NEXT @lim ROWS ONLY;
+        SELECT COUNT(*) AS n FROM issued_documents ${where};`);
+      const rows = res.recordsets ? res.recordsets[0] : res.recordset;
+      rows.total = res.recordsets && res.recordsets[1] && res.recordsets[1][0] ? res.recordsets[1][0].n : rows.length;
+      return rows;
     },
-    async revoke(code, reason) {
+    /* Update 22: the register's totals — valid / revoked overall, this month, and per document type. */
+    async summary({ q = null, from = null, to = null } = {}) {
+      await ensureTable(pool);
+      const r = pool.request();
+      const where = sqlWhere(r, sql, { q, from, to });
+      const res = await r.query(`
+        SELECT COUNT(*) AS total, SUM(CASE WHEN revoked_at IS NULL THEN 1 ELSE 0 END) AS valid, SUM(CASE WHEN revoked_at IS NOT NULL THEN 1 ELSE 0 END) AS revoked,
+               SUM(CASE WHEN revoked_at IS NOT NULL AND revoked_at >= DATEADD(day, -30, SYSUTCDATETIME()) THEN 1 ELSE 0 END) AS revoked30,
+               SUM(CASE WHEN issued_at >= DATEADD(day, -30, SYSUTCDATETIME()) THEN 1 ELSE 0 END) AS issued30
+        FROM issued_documents ${where};
+        SELECT doc_type, COUNT(*) AS total, SUM(CASE WHEN revoked_at IS NULL THEN 1 ELSE 0 END) AS valid, SUM(CASE WHEN revoked_at IS NOT NULL THEN 1 ELSE 0 END) AS revoked
+        FROM issued_documents ${where} GROUP BY doc_type ORDER BY COUNT(*) DESC;`);
+      const sets = res.recordsets || [res.recordset];
+      return summaryOf(sets[0] && sets[0][0], sets[1] || []);
+    },
+    async revoke(code, reason, by = null) {
       await ensureTable(pool);
       const r = await pool.request().input("c", sql.Char(14), code).input("why", sql.NVarChar(300), reason)
-        .query(`UPDATE issued_documents SET revoked_at=SYSUTCDATETIME(), revoke_reason=@why WHERE code=@c AND revoked_at IS NULL; SELECT @@ROWCOUNT AS n`);
+        .input("by", sql.Int, by && by.id != null && Number.isInteger(Number(by.id)) ? Number(by.id) : null)
+        .input("byName", sql.NVarChar(120), by && by.name ? String(by.name).slice(0, 120) : null)
+        .query(`UPDATE issued_documents SET revoked_at=SYSUTCDATETIME(), revoke_reason=@why, revoked_by=@by, revoked_by_name=@byName WHERE code=@c AND revoked_at IS NULL; SELECT @@ROWCOUNT AS n`);
       return (r.recordset[0] || {}).n > 0;
     },
     /* Update 19: revoke every active entry for one record (e.g. an LMS certificate revoked in the LMS). */
@@ -149,6 +171,23 @@ function sqlRepo(pool) {
   };
 }
 
+/* Shared WHERE for list / summary (update 22). */
+function sqlWhere(r, sql, { type = null, q = null, status = null, from = null, to = null } = {}) {
+  const where = [];
+  if (type) { r.input("t", sql.NVarChar(40), type); where.push("doc_type = @t"); }
+  if (q) { r.input("q", sql.NVarChar(80), `%${q}%`); where.push("(doc_no LIKE @q OR code LIKE @q OR title LIKE @q OR holder LIKE @q OR revoke_reason LIKE @q)"); }
+  if (status === "valid") where.push("revoked_at IS NULL");
+  if (status === "revoked") where.push("revoked_at IS NOT NULL");
+  if (from) { r.input("from", sql.DateTime2, from); where.push("issued_at >= @from"); }
+  if (to) { r.input("to", sql.DateTime2, to); where.push("issued_at < @to"); }
+  return where.length ? `WHERE ${where.join(" AND ")}` : "";
+}
+const summaryOf = (tot, byType) => ({
+  total: Number((tot && tot.total) || 0), valid: Number((tot && tot.valid) || 0), revoked: Number((tot && tot.revoked) || 0),
+  revoked30: Number((tot && tot.revoked30) || 0), issued30: Number((tot && tot.issued30) || 0),
+  byType: (byType || []).map((t) => ({ type: t.doc_type, total: Number(t.total) || 0, valid: Number(t.valid) || 0, revoked: Number(t.revoked) || 0 })),
+});
+
 /* In-memory repo (tests, and a safe fallback when the database is unavailable). */
 function memoryRepo() {
   const rows = [];
@@ -158,13 +197,41 @@ function memoryRepo() {
     async insert(row) { const id = rows.length + 1; const issued_at = new Date(); rows.push({ ...row, id, issued_at, revoked_at: null }); return { id, issued_at }; },
     async setDocNo(id, no) { const x = rows.find((r) => r.id === id); if (x) x.doc_no = no; },
     async byCode(c) { return rows.find((x) => x.code === c) || null; },
-    async list({ type = null, q = null, limit = 50, offset = 0 } = {}) {
-      const ql = q ? String(q).toLowerCase() : null;
-      return [...rows].reverse().filter((x) => (!type || x.doc_type === type) && (!ql || [x.doc_no, x.code, x.title, x.holder].some((v) => String(v || "").toLowerCase().includes(ql)))).slice(offset, offset + limit);
+    async list({ type = null, q = null, status = null, from = null, to = null, limit = 50, offset = 0 } = {}) {
+      const all = [...rows].reverse().filter((x) => memMatch(x, { type, q, status, from, to }));
+      const out = all.slice(offset, offset + limit);
+      out.total = all.length;
+      return out;
     },
-    async revoke(c, why) { const x = rows.find((r) => r.code === c && !r.revoked_at); if (!x) return false; x.revoked_at = new Date(); x.revoke_reason = why; return true; },
+    async summary({ q = null, from = null, to = null } = {}) {
+      const list = rows.filter((x) => memMatch(x, { q, from, to }));
+      const ago = Date.now() - 30 * 86400000;
+      const by = new Map();
+      list.forEach((x) => { const t = by.get(x.doc_type) || { doc_type: x.doc_type, total: 0, valid: 0, revoked: 0 }; t.total += 1; if (x.revoked_at) t.revoked += 1; else t.valid += 1; by.set(x.doc_type, t); });
+      return summaryOf({
+        total: list.length, valid: list.filter((x) => !x.revoked_at).length, revoked: list.filter((x) => x.revoked_at).length,
+        revoked30: list.filter((x) => x.revoked_at && new Date(x.revoked_at).getTime() >= ago).length,
+        issued30: list.filter((x) => new Date(x.issued_at).getTime() >= ago).length,
+      }, [...by.values()].sort((a, b) => b.total - a.total));
+    },
+    async revoke(c, why, by = null) {
+      const x = rows.find((r) => r.code === c && !r.revoked_at); if (!x) return false;
+      x.revoked_at = new Date(); x.revoke_reason = why; x.revoked_by = by && by.id != null ? by.id : null; x.revoked_by_name = by && by.name ? String(by.name) : null;
+      return true;
+    },
     async revokeByRef(t, r, why) { let n = 0; rows.forEach((x) => { if (x.doc_type === t && x.ref_key === r && !x.revoked_at) { x.revoked_at = new Date(); x.revoke_reason = why; n += 1; } }); return n; },
   };
+}
+
+function memMatch(x, { type = null, q = null, status = null, from = null, to = null } = {}) {
+  const ql = q ? String(q).toLowerCase() : null;
+  if (type && x.doc_type !== type) return false;
+  if (ql && ![x.doc_no, x.code, x.title, x.holder, x.revoke_reason].some((v) => String(v || "").toLowerCase().includes(ql))) return false;
+  if (status === "valid" && x.revoked_at) return false;
+  if (status === "revoked" && !x.revoked_at) return false;
+  if (from && new Date(x.issued_at) < from) return false;
+  if (to && new Date(x.issued_at) >= to) return false;
+  return true;
 }
 
 /* ------------------------------------------------------------- service */

@@ -106,10 +106,12 @@ async function loadSubjectsWithAssessment(pool, mainExaminationId) {
         ess.exam_date, ess.start_time, ess.end_time, ess.e_assessment_id,
         ess.report_code, ess.report_key, ess.report_combine_with, ess.allow_concurrent, ess.paper_label,
         ea.title AS assessment_title, ea.total_marks, ea.class_id, ea.year_of_study,
-        c.name AS class_name, ea.delivery AS assessment_delivery
+        c.name AS class_name, ea.delivery AS assessment_delivery, sbj.subject_code
       FROM exam_subject_sessions ess
       LEFT JOIN e_assessments ea ON ea.id = ess.e_assessment_id
       LEFT JOIN Classes c ON c.id = ea.class_id
+      OUTER APPLY (SELECT TOP 1 NULLIF(LTRIM(RTRIM(sx.code)), '') AS subject_code FROM Subjects sx
+                   WHERE LOWER(LTRIM(RTRIM(sx.name))) = LOWER(LTRIM(RTRIM(ess.subject))) ORDER BY sx.id) sbj
       WHERE ess.main_examination_id = @mainExaminationId
       ORDER BY ess.start_time ASC, ess.id ASC
     `);
@@ -122,7 +124,7 @@ async function loadSubjectsWithAssessment(pool, mainExaminationId) {
   return rows
     .map((s, i) => ({ s, i, code: codes.get(s.session_id) || null }))
     .sort((a, b) => compareSubjectCodes(a.code, b.code) || String(a.s.subject || "").localeCompare(String(b.s.subject || ""), undefined, { numeric: true }) || a.i - b.i)
-    .map((x) => x.s);
+    .map((x) => { x.s.report_code_effective = x.code; return x.s; }); // update 22: the code every report prints
 }
 
 /** Map(secondarySessionId -> mainSessionId): the subjects an admin combined into ONE subject
@@ -305,6 +307,7 @@ async function computeMainExaminationSummary(pool, id) {
       const perf = bySubjectMap[s.e_assessment_id] || {};
       return {
         session_id: s.session_id,
+        code: s.report_code_effective || null,
         subject: s.subject,
         e_assessment_id: s.e_assessment_id,
         registered: perSessionMap[s.session_id] || 0,
@@ -609,6 +612,25 @@ function assignSubjectCodes(subjects, { ignoreOverrides = false } = {}) {
   // list by code can never change which subject gets which code.
   const scheduled = [...subjects].sort((a, b) =>
     (new Date(a.start_time || 0) - new Date(b.start_time || 0)) || (a.session_id - b.session_id));
+  // Update 22: next, the subject's OWN code (Subjects.code, e.g. 101 English). One subject sat as several
+  // papers gets one code per paper (231/1, 231/2: the paper number, else the schedule order). A clash with
+  // an admin code falls through to a generated one.
+  const bySubjectCode = new Map();
+  scheduled.forEach((s) => {
+    const c = norm(s.subject_code);
+    if (!c || codeBySessionId.has(s.session_id)) return;
+    if (!bySubjectCode.has(c)) bySubjectCode.set(c, []);
+    bySubjectCode.get(c).push(s);
+  });
+  bySubjectCode.forEach((list, c) => {
+    list.forEach((s, i) => {
+      const n = String(s.paper_label || "").match(/\d+/);
+      const code = list.length > 1 ? `${c}/${n ? n[0] : i + 1}` : c;
+      if (taken.has(code)) return;
+      taken.add(code);
+      codeBySessionId.set(s.session_id, code);
+    });
+  });
   scheduled.forEach((s) => {
     if (codeBySessionId.has(s.session_id)) return;
     const clean = String(s.subject || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -1298,6 +1320,15 @@ const getStudentExaminationProfile = async (req, res) => {
     // a split paper that was not sat, while its sibling was, is not "absent" or "upcoming"
     const isSpare = (s) => s.split_group && s.status !== "completed" && completedGroups.has(s.split_group);
     const scored = subjects.filter((s) => s.status === "completed" && s.percentage != null && (!s.split_group || s.counted_in_total));
+    // Update 22: each subject carries the exam's report code and the list is in code order (smallest first).
+    try {
+      const codeBySession = new Map((await loadSubjectsWithAssessment(pool, id)).map((x) => [x.session_id, x.report_code_effective || null]));
+      subjects.forEach((x) => { x.code = codeBySession.get(x.session_id) || null; });
+      const ordered = subjects.map((x, i) => ({ x, i }))
+        .sort((a, b) => compareSubjectCodes(a.x.code, b.x.code) || String(a.x.subject || "").localeCompare(String(b.x.subject || ""), undefined, { numeric: true }) || a.i - b.i)
+        .map((o) => o.x);
+      subjects.splice(0, subjects.length, ...ordered);
+    } catch (codeErr) { console.error("STUDENT EXAM PROFILE: subject codes skipped:", codeErr.message); }
     const sum = examPct.summarisePercentages(countedItems, gradingSystem);
     const totalObtained = sum.total;
     const totalPossible = sum.possible;

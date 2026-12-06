@@ -85,6 +85,12 @@ const getSummaryReport = async (req, res) => {
     // entered for. Own query (not part of computeMainExaminationSummary,
     // see loadNominalRoll's comment) since it's specific to this report.
     const nominalRoll = await loadNominalRoll(pool, mainExamId);
+    const gradingSystem = await examPct.loadGradingSystem(pool);
+    // Update 22: the merit lists (overall and class ranking) show a grade for every subject, from the
+    // school's Grading System. A paper not sat (AB), not registered or not yet marked has no grade.
+    const withGrades = (marks) => (marks || []).map((m) => (m && !m.absent && !m.not_registered && m.percentage != null
+      ? { ...m, grade: extras.gradeFor(m.percentage, gradingSystem).grade }
+      : { ...m, grade: null }));
 
     // Overall Performance ranking — every scored candidate, ranked
     // exam-wide (not just within their own class/stream) by the exact
@@ -109,7 +115,7 @@ const getSummaryReport = async (req, res) => {
         total_possible: r.total_possible,
         average_percentage: r.average_percentage,
         result: r.result,
-        marks: r.marks,
+        marks: withGrades(r.marks),
       }))
       .sort((a, b) => a.overall_position - b.overall_position);
 
@@ -119,7 +125,6 @@ const getSummaryReport = async (req, res) => {
     // exam-wide pass rate shown above it.
     // The Grading System is threaded through so every table's Result column uses the same
     // overall bands (and fail rule) the transcript uses.
-    const gradingSystem = await examPct.loadGradingSystem(pool);
     const classPerformance = computeClassPerformance(nominalRoll.rows || [], data.performance.pass_mark, gradingSystem);
     const genderPerformance = computeGenderPerformance(nominalRoll.rows || [], data.performance.pass_mark, gradingSystem);
     // Subject Analysis — every subject ranked by its mean, with highest /
@@ -153,7 +158,7 @@ const getSummaryReport = async (req, res) => {
         total_possible: r.total_possible,
         average_percentage: r.average_percentage,
         result: r.result,
-        marks: r.marks,
+        marks: withGrades(r.marks),
       }))
       .sort((a, b) => {
         const classCmp = String(a.class || "").localeCompare(String(b.class || ""));

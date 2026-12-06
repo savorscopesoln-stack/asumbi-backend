@@ -18,7 +18,8 @@
                sections: [{ heading, aside, text, stats, fields, columns, rows, totals,
                             signatures, bars, podium, pageBreakBefore }], lines, holderName, ref }
    GET  /api/documents/issued            admin: the register of issued documents
-   POST /api/documents/issued/:code/revoke  admin: revoke one (the online check then says "revoked")
+   GET  /api/documents/issued/summary    admin: valid / revoked totals, per type (update 22)
+   POST /api/documents/issued/:code/revoke  admin: revoke one (the online check then says "revoked"; who revoked it is kept)
 
    Every response is a PDF with headers X-Doc-No / X-Doc-Code (single documents).
 ========================================================================= */
@@ -215,7 +216,7 @@ function cleanSpec(b = {}) {
     }
     if (Array.isArray(x.signatures)) sec.signatures = x.signatures.slice(0, 6).map((t) => s(t, 60)).filter(Boolean);
     if (x.bars && Array.isArray(x.bars.items)) {
-      sec.bars = { items: x.bars.items.slice(0, 80).filter((i) => i && Number.isFinite(Number(i.value))).map((i) => ({ label: s(i.label, 80), value: Number(i.value), sub: i.sub ? s(i.sub, 30) : undefined })), max: Number(x.bars.max) > 0 ? Number(x.bars.max) : undefined, unit: x.bars.unit === undefined ? "%" : s(x.bars.unit, 4), mark: Number.isFinite(Number(x.bars.mark)) && x.bars.mark !== null && x.bars.mark !== "" ? Number(x.bars.mark) : null };
+      sec.bars = { items: x.bars.items.slice(0, 80).filter((i) => i && Number.isFinite(Number(i.value))).map((i) => ({ label: s(i.label, 80), value: Number(i.value), sub: i.sub ? s(i.sub, 30) : undefined })), max: Number(x.bars.max) > 0 ? Number(x.bars.max) : undefined, unit: x.bars.unit === undefined ? "%" : s(x.bars.unit, 4), mark: Number.isFinite(Number(x.bars.mark)) && x.bars.mark !== null && x.bars.mark !== "" ? Number(x.bars.mark) : null, ...(x.bars.markLabel ? { markLabel: s(x.bars.markLabel, 30) } : {}) };
     }
     if (Array.isArray(x.podium)) sec.podium = x.podium.slice(0, 3).filter((p) => p && p.name).map((p) => ({ name: s(p.name, 60), value: s(p.value, 30), sub: p.sub ? s(p.sub, 40) : "" }));
     return sec;
@@ -266,11 +267,39 @@ router.post("/render", protect, staffOnly, async (req, res) => {
 });
 
 /* ------------------------------------------------------------------ register + revoke (admin) */
+/* Update 22: a clear record of valid and revoked documents.
+   GET /issued?type=&q=&status=valid|revoked&from=&to=&limit=&offset=  -> { rows, total }
+   GET /issued/summary?q=&from=&to=                                    -> { total, valid, revoked, revoked30, issued30, byType: [{ type, total, valid, revoked }] } */
+const dateOf = (v) => { if (!v) return null; const d = new Date(String(v)); return Number.isNaN(d.getTime()) ? null : d; };
+const issuedFilters = (q = {}) => {
+  const to = dateOf(q.to);
+  return {
+    type: s(q.type, 40) || null, q: s(q.q, 60) || null,
+    status: q.status === "valid" || q.status === "revoked" ? q.status : null,
+    from: dateOf(q.from), to: to ? new Date(to.getTime() + (/^\d{4}-\d{2}-\d{2}$/.test(String(q.to)) ? 86400000 : 0)) : null, // a plain date includes that whole day
+  };
+};
+const issuedRow = (r) => ({
+  docNo: r.doc_no, code: String(r.code).trim(), type: r.doc_type, title: r.title, holder: r.holder, issuedAt: r.issued_at,
+  status: r.revoked_at ? "revoked" : "valid", revokedAt: r.revoked_at || null, revokeReason: r.revoke_reason || null, revokedBy: r.revoked_by_name || null,
+});
+router.get("/issued/summary", protect, adminOnly, async (req, res) => {
+  try {
+    const f = issuedFilters(req.query);
+    const repo = deps.repo(req.pool);
+    const sum = repo.summary ? await repo.summary({ q: f.q, from: f.from, to: f.to }) : null;
+    res.json({ success: true, ...(sum || { total: 0, valid: 0, revoked: 0, revoked30: 0, issued30: 0, byType: [] }) });
+  } catch (err) {
+    console.error("ISSUED DOCUMENTS SUMMARY ERROR:", err);
+    res.status(500).json({ success: false, message: "Could not load the register totals" });
+  }
+});
 router.get("/issued", protect, adminOnly, async (req, res) => {
   try {
     const repo = deps.repo(req.pool);
-    const rows = await repo.list({ type: s(req.query.type, 40) || null, q: s(req.query.q, 60) || null, limit: Math.min(200, toInt(req.query.limit) || 50), offset: Math.max(0, Number.parseInt(req.query.offset, 10) || 0) });
-    res.json({ success: true, rows: rows.map((r) => ({ docNo: r.doc_no, code: String(r.code).trim(), type: r.doc_type, title: r.title, holder: r.holder, issuedAt: r.issued_at, revokedAt: r.revoked_at, revokeReason: r.revoke_reason })) });
+    const f = issuedFilters(req.query);
+    const rows = await repo.list({ ...f, limit: Math.min(500, toInt(req.query.limit) || 50), offset: Math.max(0, Number.parseInt(req.query.offset, 10) || 0) });
+    res.json({ success: true, total: rows.total != null ? rows.total : rows.length, rows: rows.map(issuedRow) });
   } catch (err) {
     console.error("ISSUED DOCUMENTS LIST ERROR:", err);
     res.status(500).json({ success: false, rows: [] });
@@ -283,13 +312,18 @@ router.post("/issued/:code/revoke", protect, adminOnly, async (req, res) => {
   const reason = s(req.body && req.body.reason, 300).trim();
   if (!reason) return res.status(400).json({ message: "Give a reason for revoking the document" });
   try {
-    const ok = await deps.repo(req.pool).revoke(code, reason);
+    const u = req.user || {};
+    const by = { id: toInt(u.id), name: s(u.name || u.username || u.email || (u.role ? String(u.role).replace(/_/g, " ") : ""), 120) || null };
+    const ok = await deps.repo(req.pool).revoke(code, reason, by);
     if (!ok) return res.status(404).json({ message: "No active document with that code" });
-    res.json({ success: true, code, revoked: true });
+    res.json({ success: true, code, revoked: true, revokedBy: by.name });
   } catch (err) {
     console.error("REVOKE DOCUMENT ERROR:", err);
     res.status(500).json({ message: "Could not revoke the document" });
   }
 });
+
+router._issuedFilters = issuedFilters;
+router._issuedRow = issuedRow;
 
 module.exports = router;

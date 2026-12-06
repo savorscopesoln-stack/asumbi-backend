@@ -330,5 +330,8 @@ test("progress PDF sections: no position column unless positions are on; TVET wo
   const L2 = { ...L, progress: buildProgress(page3(), { showPositions: true, positions: new Map([[10, { position: 1, size: 5 }]]) }) };
   const ttcSecs = learnerSections(L2, { profile: ttc, words: W.documentWords(ttc) }, true);
   assert.ok(ttcSecs.find((s) => s.heading === "Examinations compared").columns.some((c) => c.key === "position"));
-  assert.strictEqual(ttcSecs.find((s) => /across examinations/.test(s.heading || "")).rows[0].e0, "60");
+  // update 22: subjects are listed by code, then name (none of these have a code, so: English, Maths, Science)
+  const ttcRows = ttcSecs.find((s) => /across examinations/.test(s.heading || "")).rows;
+  assert.deepStrictEqual(ttcRows.map((r) => r.name), ["English", "Maths", "Science (Optional)"]);
+  assert.strictEqual(ttcRows.find((r) => r.name === "Maths").e0, "60");
 });

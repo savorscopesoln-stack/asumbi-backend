@@ -65,6 +65,11 @@ async function ensureTable(pool) {
     IF COL_LENGTH('ReportDownloadAccess', 'pageNotice') IS NULL
       ALTER TABLE ReportDownloadAccess ADD pageNotice NVARCHAR(1000) NULL
   `);
+  // Update 22: the learner's own reports offered on the link ("progress,performance"; NULL = both, "" = none).
+  await pool.request().query(`
+    IF COL_LENGTH('ReportDownloadAccess', 'personalReports') IS NULL
+      ALTER TABLE ReportDownloadAccess ADD personalReports NVARCHAR(60) NULL
+  `);
   // Who downloaded what. One row per successful download.
   await pool.request().query(`
     IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='ReportDownloadLog' AND xtype='U')
@@ -102,23 +107,29 @@ const parseIds = (v) => {
 };
 
 const NOTICE_MAX = 1000;
+/* Update 22: individual (personal) reports a learner can download from the link, besides the report form and transcript.
+   progress    = every examination compared (the Progress reports page, one learner)
+   performance = the latest examination, subject by subject against the class mean and the class best */
+const PERSONAL = ["progress", "performance"];
+const parsePersonal = (v) => (v == null ? [...PERSONAL] : String(v).split(",").map((x) => x.trim()).filter((x) => PERSONAL.includes(x)));
 const cleanNotice = (v) => (v == null ? "" : String(v).replace(/\r\n/g, "\n").trim().slice(0, NOTICE_MAX));
 
 async function getDownloadAccess(pool) {
   try {
     await ensureTable(pool);
-    const row = (await pool.request().query(`SELECT TOP 1 mode, opensAt, closesAt, requirePhoto, transcriptExamIds, pageNotice FROM ReportDownloadAccess WHERE id = 1`)).recordset[0];
-    if (!row) return { mode: "report", opensAt: null, closesAt: null, requirePhoto: true, transcriptExamIds: null, notice: "" };
+    const row = (await pool.request().query(`SELECT TOP 1 mode, opensAt, closesAt, requirePhoto, transcriptExamIds, pageNotice, personalReports FROM ReportDownloadAccess WHERE id = 1`)).recordset[0];
+    if (!row) return { mode: "report", opensAt: null, closesAt: null, requirePhoto: true, transcriptExamIds: null, notice: "", personalReports: [...PERSONAL] };
     return {
       mode: MODES.includes(row.mode) ? row.mode : "report", opensAt: toDate(row.opensAt), closesAt: toDate(row.closesAt),
       requirePhoto: row.requirePhoto == null ? true : !!row.requirePhoto,
       transcriptExamIds: parseIds(row.transcriptExamIds),
       notice: cleanNotice(row.pageNotice),
+      personalReports: parsePersonal(row.personalReports),
     };
   } catch (err) {
     // Never lock students out because this optional setting failed to load.
     console.error("DOWNLOAD ACCESS LOAD ERROR (ignored):", err.message);
-    return { mode: "report", opensAt: null, closesAt: null, requirePhoto: true, transcriptExamIds: null, notice: "" };
+    return { mode: "report", opensAt: null, closesAt: null, requirePhoto: true, transcriptExamIds: null, notice: "", personalReports: [...PERSONAL] };
   }
 }
 
@@ -143,6 +154,7 @@ async function checkDownload(pool, what = "any", now = Date.now()) {
   if (!w.open) return { ok: false, status: 403, code: w.state === "closed" ? "DOWNLOADS_CLOSED" : "DOWNLOADS_NOT_OPEN", message: w.message, access };
   if (what === "report" && access.mode === "transcript") return { ok: false, status: 403, code: "DOWNLOAD_NOT_OFFERED", message: "Only transcripts can be downloaded right now.", access };
   if (what === "transcript" && access.mode === "report") return { ok: false, status: 403, code: "DOWNLOAD_NOT_OFFERED", message: "Transcripts are not available for download right now.", access };
+  if (PERSONAL.includes(what) && !(access.personalReports || []).includes(what)) return { ok: false, status: 403, code: "DOWNLOAD_NOT_OFFERED", message: "This report is not available for download right now.", access };
   return { ok: true, access };
 }
 
@@ -153,6 +165,7 @@ const publicView = (access) => ({
   closesAt: access.closesAt ? access.closesAt.toISOString() : null,
   requirePhoto: access.requirePhoto !== false,
   transcriptExamIds: access.transcriptExamIds || null, // null = all exams
+  personalReports: Array.isArray(access.personalReports) ? access.personalReports : [...PERSONAL], // not set = both (as parsePersonal)
 });
 
 /** publicView + the admin's typed message (admin settings screen only; the student session never carries it). */
@@ -191,9 +204,12 @@ const putDownloadAccessAdmin = async (req, res) => {
 
     // Message on the download page: omitted -> keep what is saved; a string (even empty) replaces it.
     const notice = typeof req.body?.notice === "string" ? cleanNotice(req.body.notice) : current.notice;
+    // Personal reports: omitted -> keep; an array (even empty) replaces the list.
+    const personal = Array.isArray(req.body?.personalReports) ? req.body.personalReports.map(String).filter((x) => PERSONAL.includes(x)) : current.personalReports;
 
     await pool.request()
       .input("notice", sql.NVarChar(NOTICE_MAX), notice || null)
+      .input("personal", sql.NVarChar(60), [...new Set(personal || [])].join(","))
       .input("examIds", sql.NVarChar(sql.MAX), transcriptExamIds ? transcriptExamIds.join(",") : null)
       .input("mode", sql.NVarChar(12), mode)
       .input("requirePhoto", sql.Bit, requirePhoto ? 1 : 0)
@@ -202,9 +218,9 @@ const putDownloadAccessAdmin = async (req, res) => {
       .input("by", sql.Int, req.user?.id || null)
       .query(`
         IF EXISTS (SELECT 1 FROM ReportDownloadAccess WHERE id = 1)
-          UPDATE ReportDownloadAccess SET mode=@mode, opensAt=@opensAt, closesAt=@closesAt, requirePhoto=@requirePhoto, transcriptExamIds=@examIds, pageNotice=@notice, updatedAt=GETDATE(), updatedBy=@by WHERE id = 1
+          UPDATE ReportDownloadAccess SET mode=@mode, opensAt=@opensAt, closesAt=@closesAt, requirePhoto=@requirePhoto, transcriptExamIds=@examIds, pageNotice=@notice, personalReports=@personal, updatedAt=GETDATE(), updatedBy=@by WHERE id = 1
         ELSE
-          INSERT INTO ReportDownloadAccess (id, mode, opensAt, closesAt, requirePhoto, transcriptExamIds, pageNotice, updatedBy) VALUES (1, @mode, @opensAt, @closesAt, @requirePhoto, @examIds, @notice, @by)
+          INSERT INTO ReportDownloadAccess (id, mode, opensAt, closesAt, requirePhoto, transcriptExamIds, pageNotice, personalReports, updatedBy) VALUES (1, @mode, @opensAt, @closesAt, @requirePhoto, @examIds, @notice, @personal, @by)
       `);
     const access = await getDownloadAccess(pool);
     res.json({ success: true, ...adminView(access), state: windowState(access).state, serverTime: new Date().toISOString() });
@@ -287,7 +303,7 @@ async function logDownload(pool, { student, kind, method, source, req }) {
       .input("name", sql.NVarChar(200), clip(student?.name, 200))
       .input("user", sql.NVarChar(100), clip(student?.username, 100))
       .input("cls", sql.NVarChar(100), clip(student?.studentClass, 100))
-      .input("kind", sql.NVarChar(20), kind === "transcript" ? "transcript" : "report")
+      .input("kind", sql.NVarChar(20), KINDS.includes(kind) ? kind : "report")
       .input("method", sql.NVarChar(20), clip(method, 20))
       .input("source", sql.NVarChar(30), clip(source, 30))
       .input("ip", sql.NVarChar(64), ip)
@@ -299,7 +315,17 @@ async function logDownload(pool, { student, kind, method, source, req }) {
   }
 }
 
-/** GET /main-exams/download-history?kind=&search=&studentId=&from=&to=&limit=&offset= */
+/* What can be downloaded and logged: the report form, the transcript and (update 22) the learner's own
+   progress report and performance report from the download link. */
+const KINDS = ["report", "transcript", "progress", "performance"];
+const groupedItems = (rows) => rows.map((r) => ({
+  key: r.studentId != null ? `s${r.studentId}` : `u${r.username || ""}`,
+  studentId: r.studentId, studentName: r.studentName, username: r.username, studentClass: r.studentClass,
+  downloads: Number(r.downloads) || 0, reports: Number(r.reports) || 0, transcripts: Number(r.transcripts) || 0, personal: Number(r.personal) || 0,
+  firstAt: r.firstAt, lastAt: r.lastAt,
+}));
+
+/** GET /main-exams/download-history?kind=&search=&studentId=&from=&to=&limit=&offset=&group=student */
 const getDownloadHistoryAdmin = async (req, res) => {
   try {
     const pool = req.pool;
@@ -309,7 +335,7 @@ const getDownloadHistoryAdmin = async (req, res) => {
     const offset = Math.max(0, parseInt(q.offset, 10) || 0);
     const where = ["1 = 1"];
     const rq = pool.request();
-    if (q.kind === "report" || q.kind === "transcript") { rq.input("kind", sql.NVarChar(20), q.kind); where.push("kind = @kind"); }
+    if (KINDS.includes(q.kind)) { rq.input("kind", sql.NVarChar(20), q.kind); where.push("kind = @kind"); }
     if (q.studentId && !Number.isNaN(parseInt(q.studentId, 10))) { rq.input("sid", sql.Int, parseInt(q.studentId, 10)); where.push("studentId = @sid"); }
     if (q.search) {
       rq.input("s", sql.NVarChar(120), `%${String(q.search).trim().slice(0, 100)}%`);
@@ -320,6 +346,25 @@ const getDownloadHistoryAdmin = async (req, res) => {
     if (to) { rq.input("to", sql.DateTime, to); where.push("createdAt < @to"); }
     rq.input("limit", sql.Int, limit).input("offset", sql.Int, offset);
     const cond = where.join(" AND ");
+    if (q.group === "student") {
+      // Update 22: one row per person — a learner who downloads five times is listed ONCE, with the count.
+      // Grouped on the student id (the username for an old row without one).
+      const g = (await rq.query(`
+        SELECT MAX(studentId) AS studentId, MAX(studentName) AS studentName, MAX(username) AS username, MAX(studentClass) AS studentClass,
+               COUNT(*) AS downloads,
+               SUM(CASE WHEN kind = 'report' THEN 1 ELSE 0 END) AS reports,
+               SUM(CASE WHEN kind = 'transcript' THEN 1 ELSE 0 END) AS transcripts,
+               SUM(CASE WHEN kind NOT IN ('report', 'transcript') THEN 1 ELSE 0 END) AS personal,
+               MIN(createdAt) AS firstAt, MAX(createdAt) AS lastAt
+        FROM ReportDownloadLog WHERE ${cond}
+        GROUP BY COALESCE(CAST(studentId AS NVARCHAR(20)), N'u:' + COALESCE(username, N''))
+        ORDER BY MAX(createdAt) DESC OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY;
+        SELECT COUNT(*) AS total, COUNT(DISTINCT COALESCE(CAST(studentId AS NVARCHAR(20)), N'u:' + COALESCE(username, N''))) AS students FROM ReportDownloadLog WHERE ${cond};
+      `));
+      const gs = g.recordsets || [g.recordset];
+      const gsum = (gs[1] && gs[1][0]) || { total: 0, students: 0 };
+      return res.json({ success: true, grouped: true, total: gsum.total, students: gsum.students, items: groupedItems(gs[0] || []) });
+    }
     const rows = (await rq.query(`
       SELECT id, studentId, studentName, username, studentClass, kind, method, source, ip, createdAt
       FROM ReportDownloadLog WHERE ${cond}
@@ -335,4 +380,4 @@ const getDownloadHistoryAdmin = async (req, res) => {
   }
 };
 
-module.exports = { cleanNotice, adminView, getProfileStatusAdmin, logDownload, getDownloadHistoryAdmin, MODES, ensureTable, getDownloadAccess, windowState, checkDownload, publicView, getDownloadAccessAdmin, putDownloadAccessAdmin };
+module.exports = { PERSONAL, parsePersonal, KINDS, groupedItems, cleanNotice, adminView, getProfileStatusAdmin, logDownload, getDownloadHistoryAdmin, MODES, ensureTable, getDownloadAccess, windowState, checkDownload, publicView, getDownloadAccessAdmin, putDownloadAccessAdmin };

@@ -40,7 +40,8 @@ test("mode decides what is offered", async () => {
 
 test("publicView gives ISO times", () => {
   const v = publicView({ mode: "both", opensAt: new Date("2026-11-20T06:00:00Z"), closesAt: null });
-  assert.deepStrictEqual(v, { mode: "both", opensAt: "2026-11-20T06:00:00.000Z", closesAt: null, requirePhoto: true, transcriptExamIds: null });
+  assert.deepStrictEqual(v, { mode: "both", opensAt: "2026-11-20T06:00:00.000Z", closesAt: null, requirePhoto: true, transcriptExamIds: null, personalReports: ["progress", "performance"] });
+  assert.deepStrictEqual(publicView({ mode: "both", personalReports: [] }).personalReports, []); // update 22: switched off stays off
   assert.strictEqual(windowState({ opensAt: null, closesAt: null }).open, true);
 });
 

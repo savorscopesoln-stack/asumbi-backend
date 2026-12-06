@@ -12,6 +12,7 @@
    system (the report card, the transcript), so changes here are computed
    on the same floored figures and always match what is printed.
 ========================================================================= */
+const { sortByCode } = require("./subjectOrder");
 const floor = (n) => (n == null || Number.isNaN(Number(n)) ? null : Math.floor(Number(n) + 1e-9));
 const nameKey = (s) => String(s || "").replace(/\(\s*optional\s*\)/gi, "").replace(/\s+/g, " ").trim().toLowerCase();
 const STEADY_BAND = 0; // any change of at least 1 mark counts as up / down
@@ -60,7 +61,7 @@ function buildProgress(page, opts = {}) {
     };
   });
 
-  // Subjects in first-seen order across the exams (by date).
+  // Subjects collected across the exams (by date), then put in code order below.
   const order = [];
   const rows = new Map();
   [...(page.exams || [])].sort(byDate).forEach((e, ei) => {
@@ -79,7 +80,8 @@ function buildProgress(page, opts = {}) {
     });
   });
 
-  const subjects = order.map((k) => {
+  // Update 22: listed by subject code, smallest first (no code: last, by name).
+  const subjects = sortByCode(order, { code: (k) => rows.get(k).code, name: (k) => rows.get(k).name }).map((k) => {
     const r = rows.get(k);
     const sat = r.cells.map((c, i) => (c && c.pct != null ? { i, pct: c.pct } : null)).filter(Boolean);
     const last = sat[sat.length - 1] || null;

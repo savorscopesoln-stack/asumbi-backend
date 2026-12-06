@@ -242,18 +242,29 @@ const genderCols = [
 const genderRows = (list) => (list || []).map((r) => ({ ...r, result: r.result || "—" }));
 
 /* Candidate ranking table (overall or within class) with every paper. */
-function rankingTable(list, nominalSubjects, posKey) {
+/* Update 22: merit lists show a grade for every subject.
+   mode "excel": a "<code> Grade" column after each subject's mark (marks stay sortable);
+   mode "pdf":   one cell per subject, "72% (B+)", so the PDF keeps the same number of columns. */
+const gradeOf = (m) => (m && !m.absent && !m.not_registered && m.percentage != null && m.grade ? String(m.grade) : "");
+function rankingTable(list, nominalSubjects, posKey, mode = "pdf") {
+  const subjectCols = mode === "excel"
+    ? nominalSubjects.flatMap((s, i) => [
+      { header: s.code || s.subject, key: `subj_${i}`, width: 11 },
+      { header: `${s.code || s.subject} Grade`, key: `grade_${i}`, width: 9 },
+    ])
+    : subjectMarkColumns(nominalSubjects);
   const columns = [
     { header: "Position", key: posKey, width: 10 },
     { header: "Admission No", key: "admission_no", width: 16 },
     { header: "Name", key: "name", width: 26 },
     { header: "Class", key: "class", width: 14 },
-    ...subjectMarkColumns(nominalSubjects),
+    ...subjectCols,
     { header: "Total", key: "total_marks", width: 14 },
     { header: "Mean (%)", key: "average_percentage", width: 12, percent: true },
     { header: "Result", key: "result", width: 14 },
   ];
-  const rows = (list || []).map((r) => subjectMarkValues(r.marks, {
+  const rows = (list || []).map((r) => {
+    const row = subjectMarkValues(r.marks, {
     [posKey]: r[posKey],
     admission_no: r.admission_no,
     name: r.name,
@@ -261,7 +272,14 @@ function rankingTable(list, nominalSubjects, posKey) {
     total_marks: fmtTotal(r.total_obtained, r.total_possible),
     average_percentage: r.average_percentage,
     result: r.result || "—",
-  }));
+  });
+    (r.marks || []).forEach((m, i) => {
+      const g = gradeOf(m);
+      if (mode === "excel") row[`grade_${i}`] = g || "—";
+      else if (g) row[`subj_${i}`] = `${row[`subj_${i}`]} (${g})`;
+    });
+    return row;
+  });
   return { columns, rows };
 }
 
@@ -324,6 +342,7 @@ const SHAPES = {
       { label: "Pass Rate", value: perf.pass_rate ?? (perf.pass_rate_note || "-") },
     ];
     const subjectCols = [
+      { header: "Code", key: "code", width: 8 },
       { header: "Subject", key: "subject", width: 24 },
       { header: "Registered", key: "registered", width: 12 },
       { header: "Attempted", key: "attempted", width: 12 },
@@ -332,7 +351,7 @@ const SHAPES = {
       { header: "Highest (%)", key: "highest", width: 12 },
       { header: "Lowest (%)", key: "lowest", width: 12 },
     ];
-    const subjectRows = data.subjects || [];
+    const subjectRows = (data.subjects || []).map((r) => ({ ...r, code: r.code || "—" }));
     const gradeRows = data.grade_distribution || [];
     const gradeNote = !data.grade_distribution ? (data.grade_distribution_note || "Unavailable") : null;
     const sg = subjectGradeTable(data.subject_grades);
@@ -479,6 +498,7 @@ const SHAPES = {
       { label: "Subjects Upcoming", value: data.subjects_upcoming },
     ];
     const subjectCols = [
+      { header: "Code", key: "code", width: 8 },
       { header: "Subject", key: "subject", width: 28 },
       { header: "Mark (%)", key: "percentage", width: 10, percent: true },
       { header: "Grade", key: "grade", width: 8 },
@@ -486,6 +506,7 @@ const SHAPES = {
       { header: "Status", key: "status", width: 12 },
     ];
     const subjectRows = (data.subjects || []).map((x) => ({
+      code: x.code || "—",
       subject: x.paper_label ? `${x.subject} (${x.paper_label})` : x.subject,
       percentage: x.status === "upcoming" ? null : x.percentage,
       grade: x.grade || "—",
@@ -721,12 +742,12 @@ const SHAPES = {
      getSummaryReport's class_performance and class_ranking (§51). */
   classRanking(data) {
     const nominalSubjects = (data.nominal_roll && data.nominal_roll.subjects) || [];
-    const all = rankingTable(data.class_ranking, nominalSubjects, "class_position");
+    const all = rankingTable(data.class_ranking, nominalSubjects, "class_position", "excel");
     const classRows = classPerfRows(data.class_performance);
     const classes = [...new Set((data.class_ranking || []).map((r) => r.class).filter(Boolean))];
     const perClass = classes.map((c) => {
       const list = (data.class_ranking || []).filter((r) => r.class === c);
-      const t = rankingTable(list, nominalSubjects, "class_position");
+      const t = rankingTable(list, nominalSubjects, "class_position", "pdf");
       const perf = (data.class_performance || []).find((x) => x.class === c) || {};
       const columns = t.columns.filter((col) => col.key !== "class");
       return { heading: c, aside: [`${list.length} ${list.length === 1 ? "candidate" : "candidates"}`, perf.mean != null ? `mean ${perf.mean}%` : null, perf.result || null].filter(Boolean).join(" · "), columns, rows: t.rows, pageBreakBefore: true };
@@ -749,12 +770,14 @@ const SHAPES = {
      getSummaryReport's overall_ranking (§51). */
   overallPerformance(data) {
     const nominalSubjects = (data.nominal_roll && data.nominal_roll.subjects) || [];
-    const t = rankingTable(data.overall_ranking, nominalSubjects, "overall_position");
+    const t = rankingTable(data.overall_ranking, nominalSubjects, "overall_position", "pdf");
+    const x = rankingTable(data.overall_ranking, nominalSubjects, "overall_position", "excel");
     const perf = data.performance || {};
     return {
       title: "Overall Performance — Candidate Ranking",
+      subtitle: nominalSubjects.length ? "Each subject shows the mark and (the grade)" : null,
       meta: [["Candidates", t.rows.length || null]],
-      excelSheets: [{ name: "Overall Ranking", title: "Overall Performance — Candidate Ranking", columns: t.columns, rows: t.rows, note: !t.rows.length ? "No candidates have been scored yet." : null }],
+      excelSheets: [{ name: "Overall Ranking", title: "Overall Performance — Candidate Ranking", columns: x.columns, rows: x.rows, note: !x.rows.length ? "No candidates have been scored yet." : null }],
       pdfSections: [
         { stats: [
           { label: "Ranked candidates", value: t.rows.length },

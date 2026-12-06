@@ -549,12 +549,22 @@ function drawTitleBlock(doc, y, { reportTitle, examinationName, academicYear, su
   const mx = L + W - metaW;
   let my = y + 2;
   let pagesSlot = null;
+  // Update 22: the label column fits the longest label (64–100pt) and a label that is still too long is
+  // cut with "…" — it used to wrap onto the next row and print over it ("LEARNERS PER" / "GRADE" over "EXAMINATION").
+  doc.font(F.bold).fontSize(6.4);
+  const labW = Math.max(64, Math.min(100, Math.ceil(Math.max(...rows.map(([label]) => doc.widthOfString(String(label).toUpperCase(), { characterSpacing: 0.5 })))) + 6));
+  const fitLabel = (t) => {
+    let x = String(t).toUpperCase();
+    if (doc.widthOfString(x, { characterSpacing: 0.5 }) <= labW - 4) return x;
+    while (x.length > 1 && doc.widthOfString(`${x}…`, { characterSpacing: 0.5 }) > labW - 4) x = x.slice(0, -1);
+    return `${x.trimEnd()}…`;
+  };
   rows.forEach(([label, value]) => {
-    doc.font(F.bold).fontSize(6.4).fillColor(PDF.MUTED).text(String(label).toUpperCase(), mx, my + 1.5, { width: 72, characterSpacing: 0.5, lineBreak: false });
+    doc.font(F.bold).fontSize(6.4).fillColor(PDF.MUTED).text(fitLabel(label), mx, my + 1.5, { width: labW, characterSpacing: 0.5, lineBreak: false, height: 9 });
     const strong = label === "Document no." || label === "Verify code";
     doc.font(strong ? F.headMed : F.body).fontSize(8.5).fillColor(strong ? S.green : PDF.BODY);
-    if (label === "Pages") pagesSlot = { x: mx + 72, y: my, w: metaW - 72 };
-    else doc.text(clipText(doc, safeText(value), metaW - 76), mx + 72, my, { width: metaW - 72, align: "right", lineBreak: false });
+    if (label === "Pages") pagesSlot = { x: mx + labW, y: my, w: metaW - labW };
+    else doc.text(clipText(doc, safeText(value), metaW - labW - 4), mx + labW, my, { width: metaW - labW, align: "right", lineBreak: false });
     my += 13;
   });
   if (QR) {
@@ -657,7 +667,7 @@ function drawBars(doc, y, bars) {
     y += rh;
   });
   if (bars.mark != null) {
-    doc.font(F.body).fontSize(7).fillColor(PDF.MUTED).text(`Vertical line = pass mark (${bars.mark}${unit}).`, L, y + 3, { lineBreak: false });
+    doc.font(F.body).fontSize(7).fillColor(PDF.MUTED).text(`Vertical line = ${bars.markLabel || "pass mark"} (${bars.mark}${unit}).`, L, y + 3, { lineBreak: false });
     y += 12;
   }
   doc.lineWidth(1);
