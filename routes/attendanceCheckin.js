@@ -116,13 +116,22 @@ function createAttendanceCheckinRouter(deps = {}) {
     const s = svc(req);
     const rep = await s.report({ cls: req.query.class, from: req.query.from, to: req.query.to }, actor(req));
     const cfg = await s.getSettings();
+    const schoolName = String(req.query.school || cfg.school_name || "").slice(0, 200);
+    const s2 = rep.summary || {};
+    const security = req.pool ? await require("../utils/docKit/registry").issueForRequest(req, {
+      type: "attendance-report", ref: `attendance:${rep.className}:${rep.from}:${rep.to}`,
+      title: `Attendance ${rep.className} ${rep.from}${rep.to !== rep.from ? ` to ${rep.to}` : ""}`,
+      lines: [["Class", String(rep.className || "")], ["Period", rep.from === rep.to ? String(rep.from) : `${rep.from} to ${rep.to}`], ["Sessions", String(s2.sessions ?? "")], ["Attendance", s2.rate == null ? null : `${s2.rate}%`]],
+      content: { summary: s2, sessions: (rep.sessions || []).length, students: (rep.students || rep.rows || []).length },
+    }) : null;
     const pdf = await buildReportPdf(rep, {
-      schoolName: String(req.query.school || cfg.school_name || "").slice(0, 200),
+      security,
+      schoolName,
       tenant: req.tenant || "default",
       photo: (checkinId) => s.photoBytes(checkinId),
     });
     const name = `Attendance ${rep.className} ${rep.from}${rep.to !== rep.from ? ` to ${rep.to}` : ""}.pdf`.replace(/[^\w .-]/g, "_");
-    res.set({ "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "private, no-store" });
+    res.set({ "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "private, no-store", ...(security ? { "X-Doc-No": security.docNo, "X-Doc-Code": security.code } : {}) });
     res.end(pdf);
   }));
 

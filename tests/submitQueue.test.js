@@ -6,7 +6,7 @@ const { SubmitQueue, isQueueBusy, queueFor } = require("../utils/submitQueue");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 test("never runs more than `concurrency` at once, and finishes everything", async () => {
-  const q = new SubmitQueue({ concurrency: 3, maxQueue: 1000, maxWaitMs: 5000 });
+  const q = new SubmitQueue({ concurrency: 3, maxQueue: 1000, maxWaitMs: 30000 }) /* generous: the full run draws PDFs alongside (update 19) */;
   let running = 0, peak = 0, done = 0;
   const jobs = Array.from({ length: 40 }, (_, i) =>
     q.run(`a:${i}`, async () => {
@@ -23,7 +23,7 @@ test("never runs more than `concurrency` at once, and finishes everything", asyn
 });
 
 test("first come, first served", async () => {
-  const q = new SubmitQueue({ concurrency: 1, maxQueue: 100, maxWaitMs: 5000 });
+  const q = new SubmitQueue({ concurrency: 1, maxQueue: 100, maxWaitMs: 30000 }) /* generous: the full run draws PDFs alongside (update 19) */;
   const order = [];
   await Promise.all([1, 2, 3, 4, 5].map((n) => q.run(`k:${n}`, async () => { await sleep(2); order.push(n); })));
   assert.deepStrictEqual(order, [1, 2, 3, 4, 5]);

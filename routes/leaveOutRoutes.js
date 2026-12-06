@@ -372,6 +372,48 @@ module.exports = (poolPromise, sql) => {
     }
   });
 
+  /* ================= PERMIT PDF (update 19) =================
+     The learner's own approved permit, or any permit for leave staff. Drawn by the server from the
+     record and registered (LO-), so the QR code / verification code can be checked online. */
+  const PERMIT_STAFF = new Set([...LEAVE_STAFF_ROLES, "module_admin"]);
+  router.get("/:id/permit.pdf", async (req, res) => {
+    try {
+      const id = Number.parseInt(req.params.id, 10);
+      if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ message: "Invalid permit" });
+      const role = String(req.user?.role || "").toLowerCase();
+      const isStudent = role === "student";
+      if (!isStudent && !PERMIT_STAFF.has(role)) return res.status(403).json({ message: "Not allowed" });
+      const r = await req.pool.request().input("id", sql.Int, id).query(`
+        SELECT lo.*, s.name AS student_name, s.admissionNo, s.studentClass
+        FROM leave_outs lo LEFT JOIN Students s ON s.id = lo.student_id
+        WHERE lo.id = @id`);
+      const leave = r.recordset && r.recordset[0];
+      // a learner asking for someone else's permit gets the same answer as a missing one
+      if (!leave || (isStudent && Number(leave.student_id) !== Number(req.user.id))) return res.status(404).json({ message: "Permit not found" });
+      const { buildLeavePermitPdf, permitFacts, VALID } = require("../services/leaveOut/permitPdf");
+      if (!VALID.has(String(leave.status || ""))) return res.status(409).json({ message: "This leave is not approved, so there is no permit to print." });
+      const facts = permitFacts(leave);
+      const reg = require("../utils/docKit/registry");
+      const security = await reg.issueForRequest(req, {
+        type: "leave-out", ref: `leave:${leave.id}`, holderName: leave.student_name || null,
+        title: `Leave-out permit LP-${leave.id}`,
+        lines: [["Leave type", facts.type], ["Leaves from", facts.from], ["Must return by", facts.until], ["Class", leave.studentClass || null]],
+        content: { id: leave.id, student: leave.student_id, type: leave.leave_type, from: facts.from, until: facts.until, status: leave.status },
+      });
+      const { getInstitutionHeader } = require("../utils/reportExport");
+      const institution = await getInstitutionHeader(req.pool);
+      const pdf = await buildLeavePermitPdf({ leave, institution, security: security ? { ...security, protect: reg.protectFor(req) } : null });
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", `attachment; filename="Leave-permit-LP-${leave.id}.pdf"`);
+      res.setHeader("Cache-Control", "private, no-store");
+      if (security) { res.setHeader("X-Doc-No", security.docNo); res.setHeader("X-Doc-Code", security.code); }
+      res.send(pdf);
+    } catch (err) {
+      console.error("LEAVE PERMIT PDF ERROR:", err);
+      res.status(500).json({ message: "Could not create the permit" });
+    }
+  });
+
   /* ================= ADMIN GET ALL =================
      admin sees every leave, fully. sub_admin never sees Long-Stay
      Leave. sub_admin_2 is scoped even tighter — Emergency-only.

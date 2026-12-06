@@ -345,6 +345,52 @@ router.get("/my/:id", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+/* ================= MEAL CARD PDF (update 19) =================
+   A learner's own card (or any card for Meals staff), drawn by the server in the house style and
+   registered (ID-) so kitchen staff can scan the QR code to check it is genuine. Replaces printing
+   the web page. Daily meal codes are NOT printed: they change every day and are single-use. */
+router.get("/my/:id/card.pdf", (req, res, next) => (String(req.user?.role || "").toLowerCase() === "student" ? next() : mealsAdmin(req, res, next)), async (req, res) => {
+  try {
+    const id = Number.parseInt(req.params.id, 10);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ message: "Invalid learner" });
+    const isStudent = String(req.user?.role || "").toLowerCase() === "student";
+    if (isStudent && Number(req.user.id) !== id) return res.status(404).json({ message: "Meal card not found" });
+    const r = await req.pool.request().input("id", sql.Int, id).query(`
+      SELECT mc.id, mc.card_number, mc.meals_per_day, mc.meals_remaining, mc.status,
+             s.id AS student_id, s.name, s.admissionNo, s.studentClass
+      FROM meal_cards mc JOIN Students s ON mc.student_id = s.id WHERE mc.student_id = @id`);
+    const card = r.recordset && r.recordset[0];
+    if (!card) return res.status(404).json({ message: "Meal card not found" });
+    const reg = require("../utils/docKit/registry");
+    const status = card.status === "active" ? "Active" : String(card.status || "Restricted").replace(/^./, (c) => c.toUpperCase());
+    const security = await reg.issueForRequest(req, {
+      type: "id-card", ref: `meal-card:${card.id}`, holderName: card.name || null,
+      title: `Meal card ${card.card_number || card.id}`,
+      lines: [["Card number", card.card_number || String(card.id)], ["Class", card.studentClass || null], ["Meals per day", card.meals_per_day != null ? String(card.meals_per_day) : null], ["Status when issued", status]],
+      content: { card: card.id, number: card.card_number, student: card.student_id, perDay: card.meals_per_day, status: card.status },
+    });
+    const { buildReportPdf, getInstitutionHeader } = require("../utils/reportExport");
+    const institution = await getInstitutionHeader(req.pool);
+    const pdf = await buildReportPdf({
+      institution, reportTitle: "Meal card", subtitle: `${card.name || ""} · ${card.card_number || ""}`.trim(), landscape: false,
+      security: security ? { ...security, protect: reg.protectFor(req) } : null,
+      sections: [
+        { heading: "Card holder", fields: [["Name", card.name || "—"], ["Admission no.", card.admissionNo || "—"], ["Class", card.studentClass || "—"], ["Card number", card.card_number || "—"]], fieldColumns: 2 },
+        { stats: [{ label: "Meals per day", value: String(card.meals_per_day ?? "—") }, { label: "Meals remaining", value: String(card.meals_remaining ?? "—") }, { label: "Status", value: status }], statsPerRow: 3 },
+        { text: "Present this card at the dining hall together with the day's meal code from the portal. Meal codes are single-use and change daily, so they are not printed here. The balance shown is as at printing; the kitchen checks the live balance. Scan the QR code to confirm the card is genuine." },
+        { signatures: ["Card holder", "Catering officer"] },
+      ],
+    });
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="Meal-card-${String(card.card_number || card.id).replace(/[^\w.-]+/g, "_")}.pdf"`);
+    res.setHeader("Cache-Control", "private, no-store");
+    if (security) { res.setHeader("X-Doc-No", security.docNo); res.setHeader("X-Doc-Code", security.code); }
+    res.send(pdf);
+  } catch (err) {
+    console.error("MEAL CARD PDF ERROR:", err);
+    res.status(500).json({ message: "Could not create the meal card" });
+  }
+});
 /* ================= DELETE ALL MEAL CARDS ================= */
 router.delete("/delete-all", async (req, res) => {
   try {

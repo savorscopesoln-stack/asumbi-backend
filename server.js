@@ -15,7 +15,7 @@ const { denyPrivateUploads } = require("./utils/privateUploadGuard");
 
 const { runWithTenant } = require("./utils/uploadPaths");
 const { getReportCardSource } = require("./utils/reportCardSource");
-const { applyReportFormSubjects, annotateSplitSubjects, countedSubjectsClause } = require("./utils/reportFormSubjects");
+const { applyReportFormSubjects } = require("./utils/reportFormSubjects");
 const { poolPromise, sql, getPool, listTenantKeys, hasTenant } = require("./config/db");
 const { resolveTenantKey } = require("./config/tenants");
 const { protect, authorize, adminOnly, requirePage, studentStrict } = require("./middleware/authMiddleware");
@@ -164,7 +164,7 @@ const corsOptions = {
   // bug in the export code itself) — so the report file downloads would
   // silently fall back to a generic name in production. Exposed here rather
   // than only working in dev (where the Vite proxy makes it same-origin).
-  exposedHeaders: ["Content-Disposition"],
+  exposedHeaders: ["Content-Disposition", "X-Doc-No", "X-Doc-Code", "X-Doc-Url"], // update 17: document number + verification code of a server-drawn PDF
   credentials: true,
 };
 
@@ -236,7 +236,9 @@ app.use((req, res, next) => {
   const isAnswerRoute =
     (req.method === "POST" && /(^|\/)e-assessments\/(submit|\d+\/autosave|save-marking(\/bulk)?)\/?$/.test(req.path)) ||
     // marking-session draft autosave carries per-answer HTML for a whole batch
-    (req.method === "PUT" && /(^|\/)e-assessments\/marking-session\/\d+\/?$/.test(req.path));
+    (req.method === "PUT" && /(^|\/)e-assessments\/marking-session\/\d+\/?$/.test(req.path)) ||
+    // update 17: a class pack of report cards / a large table sent for a server-drawn PDF
+    (req.method === "POST" && /(^|\/)api\/documents\/(report-cards|render)\/?$/.test(req.path));
   return (isAnswerRoute ? answersJson : defaultJson)(req, res, next);
 });
 app.use(express.urlencoded({ extended: true }));
@@ -422,6 +424,8 @@ app.use("/api/combined-results", moduleGate("exams"), require("./routes/combined
 app.use("/api/lms-exam-share", moduleGate("exams"), moduleGate("lms"), require("./routes/lmsExamShare")); // staff only (protects internally): every paper of one main exam combined, for the report pages
 app.use("/api/lms-verify", require("./routes/lmsVerify")); // PUBLIC certificate check (L7.5a): the code is the credential; rate limited, uniform 404
 app.use("/api/fees-verify", require("./routes/feesVerify")); // PUBLIC fee-receipt check (round 7): the printed code is the credential; rate limited, uniform valid:false
+app.use("/api/doc-verify", require("./routes/docVerify")); // PUBLIC document check (update 16): report cards, transcripts, exam reports, certificates; rate limited, uniform valid:false
+app.use("/api/documents", require("./routes/documents")); // update 17: server-drawn Savannah PDFs (report cards, class packs, any table/chart document) + issued-documents register (protects internally)
 app.use("/api/fee-structure", require("./routes/feeStructurePublic")); // PUBLIC fee structure link sent to parents: the short code is the credential; published only, rate limited, uniform found:false
 app.use("/api/lms-guardian", require("./routes/lmsGuardian")); // PUBLIC read-only guardian view (L9.5a): the secret in the link is the credential; rate limited, uniform 404
 app.use("/api/lms-feed", require("./routes/lmsFeed")); // PUBLIC calendar subscription (L4.5b): the secret in the link is the credential; rate limited, uniform 404
@@ -1333,91 +1337,13 @@ app.get("/api/student/marks", protect, ownStudentIdForStudents, requireFeesClear
 ========================================================= */
 app.get("/api/student/positions", protect, ownStudentIdForStudents, requireFeesCleared("results"), async (req, res) => {
   try {
-    const pool = req.pool;
     const studentId = toInt(req.query.studentId);
     if (!studentId) {
       return res.status(400).json({ success: false, message: "studentId required" });
     }
-
-    const source = await getReportCardSource(pool);
-    if (source.mode === "none") {
-      return res.json({
-        success: true,
-        classPosition: null,
-        overallPosition: null,
-        classRankedCount: 0,
-        overallRankedCount: 0,
-      });
-    }
-
-    const scope = source.mode === "assessment"
-      ? "a.sourceRefId = @sourceId"
-      : `a.sourceRefId IN (
-           SELECT ess.e_assessment_id
-           FROM exam_subject_sessions ess
-           WHERE ess.main_examination_id = @sourceId
-             AND ess.e_assessment_id IS NOT NULL
-         )`;
-
-    // Report Form Subjects: optional subjects (and subjects not on the report
-    // form) never count toward the average the positions are ranked on, so a
-    // student's position always matches the average printed on their report.
-    const countedClause = await countedSubjectsClause(pool, source, "m.subjectId");
-
-    // Split / concurrent papers: a split subject (e.g. 9819 + 9820) counts ONCE in the
-    // average the positions are ranked on — the paper the student sat (highest if both).
-    // The averages are therefore built here from the marks, not by a SQL AVG().
-    const annotated = await annotateSplitSubjects(pool, source);
-    const groupBySubjectId = new Map();
-    (annotated.subjects || []).forEach((s) => { if (s.id != null && s.split_group) groupBySubjectId.set(Number(s.id), s.split_group); });
-
-    const marksResult = await pool.request()
-      .input("sourceId", sql.Int, source.id)
-      .query(`
-        SELECT st.id AS studentId, st.studentClass, m.subjectId, m.percentage
-        FROM Students st
-        INNER JOIN Marks m ON m.studentId = st.id
-        INNER JOIN Assessments a
-          ON a.id = m.assessmentId
-         AND a.sourceSystem = 'e_assessment'
-         AND ${scope}
-        WHERE ISNULL(st.status, '') <> 'graduated'
-          AND m.percentage IS NOT NULL
-          ${countedClause}
-      `);
-    const examPct = require("./utils/examPercentages");
-    const perStudent = new Map();
-    marksResult.recordset.forEach((r) => {
-      if (!perStudent.has(r.studentId)) perStudent.set(r.studentId, { studentId: r.studentId, studentClass: r.studentClass, items: [] });
-      perStudent.get(r.studentId).items.push({ percentage: Number(r.percentage), group: groupBySubjectId.get(Number(r.subjectId)) || null, sat: true });
-    });
-    const averages = [...perStudent.values()].map((st) => {
-      const counted = examPct.countedWithoutSplitDuplicates(st.items);
-      return { studentId: st.studentId, studentClass: st.studentClass, averageScore: counted.length ? counted.reduce((a, x) => a + x.percentage, 0) / counted.length : null };
-    }).filter((x) => x.averageScore != null);
-    // competition ranking (ties share a rank: 1, 1, 3)
-    const rankOf = (list, value) => 1 + list.filter((x) => x.averageScore > value).length;
-    const mine = averages.find((x) => Number(x.studentId) === Number(studentId));
-    const sameClass = mine ? averages.filter((x) => x.studentClass === mine.studentClass) : [];
-    const result = {
-      recordset: mine ? [{
-        averageScore: mine.averageScore,
-        classPosition: rankOf(sameClass, mine.averageScore),
-        overallPosition: rankOf(averages, mine.averageScore),
-        classRankedCount: sameClass.length,
-        overallRankedCount: averages.length,
-      }] : [],
-    };
-
-    const row = result.recordset?.[0];
-    return res.json({
-      success: true,
-      classPosition: row ? Number(row.classPosition) : null,
-      overallPosition: row ? Number(row.overallPosition) : null,
-      classRankedCount: row ? Number(row.classRankedCount) : 0,
-      overallRankedCount: row ? Number(row.overallRankedCount) : 0,
-      averageScore: row ? Number(row.averageScore) : null,
-    });
+    // update 17: the ranking lives in utils/reportCardTruth.js so the server-drawn report card PDF uses the same numbers
+    const p = await require("./utils/reportCardTruth").positionsFor(req.pool, studentId);
+    return res.json({ success: true, ...p });
   } catch (err) {
     console.error("STUDENT REPORT-CARD POSITIONS ERROR:", err);
     return res.status(500).json({

@@ -1,6 +1,23 @@
 const PDFDocument = require("pdfkit");
 const { documentWords } = require("./profileWording");
-const { resolveReportTheme } = require("./reportThemes");
+const { SAVANNAH: S, FALLBACK, registerFonts, safeText } = require("./docKit/theme");
+const { guilloche, microLine, watermark, securityThread, beads, seal, protectOptions } = require("./docKit/security");
+const { qrVector, crest, initialsOf } = require("./docKit/draw");
+
+/* Update 17 (report overhaul, Phase 2): the transcript is drawn in the Savannah
+   house style — house fonts and colours, crest or logo, seal, and the security
+   layers (guilloche, microtext rules, personalised watermark, colour thread, bead
+   border carrying the document fingerprint). With `issue` given, every learner's
+   transcript is registered and carries its own document number, verification
+   code and QR code (utils/docKit/registry.js, /verify/doc). */
+const HOUSE_THEME = { primary: S.green, onPrimary: "#FFFFFF", zebra: S.cream, rule: S.line };
+/* Fonts and the learner being drawn. Drawing is synchronous within one build, so
+   these slots are never shared between two documents. */
+let F = { ...FALLBACK };
+let SEC = null;
+const fmtGenerated = (d = new Date()) => {
+  try { return d.toLocaleString("en-GB", { timeZone: "Africa/Nairobi", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }); } catch { return d.toISOString().slice(0, 16).replace("T", " "); }
+};
 
 /* =========================================================================
    TRANSCRIPT PDF BUILDER
@@ -34,7 +51,7 @@ const { resolveReportTheme } = require("./reportThemes");
    [{ title, name }] — only the SchoolOfficials rows flagged isSignatory.
 ========================================================================= */
 
-const PAGE_MARGIN = 40;
+const PAGE_MARGINS = { top: 30, left: 40, right: 40, bottom: 50 };
 
 /* One-page fitting. Every size below comes from a "metrics" object built
    for a scale factor. buildTranscriptPdf() tries scale 1 first and steps
@@ -61,61 +78,62 @@ const metricsFor = (s) => ({
 });
 
 function drawInstitutionHeader(doc, institution, { title, subtitle }, theme, m) {
-  const startX = doc.page.margins.left;
-  const fullWidth = doc.page.width - doc.page.margins.left - doc.page.margins.right;
-  const LOGO_SIZE = m.logo;
-  const topY = doc.y;
-  let logoDrawn = false;
+  const L = doc.page.margins.left;
+  const W = doc.page.width - doc.page.margins.left - doc.page.margins.right;
+  const LOGO = m.logo + 4;
+  const top = doc.y;
+  guilloche(doc, L, top - 6, W, LOGO + 14, { color: S.green, opacity: 0.075, lines: 12, waves: 6 });
+  let logo = false;
   if (institution.logoDiskPath) {
-    try {
-      doc.image(institution.logoDiskPath, startX, topY, { width: LOGO_SIZE, height: LOGO_SIZE });
-      logoDrawn = true;
-    } catch (err) {
-      console.error("⚠️ Could not embed logo in transcript PDF:", err.message);
-    }
+    try { doc.image(institution.logoDiskPath, L, top, { fit: [LOGO, LOGO], align: "center", valign: "center" }); logo = true; } catch (err) { console.error("Could not embed logo in transcript PDF:", err.message); }
   }
-  // Government emblem at the far RIGHT, balancing the school logo on the left.
-  let govDrawn = false;
+  if (!logo) crest(doc, L + LOGO / 2, top + LOGO / 2, LOGO - 4, { fonts: F, initials: initialsOf(institution.schoolName) });
   if (institution.governmentLogoDiskPath) {
-    try {
-      doc.image(institution.governmentLogoDiskPath, startX + fullWidth - LOGO_SIZE, topY, { fit: [LOGO_SIZE, LOGO_SIZE], align: "right", valign: "top" });
-      govDrawn = true;
-    } catch (err) {
-      console.error("⚠️ Could not embed government logo in transcript PDF:", err.message);
-    }
+    try { doc.image(institution.governmentLogoDiskPath, L + W - LOGO, top, { fit: [LOGO, LOGO], align: "center", valign: "center" }); } catch (err) { console.error("Could not embed government logo in transcript PDF:", err.message); }
   }
-  // Centre on the FULL page width: the school logo sits at the far left, the
-  // government logo at the far right, and the same room is reserved on both
-  // sides, so the school name, address and contact line stay central.
-  const inset = logoDrawn || govDrawn ? LOGO_SIZE + 10 : 0;
-  const textX = startX + inset;
-  const textWidth = fullWidth - inset * 2;
-  const centre = (text, size, font, color, x = startX, width = fullWidth) =>
-    doc.fontSize(size).font(font).fillColor(color).text(text, x, doc.y, { width, align: "center" });
+  const inset = LOGO + 10;
+  const tx = L + inset, tw = W - inset * 2;
+  doc.y = top + 2;
+  let size = 14 * Math.max(0.85, m.s);
+  const name = safeText(String(institution.schoolName || "Institution").toUpperCase());
+  doc.font(F.head);
+  while (size > 9 && doc.fontSize(size).widthOfString(name) > tw) size -= 0.5;
+  doc.fillColor(S.ink).text(name, tx, doc.y, { width: tw, align: "center", characterSpacing: 0.5, lineBreak: false });
+  doc.y += size * 1.2;
+  if (institution.motto) doc.font(F.bodyMed).fontSize(8).fillColor(S.terra).text(`"${safeText(institution.motto)}"`, tx, doc.y, { width: tw, align: "center", lineBreak: false }), doc.y += 2;
+  const parts = [institution.address, institution.phone && `Tel: ${institution.phone}`, institution.email, institution.website].filter(Boolean).map(safeText);
+  if (parts.length) doc.font(F.body).fontSize(7.4).fillColor(S.mid).text(parts.join("  ·  "), tx, doc.y + 1, { width: tw, align: "center", height: 20, ellipsis: true });
+  let y = Math.max(doc.y, top + LOGO) + 5;
+  doc.rect(L, y, W, 1.3).fill(S.green);
+  microLine(doc, L, L + W, y + 2.8, `${institution.schoolName || "Doravo Core"} · ${(SEC && SEC.docNo) || "academic transcript"} · genuine`, { font: F.body, size: 2.1, color: S.green });
+  y += 9;
 
-  doc.y = topY;
-  centre(institution.schoolName || "Institution", 13, "Helvetica-Bold", "#000", textX, textWidth);
-  if (institution.address) centre(institution.address, 8, "Helvetica", "#555", textX, textWidth);
-  const contactParts = [
-    institution.phone ? `Tel: ${institution.phone}` : null,
-    institution.email ? `Email: ${institution.email}` : null,
-    institution.website ? institution.website : null,
-  ].filter(Boolean);
-  if (contactParts.length) centre(contactParts.join("   |   "), 8, "Helvetica", "#555", textX, textWidth);
-  doc.fillColor("#000");
-  // never let the title lines draw over the logo
-  if (logoDrawn || govDrawn) doc.y = Math.max(doc.y, topY + LOGO_SIZE);
-  doc.x = startX;
-  doc.moveDown(0.4);
-  centre(documentWords(institution.profile).transcriptTitle, 11, "Helvetica-Bold", "#000");
-  centre(title, 9, "Helvetica-Bold", theme.primary);
-  if (subtitle) centre(subtitle, 8, "Helvetica", "#555");
-  doc.fillColor("#000");
-  doc.x = startX;
-  doc.moveDown(0.6);
-  doc.moveTo(startX, doc.y).lineTo(doc.page.width - doc.page.margins.right, doc.y).strokeColor(theme.rule).stroke();
-  doc.moveDown(0.6);
-  doc.x = startX;
+  /* title block: transcript title on the left, the verification box on the right */
+  const QR = Math.max(40, Math.round(50 * m.s));
+  const boxW = SEC && SEC.code ? 168 : 0;
+  const lw = W - boxW - (boxW ? 10 : 0);
+  doc.font(F.body).fontSize(6.6).fillColor(S.terra).text("OFFICIAL RECORD", L, y, { characterSpacing: 1.6, lineBreak: false });
+  doc.font(F.head).fontSize(Math.max(11, 14 * m.s)).fillColor(S.green).text(safeText(documentWords(institution.profile).transcriptTitle), L, y + 9, { width: lw, characterSpacing: 0.4 });
+  doc.font(F.bold).fontSize(8.6).fillColor(S.ink).text(safeText(title || ""), L, doc.y + 1, { width: lw });
+  if (subtitle) doc.font(F.body).fontSize(7.6).fillColor(S.mid).text(safeText(subtitle), L, doc.y + 1, { width: lw });
+  let bottom = doc.y;
+  if (boxW) {
+    const bx = L + W - boxW, by = y;
+    const bh = QR + 8;
+    doc.roundedRect(bx, by, boxW, bh, 4).lineWidth(0.6).strokeColor(S.line).stroke();
+    if (SEC.url) qrVector(doc, SEC.url, bx + 4, by + 4, QR, S.ink);
+    const ix = bx + QR + 10, iw = boxW - QR - 14;
+    doc.font(F.body).fontSize(5.8).fillColor(S.mid).text("DOCUMENT NO.", ix, by + 6, { characterSpacing: 0.8, lineBreak: false });
+    doc.font(F.bold).fontSize(7.6).fillColor(S.ink).text(SEC.docNo || "-", ix, by + 13, { width: iw, lineBreak: false });
+    doc.font(F.body).fontSize(5.8).fillColor(S.mid).text("VERIFICATION CODE", ix, by + 25, { characterSpacing: 0.8, lineBreak: false });
+    doc.font(F.head).fontSize(9).fillColor(S.terra).text(SEC.code, ix, by + 32, { width: iw, lineBreak: false, characterSpacing: 0.6 });
+    doc.font(F.body).fontSize(5.4).fillColor(S.mid).text("Scan or enter the code to verify", ix, by + 45, { width: iw, lineBreak: false });
+    bottom = Math.max(bottom, by + bh);
+  }
+  doc.x = L;
+  doc.y = bottom + 6;
+  doc.moveTo(L, doc.y).lineTo(L + W, doc.y).lineWidth(0.5).strokeColor(S.line).stroke();
+  doc.y += 6;
 }
 
 /* Short confirming sentence, the same role the sample transcript's
@@ -125,11 +143,11 @@ function drawInstitutionHeader(doc, institution, { title, subtitle }, theme, m) 
    and table below. */
 function drawIntroParagraph(doc, student, title, words) {
   const width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
-  doc.fontSize(8.5).font("Helvetica").fillColor("#333").text(
+  doc.fontSize(8.5).font(F.body).fillColor(S.body).text(
     `This is to confirm that the ${(words || documentWords(null)).learner} named below sat for ${title} and attained the results shown below.`,
     { width, align: "left" }
   );
-  doc.fillColor("#000");
+  doc.fillColor(S.ink);
   doc.moveDown(0.5);
 }
 
@@ -156,7 +174,7 @@ function drawStudentInfo(doc, student, m, words = documentWords(null)) {
   const field = (label, value, col, row) => {
     const x = startX + col * colWidth;
     const y = startY + row * rowH;
-    doc.fontSize(7.5).font("Helvetica-Bold").fillColor("#777").text(label.toUpperCase(), x, y);
+    doc.fontSize(7.5).font(F.bold).fillColor(S.mid).text(label.toUpperCase(), x, y);
     // `height` must be paired with `ellipsis` — pdfkit only truncates
     // with "…" when it knows the box is bounded to one line; without
     // it, a long value (e.g. a long student name) silently wraps onto
@@ -166,9 +184,9 @@ function drawStudentInfo(doc, student, m, words = documentWords(null)) {
     // long student name is shown in full instead of being cut with "…".
     const shown = value == null || value === "" ? "—" : String(value);
     let size = 10;
-    doc.font("Helvetica-Bold");
+    doc.font(F.bold);
     while (size > 6 && doc.fontSize(size).widthOfString(shown) > colWidth - 6) size -= 0.5;
-    doc.fillColor("#000").text(shown, x, y + 11 + (10 - size) / 2, { width: colWidth - 4, lineBreak: false });
+    doc.fillColor(S.ink).text(shown, x, y + 11 + (10 - size) / 2, { width: colWidth - 4, lineBreak: false });
   };
   // Only: name, gender, email, assessment number (the student's username), class, year of study.
   field(words.nameLabel, student.name, 0, 0);
@@ -184,7 +202,7 @@ function drawStudentInfo(doc, student, m, words = documentWords(null)) {
     } catch (err) {
       console.error("⚠️ Could not embed student photo in transcript PDF:", err.message);
     }
-    doc.save().lineWidth(0.8).strokeColor("#999").rect(px, startY, photoW, photoH).stroke().restore();
+    doc.save().lineWidth(0.8).strokeColor(S.line).rect(px, startY, photoW, photoH).stroke().restore();
   }
   doc.y = startY + Math.max(rowH * 2, hasPhoto ? photoH : 0);
   // Every field above is drawn at an explicit x (one of the three
@@ -222,9 +240,9 @@ function drawExamTable(doc, exam, theme, m, words = documentWords(null), profile
   }
 
   const examLabel = [exam.examName, exam.term, exam.academic_year].filter(Boolean).join(" — ");
-  doc.fontSize(Math.max(8.5, 9.5 * m.s)).font("Helvetica-Bold").fillColor(theme.primary)
+  doc.fontSize(Math.max(8.5, 9.5 * m.s)).font(F.bold).fillColor(theme.primary)
     .text(examLabel, pageLeft, doc.y, { width: usableWidth });
-  doc.fillColor("#000");
+  doc.fillColor(S.ink);
   doc.x = pageLeft;
   doc.moveDown(0.2);
 
@@ -243,12 +261,12 @@ function drawExamTable(doc, exam, theme, m, words = documentWords(null), profile
   const aligns = ["left", "center", "center", "center"];
   const drawHeaderRow = () => {
     doc.rect(pageLeft, y, usableWidth, m.headH).fill(theme.primary);
-    doc.fillColor(theme.onPrimary).fontSize(m.headFont).font("Helvetica-Bold");
+    doc.fillColor(theme.onPrimary).fontSize(m.headFont).font(F.bold);
     const ty = y + (m.headH - doc.currentLineHeight(true)) / 2;
     headers.forEach((h, i) => {
       doc.text(h, colX[i] + 4, ty, { width: colW[i] - 8, align: aligns[i], lineBreak: false });
     });
-    doc.fillColor("#000").font("Helvetica");
+    doc.fillColor(S.ink).font(F.body);
     y += m.headH;
   };
   drawHeaderRow();
@@ -266,7 +284,7 @@ function drawExamTable(doc, exam, theme, m, words = documentWords(null), profile
     ].map(String);
 
     // Measure first, so the row is exactly tall enough for its wrapped text.
-    doc.fontSize(m.font).font("Helvetica");
+    doc.fontSize(m.font).font(F.body);
     const lh = doc.currentLineHeight(true);
     const maxH = lh * MAX_CELL_LINES + 0.5;
     const heights = cells.map((val, i) => (i < 1
@@ -282,7 +300,7 @@ function drawExamTable(doc, exam, theme, m, words = documentWords(null), profile
     if (idx % 2 === 1) {
       doc.rect(pageLeft, y, usableWidth, rowH).fill(theme.zebra);
     }
-    doc.fillColor("#000").fontSize(m.font).font("Helvetica");
+    doc.fillColor(S.ink).fontSize(m.font).font(F.body);
     cells.forEach((val, i) => {
       const textY = y + (rowH - heights[i]) / 2;
       const opts = { width: colW[i] - 8, align: aligns[i], ellipsis: true };
@@ -299,14 +317,14 @@ function drawExamTable(doc, exam, theme, m, words = documentWords(null), profile
       y = doc.page.margins.top;
     }
     doc.rect(pageLeft, y, usableWidth, m.minRowH).fill(theme.zebra);
-    doc.fillColor("#000").fontSize(m.font).font("Helvetica-Bold");
+    doc.fillColor(S.ink).fontSize(m.font).font(F.bold);
     const ty = y + (m.minRowH - doc.currentLineHeight(true)) / 2;
     doc.text("TOTAL MARKS", pageLeft + 4, ty, { width: colW[0] - 8, lineBreak: false });
     doc.text(
       `${Math.floor(Number(exam.totalMarks) + 1e-9)}${exam.totalPossible ? ` / ${exam.totalPossible}` : ""}`,
       colX[1] + 4, ty, { width: colW[1] - 8, align: "center", lineBreak: false }
     );
-    doc.font("Helvetica");
+    doc.font(F.body);
     y += m.minRowH;
   }
 
@@ -316,12 +334,12 @@ function drawExamTable(doc, exam, theme, m, words = documentWords(null), profile
     y = doc.page.margins.top;
   }
   doc.rect(pageLeft, y, usableWidth, m.minRowH).fill(theme.primary);
-  doc.fillColor(theme.onPrimary).fontSize(m.font).font("Helvetica-Bold");
+  doc.fillColor(theme.onPrimary).fontSize(m.font).font(F.bold);
   const ay = y + (m.minRowH - doc.currentLineHeight(true)) / 2;
   doc.text("EXAM AVERAGE", pageLeft + 4, ay, { width: colW[0] - 8, lineBreak: false });
   doc.text(exam.average != null ? `${Math.floor(Number(exam.average) + 1e-9)}%` : (exam.subjects.some((x) => x.absent) ? "AB" : "—"), colX[1] + 4, ay, { width: colW[1] - 8, align: "center", lineBreak: false });
   doc.text(exam.overallResult || "—", colX[2], ay, { width: colW[2] + colW[3] - 4, align: "center", lineBreak: false });
-  doc.fillColor("#000").font("Helvetica");
+  doc.fillColor(S.ink).font(F.body);
   y += m.minRowH;
 
   doc.y = y + Math.max(3, 6 * m.s);
@@ -329,9 +347,9 @@ function drawExamTable(doc, exam, theme, m, words = documentWords(null), profile
   // Aggregate points line — the subject grade codes summed (see transcript.controller.js).
   const pointsValue = profile && profile.totals === "gpa" ? exam.gpa : exam.aggregatePoints;
   if (pointsValue != null && words.showPointsTotal) {
-    doc.fontSize(8).font("Helvetica-Bold").fillColor("#555")
+    doc.fontSize(8).font(F.bold).fillColor(S.mid)
       .text(`${words.pointsLabel}: ${pointsValue}`, pageLeft, doc.y, { width: usableWidth, align: "right" });
-    doc.fillColor("#000");
+    doc.fillColor(S.ink);
   }
 
   doc.x = pageLeft;
@@ -346,12 +364,12 @@ function drawCumulativeSummary(doc, page, theme) {
 
   doc.moveDown(0.2);
   doc.rect(pageLeft, doc.y, usableWidth, 26).fill(theme.zebra);
-  doc.fillColor(theme.primary).fontSize(9).font("Helvetica-Bold")
+  doc.fillColor(theme.primary).fontSize(9).font(F.bold)
     .text(
       `Cumulative Average across ${page.exams.length} exams: ${page.cumulativeAverage != null ? `${Math.floor(Number(page.cumulativeAverage)+1e-9)}%` : "—"}  (${page.cumulativeResult || "—"})`,
       pageLeft + 8, doc.y + 8
     );
-  doc.fillColor("#000");
+  doc.fillColor(S.ink);
   doc.y += 26;
 }
 
@@ -441,8 +459,8 @@ function drawSignatureBlock(doc, officials, institution, theme, generalRemarks =
   const cellW = (innerW - 2 * GAP) / 3; // sigGrid: 3 equal columns, 6px gap
 
   /* ---- element specs (Report Form CSS) ---- */
-  const TITLE = { size: fsz(10.5), font: "Helvetica-Bold", spacing: 0.1, mb: px(9) };
-  const LABEL = { size: fsz(9.5), font: "Helvetica-Bold", mb: px(5) };
+  const TITLE = { size: fsz(10.5), font: F.bold, spacing: 0.1, mb: px(9) };
+  const LABEL = { size: fsz(9.5), font: F.bold, mb: px(5) };
   const SIG_MAX_W = 0.8 * cellW;
   const SIG_MAX_H = px(32);
 
@@ -467,13 +485,13 @@ function drawSignatureBlock(doc, officials, institution, theme, generalRemarks =
   /* ---- layout: natural height of each card ---- */
   const REMARK_SIZE = fsz(10);
   const layoutRemarks = (c) => {
-    const textBlock = textH(c.text || " ", REMARK_SIZE, "Helvetica", innerW);
-    return BORDER + PAD_Y + titleHeight(c.title) + TITLE.mb + textBlock + PAD_Y + BORDER;
+    const textBlock = textH(c.text || " ", REMARK_SIZE, F.body, innerW - 2 * Math.max(20, 28 * sc) - 6);
+    return Math.max(BORDER + PAD_Y + titleHeight(c.title) + TITLE.mb + textBlock + PAD_Y + BORDER, 2 * Math.max(20, 28 * sc) + px(20));
   };
 
   const layoutApprover = (c) => {
-    const nameH = textH(c.name || "—", fsz(14), "Helvetica-Bold", innerW);
-    const roleH = textH(c.role || "—", fsz(12), "Helvetica", innerW);
+    const nameH = textH(c.name || "—", fsz(14), F.bold, innerW);
+    const roleH = textH(c.role || "—", fsz(12), F.body, innerW);
     const identH = px(4) + nameH + px(2) + roleH + px(2) + px(4);
     const sig = c.signatureDiskPath ? sigDisplay(c.signatureDiskPath) : null;
     const items = [
@@ -490,11 +508,11 @@ function drawSignatureBlock(doc, officials, institution, theme, generalRemarks =
   /* ---- painting ---- */
   const paintSigLine = (x, y, w) => {
     const lw = 0.8 * w;
-    doc.lineWidth(BORDER).strokeColor("#334155")
+    doc.lineWidth(BORDER).strokeColor(S.body)
       .moveTo(x + (w - lw) / 2, y + BORDER / 2).lineTo(x + (w + lw) / 2, y + BORDER / 2).stroke();
   };
   const paintLabel = (str, x, y, w) => {
-    doc.font(LABEL.font).fontSize(LABEL.size).fillColor("#64748b")
+    doc.font(LABEL.font).fontSize(LABEL.size).fillColor(S.mid)
       .text(str, x, y, { width: w, align: "center", lineBreak: false });
     return y + lineH(LABEL.size, LABEL.font) + LABEL.mb;
   };
@@ -532,7 +550,7 @@ function drawSignatureBlock(doc, officials, institution, theme, generalRemarks =
 
   const paintCardFrame = (x, y, h) => {
     doc.roundedRect(x + BORDER / 2, y + BORDER / 2, colW - BORDER, h - BORDER, px(10))
-      .lineWidth(BORDER).strokeColor("#e2e8f0").stroke();
+      .lineWidth(BORDER).strokeColor(S.line).stroke();
   };
   const paintTitle = (str, x, y) => {
     doc.font(TITLE.font).fontSize(TITLE.size).fillColor(primary)
@@ -544,7 +562,13 @@ function drawSignatureBlock(doc, officials, institution, theme, generalRemarks =
     paintCardFrame(x, y, h);
     const ix = x + BORDER + PAD_X;
     const cy = paintTitle(c.title, ix, y + BORDER + PAD_Y);
-    doc.font("Helvetica").fontSize(REMARK_SIZE).fillColor("#334155").text(c.text || "", ix, cy, { width: innerW });
+    // the school's official seal sits in the remarks card's lower right corner (room is kept for it)
+    const r = Math.max(20, 28 * sc);
+    doc.font(F.body).fontSize(REMARK_SIZE).fillColor(S.body).text(c.text || "", ix, cy, { width: innerW - 2 * r - 6 });
+    const saved = doc.page.margins.bottom;
+    doc.page.margins.bottom = 0;
+    seal(doc, x + colW - r - px(10), y + h - r - px(8), r, { fonts: F, name: institution.schoolName || "Official document", line2: "Official seal", year: String(new Date().getFullYear()), initials: initialsOf(institution.schoolName), logo: institution.logoDiskPath || null });
+    doc.page.margins.bottom = saved;
   };
 
   const paintApprover = (c, x, y, h) => {
@@ -553,11 +577,11 @@ function drawSignatureBlock(doc, officials, institution, theme, generalRemarks =
     let cy = paintTitle(c.title, ix, y + BORDER + PAD_Y);
     // identity block (padding 4px 0)
     cy += px(4);
-    const nameH = textH(c.name || "—", fsz(14), "Helvetica-Bold", innerW);
-    doc.font("Helvetica-Bold").fontSize(fsz(14)).fillColor("#0f172a").text(c.name || "—", ix, cy, { width: innerW });
+    const nameH = textH(c.name || "—", fsz(14), F.bold, innerW);
+    doc.font(F.bold).fontSize(fsz(14)).fillColor(S.ink).text(c.name || "—", ix, cy, { width: innerW });
     cy += nameH + px(2);
-    const roleH = textH(c.role || "—", fsz(12), "Helvetica", innerW);
-    doc.font("Helvetica").fontSize(fsz(12)).fillColor("#64748b").text(c.role || "—", ix, cy, { width: innerW });
+    const roleH = textH(c.role || "—", fsz(12), F.body, innerW);
+    doc.font(F.body).fontSize(fsz(12)).fillColor(S.mid).text(c.role || "—", ix, cy, { width: innerW });
     cy += roleH + px(2) + px(4) + px(6);
     // Signature / Official Stamp (columns 1 and 2 of the 3-column grid)
     const c1 = ix;
@@ -572,7 +596,7 @@ function drawSignatureBlock(doc, officials, institution, theme, generalRemarks =
       const bh = px(0.7 * 96);
       const bx = c2 + Math.max(0, (cellW - bw) / 2);
       doc.roundedRect(bx + px(0.75), sy2 + px(0.75), bw - px(1.5), bh - px(1.5), px(4))
-        .lineWidth(px(1.5)).dash(px(4), { space: px(3) }).strokeColor("#94a3b8").stroke();
+        .lineWidth(px(1.5)).dash(px(4), { space: px(3) }).strokeColor(S.mid).stroke();
       doc.undash();
     }
     paintStamp(c.stamp, x, y, colW);
@@ -608,7 +632,7 @@ function drawSignatureBlock(doc, officials, institution, theme, generalRemarks =
   doc.moveDown(0.4 * m.s);
   const labelSize = fsz(9.5);
   const labelSpacing = 0.12 * labelSize;
-  const barH = lineH(labelSize, "Helvetica-Bold");
+  const barH = lineH(labelSize, F.bold);
   const rows = [];
   for (let i = 0; i < cards.length; i += 2) {
     const pair = cards.slice(i, i + 2);
@@ -618,7 +642,7 @@ function drawSignatureBlock(doc, officials, institution, theme, generalRemarks =
   ensureRoom(barH + px(8) + rows[0].h);
   const barY = doc.y;
   doc.rect(pageLeft, barY, px(4), barH).fill(primary);
-  doc.font("Helvetica-Bold").fontSize(labelSize).fillColor(primary)
+  doc.font(F.bold).fontSize(labelSize).fillColor(primary)
     .text("OFFICIAL AUTHORISATION", pageLeft + px(4) + px(9), barY, { characterSpacing: labelSpacing, lineBreak: false });
   doc.y = barY + barH + px(8);
 
@@ -634,29 +658,40 @@ function drawSignatureBlock(doc, officials, institution, theme, generalRemarks =
     doc.y = y + row.h + GAP;
   });
 
-  doc.fillColor("#000").strokeColor("#000").lineWidth(1);
+  doc.fillColor(S.ink).strokeColor("#000").lineWidth(1);
   doc.x = pageLeft;
   doc.y += Math.max(2, 4 * m.s);
 }
 
-function addPageNumbers(doc) {
+/* Every page: personalised watermark, colour thread, bead borders (the learner's
+   document fingerprint), microtext rule and the footer
+   "doc no · generated · Page x of y". `pageSec[i]` is the learner drawn on page i. */
+function addPageFurniture(doc, { schoolName, title, pageSec }) {
   const range = doc.bufferedPageRange();
+  const generated = fmtGenerated();
   for (let i = range.start; i < range.start + range.count; i++) {
     doc.switchToPage(i);
-    // The footer sits inside the bottom margin. Without zeroing it, pdfkit sees
-    // text below the page's content area and appends a BLANK page for every
-    // footer written — i.e. one extra empty page per real page.
-    const savedBottom = doc.page.margins.bottom;
+    const sec = pageSec[i] || null;
+    const saved = { ...doc.page.margins };
+    doc.page.margins.top = 0;
     doc.page.margins.bottom = 0;
-    doc.fontSize(7).fillColor("#888").text(
-      `Page ${i + 1} of ${range.count}`,
-      doc.page.margins.left,
-      doc.page.height - savedBottom + 6,
-      { width: doc.page.width - doc.page.margins.left - doc.page.margins.right, align: "center", lineBreak: false }
-    );
-    doc.page.margins.bottom = savedBottom;
+    const L = saved.left, W = doc.page.width - saved.left - saved.right, PH = doc.page.height, PW = doc.page.width;
+    watermark(doc, `${schoolName || "Doravo Core"} · ${(sec && sec.holder) || ""} · ${(sec && sec.docNo) || "transcript"}`, { font: F.head, size: 8.5, opacity: 0.035 });
+    securityThread(doc, 13, 70, PH - 140, `${schoolName || "Doravo Core"} ${(sec && sec.docNo) || ""} genuine`, { font: F.bold });
+    beads(doc, 0, 0, PW, 9, { seq: sec && sec.fingerprint });
+    beads(doc, 0, PH - 9, PW, 9, { seq: sec && sec.fingerprint });
+    const fy = PH - 34;
+    microLine(doc, L, L + W, fy - 1, `${schoolName || ""} · ${(sec && sec.docNo) || title || ""} · page ${i - range.start + 1} · genuine`, { font: F.body, size: 2.1, color: S.mid });
+    doc.font(F.body).fontSize(6.8).fillColor(S.mid);
+    const left = safeText([title, schoolName].filter(Boolean).join("  ·  "));
+    doc.text(left, L, fy + 5, { width: W - 220, lineBreak: false, ellipsis: true, height: 9 });
+    const pg = `${sec && sec.docNo ? `${sec.docNo}  ·  ` : ""}Generated ${generated}  ·  Page ${i - range.start + 1} of ${range.count}`;
+    doc.font(F.bodyMed).fontSize(6.8).fillColor(S.mid);
+    doc.text(pg, L + W - doc.widthOfString(pg), fy + 5, { lineBreak: false });
+    doc.page.margins.top = saved.top;
+    doc.page.margins.bottom = saved.bottom;
   }
-  doc.fillColor("#000");
+  doc.fillColor(S.ink).lineWidth(1);
 }
 
 /* Draws ONE student's whole transcript starting at the current page. */
@@ -668,13 +703,12 @@ function renderStudentPage(doc, page, ctx, m) {
   drawCumulativeSummary(doc, page, ctx.theme);
   // Key to the abbreviations used in the tables above.
   doc.x = doc.page.margins.left;
-  doc.fontSize(7.5).font("Helvetica-Bold").fillColor("#555")
+  doc.fontSize(7.5).font(F.bold).fillColor(S.mid)
     .text("Key: CRNM = Course Requirement Not Met; AB = Absent.", doc.page.margins.left, doc.y + 2, { width: doc.page.width - doc.page.margins.left - doc.page.margins.right });
-  doc.font("Helvetica").fillColor("#000");
+  doc.font(F.body).fillColor(S.ink);
   doc.x = doc.page.margins.left;
   drawSignatureBlock(doc, ctx.signers, ctx.institution, ctx.theme, page.generalRemarks, m);
-  doc.fontSize(7).fillColor("#999").text(`Generated: ${new Date().toLocaleString()}`, { align: "right" });
-  doc.fillColor("#000");
+  doc.fillColor(S.ink);
 }
 
 /* Returns a Buffer. `students` is the per-student array shaped by
@@ -683,8 +717,23 @@ function renderStudentPage(doc, page, ctx, m) {
    `officials` is the school's signing officials (see file header).
    Each student gets ONE page: the layout is dry-run on a scratch document
    at decreasing scales until it fits (see SCALES above). */
-function buildTranscriptPdf({ institution, officials, classTeachers, title, subtitle, students }) {
-  const theme = resolveReportTheme(institution?.reportTheme);
+/* Returns a Promise<Buffer>. `students` is the per-student array shaped by
+   transcript.controller.js; `title`/`subtitle` describe the exam scope.
+   `officials` is the school's signing officials (see file header).
+   `issue(page)` (optional, async) registers one learner's transcript and returns
+   { docNo, code, url, fingerprint } or null; `protect` (default on) encrypts the
+   file so it prints but cannot be edited.
+   Each student gets ONE page: the layout is dry-run on a scratch document
+   at decreasing scales until it fits (see SCALES above). */
+async function buildTranscriptPdf({ institution, officials, classTeachers, title, subtitle, students, issue = null, protect = true }) {
+  institution = institution || {};
+  const secs = [];
+  for (const page of students) {
+    let sec = null;
+    if (typeof issue === "function") { try { sec = await issue(page); } catch (err) { console.error("[transcript] registry:", err.message); sec = null; } }
+    secs.push(sec ? { ...sec, holder: page.student && page.student.name } : null);
+  }
+  const theme = HOUSE_THEME;
   const ctx = {
     institution, title, subtitle, theme,
     profile: institution?.profile || null,
@@ -694,16 +743,18 @@ function buildTranscriptPdf({ institution, officials, classTeachers, title, subt
   };
   return new Promise((resolve, reject) => {
     try {
-      const opts = { layout: "portrait", margin: PAGE_MARGIN, size: "A4", bufferPages: true };
-      const doc = new PDFDocument(opts);
+      const opts = { layout: "portrait", margins: PAGE_MARGINS, size: "A4", bufferPages: true };
+      const doc = new PDFDocument({ ...opts, ...protectOptions(protect), info: { Title: safeText(title || "Academic transcript"), Author: safeText(institution.schoolName || "Doravo Core"), Subject: "Academic transcript" } });
       const chunks = [];
       doc.on("data", (chunk) => chunks.push(chunk));
       doc.on("end", () => resolve(Buffer.concat(chunks)));
       doc.on("error", reject);
+      F = registerFonts(doc);
 
       // Scratch document used only to measure; its output is discarded.
       const scratch = new PDFDocument(opts);
       scratch.on("data", () => {});
+      registerFonts(scratch);
       const fitsOnOnePage = (page, m) => {
         scratch.addPage();
         const before = scratch.bufferedPageRange().count;
@@ -718,16 +769,23 @@ function buildTranscriptPdf({ institution, officials, classTeachers, title, subt
         return metricsFor(SCALES[SCALES.length - 1]);
       };
 
+      const pageSec = [];
       students.forEach((page, idx) => {
+        SEC = secs[idx];
         const m = pickMetrics(page);
         if (idx > 0) doc.addPage();
+        const first = doc.bufferedPageRange().count - 1;
         renderStudentPage(doc, page, ctx, m);
+        const last = doc.bufferedPageRange().count - 1;
+        for (let i = first; i <= last; i++) pageSec[i] = secs[idx];
       });
       scratch.end();
 
-      addPageNumbers(doc);
+      addPageFurniture(doc, { schoolName: institution.schoolName, title, pageSec });
+      SEC = null;
       doc.end();
     } catch (err) {
+      SEC = null;
       reject(err);
     }
   });

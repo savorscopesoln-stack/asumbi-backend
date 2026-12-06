@@ -3,7 +3,9 @@ const fs = require("fs");
 const XLSX = require("xlsx");
 const JSZip = require("jszip");
 const PDFDocument = require("pdfkit");
-const { resolveReportTheme } = require("./reportThemes");
+const { SAVANNAH: S, FALLBACK, registerFonts, safeText } = require("./docKit/theme");
+const { guilloche, microLine, watermark, securityThread, beads, seal, protectOptions } = require("./docKit/security");
+const { qrVector, crest, initialsOf } = require("./docKit/draw");
 
 /* =========================================================================
    REPORT EXPORT ENGINE (Phase 12-13 — §29, §31, §32, §33)
@@ -96,10 +98,7 @@ async function getInstitutionHeader(pool) {
       logoDiskPath,
       governmentLogoDiskPath,
       stampDiskPath,
-      // Raw stored key (may be null/unrecognized) — buildReportPdf
-      // resolves it to an actual palette via resolveReportTheme() so
-      // every call site agrees on the same "unknown key" fallback
-      // instead of each one re-implementing its own default.
+      // Stored for compatibility only: since update 16 every PDF uses the one Savannah house style.
       reportTheme: settings.reportTheme || null,
       // Institution type (Finance): wording, layout and whether positions show on every server-made document.
       profile: require("./institutionProfiles").profileFromSettings(settings),
@@ -438,14 +437,21 @@ function sendExcelBuffer(res, buffer, filename) {
 const PDF = {
   M: 36,            // side margins
   TOP: 58,          // top margin on every page (room for the running header)
-  BOTTOM: 50,       // bottom margin (room for the footer)
-  INK: "#111827",
-  BODY: "#1F2937",
-  MUTED: "#6B7280",
-  RULE: "#D1D5DB",
-  ROW_RULE: "#E5E7EB",
-  ZEBRA: "#F9FAFB",
+  BOTTOM: 54,       // bottom margin (room for the footer and the bead border)
+  INK: S.ink,
+  BODY: S.body,
+  MUTED: S.mid,
+  RULE: S.line,
+  ROW_RULE: "#EFE6D3",
+  ZEBRA: S.cream,
 };
+/* Savannah house style (update 16): one look for every school, so the old
+   per-school palette (SchoolSettings.reportTheme) no longer changes PDFs. */
+const HOUSE_THEME = { primary: S.green, onPrimary: "#FFFFFF", zebra: S.cream, rule: S.line };
+/* Fonts and per-document context. Drawing is synchronous from start to end of one
+   buildReportPdf call, so these module-level slots are never shared between documents. */
+let F = { ...FALLBACK };
+let CUR = { inst: {}, sec: null, sealDrawn: false };
 
 const contentWidth = (doc) => doc.page.width - doc.page.margins.left - doc.page.margins.right;
 const bottomLimit = (doc) => doc.page.height - doc.page.margins.bottom;
@@ -469,43 +475,49 @@ function newPage(doc) {
 function drawLetterhead(doc, institution, theme) {
   const L = doc.page.margins.left;
   const W = contentWidth(doc);
-  const top = 28;
-  const LOGO = 46;
-  let logo = false;
+  const top = 30;
+  const LOGO = 50;
+  // security layer: fine guilloche behind the letterhead (blurs on a photocopy)
+  guilloche(doc, L, top - 8, W, LOGO + 18, { color: S.green, opacity: 0.075, lines: 12, waves: 6 });
   let gov = false;
+  let logo = false;
   if (institution.logoDiskPath) {
     try { doc.image(institution.logoDiskPath, L, top, { fit: [LOGO, LOGO], align: "center", valign: "center" }); logo = true; } catch (err) { console.error("⚠️ Could not embed logo in PDF report:", err.message); }
   }
+  // no logo uploaded: the house crest with the school's initials
+  if (!logo) crest(doc, L + LOGO / 2, top + LOGO / 2, LOGO - 4, { fonts: F, initials: initialsOf(institution.schoolName) });
   if (institution.governmentLogoDiskPath) {
     try { doc.image(institution.governmentLogoDiskPath, L + W - LOGO, top, { fit: [LOGO, LOGO], align: "center", valign: "center" }); gov = true; } catch (err) { console.error("⚠️ Could not embed government logo in PDF report:", err.message); }
   }
-  const inset = logo || gov ? LOGO + 10 : 0;
+  const inset = LOGO + 12;
   const tx = L + inset;
   const tw = W - inset * 2;
-  doc.y = top + (logo || gov ? 2 : 0);
-  doc.font("Helvetica-Bold").fontSize(14.5).fillColor(PDF.INK)
-    .text(String(institution.schoolName || "").toUpperCase() || "INSTITUTION", tx, doc.y, { width: tw, align: "center" });
+  doc.y = top + 3;
+  doc.font(F.head).fontSize(15).fillColor(PDF.INK)
+    .text(safeText(String(institution.schoolName || "").toUpperCase() || "INSTITUTION"), tx, doc.y, { width: tw, align: "center", characterSpacing: 0.6 });
   if (institution.motto) {
     doc.moveDown(0.1);
-    doc.font("Helvetica-Oblique").fontSize(8.5).fillColor(PDF.MUTED).text(`"${institution.motto}"`, tx, doc.y, { width: tw, align: "center" });
+    doc.font(F.bodyMed).fontSize(8.5).fillColor(S.terra).text(`“${safeText(institution.motto)}”`, tx, doc.y, { width: tw, align: "center" });
   }
-  const parts = [institution.address, institution.phone && `Tel: ${institution.phone}`, institution.email && `Email: ${institution.email}`, institution.website].filter(Boolean);
+  const parts = [institution.address, institution.phone && `Tel: ${institution.phone}`, institution.email, institution.website].filter(Boolean).map(safeText);
   if (parts.length) {
-    // wrap only BETWEEN the parts, never leaving a "|" at the end of a line
-    doc.font("Helvetica").fontSize(8).fillColor(PDF.MUTED);
+    // wrap only BETWEEN the parts, never leaving a separator at the end of a line
+    doc.font(F.body).fontSize(7.8).fillColor(PDF.MUTED);
     const lines = [];
     parts.forEach((part) => {
       const cur = lines[lines.length - 1];
-      if (cur !== undefined && doc.widthOfString(`${cur}  |  ${part}`) <= tw) lines[lines.length - 1] = `${cur}  |  ${part}`;
+      if (cur !== undefined && doc.widthOfString(`${cur}  ·  ${part}`) <= tw) lines[lines.length - 1] = `${cur}  ·  ${part}`;
       else lines.push(part);
     });
     doc.moveDown(0.15);
     lines.forEach((line) => doc.text(line, tx, doc.y, { width: tw, align: "center" }));
   }
-  const y = Math.max(doc.y, logo || gov ? top + LOGO : 0) + 6;
-  doc.moveTo(L, y).lineTo(L + W, y).lineWidth(1.2).strokeColor(theme.primary).stroke();
-  doc.lineWidth(1);
-  return y + 14;
+  void gov;
+  const y = Math.max(doc.y, top + LOGO) + 7;
+  doc.rect(L, y, W, 1.4).fill(theme.primary);
+  // security layer: this "hairline" is microtext
+  microLine(doc, L, L + W, y + 3, `${institution.schoolName || "Doravo Core"} · ${(CUR.sec && CUR.sec.docNo) || "official document"} · genuine`, { font: F.body, size: 2.1, color: S.green });
+  return y + 18;
 }
 
 /* Title block under the letterhead. `meta` = [[label, value], …] shown
@@ -514,33 +526,44 @@ function drawLetterhead(doc, institution, theme) {
 function drawTitleBlock(doc, y, { reportTitle, examinationName, academicYear, subtitle, keyLine, meta = [] }) {
   const L = doc.page.margins.left;
   const W = contentWidth(doc);
+  const sec = CUR.sec;
   const metaW = 176;
-  const titleW = W - metaW - 24;
-  doc.font("Helvetica-Bold").fillColor(PDF.INK);
-  let size = 16;
+  const QR = sec && sec.url ? 52 : 0;
+  const titleW = W - metaW - 24 - (QR ? QR + 14 : 0);
+  doc.font(F.head).fillColor(PDF.INK);
+  let size = 18;
   doc.fontSize(size);
-  while (size > 13 && doc.widthOfString(reportTitle) > titleW) { size -= 0.5; doc.fontSize(size); }
-  doc.text(reportTitle, L, y, { width: titleW });
+  const title = safeText(reportTitle);
+  while (size > 13 && doc.widthOfString(title) > titleW) { size -= 0.5; doc.fontSize(size); }
+  doc.text(title, L, y, { width: titleW });
   const lines = [
     [examinationName, academicYear && `Academic year ${academicYear}`].filter(Boolean).join("  ·  "),
-    subtitle,
   ].filter(Boolean);
-  doc.font("Helvetica").fontSize(9.5).fillColor(PDF.MUTED);
-  lines.forEach((t) => { doc.text(t, L, doc.y + 3, { width: titleW }); });
-  if (keyLine) doc.font("Helvetica-Bold").fontSize(8).fillColor(PDF.MUTED).text(keyLine, L, doc.y + 4, { width: titleW });
+  doc.font(F.bodyMed).fontSize(9.5).fillColor(S.terra);
+  lines.forEach((t) => { doc.text(safeText(t), L, doc.y + 3, { width: titleW }); });
+  if (subtitle) doc.font(F.body).fontSize(9).fillColor(PDF.MUTED).text(safeText(subtitle), L, doc.y + 2, { width: titleW });
+  if (keyLine) doc.font(F.bold).fontSize(8).fillColor(PDF.MUTED).text(keyLine, L, doc.y + 4, { width: titleW });
   const leftBottom = doc.y;
 
-  const rows = [...meta.filter((r) => r && r[1] != null && r[1] !== ""), ["Generated", fmtStamp()], ["Pages", ""]];
+  const rows = [...meta.filter((r) => r && r[1] != null && r[1] !== ""), ...(sec ? [["Document no.", sec.docNo], ["Verify code", sec.code]] : []), ["Generated", fmtStamp()], ["Pages", ""]];
   const mx = L + W - metaW;
   let my = y + 2;
   let pagesSlot = null;
   rows.forEach(([label, value]) => {
-    doc.font("Helvetica").fontSize(7).fillColor(PDF.MUTED).text(String(label).toUpperCase(), mx, my + 1, { width: 72, characterSpacing: 0.3, lineBreak: false });
-    doc.font("Helvetica").fontSize(8.5).fillColor(PDF.BODY);
+    doc.font(F.bold).fontSize(6.4).fillColor(PDF.MUTED).text(String(label).toUpperCase(), mx, my + 1.5, { width: 72, characterSpacing: 0.5, lineBreak: false });
+    const strong = label === "Document no." || label === "Verify code";
+    doc.font(strong ? F.headMed : F.body).fontSize(8.5).fillColor(strong ? S.green : PDF.BODY);
     if (label === "Pages") pagesSlot = { x: mx + 72, y: my, w: metaW - 72 };
-    else doc.text(clipText(doc, value, metaW - 76), mx + 72, my, { width: metaW - 72, align: "right", lineBreak: false });
+    else doc.text(clipText(doc, safeText(value), metaW - 76), mx + 72, my, { width: metaW - 72, align: "right", lineBreak: false });
     my += 13;
   });
+  if (QR) {
+    const qx = mx - QR - 14;
+    doc.roundedRect(qx - 3, y - 1, QR + 6, QR + 6, 3).lineWidth(0.6).strokeColor(S.line).stroke();
+    qrVector(doc, sec.url, qx, y + 2, QR, S.ink);
+    doc.font(F.bold).fontSize(5.6).fillColor(S.green).text("SCAN TO VERIFY", qx - 6, y + QR + 9, { width: QR + 12, align: "center", characterSpacing: 0.4, lineBreak: false });
+    my = Math.max(my, y + QR + 20);
+  }
   doc.x = L;
   return { y: Math.max(leftBottom, my - 4) + 16, pagesSlot };
 }
@@ -548,11 +571,13 @@ function drawTitleBlock(doc, y, { reportTitle, examinationName, academicYear, su
 function drawSectionHeading(doc, y, heading, aside) {
   const L = doc.page.margins.left;
   const W = contentWidth(doc);
-  doc.font("Helvetica-Bold").fontSize(11).fillColor(PDF.INK);
+  // a single ochre bead marks each section
+  doc.moveTo(L, y + 6).lineTo(L + 4, y + 2).lineTo(L + 8, y + 6).lineTo(L + 4, y + 10).closePath().fill(S.ochre);
+  doc.font(F.head).fontSize(11).fillColor(PDF.INK);
   const asideW = aside ? 160 : 0;
-  doc.text(clipText(doc, heading, W - asideW - 10), L, y, { lineBreak: false });
-  if (aside) doc.font("Helvetica").fontSize(8.5).fillColor(PDF.MUTED).text(clipText(doc, aside, asideW), L + W - asideW, y + 2, { width: asideW, align: "right", lineBreak: false });
-  return y + 17;
+  doc.text(clipText(doc, safeText(heading), W - asideW - 22), L + 13, y, { lineBreak: false });
+  if (aside) doc.font(F.body).fontSize(8.5).fillColor(PDF.MUTED).text(clipText(doc, safeText(aside), asideW), L + W - asideW, y + 2, { width: asideW, align: "right", lineBreak: false });
+  return y + 18;
 }
 
 /* A row (or rows) of outlined figure cards. stats: [{ label, value, sub }] */
@@ -568,10 +593,10 @@ function drawStats(doc, y, stats, perRowWanted) {
     if (y + boxH > bottomLimit(doc)) y = newPage(doc);
     stats.slice(i, i + perRow).forEach((s, j) => {
       const x = L + j * (boxW + GAP);
-      doc.roundedRect(x, y, boxW, boxH, 3).lineWidth(0.75).strokeColor(PDF.RULE).stroke();
-      doc.font("Helvetica").fontSize(6.8).fillColor(PDF.MUTED).text(clipText(doc, String(s.label).toUpperCase(), boxW - 18), x + 9, y + 8, { characterSpacing: 0.3, lineBreak: false });
-      doc.font("Helvetica-Bold").fontSize(13).fillColor(PDF.INK).text(clipText(doc, s.value ?? "—", boxW - 18), x + 9, y + 19, { lineBreak: false });
-      if (s.sub) doc.font("Helvetica").fontSize(7.2).fillColor(PDF.MUTED).text(clipText(doc, s.sub, boxW - 18), x + 9, y + 36, { lineBreak: false });
+      doc.roundedRect(x, y, boxW, boxH, 4).fill(S.cream);
+      doc.font(F.bold).fontSize(6.4).fillColor(PDF.MUTED).text(clipText(doc, safeText(String(s.label).toUpperCase()), boxW - 18), x + 9, y + 8, { characterSpacing: 0.5, lineBreak: false });
+      doc.font(F.head).fontSize(14).fillColor(S.green).text(clipText(doc, safeText(s.value ?? "—"), boxW - 18), x + 9, y + 18, { lineBreak: false });
+      if (s.sub) doc.font(F.body).fontSize(7.2).fillColor(PDF.MUTED).text(clipText(doc, s.sub, boxW - 18), x + 9, y + 36, { lineBreak: false });
     });
     y += boxH + GAP;
   }
@@ -594,11 +619,78 @@ function drawFields(doc, y, fields, columns = 2) {
   fields.forEach(([label, value], i) => {
     const x = L + PAD + (i % cols) * cellW;
     const cy = y + PAD + Math.floor(i / cols) * CELL_H;
-    doc.font("Helvetica").fontSize(6.8).fillColor(PDF.MUTED).text(String(label).toUpperCase(), x, cy, { characterSpacing: 0.3, lineBreak: false });
-    doc.font("Helvetica-Bold").fontSize(9.5).fillColor(PDF.INK).text(clipText(doc, value == null || value === "" ? "—" : value, cellW - 12), x, cy + 10, { lineBreak: false });
+    doc.font(F.body).fontSize(6.8).fillColor(PDF.MUTED).text(String(label).toUpperCase(), x, cy, { characterSpacing: 0.3, lineBreak: false });
+    doc.font(F.bold).fontSize(9.5).fillColor(PDF.INK).text(clipText(doc, value == null || value === "" ? "—" : value, cellW - 12), x, cy + 10, { lineBreak: false });
   });
   doc.lineWidth(1);
   return y + h + 12;
+}
+
+/* Horizontal bar chart (update 17, replaces screenshot charts). bars: { items: [{ label, value, sub }],
+   max = 100, unit = "%", mark = pass mark line or null }. Values are printed, so the chart reads in greyscale. */
+function drawBars(doc, y, bars) {
+  const L = doc.page.margins.left;
+  const W = contentWidth(doc);
+  const items = (bars.items || []).filter((b) => b && Number.isFinite(Number(b.value)));
+  if (!items.length) return y;
+  const max = Number(bars.max) > 0 ? Number(bars.max) : Math.max(...items.map((b) => Number(b.value)), 1);
+  const unit = bars.unit ?? "%";
+  const labelW = Math.min(170, W * 0.3);
+  const valW = 44;
+  const trackX = L + labelW + 8;
+  const trackW = W - labelW - valW - 16;
+  const rh = items.length > 24 ? 12 : 15;
+  items.forEach((b, i) => {
+    if (y + rh > bottomLimit(doc)) y = newPage(doc);
+    const v = Number(b.value);
+    const ratio = Math.max(0, Math.min(1, v / max));
+    const pm = bars.mark != null ? Number(bars.mark) : null;
+    // counts (no unit, no pass mark) are not good or bad: one colour. Scores keep the traffic scale.
+    const col = pm != null ? (v >= pm ? (ratio >= 0.75 ? S.green : S.ochre) : S.terra) : unit === "" ? S.green : (ratio >= 0.75 ? S.green : ratio >= 0.5 ? S.ochre : S.terra);
+    if (i % 2 === 0) doc.rect(L, y, W, rh).fill(S.cream);
+    doc.font(F.body).fontSize(rh < 14 ? 7 : 8).fillColor(PDF.INK).text(clipText(doc, safeText(b.label), labelW - 6), L + 4, y + (rh - 8) / 2, { lineBreak: false });
+    doc.roundedRect(trackX, y + rh * 0.28, trackW, rh * 0.44, 2).fill(S.sand);
+    if (ratio > 0) doc.roundedRect(trackX, y + rh * 0.28, Math.max(2, trackW * ratio), rh * 0.44, 2).fill(col);
+    if (pm != null && pm > 0 && pm < max) { const mx = trackX + trackW * (pm / max); doc.moveTo(mx, y + 1).lineTo(mx, y + rh - 1).lineWidth(0.8).strokeColor(S.ink).stroke(); }
+    const vs = `${Math.floor(v + 1e-9)}${unit}${b.sub ? `  ${b.sub}` : ""}`;
+    doc.font(F.head).fontSize(rh < 14 ? 7.5 : 8.5).fillColor(PDF.INK).text(clipText(doc, safeText(vs), valW + 40), trackX + trackW + 6, y + (rh - 9) / 2, { lineBreak: false });
+    y += rh;
+  });
+  if (bars.mark != null) {
+    doc.font(F.body).fontSize(7).fillColor(PDF.MUTED).text(`Vertical line = pass mark (${bars.mark}${unit}).`, L, y + 3, { lineBreak: false });
+    y += 12;
+  }
+  doc.lineWidth(1);
+  return y + 6;
+}
+
+/* Podium for the top three (merit lists). podium: [{ name, value, sub }] in rank order 1, 2, 3. */
+function drawPodium(doc, y, podium) {
+  const L = doc.page.margins.left;
+  const W = contentWidth(doc);
+  const top = (podium || []).slice(0, 3);
+  if (!top.length) return y;
+  if (y + 96 > bottomLimit(doc)) y = newPage(doc);
+  const bw = Math.min(150, (W - 24) / 3);
+  const cx = L + W / 2;
+  const slots = [{ i: 1, x: cx - bw * 1.5 - 8, h: 34, c: "#8B8F94" }, { i: 0, x: cx - bw / 2, h: 48, c: S.ochre }, { i: 2, x: cx + bw / 2 + 8, h: 24, c: S.terra }];
+  const base = y + 92;
+  slots.forEach(({ i, x, h, c }) => {
+    const r = top[i];
+    if (!r) return;
+    doc.rect(x, base - h, bw, h).fill(c);
+    doc.font(F.head).fontSize(14).fillColor("#FFFFFF");
+    const n = String(i + 1);
+    doc.text(n, x + bw / 2 - doc.widthOfString(n) / 2, base - h + 6, { lineBreak: false });
+    doc.font(F.bold).fontSize(8.5).fillColor(PDF.INK);
+    const nm = clipText(doc, safeText(r.name), bw - 6);
+    doc.text(nm, x + bw / 2 - doc.widthOfString(nm) / 2, base - h - 26, { lineBreak: false });
+    doc.font(F.body).fontSize(7.5).fillColor(PDF.MUTED);
+    const sub = clipText(doc, safeText([r.value, r.sub].filter((v) => v !== null && v !== undefined && v !== "").join("  ·  ")), bw - 6);
+    doc.text(sub, x + bw / 2 - doc.widthOfString(sub) / 2, base - h - 13, { lineBreak: false });
+  });
+  doc.moveTo(L + 20, base).lineTo(L + W - 20, base).lineWidth(1).strokeColor(S.green).stroke();
+  return base + 12;
 }
 
 /* Formats a cell value for display — percentages and other non-whole
@@ -631,11 +723,11 @@ function drawPdfTable(doc, { columns, rows, totals, theme }) {
   const aligns = columns.map((c, i) => c.align || (isNumericCol[i] ? "center" : "left"));
 
   const measure = (fs) => columns.map((c, i) => {
-    doc.font("Helvetica-Bold").fontSize(fs);
+    doc.font(F.bold).fontSize(fs);
     const header = String(c.header ?? "");
     const headFull = doc.widthOfString(header);
     const headWord = Math.max(...header.split(/\s+/).map((w) => doc.widthOfString(w)), 0);
-    doc.font("Helvetica");
+    doc.font(F.body);
     let body = 0;
     allRows.forEach((row) => { body = Math.max(body, doc.widthOfString(formatPdfCell(row[c.key], c))); });
     const pad = PAD_X * 2 + 1;
@@ -673,18 +765,18 @@ function drawPdfTable(doc, { columns, rows, totals, theme }) {
   const tableW = widths.reduce((s, w) => s + w, 0);
   const lineGap = 0.6;
   const cellHeight = (text, w, bold) => {
-    doc.font(bold ? "Helvetica-Bold" : "Helvetica").fontSize(fontSize);
+    doc.font(bold ? F.bold : F.body).fontSize(fontSize);
     return doc.heightOfString(text, { width: Math.max(4, w - PAD_X * 2), lineGap });
   };
   const rowHeight = (cells, bold) => Math.max(fontSize + PAD_Y * 2 + 2,
     ...cells.map((t, i) => cellHeight(t, widths[i], bold) + PAD_Y * 2));
   const drawCells = (cells, top, h, bold, color) => {
     let x = L;
-    doc.font(bold ? "Helvetica-Bold" : "Helvetica").fontSize(fontSize).fillColor(color);
+    doc.font(bold ? F.bold : F.body).fontSize(fontSize).fillColor(color);
     cells.forEach((t, i) => {
       const w = widths[i] - PAD_X * 2;
       const th = cellHeight(t, widths[i], bold);
-      doc.font(bold ? "Helvetica-Bold" : "Helvetica").fontSize(fontSize).fillColor(color);
+      doc.font(bold ? F.bold : F.body).fontSize(fontSize).fillColor(color);
       doc.text(t, x + PAD_X, top + Math.max(PAD_Y, (h - th) / 2), { width: Math.max(4, w), align: aligns[i], lineGap });
       x += widths[i];
     });
@@ -694,9 +786,9 @@ function drawPdfTable(doc, { columns, rows, totals, theme }) {
   const headH = rowHeight(headCells, true);
   let y = doc.y;
   const drawHead = () => {
-    doc.rect(L, y, tableW, headH).fill(theme.zebra);
-    drawCells(headCells, y, headH, true, PDF.INK);
-    doc.moveTo(L, y + headH).lineTo(L + tableW, y + headH).lineWidth(0.8).strokeColor(theme.primary).stroke();
+    doc.rect(L, y, tableW, headH).fill(theme.primary);
+    drawCells(headCells, y, headH, true, theme.onPrimary);
+    doc.rect(L, y + headH - 1.2, tableW, 1.2).fill(S.ochre);
     y += headH;
   };
 
@@ -705,7 +797,7 @@ function drawPdfTable(doc, { columns, rows, totals, theme }) {
   drawHead();
 
   if (!rows.length) {
-    doc.font("Helvetica-Oblique").fontSize(9).fillColor(PDF.MUTED).text("No data available.", L, y + 7, { width: tableW, align: "center" });
+    doc.font(F.body).fontSize(9).fillColor(PDF.MUTED).text("No data available.", L, y + 7, { width: tableW, align: "center" });
     doc.x = L;
     doc.y = y + 28;
     return;
@@ -742,22 +834,38 @@ function drawSignatures(doc, y, labels) {
   const GAP = 28;
   const w = (W - GAP * (per - 1)) / per;
   const rowsNeeded = Math.ceil(labels.length / per);
-  if (y + rowsNeeded * 54 + 10 > bottomLimit(doc)) y = newPage(doc);
+  if (y + rowsNeeded * 54 + 30 > bottomLimit(doc)) y = newPage(doc);
   y += 18;
+  let last = null;
   labels.forEach((label, i) => {
     const x = L + (i % per) * (w + GAP);
     const ly = y + Math.floor(i / per) * 54 + 22;
-    doc.moveTo(x, ly).lineTo(x + w, ly).lineWidth(0.6).strokeColor("#9CA3AF").stroke();
-    doc.font("Helvetica-Bold").fontSize(8.5).fillColor(PDF.INK).text(label, x, ly + 4, { width: w * 0.62, lineBreak: false });
-    doc.font("Helvetica").fontSize(7.5).fillColor(PDF.MUTED).text("Signature / date", x + w * 0.62, ly + 5, { width: w * 0.38, align: "right", lineBreak: false });
+    doc.moveTo(x, ly).lineTo(x + w, ly).lineWidth(0.6).strokeColor("#A8A29E").stroke();
+    doc.font(F.bold).fontSize(8.5).fillColor(PDF.INK).text(safeText(label), x, ly + 4, { width: w * 0.62, lineBreak: false });
+    doc.font(F.body).fontSize(7.5).fillColor(PDF.MUTED).text("Signature / date", x + w * 0.62, ly + 5, { width: w * 0.38, align: "right", lineBreak: false });
+    last = { x, ly, w };
   });
+  // the official seal overlaps the last signature line
+  if (last) { drawSeal(doc, last.x + last.w * 0.5, last.ly - 6, 36); }
   doc.lineWidth(1);
   return y + rowsNeeded * 54 + 6;
+}
+
+/* The school's official seal (security layer 1), once per document. */
+function drawSeal(doc, cx, cy, r) {
+  const inst = CUR.inst || {};
+  const saved = doc.page.margins.bottom;
+  doc.page.margins.bottom = 0;
+  seal(doc, cx, cy, r, { fonts: F, name: inst.schoolName || "Official document", line2: "Official seal", year: String(new Date().getFullYear()), initials: initialsOf(inst.schoolName), logo: inst.logoDiskPath || null });
+  doc.page.margins.bottom = saved;
+  CUR.sealDrawn = true;
 }
 
 /* Running header (page 2+), footer (every page) and the page count. */
 function addPageFurniture(doc, { schoolName, reportTitle, examinationName, pagesSlot }) {
   const range = doc.bufferedPageRange();
+  const sec = CUR.sec;
+  const docNo = sec && sec.docNo;
   for (let i = range.start; i < range.start + range.count; i += 1) {
     doc.switchToPage(i);
     // Writing inside the margins: zero them first, or pdfkit appends a
@@ -767,20 +875,29 @@ function addPageFurniture(doc, { schoolName, reportTitle, examinationName, pages
     doc.page.margins.bottom = 0;
     const L = saved.left;
     const W = doc.page.width - saved.left - saved.right;
+    const PH = doc.page.height;
+    const PW = doc.page.width;
+    // security layers on every page: personalised watermark, colour-shifting thread, bead border (fingerprint)
+    watermark(doc, `${schoolName || "Doravo Core"} · ${docNo || reportTitle || "official document"}`, { font: F.head, size: 9, opacity: 0.04 });
+    securityThread(doc, 13, 70, PH - 140, `${schoolName || "Doravo Core"} ${docNo || ""} genuine`, { font: F.bold });
+    beads(doc, 0, 0, PW, 9, { seq: sec && sec.fingerprint });
+    beads(doc, 0, PH - 9, PW, 9, { seq: sec && sec.fingerprint });
     if (i > range.start) {
-      doc.font("Helvetica-Bold").fontSize(8).fillColor(PDF.INK);
-      doc.text(clipText(doc, String(schoolName || "").toUpperCase() || reportTitle, W / 2 - 10), L, 28, { lineBreak: false });
-      doc.font("Helvetica").fontSize(8).fillColor(PDF.MUTED);
-      const right = clipText(doc, reportTitle, W / 2 - 10);
-      doc.text(right, L + W - doc.widthOfString(right), 28, { lineBreak: false });
-      doc.moveTo(L, 40).lineTo(L + W, 40).lineWidth(0.5).strokeColor(PDF.RULE).stroke();
+      doc.font(F.head).fontSize(8).fillColor(PDF.INK);
+      doc.text(clipText(doc, safeText(String(schoolName || "").toUpperCase() || reportTitle), W / 2 - 10), L, 26, { lineBreak: false });
+      doc.font(F.body).fontSize(8).fillColor(S.terra);
+      const right = clipText(doc, safeText(reportTitle), W / 2 - 10);
+      doc.text(right, L + W - doc.widthOfString(right), 26, { lineBreak: false });
+      doc.rect(L, 39, W, 0.8).fill(S.green);
+      microLine(doc, L, L + W, 41.2, `${schoolName || ""} · ${docNo || ""} · genuine`, { font: F.body, size: 2, color: S.green });
     }
-    const fy = doc.page.height - 36;
-    doc.moveTo(L, fy).lineTo(L + W, fy).lineWidth(0.5).strokeColor(PDF.RULE).stroke();
-    doc.font("Helvetica").fontSize(7.5).fillColor(PDF.MUTED);
-    doc.text(clipText(doc, [reportTitle, examinationName, schoolName].filter(Boolean).join("  ·  "), W - 90), L, fy + 7, { lineBreak: false });
-    const pg = `Page ${i - range.start + 1} of ${range.count}`;
-    doc.text(pg, L + W - doc.widthOfString(pg), fy + 7, { lineBreak: false });
+    const fy = PH - 38;
+    microLine(doc, L, L + W, fy - 1, `${schoolName || ""} · ${docNo || reportTitle || ""} · page ${i - range.start + 1} · genuine`, { font: F.body, size: 2.1, color: S.mid });
+    doc.font(F.body).fontSize(7.2).fillColor(PDF.MUTED);
+    doc.text(clipText(doc, safeText([reportTitle, examinationName, schoolName].filter(Boolean).join("  ·  ")), W - 170), L, fy + 6, { lineBreak: false });
+    const pg = `${docNo ? `${docNo}  ·  ` : ""}Page ${i - range.start + 1} of ${range.count}`;
+    doc.font(F.bodyMed).fontSize(7.2).fillColor(PDF.MUTED);
+    doc.text(pg, L + W - doc.widthOfString(pg), fy + 6, { lineBreak: false });
     doc.page.margins.top = saved.top;
     doc.page.margins.bottom = saved.bottom;
   }
@@ -788,7 +905,7 @@ function addPageFurniture(doc, { schoolName, reportTitle, examinationName, pages
     doc.switchToPage(range.start);
     const saved = doc.page.margins.bottom;
     doc.page.margins.bottom = 0;
-    doc.font("Helvetica").fontSize(8.5).fillColor(PDF.BODY).text(String(range.count), pagesSlot.x, pagesSlot.y, { width: pagesSlot.w, align: "right", lineBreak: false });
+    doc.font(F.body).fontSize(8.5).fillColor(PDF.BODY).text(String(range.count), pagesSlot.x, pagesSlot.y, { width: pagesSlot.w, align: "right", lineBreak: false });
     doc.page.margins.bottom = saved;
   }
   doc.fillColor("#000").lineWidth(1);
@@ -824,38 +941,38 @@ function drawTimetablePdf(doc, { days }, theme) {
     if (opts.fill) doc.rect(x, top, w, h).fill(opts.fill);
     doc.lineWidth(0.5).strokeColor(LINE).rect(x, top, w, h).stroke();
     if (text != null && text !== "") {
-      doc.fillColor(opts.color || PDF.BODY).font(opts.bold ? "Helvetica-Bold" : opts.italic ? "Helvetica-Oblique" : "Helvetica").fontSize(opts.size || 8)
+      doc.fillColor(opts.color || PDF.BODY).font(opts.bold ? F.bold : opts.italic ? F.body : F.body).fontSize(opts.size || 8)
         .text(String(text), x + PAD, top + PAD + 1, { width: w - PAD * 2, align: opts.align || "left" });
     }
   };
 
   const header = () => {
     const h = 19;
-    doc.rect(left, y, usable, h).fill(theme.zebra);
-    doc.fillColor(PDF.INK).font("Helvetica-Bold").fontSize(7.5);
+    doc.rect(left, y, usable, h).fill(theme.primary);
+    doc.fillColor(theme.onPrimary).font(F.bold).fontSize(7.5);
     [["num", "#", "center"], ["day", "DAY / DATE"], ["time", "TIME"], ["sn", "S/N", "center"], ["subject", "SUBJECT"], ["dur", "DURATION"], ["venue", "VENUE"]]
       .forEach(([k, label, align]) => doc.text(label, X[k].x + PAD, y + 6, { width: X[k].w - PAD * 2, align: align || "left", lineBreak: false }));
-    doc.moveTo(left, y + h).lineTo(left + usable, y + h).lineWidth(0.8).strokeColor(theme.primary).stroke();
+    doc.rect(left, y + h - 1.2, usable, 1.2).fill(S.ochre);
     y += h;
   };
 
   const rowHeight = (r) => {
     if (r.type === "break") return 18;
-    doc.font("Helvetica-Bold").fontSize(8);
+    doc.font(F.bold).fontSize(8);
     const hs = doc.heightOfString(String(r.subject || ""), { width: subjW - PAD * 2 });
-    doc.font("Helvetica");
+    doc.font(F.body);
     const hd = doc.heightOfString(String(r.duration || ""), { width: fixed.dur - PAD * 2 });
     const hv = doc.heightOfString(String(r.venue || "-"), { width: fixed.venue - PAD * 2 });
     return Math.max(19, Math.max(hs, hd, hv) + PAD * 2 + 2);
   };
   const dayCellHeight = (day) => {
-    doc.font("Helvetica-Bold").fontSize(8);
+    doc.font(F.bold).fontSize(8);
     const w = fixed.day - PAD * 2;
     return doc.heightOfString(String(day.dayName || "").toUpperCase(), { width: w }) + 3 + doc.heightOfString(String(day.dateLabel || ""), { width: w }) + PAD * 2 + 2;
   };
 
   if (!days.length) {
-    doc.font("Helvetica-Oblique").fontSize(9).fillColor(PDF.MUTED).text("No subjects scheduled yet.", left, y + 6);
+    doc.font(F.body).fontSize(9).fillColor(PDF.MUTED).text("No subjects scheduled yet.", left, y + 6);
     doc.fillColor("#000");
     return;
   }
@@ -879,9 +996,9 @@ function drawTimetablePdf(doc, { days }, theme) {
       cell("num", segTop, segH, `${dayIdx + 1}.`, { bold: true, align: "center" });
       const { x, w } = X.day;
       doc.lineWidth(0.5).strokeColor(LINE).rect(x, segTop, w, segH).stroke();
-      doc.fillColor(PDF.INK).font("Helvetica-Bold").fontSize(8)
+      doc.fillColor(PDF.INK).font(F.bold).fontSize(8)
         .text(String(day.dayName || "").toUpperCase(), x + PAD, segTop + PAD + 1, { width: w - PAD * 2 });
-      doc.font("Helvetica").fillColor(PDF.BODY).text(day.dateLabel, x + PAD, doc.y + 3, { width: w - PAD * 2 });
+      doc.font(F.body).fillColor(PDF.BODY).text(day.dateLabel, x + PAD, doc.y + 3, { width: w - PAD * 2 });
       segment = [];
     };
 
@@ -923,10 +1040,10 @@ function drawTimetablePdf(doc, { days }, theme) {
                 signatures?, pageBreakBefore? }]
    meta: extra [label, value] rows for the details block (e.g. Class).
    `landscape` defaults true since most of these are wide result tables. */
-function buildReportPdf({ institution, examinationName, academicYear, reportTitle, subtitle, sections, landscape = true, meta = [] }) {
-  // Resolved once per document — the letterhead rule and every table
-  // heading in this PDF draw from the same palette.
-  const theme = resolveReportTheme(institution?.reportTheme);
+function buildReportPdf({ institution, examinationName, academicYear, reportTitle, subtitle, sections, landscape = true, meta = [], security = null }) {
+  // One house style (Savannah, update 16). `security` = { docNo, code, url, fingerprint, protect }
+  // from utils/docKit/registry.issueForRequest adds the QR code, document number and bead fingerprint.
+  const theme = HOUSE_THEME;
   const inst = institution || {};
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({
@@ -934,8 +1051,11 @@ function buildReportPdf({ institution, examinationName, academicYear, reportTitl
       size: "A4",
       margins: { top: PDF.TOP, bottom: PDF.BOTTOM, left: PDF.M, right: PDF.M },
       bufferPages: true,
-      info: { Title: [reportTitle, examinationName].filter(Boolean).join(" — "), Author: inst.schoolName || "", Creator: "Doravo Core" },
+      info: { Title: [reportTitle, examinationName].filter(Boolean).join(" — "), Author: inst.schoolName || "", Creator: "Doravo Core", Subject: security && security.docNo ? `Document ${security.docNo}` : "Official document" },
+      ...protectOptions(!(security && security.protect === false)),
     });
+    F = registerFonts(doc);
+    CUR = { inst, sec: security && security.docNo ? security : null, sealDrawn: false };
     const chunks = [];
     doc.on("data", (chunk) => chunks.push(chunk));
     doc.on("end", () => resolve(Buffer.concat(chunks)));
@@ -958,13 +1078,15 @@ function buildReportPdf({ institution, examinationName, academicYear, reportTitl
         if ((section.heading || section.text) && y + 70 > bottomLimit(doc)) y = newPage(doc);
         if (section.heading) y = drawSectionHeading(doc, y, section.heading, section.aside);
         if (section.text) {
-          doc.font("Helvetica").fontSize(8.5).fillColor(PDF.MUTED).text(section.text, L, y, { width: W, lineGap: 1 });
+          doc.font(F.body).fontSize(8.5).fillColor(PDF.MUTED).text(section.text, L, y, { width: W, lineGap: 1 });
           y = doc.y + 6;
         }
         doc.x = L;
         doc.y = y;
         if (section.stats && section.stats.length) { y = drawStats(doc, y, section.stats, section.statsPerRow); doc.y = y; }
         if (section.fields && section.fields.length) { y = drawFields(doc, y, section.fields, section.fieldColumns); doc.y = y; }
+        if (section.podium && section.podium.length) { y = drawPodium(doc, y, section.podium); doc.y = y; }
+        if (section.bars && section.bars.items && section.bars.items.length) { y = drawBars(doc, y, section.bars); doc.y = y; }
         if (section.timetable) {
           drawTimetablePdf(doc, section.timetable, theme);
         } else if (section.columns && !(section.text && !(section.rows || []).length)) {
@@ -975,6 +1097,13 @@ function buildReportPdf({ institution, examinationName, academicYear, reportTitl
         doc.x = L;
       });
 
+      // no signature block: the seal closes the document when there is room
+      if (!CUR.sealDrawn && doc.y + 84 <= bottomLimit(doc)) {
+        const L = doc.page.margins.left;
+        const W = contentWidth(doc);
+        drawSeal(doc, L + W - 46, doc.y + 42, 32);
+        doc.font(F.body).fontSize(7).fillColor(PDF.MUTED).text(CUR.sec ? `Official document ${CUR.sec.docNo}. Scan the QR code or enter ${CUR.sec.code} on the school portal to confirm it is genuine.` : "Official document.", L, doc.y + 36, { width: W - 120 });
+      }
       addPageFurniture(doc, { schoolName: inst.schoolName, reportTitle, examinationName, pagesSlot: title.pagesSlot });
       doc.end();
     } catch (err) {

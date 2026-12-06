@@ -5,6 +5,7 @@ const { splitGroupKey } = require("../utils/splitPapers");
 const { countedWithoutSplitDuplicates, loadOptionalMatcher, isSessionOver } = require("../utils/examPercentages");
 const { buildGeneralRemarks } = require("../utils/generalRemarks");
 const { buildTranscriptPdf } = require("../utils/transcriptPdf");
+const { issueForRequest } = require("../utils/docKit/registry");
 const { resolveReportTheme } = require("../utils/reportThemes");
 const { loadGradingSystem, getGradeForScore, getOverallResultForScore, countFailedSubjects, getOverallResultWithFails, getTotalMarksPossible } = require("../utils/grading");
 
@@ -40,6 +41,29 @@ const round2 = (n) => (n == null ? null : Math.floor(Number(n) + 1e-9));
 const fail = (status, message, code) => ({ ok: false, status, message, code });
 const PHOTO_REQUIRED_MESSAGE = "Kindly upload a clear, official passport photo to your profile before downloading. Your report form and transcript need your photo.";
 const slug = (v) => String(v || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+
+/* Update 17: every learner's transcript is registered (utils/docKit/registry.js) so it carries its own
+   document number, verification code and QR code. `issuer` is the request (or a request-like
+   { pool, tenant, user, get, protocol }); without one the PDF is still produced, just unregistered. */
+const pct = (v) => (v == null || Number.isNaN(Number(v)) ? null : Math.floor(Number(v) + 1e-9));
+const transcriptIssue = (issuer, title) => (issuer ? (page) => {
+  const st = page.student || {};
+  const exams = (page.exams || []).map((e) => ({ n: e.examName, y: e.academic_year, t: e.term, a: pct(e.average), r: e.overallResult || null, s: (e.subjects || []).map((x) => [x.subjectName, x.absent ? "AB" : pct(x.percentage)]) }));
+  const last = exams[exams.length - 1];
+  return issueForRequest(issuer, {
+    type: "transcript",
+    ref: `student:${st.id}:transcript:${slug(title).slice(0, 80)}`,
+    title: `Transcript: ${title || "Academic record"}`,
+    holderName: st.name,
+    lines: [
+      ["Class", st.studentClass || null],
+      ["Examinations", exams.length > 3 ? `${exams.length} examinations` : exams.map((e) => e.n).join(", ")],
+      ["Latest mean", last && last.a != null ? `${last.a}%${last.r ? ` (${last.r})` : ""}` : null],
+      ["Cumulative mean", exams.length > 1 && page.cumulativeAverage != null ? `${pct(page.cumulativeAverage)}%` : null],
+    ],
+    content: { sid: st.id, exams },
+  });
+} : null);
 
 /* ---------- On-screen transcript helpers ----------
    Everything the browser needs to draw the transcript the way the report card is drawn: the school's header, theme colours,
@@ -100,7 +124,7 @@ const toViewPage = (page, withIds = false) => ({
 /** Builds the transcript file for a selection. Returns { ok:true, buffer, filename, contentType } or { ok:false, status, message }.
  *  With `view: true` it stops before drawing the PDF and returns { ok:true, view, filename } instead: the SAME numbers as plain
  *  JSON (plus the school's branding), which the on-screen transcript (frontend TranscriptSheet) renders like a report card. */
-const buildTranscripts = async (pool, { scope, className, studentId, examId, separate, requirePhoto, allowedExamIds, selectedExamIds, view, withIds }) => {
+const buildTranscripts = async (pool, { scope, className, studentId, examId, separate, requirePhoto, allowedExamIds, selectedExamIds, view, withIds, issuer = null }) => {
   try {
     if (!["all", "class", "student"].includes(scope)) scope = "class";
     if (scope === "class" && !className) return fail(400, "A class is required for a per-class transcript");
@@ -437,7 +461,7 @@ const buildTranscripts = async (pool, { scope, className, studentId, examId, sep
       const zip = new JSZip();
       const used = new Set();
       for (const page of studentPages) {
-        const pdf = await buildTranscriptPdf({ institution, officials, classTeachers, title, subtitle: `Student: ${page.student.name}`, students: [page] });
+        const pdf = await buildTranscriptPdf({ institution, officials, classTeachers, title, subtitle: `Student: ${page.student.name}`, students: [page], issue: transcriptIssue(issuer, title) });
         let base = slug(`${page.student.name}-${page.student.admissionNo || page.student.id}`) || `student-${page.student.id}`;
         while (used.has(base)) base += "-x";
         used.add(base);
@@ -448,7 +472,7 @@ const buildTranscripts = async (pool, { scope, className, studentId, examId, sep
       return { ok: true, buffer, filename, contentType: "application/zip" };
     }
 
-    const buffer = await buildTranscriptPdf({ institution, officials, classTeachers, title, subtitle, students: studentPages });
+    const buffer = await buildTranscriptPdf({ institution, officials, classTeachers, title, subtitle, students: studentPages, issue: transcriptIssue(issuer, title) });
     const filenameBase = scope === "class" ? className : scope === "student" ? studentPages[0].student.name : "all-students";
     const filename = `${slug(`Transcripts-${filenameBase}-${examSlug}`)}.pdf`;
     return { ok: true, buffer, filename, contentType: "application/pdf" };
@@ -491,6 +515,7 @@ const downloadTranscripts = async (req, res) => {
     studentId: toInt(req.query.studentId),
     examId,
     separate: String(req.query.separate || "") === "1",
+    issuer: req,
   });
   if (!result.ok) return res.status(result.status).json({ success: false, message: result.message });
   if (result.contentType === "application/pdf") return sendPdfBuffer(res, result.buffer, result.filename);

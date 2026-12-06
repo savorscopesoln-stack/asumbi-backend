@@ -11,17 +11,28 @@
  *   student    optional { name, admissionNo } — when given, the account numbers are filled in for that
  *              student; otherwise they read "<admission no.>"
  *
- * Full outlines only, no one-sided accent stripes (UI_RULES §1). pdfkit standard fonts (WinAnsi).
+ *   security   optional { docNo, code, url, fingerprint } from the documents register
+ *              (utils/docKit/registry.js): printed with a QR code so a parent can check the copy
+ *   protect    default true: the file prints but cannot be edited
+ *
+ * Savannah house style (update 17): house fonts and colours, crest or logo, the school's seal by the
+ * totals, and the security layers (guilloche, microtext rules, personalised watermark, colour thread,
+ * bead border carrying the document fingerprint). Full outlines only (UI_RULES §1).
  */
 const PDFDocument = require("pdfkit");
 const { totalsOf, RESIDENCE } = require("./service");
+const { SAVANNAH: S, registerFonts } = require("../../utils/docKit/theme");
+const { guilloche, microLine, watermark, securityThread, beads, seal, protectOptions } = require("../../utils/docKit/security");
+const { qrVector, crest, initialsOf } = require("../../utils/docKit/draw");
+const { amountInWords } = require("../studentFees/receiptPdf");
 
-const INK = "#1C1917";
-const MUTED = "#6B6B6B";
-const RULE = "#E4E2DD";
-const BRAND = "#8B1E2D";
-const HEAD_BG = "#F6F1F0";
-const ZEBRA = "#FAFAF9";
+const INK = S.ink;
+const MUTED = S.mid;
+const RULE = S.line;
+const BRAND = S.green;
+const HEAD_BG = S.green;
+const ZEBRA = S.cream;
+const fmtGenerated = (d = new Date()) => d.toLocaleString("en-GB", { timeZone: "Africa/Nairobi", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 const money = (n) => Number(n || 0).toLocaleString("en-KE", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const fmtDate = (d) => {
@@ -63,47 +74,74 @@ function payLines(channels = [], student) {
   return out;
 }
 
-async function buildFeeStructurePdf({ structure: s, school = {}, channels = [], link = "", student = null }) {
+async function buildFeeStructurePdf({ structure: s, school = {}, channels = [], link = "", student = null, security = null, protect = true }) {
   const name = clean(school.name || "School");
   const totals = totalsOf(s);
   const terms = s.terms || [];
 
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: "A4", margin: 0, bufferPages: true, info: { Title: `Fee structure ${s.name} ${s.academic_year}`, Author: name, Subject: "Fee structure" } });
+    const doc = new PDFDocument({ size: "A4", margin: 0, bufferPages: true, ...protectOptions(protect), info: { Title: `Fee structure ${s.name} ${s.academic_year}`, Author: name, Subject: "Fee structure" } });
     const chunks = [];
     doc.on("data", (c) => chunks.push(c));
     doc.on("end", () => resolve(Buffer.concat(chunks)));
     doc.on("error", reject);
+    const FN = registerFonts(doc);
+    const FONT = { "Helvetica": FN.body, "Helvetica-Bold": FN.bold, "Helvetica-Oblique": FN.bodyMed };
+    const font = doc.font.bind(doc);
+    doc.font = (f, ...rest) => font(FONT[f] || f, ...rest);
+    const sec = security || null;
 
     const PW = doc.page.width, PH = doc.page.height; // 595 x 842
     const M = 40, W = PW - 2 * M;
     const BOTTOM = PH - 56;
 
     /* ---- letterhead ---- */
-    const headTop = 34;
-    const LOGO = 58;
+    const headTop = 30;
+    const LOGO = 54;
+    guilloche(doc, M, headTop - 8, W, LOGO + 16, { color: S.green, opacity: 0.075, lines: 12, waves: 6 });
     const hasLogo = tryImage(doc, school.logo, M, headTop, { fit: [LOGO, LOGO], align: "center", valign: "center" });
-    const hasGov = tryImage(doc, school.govLogo, M + W - LOGO, headTop, { fit: [LOGO, LOGO], align: "center", valign: "center" });
-    const side = hasLogo || hasGov ? LOGO + 10 : 0;
+    if (!hasLogo) crest(doc, M + LOGO / 2, headTop + LOGO / 2, LOGO - 4, { fonts: FN, initials: initialsOf(name) });
+    tryImage(doc, school.govLogo, M + W - LOGO, headTop, { fit: [LOGO, LOGO], align: "center", valign: "center" });
+    const side = LOGO + 10;
     const tx = M + side, tw = W - 2 * side;
-    doc.fillColor(INK).font("Helvetica-Bold").fontSize(name.length > 44 ? 14 : 16).text(name.toUpperCase(), tx, headTop + 2, { width: tw, align: "center" });
-    if (school.motto) doc.fillColor(BRAND).font("Helvetica-Oblique").fontSize(9).text(`"${clean(school.motto)}"`, tx, doc.y + 1, { width: tw, align: "center" });
-    const contact = [school.address, school.phone ? `Tel: ${school.phone}` : null].filter(Boolean).map(clean).join("  |  ");
-    const web = [school.email, school.website].filter(Boolean).map(clean).join("  |  ");
-    doc.fillColor(MUTED).font("Helvetica").fontSize(8.5);
-    if (contact) doc.text(contact, tx, doc.y + 3, { width: tw, align: "center" });
-    if (web) doc.text(web, tx, doc.y + 1, { width: tw, align: "center" });
+    let hs = 16;
+    font(FN.head);
+    while (hs > 10 && doc.fontSize(hs).widthOfString(name.toUpperCase()) > tw) hs -= 0.5;
+    doc.fillColor(INK).text(name.toUpperCase(), tx, headTop + 2, { width: tw, align: "center", characterSpacing: 0.5, lineBreak: false });
+    doc.y = headTop + 2 + hs * 1.25;
+    if (school.motto) doc.fillColor(S.terra).font("Helvetica-Oblique").fontSize(8.5).text(`"${clean(school.motto)}"`, tx, doc.y + 1, { width: tw, align: "center" });
+    const contact = [school.address, school.phone ? `Tel: ${school.phone}` : null, school.email, school.website].filter(Boolean).map(clean).join("  ·  ");
+    doc.fillColor(MUTED).font("Helvetica").fontSize(7.8);
+    if (contact) doc.text(contact, tx, doc.y + 2, { width: tw, align: "center" });
 
-    let y = Math.max(doc.y, side ? headTop + LOGO : 0) + 12;
-    doc.moveTo(M, y).lineTo(M + W, y).lineWidth(1).strokeColor(BRAND).stroke();
-    doc.moveTo(M, y + 2.5).lineTo(M + W, y + 2.5).lineWidth(0.35).strokeColor(BRAND).stroke();
-    y += 14;
+    let y = Math.max(doc.y, headTop + LOGO) + 8;
+    doc.rect(M, y, W, 1.4).fill(S.green);
+    microLine(doc, M, M + W, y + 3, `${name} · ${(sec && sec.docNo) || "fee structure"} · genuine`, { font: FN.body, size: 2.1, color: S.green });
+    y += 16;
 
     /* ---- title ---- */
-    doc.fillColor(BRAND).font("Helvetica-Bold").fontSize(13).text(`FEE STRUCTURE ${clean(s.academic_year)}`.toUpperCase(), M, y, { width: W, align: "center", characterSpacing: 1.5 });
-    y = doc.y + 2;
-    doc.fillColor(INK).font("Helvetica").fontSize(10.5).text(clean(s.name), M, y, { width: W, align: "center" });
-    y = doc.y + 10;
+    const vbW = sec && sec.code ? 172 : 0;
+    const tW = W - vbW - (vbW ? 12 : 0);
+    const ty0 = y;
+    doc.fillColor(S.terra).font("Helvetica").fontSize(7).text("OFFICIAL DOCUMENT", M, y, { characterSpacing: 1.6, lineBreak: false });
+    font(FN.head);
+    doc.fillColor(S.green).fontSize(18).text(`Fee structure ${clean(s.academic_year)}`, M, y + 10, { width: tW });
+    doc.fillColor(INK).font("Helvetica-Bold").fontSize(10.5).text(clean(s.name), M, doc.y + 1, { width: tW });
+    y = doc.y + 4;
+    if (vbW) {
+      const bx = M + W - vbW, QR = 52;
+      doc.roundedRect(bx, ty0, vbW, QR + 8, 4).lineWidth(0.6).strokeColor(RULE).stroke();
+      if (sec.url) qrVector(doc, sec.url, bx + 4, ty0 + 4, QR, INK);
+      const ix = bx + QR + 10, iw = vbW - QR - 14;
+      doc.fillColor(MUTED).font("Helvetica").fontSize(6).text("DOCUMENT NO.", ix, ty0 + 6, { characterSpacing: 0.8, lineBreak: false });
+      doc.fillColor(INK).font("Helvetica-Bold").fontSize(8).text(sec.docNo || "-", ix, ty0 + 13, { width: iw, lineBreak: false });
+      doc.fillColor(MUTED).font("Helvetica").fontSize(6).text("VERIFICATION CODE", ix, ty0 + 26, { characterSpacing: 0.8, lineBreak: false });
+      font(FN.head);
+      doc.fillColor(S.terra).fontSize(9.5).text(sec.code, ix, ty0 + 33, { width: iw, lineBreak: false, characterSpacing: 0.6 });
+      doc.fillColor(MUTED).font("Helvetica").fontSize(5.6).text("Scan or enter the code to verify", ix, ty0 + 47, { width: iw, lineBreak: false });
+      y = Math.max(y, ty0 + QR + 8);
+    }
+    y += 10;
 
     /* ---- facts box (full outline) ---- */
     const facts = [
@@ -136,14 +174,13 @@ async function buildFeeStructurePdf({ structure: s, school = {}, channels = [], 
     const headH = 22;
     const drawHead = () => {
       doc.rect(M, y, W, headH).fill(HEAD_BG);
-      doc.rect(M, y, W, headH).lineWidth(0.5).strokeColor(RULE).stroke();
-      doc.fillColor(INK).font("Helvetica-Bold").fontSize(fs);
+      doc.fillColor("#FFFFFF").font("Helvetica-Bold").fontSize(fs);
       doc.text("VOTE HEAD", M + 8, y + 7, { width: firstW - 12, characterSpacing: 0.4 });
       terms.forEach((t, i) => doc.text(clean(t).toUpperCase(), xs[i + 1], y + 7, { width: numW - 8, align: "right", characterSpacing: 0.3 }));
       doc.text("TOTAL", xs[nCols], y + 7, { width: numW - 8, align: "right", characterSpacing: 0.4 });
       y += headH;
     };
-    const newPage = () => { doc.addPage({ size: "A4", margin: 0 }); y = 40; };
+    const newPage = () => { doc.addPage({ size: "A4", margin: 0 }); y = 44; };
     drawHead();
 
     (s.items || []).forEach((it, idx) => {
@@ -163,13 +200,13 @@ async function buildFeeStructurePdf({ structure: s, school = {}, channels = [], 
 
     // totals
     if (y + 44 > BOTTOM) { newPage(); drawHead(); }
-    doc.rect(M, y, W, 22).fill(HEAD_BG);
-    doc.moveTo(M, y).lineTo(M + W, y).lineWidth(0.9).strokeColor(INK).stroke();
+    doc.rect(M, y, W, 22).fill(S.sand);
+    doc.moveTo(M, y).lineTo(M + W, y).lineWidth(0.9).strokeColor(S.green).stroke();
     doc.fillColor(INK).font("Helvetica-Bold").fontSize(fs + 0.5).text("TOTAL (KES)", M + 8, y + 7, { width: firstW - 12 });
     terms.forEach((t, i) => doc.text(money(totals.byTerm[t]), xs[i + 1], y + 7, { width: numW - 8, align: "right" }));
-    doc.fillColor(BRAND).text(money(totals.year), xs[nCols], y + 7, { width: numW - 8, align: "right" });
+    doc.fillColor(S.terra).text(money(totals.year), xs[nCols], y + 7, { width: numW - 8, align: "right" });
     y += 22;
-    doc.moveTo(M, y).lineTo(M + W, y).lineWidth(0.9).strokeColor(INK).stroke();
+    doc.moveTo(M, y).lineTo(M + W, y).lineWidth(0.9).strokeColor(S.green).stroke();
 
     // due dates
     const due = s.due_dates || {};
@@ -179,7 +216,12 @@ async function buildFeeStructurePdf({ structure: s, school = {}, channels = [], 
       y += 20;
       doc.moveTo(M, y).lineTo(M + W, y).lineWidth(0.4).strokeColor(RULE).stroke();
     }
-    y += 16;
+    // the year's total in words, and the school's official seal beside it
+    if (y + 70 > BOTTOM) newPage();
+    doc.fillColor(MUTED).font("Helvetica").fontSize(6.8).text("TOTAL FOR THE YEAR, IN WORDS", M, y + 10, { characterSpacing: 0.8, lineBreak: false });
+    doc.fillColor(INK).font("Helvetica-Oblique").fontSize(9).text(amountInWords(totals.year), M, y + 20, { width: W - 100 });
+    seal(doc, M + W - 40, y + 32, 32, { fonts: FN, name, line2: "Official seal", year: String(new Date().getFullYear()), initials: initialsOf(name), logo: school.logo || null });
+    y = Math.max(doc.y, y + 64) + 12;
 
     /* ---- how to pay ---- */
     const lines = payLines(channels, student);
@@ -214,15 +256,22 @@ async function buildFeeStructurePdf({ structure: s, school = {}, channels = [], 
       y = doc.y + 14;
     }
 
-    /* ---- footer on every page ---- */
+    /* ---- security layers and footer on every page ---- */
     const range = doc.bufferedPageRange();
+    const generated = fmtGenerated();
     for (let i = range.start; i < range.start + range.count; i++) {
       doc.switchToPage(i);
-      const fy = PH - 40;
-      doc.moveTo(M, fy).lineTo(M + W, fy).lineWidth(0.5).strokeColor(RULE).stroke();
+      watermark(doc, `${name} · fee structure ${clean(s.academic_year)} · ${(sec && sec.docNo) || ""}`, { font: FN.head, size: 9, opacity: 0.035 });
+      securityThread(doc, 14, 70, PH - 140, `${name} ${(sec && sec.docNo) || ""} genuine`, { font: FN.bold });
+      beads(doc, 0, 0, PW, 9, { seq: sec && sec.fingerprint });
+      beads(doc, 0, PH - 9, PW, 9, { seq: sec && sec.fingerprint });
+      const fy = PH - 42;
+      microLine(doc, M, M + W, fy - 1, `${name} · ${(sec && sec.docNo) || "fee structure"} · page ${i - range.start + 1} · genuine`, { font: FN.body, size: 2.1, color: S.mid });
       const left = link ? `View online: ${link}` : `${name} - fee structure ${clean(s.academic_year)}`;
-      doc.fillColor(MUTED).font("Helvetica").fontSize(7.5).text(left, M, fy + 6, { width: W - 120, lineBreak: false, ellipsis: true });
-      doc.text(`Page ${i - range.start + 1} of ${range.count}`, M + W - 110, fy + 6, { width: 110, align: "right", lineBreak: false });
+      doc.fillColor(MUTED).font("Helvetica").fontSize(7.2).text(left, M, fy + 6, { width: W - 230, lineBreak: false, ellipsis: true });
+      const pg = `${sec && sec.docNo ? `${sec.docNo}  ·  ` : ""}Generated ${generated}  ·  Page ${i - range.start + 1} of ${range.count}`;
+      doc.font("Helvetica").fontSize(7.2);
+      doc.text(pg, M + W - doc.widthOfString(pg), fy + 6, { lineBreak: false });
       doc.text(`Issued ${fmtDate(s.published_at || new Date())}`, M, fy + 17, { width: W, lineBreak: false });
     }
     doc.end();

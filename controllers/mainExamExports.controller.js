@@ -1,3 +1,4 @@
+const { issueForRequest } = require("../utils/docKit/registry");
 const sql = require("mssql");
 const { applyProfileToShape } = require("../utils/profileWording");
 const {
@@ -952,7 +953,17 @@ function buildExportHandler(reportKey, format) {
         return sendExcelBuffer(res, buffer, `${filenameBase}.xlsx`);
       }
 
+      // update 16: register the document so its QR code and code can be checked online
+      const rowCount = (shaped.pdfSections || []).reduce((n, sec) => n + ((sec && sec.rows) || []).length, 0);
+      const security = await issueForRequest(req, {
+        type: "exam-report",
+        ref: `${mainExamId}:${reportKey}:${Object.values(params).join(":")}`,
+        title: [shaped.title, examInfo.name].filter(Boolean).join(" · "),
+        lines: [["Report", shaped.title], ["Examination", examInfo.name], ["Academic year", examInfo.academic_year], ["Rows", rowCount || null]],
+        content: { title: shaped.title, subtitle: shaped.subtitle || null, meta: shaped.meta || [], sections: (shaped.pdfSections || []).map((sec) => ({ h: sec.heading || null, rows: sec.rows || [], stats: sec.stats || [] })) },
+      });
       const buffer = await buildReportPdf({
+        security,
         institution,
         examinationName: examInfo.name,
         academicYear: examInfo.academic_year,

@@ -4365,7 +4365,7 @@ const downloadAttendancePdf = async (req, res) => {
   try {
     const id = toInt(req.params.id);
     if (!id) return res.status(400).json({ message: "Invalid assessment ID" });
-    const out = await generateAttendancePdf(req.pool, id, req.query.tz);
+    const out = await generateAttendancePdf(req.pool, id, req.query.tz, req);
     if (!out) return res.status(404).json({ message: "Assessment not found" });
     sendPdfBuffer(res, out.buffer, out.filename);
   } catch (err) {

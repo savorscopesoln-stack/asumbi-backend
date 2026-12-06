@@ -443,7 +443,9 @@ router.get("/transcript", async (req, res) => {
     const { pool, student, session } = ctx;
     const { buildTranscripts } = require("../controllers/transcript.controller");
     const { sendPdfBuffer } = require("../utils/reportExport");
-    const result = await buildTranscripts(pool, transcriptSessionOptions(ctx, req));
+    // registered like every official transcript (verification code + QR code)
+    const issuer = { pool, tenant: req.tenant || "default", user: { id: null, role: "student" }, get: (h) => req.get(h), protocol: req.protocol };
+    const result = await buildTranscripts(pool, { ...transcriptSessionOptions(ctx, req), issuer });
     if (!result.ok) return transcriptSessionFailure(res, result);
     await logDownload(pool, { student, kind: "transcript", method: "transcript-pdf", source: session.src === "link" ? "report-link" : "download-page", req });
     return sendPdfBuffer(res, result.buffer, result.filename);

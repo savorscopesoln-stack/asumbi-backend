@@ -100,9 +100,15 @@ const verifyTeacherReportSession = (token) => {
   return d;
 };
 
+/* The one POST a report session may make: the server-drawn report form PDF (update 17).
+   The route only ever prints the session's own record and checks every mark against it. */
+const REPORT_SESSION_ALLOWED_POST = new Set(["/api/documents/report-card"]);
+
 const isAllowedForReportSession = (method, originalUrl) => {
-  if (String(method).toUpperCase() !== "GET") return false;
+  const m = String(method).toUpperCase();
   const path = String(originalUrl || "").split("?")[0].replace(/\/+$/, "").toLowerCase();
+  if (m === "POST") return REPORT_SESSION_ALLOWED_POST.has(path);
+  if (m !== "GET") return false;
   return REPORT_SESSION_ALLOWED_GET.has(path);
 };
 
@@ -111,7 +117,7 @@ const renderMessage = (template, vars) =>
   String(template || "").replace(/\{(name|link|days|class)\}/gi, (_, k) => String(vars[k.toLowerCase()] ?? ""));
 
 module.exports = {
-  LINK_TYP, TRANSCRIPT_TYP, PROFILE_TYP, TEACHER_TYP, SESSION_SCOPE, REPORT_SESSION_ALLOWED_GET,
+  LINK_TYP, TRANSCRIPT_TYP, PROFILE_TYP, TEACHER_TYP, SESSION_SCOPE, REPORT_SESSION_ALLOWED_GET, REPORT_SESSION_ALLOWED_POST,
   signTeacherReportSession, verifyTeacherReportSession,
   signProfileToken, verifyProfileToken, signReportLink, signTranscriptLink, verifyTranscriptLink, verifyReportLink, signReportSession, verifyReportSession, isAllowedForReportSession, renderMessage,
 };

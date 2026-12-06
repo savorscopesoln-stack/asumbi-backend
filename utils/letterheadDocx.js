@@ -28,10 +28,13 @@ const {
   AlignmentType, VerticalAlign, PageNumber, ShadingType, HeightRule, TableLayoutType, Header, Footer,
 } = require("docx");
 
-const INK = "0F172A";
-const BODY = "334155";
-const MUTED = "64748B";
-const RULE = "E2E8F0";
+// Update 19 (report overhaul Phase 5): the Savannah house tones, same as every PDF.
+const INK = "1C1917";
+const BODY = "292524";
+const MUTED = "57534E";
+const RULE = "E7DCC6";
+const GREEN = "1F4D3A";
+const OCHRE = "D9A23A";
 
 const PAGE_W_MM = 210;
 const SIDE_MM = 20;
@@ -39,7 +42,7 @@ const CONTENT_MM = PAGE_W_MM - SIDE_MM * 2; // 170
 
 const twip = (mm) => Math.round((mm / 25.4) * 1440);
 const px = (mm) => Math.round((mm / 25.4) * 96);
-const hex = (c, fallback = "8B1E2D") => (/^#?[0-9a-f]{6}$/i.test(String(c || "")) ? String(c).replace("#", "").toUpperCase() : fallback);
+const hex = (c, fallback = GREEN) => (/^#?[0-9a-f]{6}$/i.test(String(c || "")) ? String(c).replace("#", "").toUpperCase() : fallback);
 const PLACEHOLDER = /\[[^\]]+\]/;
 
 const NONE = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" };
@@ -204,14 +207,18 @@ function buildHeader(issuer, primary) {
     ],
   });
 
-  // full-width 1pt rule under the letterhead (not a side stripe)
+  // house rules under the letterhead: a full-width green rule, then a thin ochre one (never a side stripe)
   const ruleLine = para(run("", { size: 2 }), {
     before: 4,
     line: 40,
-    border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: INK, space: 1 } },
+    border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: GREEN, space: 1 } },
+  });
+  const ochreLine = para(run("", { size: 2 }), {
+    line: 40,
+    border: { bottom: { style: BorderStyle.SINGLE, size: 4, color: OCHRE, space: 1 } },
   });
 
-  return new Header({ children: [table, ruleLine] });
+  return new Header({ children: [table, ruleLine, ochreLine] });
 }
 
 /* ---------- footer ---------- */
@@ -314,7 +321,8 @@ function buildBody(issuer) {
 /* ---------- document ---------- */
 
 async function buildLetterheadDocx(issuer = {}) {
-  const primary = hex(issuer.primary);
+  // the old default maroon (or no colour) becomes the house green, as on the invoice and receipt PDFs
+  const primary = /^#?8b1e2d$/i.test(String(issuer.primary || "").trim()) ? GREEN : hex(issuer.primary);
   const name = clean(issuer.name) || "Company";
   const doc = new Document({
     creator: name,

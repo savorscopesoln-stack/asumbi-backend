@@ -1004,7 +1004,23 @@ router.post(`${GB}/certificates/issue`, gbGate, publishPerm, staffAccess, async 
   try { res.setHeader("Cache-Control", "no-store"); const r = await certs.issueCertificates(req.pool, req.user, cid(req), req.body, { tenant: tenantOf(req) }); const { ok, ...rest } = r; send(res, r, rest); } catch (e) { fail(res, e, "CERTIFICATES ISSUE"); }
 });
 router.post(`${GB}/certificates/:certId/revoke`, gbGate, publishPerm, staffAccess, async (req, res) => {
-  try { const id = gbId(req, "certId"); if (!id) return bad404(res); const r = await certs.revokeCertificate(req.pool, req.user, cid(req), id, req.body); const { ok, ...rest } = r; send(res, r, rest); } catch (e) { fail(res, e, "CERTIFICATE REVOKE"); }
+  try {
+    const id = gbId(req, "certId"); if (!id) return bad404(res);
+    const r = await certs.revokeCertificate(req.pool, req.user, cid(req), id, req.body);
+    // update 19: a printed copy registered in the house registry stops verifying too
+    if (r.ok) { try { await require("../utils/docKit/registry").sqlRepo(req.pool).revokeByRef("certificate", `lms-cert:${id}`, String(req.body.reason).slice(0, 300)); } catch (e) { console.error("LMS CERT registry revoke:", e.message); } }
+    const { ok, ...rest } = r; send(res, r, rest);
+  } catch (e) { fail(res, e, "CERTIFICATE REVOKE"); }
+});
+/* update 19: printable certificate (house style, seal, QR code, registered CT-). Active certificates only. */
+router.get(`${GB}/certificates/:certId/pdf`, gbGate, gbView, staffAccess, async (req, res) => {
+  try {
+    const id = gbId(req, "certId"); if (!id) return bad404(res);
+    const lp = require("../utils/lmsCertificatePdf");
+    const out = await lp.buildLmsCertificatePdf(req, cid(req), { certId: id });
+    if (!out) return bad404(res);
+    lp.sendCertificate(res, out);
+  } catch (e) { fail(res, e, "CERTIFICATE PDF"); }
 });
 /* ---- L7.5b course badges (D-092). Flag `lms_gradebook` first; list = `lms.gradebook.view`; create/edit/remove/award = `lms.course.manage`; then course membership. */
 router.get(`${GB}/badges`, gbGate, gbView, staffAccess, async (req, res) => {
@@ -1158,6 +1174,14 @@ router.get("/courses/:courseId/learn/grades", gbGate, studentOnly, studentAccess
   try { res.setHeader("Cache-Control", "no-store"); const r = await gradeView.myGrades(req.pool, req.user, cid(req)); const { ok, ...rest } = r; send(res, r, rest); } catch (e) { fail(res, e, "LEARN GRADES"); }
 });
 
+router.get("/courses/:courseId/learn/certificate.pdf", gbGate, studentOnly, studentAccess, async (req, res) => {
+  try {
+    const lp = require("../utils/lmsCertificatePdf");
+    const out = await lp.buildLmsCertificatePdf(req, cid(req), { studentId: Number(req.user.id) });
+    if (!out) return bad404(res);
+    lp.sendCertificate(res, out);
+  } catch (e) { fail(res, e, "LEARN CERTIFICATE PDF"); }
+});
 router.get("/courses/:courseId/learn/certificate", gbGate, studentOnly, studentAccess, async (req, res) => {
   try { res.setHeader("Cache-Control", "no-store"); const r = await certs.myCertificate(req.pool, req.user, cid(req)); const { ok, ...rest } = r; send(res, r, rest); } catch (e) { fail(res, e, "LEARN CERTIFICATE"); }
 });

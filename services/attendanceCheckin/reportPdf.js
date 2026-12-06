@@ -5,10 +5,14 @@
  */
 const PDFDocument = require("pdfkit");
 const U = require("./util");
+/* Update 19 (report overhaul Phase 4): Savannah house style, security layers, registered (AR-). */
+const { SAVANNAH: S, registerFonts } = require("../../utils/docKit/theme");
+const { beads, microLine, watermark, securityThread, seal, fingerprint, protectOptions } = require("../../utils/docKit/security");
+const { qrVector, initialsOf } = require("../../utils/docKit/draw");
 
 const C = {
-  text: "#111827", muted: "#6B7280", faint: "#9CA3AF", rule: "#E5E7EB", head: "#F3F4F6",
-  brand: "#8B1E2D", present: "#15803D", late: "#B45309", excused: "#1D4ED8", absent: "#B91C1C",
+  text: S.ink, muted: S.mid, faint: S.muted, rule: S.line, head: S.green,
+  brand: S.green, present: S.green, late: "#9A6512", excused: "#2F5D8A", absent: S.terra,
 };
 const CODE = { present: "P", late: "L", excused: "E", absent: "A", open: "–" };
 const LABEL = { present: "Present", late: "Late", excused: "Excused", absent: "Absent", open: "Not yet" };
@@ -27,10 +31,27 @@ function shortPeriod(p) {
   if (s.length <= 7) return s;
   return PERIOD_ABBR[s.toLowerCase()] || `${s.slice(0, 5)}.`;
 }
-async function buildReportPdf(report, { schoolName = "", tenant = "default", photo } = {}) {
+async function buildReportPdf(report, { schoolName = "", tenant = "default", photo, security = null, protect = true } = {}) {
   const many = report.sessions.length > 1;
   const landscape = many && report.sessions.length > 8;
-  const doc = new PDFDocument({ size: "A4", layout: landscape ? "landscape" : "portrait", margin: 36, bufferPages: true, info: { Title: `Attendance ${report.className} ${report.from}` } });
+  const doc = new PDFDocument({ size: "A4", layout: landscape ? "landscape" : "portrait", margin: 36, bufferPages: true, info: { Title: `Attendance ${report.className} ${report.from}` }, ...protectOptions(protect) });
+  const F = registerFonts(doc);
+  const FMAP = { Helvetica: F.body, "Helvetica-Bold": F.bold, "Helvetica-Oblique": F.body };
+  const font0 = doc.font.bind(doc);
+  doc.font = (n, ...r) => font0(FMAP[n] || n, ...r);
+  const docNo = (security && security.docNo) || "";
+  const seq = fingerprint((security && security.hash) || require("crypto").createHash("sha256").update(JSON.stringify([report.className, report.from, report.to, report.summary])).digest("hex"));
+  const under = () => {
+    doc.save();
+    watermark(doc, clean(`${schoolName} · ${report.className} · ${docNo}`), { font: F.head, size: 8, opacity: 0.035, gap: 44 });
+    beads(doc, 0, 0, doc.page.width, 8, { seq });
+    beads(doc, 0, doc.page.height - 8, doc.page.width, 8, { seq });
+    securityThread(doc, 12, 80, doc.page.height - 160, clean(`${schoolName} ${docNo} genuine`), { font: F.bold, w: 4 });
+    doc.restore();
+    doc.x = 36; doc.y = 36;
+  };
+  doc.on("pageAdded", under);
+  under();
   const chunks = [];
   doc.on("data", (c) => chunks.push(c));
   const done = new Promise((res) => doc.on("end", () => res(Buffer.concat(chunks))));
@@ -51,9 +72,21 @@ async function buildReportPdf(report, { schoolName = "", tenant = "default", pho
       doc.font("Helvetica-Bold").fontSize(11).fillColor(C.text).text(clean(report.className), M + W * 0.62, top, { width: W * 0.38, align: "right" });
       doc.font("Helvetica").fontSize(9).fillColor(C.muted).text(range, M + W * 0.62, doc.y + 2, { width: W * 0.38, align: "right" });
     }
-    const y = Math.max(doc.y, top + (first ? 34 : 24)) + 8;
-    doc.moveTo(M, y).lineTo(M + W, y).lineWidth(0.8).strokeColor(C.rule).stroke();
-    doc.y = y + 12;
+    let y = Math.max(doc.y, top + (first ? 34 : 24)) + 8;
+    if (first && security && security.code) {
+      // verification strip: QR + document number + code (checked at /verify/doc)
+      const q = 44;
+      if (security.url) qrVector(doc, security.url, M + W - q, y, q, S.ink);
+      doc.font("Helvetica").fontSize(6.5).fillColor(C.muted).text("DOCUMENT NO.", M + W - q - 170, y + 4, { width: 160, align: "right", characterSpacing: 0.6 });
+      doc.font("Helvetica-Bold").fontSize(9).fillColor(S.green).text(security.docNo || "", M + W - q - 170, y + 13, { width: 160, align: "right" });
+      doc.font("Helvetica").fontSize(6.5).fillColor(C.muted).text("VERIFY CODE · scan or enter it online", M + W - q - 170, y + 25, { width: 160, align: "right", characterSpacing: 0.3 });
+      doc.font("Helvetica-Bold").fontSize(9).fillColor(S.green).text(security.code, M + W - q - 170, y + 34, { width: 160, align: "right" });
+      y += q + 8;
+    }
+    doc.moveTo(M, y).lineTo(M + W, y).lineWidth(1).strokeColor(S.green).stroke();
+    doc.moveTo(M, y + 2.2).lineTo(M + W, y + 2.2).lineWidth(0.8).strokeColor(S.ochre).stroke();
+    microLine(doc, M, M + W, y + 5.5, clean(`${schoolName || "SCHOOL"} ATTENDANCE ${docNo} GENUINE`).toUpperCase(), { font: F.body, size: 2, color: S.green });
+    doc.y = y + 16;
   }
   function newPage() {
     doc.addPage();
@@ -108,7 +141,7 @@ async function buildReportPdf(report, { schoolName = "", tenant = "default", pho
       doc.rect(M, y, W, headH).fill(C.head);
       let x = M;
       cols.forEach((c) => {
-        doc.font("Helvetica-Bold").fontSize(c.headSize || 7.5).fillColor(C.muted)
+        doc.font("Helvetica-Bold").fontSize(c.headSize || 7.5).fillColor("#FFFFFF")
           .text(clean(c.label), x + 4, y + (c.headSize ? 3 : 6.5), { width: c.w - 8, align: c.align || "left", lineGap: -1 });
         x += c.w;
       });
@@ -268,6 +301,16 @@ async function buildReportPdf(report, { schoolName = "", tenant = "default", pho
     }
   }
 
+  /* ---------- seal on the last page, beside a signature line ---------- */
+  {
+    if (doc.y + 80 > bottom()) newPage();
+    const sy = doc.y + 30;
+    doc.moveTo(M, sy).lineTo(M + 200, sy).lineWidth(0.7).strokeColor(S.body).stroke();
+    doc.font("Helvetica-Bold").fontSize(8).fillColor(C.text).text("Class teacher / register officer", M, sy + 5, { width: 200 });
+    seal(doc, M + 250, sy - 4, 30, { fonts: F, name: clean(schoolName || "School"), line2: "Attendance", year: String(new Date().getFullYear()), initials: initialsOf(schoolName || "S") });
+    doc.y = sy + 40;
+  }
+
   /* ---------- footer with page numbers ---------- */
   const range2 = doc.bufferedPageRange();
   for (let i = range2.start; i < range2.start + range2.count; i++) {
@@ -275,9 +318,10 @@ async function buildReportPdf(report, { schoolName = "", tenant = "default", pho
     const keep = doc.page.margins.bottom;
     doc.page.margins.bottom = 0; // writing inside the margin must not add a page
     const y = doc.page.height - M + 4;
+    microLine(doc, M, M + W, y - 4, clean(`${schoolName || "SCHOOL"} ${docNo} GENUINE`).toUpperCase(), { font: F.body, size: 2, color: S.mid });
     doc.font("Helvetica").fontSize(7).fillColor(C.faint)
-      .text(clean(`${schoolName ? `${schoolName} · ` : ""}${report.className} · ${range}`), M, y, { width: W * 0.7, lineBreak: false })
-      .text(`Page ${i + 1} of ${range2.count}`, M + W * 0.7, y, { width: W * 0.3, align: "right", lineBreak: false });
+      .text(clean(`${schoolName ? `${schoolName} · ` : ""}${report.className} · ${range}`), M, y, { width: W * 0.6, lineBreak: false })
+      .text(clean(`${docNo ? `${docNo} · ` : ""}Page ${i + 1} of ${range2.count}`), M + W * 0.6, y, { width: W * 0.4, align: "right", lineBreak: false });
     doc.page.margins.bottom = keep;
   }
   doc.end();

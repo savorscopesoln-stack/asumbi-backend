@@ -8,6 +8,7 @@
    but it is NOT a substitute for running this once against a real
    staging database — see the manual checklist in tests/README.md for
    what still needs that. */
+process.env.DOC_PROTECT = process.env.DOC_PROTECT || "0"; // tests read PDF text; production PDFs are encrypted against editing (update 16)
 const { summarize } = require("./helpers/tinytest");
 
 require("./mainExamCrud.test.js");
@@ -18,6 +19,9 @@ require("./rankingTies.test.js");
 require("./scheduler.test.js");
 require("./studentDashboard.test.js");
 require("./reportExport.test.js");
+require("./docKit.test.js");
+require("./documents.test.js");
+require("./u19Documents.test.js");
 require("./examReportExtras.test.js");
 require("./optionalSubjects.test.js");
 require("./downloadAccess.test.js");

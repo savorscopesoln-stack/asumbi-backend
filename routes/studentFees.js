@@ -15,6 +15,7 @@ const { createFeesService } = require("../services/studentFees/service");
 const { createNotifier } = require("../services/studentFees/notify");
 const { LOCKABLE_FEATURES } = require("../services/studentFees/locks");
 const { buildReceiptPdf } = require("../services/studentFees/receiptPdf");
+const { buildStatementPdf } = require("../services/studentFees/statementPdf");
 const { publicPayment } = require("../services/studentFees/service");
 const { tenantEnv } = require("../services/studentFees/util");
 const { formatVerifyCode } = require("../services/studentFees/verifyCode");
@@ -108,6 +109,11 @@ function createStudentFeesRouter(deps = {}) {
     await sendReceipt(s, p, res, req);
   }));
 
+  // The learner's own fee statement (update 17): every charge and payment with a running balance, registered.
+  router.get("/me/statement.pdf", ...student, wrap(async (req, res) => {
+    await sendStatement(svc(req), Number(req.user.id), res, req);
+  }));
+
   /* ======================= ADMIN ======================= */
   router.get("/admin/overview", ...admin, wrap((req) => svc(req).overview()));
   router.get("/admin/classes", ...admin, wrap((req) => svc(req).listClasses()));
@@ -115,6 +121,9 @@ function createStudentFeesRouter(deps = {}) {
   router.get("/admin/students", ...admin, wrap((req) =>
     svc(req).balances({ search: String(req.query.search || "").slice(0, 80), studentClass: String(req.query.class || ""), filter: String(req.query.filter || "all") })));
   router.get("/admin/students/:id", ...admin, wrap((req) => svc(req).studentStatement(id(req.params.id))));
+  router.get("/admin/students/:id/statement.pdf", ...admin, wrap(async (req, res) => {
+    await sendStatement(svc(req), id(req.params.id), res, req);
+  }));
   router.post("/admin/students/:id/override", ...admin, wrap((req) =>
     svc(req).setOverride(id(req.params.id), { mode: req.body?.mode, until_date: req.body?.until_date || null, reason: req.body?.reason }, actor(req))));
 
@@ -163,6 +172,31 @@ function createStudentFeesRouter(deps = {}) {
 
   // Fee structures: build, publish, send to parents / students, bill a term (routes/feeStructures.js).
   require("./feeStructures").mountFeeStructureRoutes(router, { admin, student, wrap, id, actor, svc, loadSchool, smsConfigured, deps });
+
+  async function sendStatement(s, studentId, res, req) {
+    const summary = await s.studentStatement(studentId);
+    const { getInstitutionHeader } = require("../utils/reportExport");
+    const { issueForRequest } = require("../utils/docKit/registry");
+    const { statementLedger } = require("../services/studentFees/statementPdf");
+    const institution = req.pool ? await getInstitutionHeader(req.pool).catch(() => ({})) : {};
+    if (!institution.schoolName) institution.schoolName = summary.schoolName || "";
+    const st = summary.student || {};
+    const led = statementLedger(summary);
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" });
+    const kes = (n) => `${summary.currency || "KES"} ${Number(n || 0).toLocaleString("en-KE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const security = req.pool ? await issueForRequest(req, {
+      type: "statement", ref: `student:${st.id}:statement:${today}`, title: `Fee statement as at ${today}`, holderName: st.name,
+      lines: [["Class", st.studentClass || null], ["Charged", kes(summary.totals.charged)], ["Paid", kes(summary.totals.paid)], ["Balance", kes(summary.totals.balance)], ["Entries", String(led.rows.length)]],
+      content: { sid: st.id, rows: led.rows, totals: summary.totals },
+    }) : null;
+    const pdf = await buildStatementPdf({ summary, institution, security });
+    const safe = String(st.name || "learner").replace(/[^\w.-]+/g, "-").slice(0, 60);
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="Fee-statement-${safe}-${today}.pdf"`);
+    res.setHeader("Cache-Control", "no-store");
+    if (security && security.docNo) { res.setHeader("X-Doc-No", security.docNo); res.setHeader("X-Doc-Code", security.code); }
+    res.send(pdf);
+  }
 
   async function sendReceipt(s, p, res, req) {
     const [student, settings, sum, school, code] = await Promise.all([

@@ -1,3 +1,4 @@
+process.env.DOC_PROTECT = "0"; // read the PDF text in tests (production PDFs are encrypted against editing)
 const { suite, test, assert } = require("./helpers/tinytest");
 const zlib = require("zlib");
 const JSZip = require("jszip");
@@ -13,26 +14,8 @@ const {
    stream, pull out every <hex> run, decode it back to characters, and
    search the concatenated result. Uses only Node's built-in zlib, no
    new test dependency. */
-function pdfContainsText(buffer, needle) {
-  const raw = buffer.toString("latin1");
-  const streamRe = /stream\r?\n([\s\S]*?)endstream/g;
-  let decodedText = "";
-  let m;
-  while ((m = streamRe.exec(raw))) {
-    let inflated;
-    try {
-      inflated = zlib.inflateSync(Buffer.from(m[1], "latin1")).toString("latin1");
-    } catch {
-      continue; // not every stream is FlateDecode (e.g. some font subsets) — skip
-    }
-    const hexRe = /<([0-9A-Fa-f]+)>/g;
-    let h;
-    while ((h = hexRe.exec(inflated))) {
-      decodedText += Buffer.from(h[1], "hex").toString("latin1");
-    }
-  }
-  return decodedText.includes(needle);
-}
+// update 16: shared helper reads the embedded house fonts too (ToUnicode maps)
+const { pdfContainsText } = require("./helpers/pdfText");
 
 suite("reportExport.test.js");
 

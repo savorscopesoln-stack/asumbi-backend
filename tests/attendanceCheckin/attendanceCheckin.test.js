@@ -443,9 +443,14 @@ test("report PDF builds with photos for one session and for a range", async () =
   await checkIn(env, s1, 2);
   await env.svc().markStudent(s1.id, 3, { status: "excused", note: "Clinic" }, T_OWNER);
   const one = await env.svc().report({ cls: "DTE Year 1", from: "2026-12-03" }, ADMIN);
-  const pdf1 = await buildReportPdf(one, { schoolName: "Asumbi Teachers College", tenant: "test", photo: (id) => env.svc().photoBytes(id) });
+  const pdf1 = await buildReportPdf(one, { schoolName: "Asumbi Teachers College", tenant: "test", photo: (id) => env.svc().photoBytes(id),
+    protect: false, security: { docNo: "AR-2026-000001-7", code: "ABCD-EFGH-JKMN", url: "https://portal.test/verify/doc/test/ABCD-EFGH-JKMN", hash: "ab".repeat(32) } });
   assert.equal(pdf1.slice(0, 5).toString(), "%PDF-");
   assert.ok(pdf1.length > 3000);
+  // update 19: the registered number and verify code are printed (house fonts: read via the text helper)
+  const { pdfText } = require("../helpers/pdfText");
+  const t1 = await pdfText(pdf1);
+  ["AR-2026-000001-7", "ABCD-EFGH-JKMN", "Achieng Otieno", "Class teacher / register officer"].forEach((x) => assert.ok(t1.includes(x), `missing ${x}`));
 
   for (let d = 1; d <= 9; d++) {
     const day = `2026-12-${String(3 + d).padStart(2, "0")}`;

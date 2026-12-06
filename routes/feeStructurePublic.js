@@ -104,7 +104,18 @@ router.get("/:tenant/:code/pdf", async (req, res) => {
     const { slug } = require("../services/feeStructures/service");
     const [school, channels] = await Promise.all([deps.loadSchool(hit.pool), deps.channels(hit.pool, req.params.tenant).catch(() => [])]);
     const s = hit.structure;
-    const buf = await buildFeeStructurePdf({ structure: s, school, channels });
+    let security = null;
+    try {
+      const { issueForRequest } = require("../utils/docKit/registry");
+      const { totalsOf } = require("../services/feeStructures/service");
+      const t = totalsOf(s);
+      security = await issueForRequest({ pool: hit.pool, tenant: req.params.tenant, user: null, get: (h) => req.get(h), protocol: req.protocol }, {
+        type: "fee-structure", ref: `fee-structure:${s.id || s.name}:${s.academic_year || ""}`, title: `Fee structure ${s.academic_year || ""}: ${s.name || ""}`.trim(),
+        lines: [["Structure", s.name || null], ["Academic year", s.academic_year ? String(s.academic_year) : null], ["Classes", (s.classes || []).join(", ") || null], ["Total for the year", `KES ${Number(t.year || 0).toLocaleString("en-KE")}`]],
+        content: { items: s.items || [], terms: s.terms || [], due: s.due_dates || {}, classes: s.classes || [], residence: s.residence || null },
+      });
+    } catch { security = null; }
+    const buf = await buildFeeStructurePdf({ structure: s, school, channels, security });
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="Fee-structure-${slug(s.name)}-${slug(s.academic_year)}.pdf"`);
     res.send(buf);

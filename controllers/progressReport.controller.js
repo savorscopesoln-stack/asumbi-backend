@@ -181,7 +181,17 @@ const downloadProgressPdf = async (req, res) => {
     if (!r.ok) return sendFail(res, r);
     const sections = r.learners.flatMap((L, i) => learnerSections(L, r, i === 0));
     const one = r.scope === "student";
+    // update 16: registered so the QR code and code can be checked online
+    const security = await require("../utils/docKit/registry").issueForRequest(req, {
+      type: "progress-report",
+      ref: one ? `student:${r.learners[0].student.id ?? r.learners[0].student.name}:${toInt(req.query?.year) || "all"}` : `class:${r.className}:${toInt(req.query?.year) || "all"}`,
+      title: `${r.words.Learner} Progress Report`,
+      holderName: one ? r.learners[0].student.name : null,
+      lines: [["Scope", one ? r.words.Learner : `${r.words.className} ${r.className}`], ["Learners", r.learners.length], ["Year", toInt(req.query?.year) || "All years"]],
+      content: sections.map((sec) => ({ h: sec.heading || null, rows: sec.rows || [], stats: sec.stats || [], fields: sec.fields || [] })),
+    });
     const buffer = await buildReportPdf({
+      security,
       institution: r.institution,
       examinationName: toInt(req.query?.year) ? "Examinations" : "All examinations",
       academicYear: toInt(req.query?.year),

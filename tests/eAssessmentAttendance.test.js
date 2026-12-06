@@ -1,3 +1,4 @@
+process.env.DOC_PROTECT = "0"; // read the PDF text in tests (production PDFs are encrypted against editing)
 /* E-assessment attendance register (PDF listing who did / did not do the exam). */
 const { suite, test, assert } = require("./helpers/tinytest");
 const zlib = require("zlib");
@@ -7,18 +8,8 @@ const att = require("../utils/eAssessmentAttendance");
 
 /* Same text-extraction trick as reportExport.test.js: PDFKit streams are
    Flate-compressed and glyphs are hex strings, so inflate + decode. */
-function pdfContainsText(buffer, needle) {
-  const raw = buffer.toString("latin1");
-  const streamRe = /stream\r?\n([\s\S]*?)endstream/g;
-  let decoded = "", m;
-  while ((m = streamRe.exec(raw))) {
-    let inflated;
-    try { inflated = zlib.inflateSync(Buffer.from(m[1], "latin1")).toString("latin1"); } catch { continue; }
-    const hexRe = /<([0-9A-Fa-f]+)>/g; let h;
-    while ((h = hexRe.exec(inflated))) decoded += Buffer.from(h[1], "hex").toString("latin1");
-  }
-  return decoded.includes(needle);
-}
+// update 16: shared helper reads the embedded house fonts too (ToUnicode maps)
+const { pdfContainsText } = require("./helpers/pdfText");
 
 function mkPool(assessment, students) {
   const log = [];

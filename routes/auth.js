@@ -425,7 +425,9 @@ router.get("/transcript-link", async (req, res) => {
     const { link, pool } = ctx;
     const { buildTranscripts } = require("../controllers/transcript.controller");
     const { sendPdfBuffer } = require("../utils/reportExport");
-    const result = await buildTranscripts(pool, transcriptLinkOptions(ctx));
+    // the learner's own transcript is registered like any other (verification code + QR code)
+    const issuer = { pool, tenant: req.tenant || (link && link.tenant) || "default", user: { id: null, role: "student" }, get: (h) => req.get(h), protocol: req.protocol };
+    const result = await buildTranscripts(pool, { ...transcriptLinkOptions(ctx), issuer });
     if (!result.ok) return transcriptLinkFailure(res, result);
     try {
       const { logDownload } = require("../utils/downloadAccess");

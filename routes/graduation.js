@@ -200,6 +200,56 @@ const fail = (res, err, label) => {
 };
 
 /* ---------------- ceremonies ---------------- */
+/* ================= COMPLETION CERTIFICATES (update 19, report overhaul Phase 5) =================
+   Replaces the completion letters the browser used to print. Drawn by the server from the Graduations
+   records (never from what the page sends), one Savannah certificate per graduate, each registered on
+   its own (CT-) with its own QR code, so anyone can check one online and one can be revoked alone.
+   Body: { ids: [Graduations.id, ...] } (at most 400). */
+router.post("/completion-certificates.pdf", async (req, res) => {
+  try {
+    const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map(toInt).filter(Boolean))];
+    if (!ids.length) return res.status(400).json({ message: "Select at least one graduate" });
+    if (ids.length > 400) return res.status(413).json({ message: "At most 400 certificates at a time. Filter by class or year and print in parts." });
+    const r = req.pool.request();
+    ids.forEach((id, i) => r.input(`g${i}`, sql.Int, id));
+    const rows = (await r.query(`SELECT id, studentId, name, admissionNo, studentClass, graduationYear FROM Graduations WHERE id IN (${ids.map((_, i) => `@g${i}`).join(",")}) ORDER BY studentClass, name`)).recordset || [];
+    if (!rows.length) return res.status(404).json({ message: "None of the selected graduates were found" });
+    const { getInstitutionHeader, getSigningOfficials } = require("../utils/reportExport");
+    const [institution, officials] = await Promise.all([getInstitutionHeader(req.pool), getSigningOfficials(req.pool)]);
+    const principal = officials.find((o) => /principal|head ?teacher/i.test(o.title || "")) || null;
+    const second = officials.find((o) => o !== principal && /dean|registrar|deputy|academic/i.test(o.title || "")) || null;
+    const signatures = [principal ? { title: principal.title, name: principal.name } : { title: "Principal" }, ...(second ? [{ title: second.title, name: second.name }] : [])];
+    const reg = require("../utils/docKit/registry");
+    const school = institution.schoolName || "the institution";
+    const certificates = [];
+    for (const g of rows) {
+      const year = g.graduationYear ? String(g.graduationYear) : null;
+      const security = await reg.issueForRequest(req, {
+        type: "certificate", ref: `graduation:${g.id}`, holderName: g.name || null,
+        title: `Certificate of completion${year ? ` ${year}` : ""}`,
+        lines: [["Year of completion", year], ["Class", g.studentClass || null]],
+        content: { graduation: g.id, student: g.studentId, name: g.name, year: g.graduationYear, cls: g.studentClass },
+      });
+      certificates.push({
+        kicker: "Certificate of completion", title: "Completion of studies", holder: g.name || "—",
+        body: `was a registered student of ${school} under the approved academic programme and has completed all required academic units, teaching practice and institutional assessments prescribed by the curriculum, meeting every academic and administrative requirement${year ? `, in the year ${year}` : ""}. The college congratulates the graduate and wishes them every success.`,
+        details: [["Year", year], ["Admission no.", g.admissionNo || null], ["Class", g.studentClass || null]],
+        signatures, security,
+      });
+    }
+    const { buildCertificatePdf } = require("../utils/docKit/certificate");
+    const pdf = await buildCertificatePdf({ institution, certificates, title: "Certificates of completion", protect: reg.protectFor(req) });
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="Completion-certificates-${certificates.length}.pdf"`);
+    res.setHeader("Cache-Control", "private, no-store");
+    if (certificates.length === 1 && certificates[0].security) { res.setHeader("X-Doc-No", certificates[0].security.docNo); res.setHeader("X-Doc-Code", certificates[0].security.code); }
+    res.send(pdf);
+  } catch (err) {
+    console.error("COMPLETION CERTIFICATES ERROR:", err);
+    res.status(500).json({ message: "Could not create the certificates" });
+  }
+});
+
 router.get("/ceremonies", async (req, res) => {
   try {
     const r = await req.pool.request().query(`

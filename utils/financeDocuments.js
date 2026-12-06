@@ -27,7 +27,12 @@
 
 const fs = require("fs");
 const path = require("path");
+const crypto = require("crypto");
 const PDFDocument = require("pdfkit");
+/* Update 19 (report overhaul Phase 4): Savannah house style + security layers. */
+const { SAVANNAH: S, registerFonts } = require("./docKit/theme");
+const { beads, guilloche, microLine, watermark, securityThread, seal, fingerprint, protectOptions } = require("./docKit/security");
+const { initialsOf } = require("./docKit/draw");
 
 let QRCode = null;
 try { QRCode = require("qrcode"); } catch { QRCode = null; }
@@ -62,7 +67,7 @@ const ISSUER_DEFAULTS = {
   logoPath: "", // absolute path, or relative to the backend root, to a PNG/JPG logo
   signaturePath: "", // PNG/JPG of a signature (transparent PNG works best)
   logoIncludesName: false, // true when the logo is a wordmark that already spells the name
-  primary: "#8B1E2D",
+  primary: "#1F4D3A", // Savannah green (house style)
   terms: "Payment is due by the due date shown. Quote the invoice number as your payment reference. Credits are deposited once the payment has been confirmed.",
   receiptNote: "Thank you for your payment. Examination credits, where applicable, are deposited into your wallet once issued by Doravo Finance.",
   invoiceFooter: "This is a computer-generated invoice and is valid without a signature.",
@@ -166,16 +171,18 @@ function getIssuerProfile() {
 /* ───────────────────────── helpers ───────────────────────── */
 
 const C = {
-  ink: "#0F172A",
-  body: "#334155",
-  muted: "#64748B",
-  faint: "#94A3B8",
-  rule: "#E2E8F0",
-  tint: "#F8FAFC",
-  success: "#15803D",
-  danger: "#B91C1C",
-  warning: "#B45309",
+  ink: S.ink,
+  body: S.body,
+  muted: S.mid,
+  faint: S.muted,
+  rule: S.line,
+  tint: S.cream,
+  success: S.green,
+  danger: S.terra,
+  warning: "#9A6512", // deep ochre: readable on white
 };
+/* The old maroon default (and an unset colour) become the house green; a colour chosen on the dashboard stays. */
+const housePrimary = (p) => (!p || /^#?8b1e2d$/i.test(String(p).trim()) ? S.green : p);
 
 const PAGE = { w: 595.28, h: 841.89, m: 48 };
 const CONTENT_W = PAGE.w - PAGE.m * 2;
@@ -302,10 +309,21 @@ function invoiceTotals(invoice, lines) {
 }
 
 /** render a pdfkit document to a Buffer */
-function toBuffer(build) {
+function toBuffer(build, { protect = true, layers = null } = {}) {
   return new Promise((resolve, reject) => {
     try {
-      const doc = new PDFDocument({ size: "A4", margin: 0, bufferPages: true, info: {} });
+      const doc = new PDFDocument({ size: "A4", margin: 0, bufferPages: true, info: {}, ...protectOptions(protect) });
+      // house fonts: the drawing code below names the standard fonts; map them to the embedded ones
+      const F = registerFonts(doc);
+      const MAP = { Helvetica: F.body, "Helvetica-Bold": F.bold, "Helvetica-Oblique": F.body, "Helvetica-BoldOblique": F.bold };
+      const font = doc.font.bind(doc);
+      doc.font = (name, ...rest) => font(MAP[name] || name, ...rest);
+      doc._F = F;
+      if (layers) {
+        const under = () => underlay(doc, layers);
+        doc.on("pageAdded", under);
+        under();
+      }
       const chunks = [];
       doc.on("data", (c) => chunks.push(c));
       doc.on("end", () => resolve(Buffer.concat(chunks)));
@@ -316,6 +334,24 @@ function toBuffer(build) {
     }
   });
 }
+
+/* Security layers under the content of every page: personalised watermark, bead borders carrying
+   the document's fingerprint, colour-shifting thread and a guilloche behind the letterhead. */
+function underlay(doc, { name, number, seq }) {
+  const F = doc._F;
+  doc.save();
+  watermark(doc, `${name} · ${number}`, { font: F.head, size: 8, opacity: 0.035, gap: 44 });
+  beads(doc, 0, 0, PAGE.w, 9, { seq });
+  beads(doc, 0, PAGE.h - 9, PAGE.w, 9, { seq });
+  securityThread(doc, 16, 90, PAGE.h - 180, `${name} ${number} genuine`, { font: F.bold, w: 4.5 });
+  guilloche(doc, PAGE.m, 30, CONTENT_W, 70, { color: S.green, opacity: 0.06, lines: 11, waves: 6 });
+  doc.restore();
+  doc.x = PAGE.m; doc.y = PAGE.m;
+}
+const layersFor = (issuer, number, parts) => ({
+  name: issuer.name || "Doravo", number,
+  seq: fingerprint(crypto.createHash("sha256").update(JSON.stringify(parts)).digest("hex")),
+});
 
 async function qrPng(text) {
   if (!QRCode) return null;
@@ -346,7 +382,7 @@ function label(doc, text, x, y, opts = {}) {
 /** Letterhead: logo/monogram + name + tagline on the left, contact block right. Returns next y. */
 function drawLetterhead(doc, issuer) {
   const top = 40;
-  const primary = issuer.primary || ISSUER_DEFAULTS.primary;
+  const primary = housePrimary(issuer.primary);
   const logo = resolveLogo(issuer.logoPath);
   const mark = 44;
   const nameW = 255; // keeps clear of the 220pt contact block on the right
@@ -414,8 +450,10 @@ function drawLetterhead(doc, issuer) {
   });
 
   const y = Math.max(leftBottom, cy) + 12;
-  rule(doc, y, { color: C.ink, width: 1 });
-  return y + 1;
+  rule(doc, y, { color: S.green, width: 1 });
+  rule(doc, y + 2.2, { color: S.ochre, width: 0.8 });
+  if (doc._F) microLine(doc, PAGE.m, PAGE.m + CONTENT_W, y + 5.5, `${issuer.name || "DORAVO"} GENUINE DOCUMENT`.toUpperCase(), { font: doc._F.body, size: 2, color: S.green });
+  return y + 8;
 }
 
 /** Footer: hairline, legal line, page note. */
@@ -429,6 +467,7 @@ function drawFooter(doc, issuer, note) {
 
 function drawFooterOn(doc, issuer, note) {
   const y = PAGE.h - 46;
+  if (doc._F) microLine(doc, PAGE.m, PAGE.m + CONTENT_W, y - 3, `${issuer.name || "DORAVO"} GENUINE`.toUpperCase(), { font: doc._F.body, size: 2, color: S.mid });
   rule(doc, y);
   const legal = [
     issuer.name,
@@ -638,7 +677,7 @@ async function drawVerification(doc, payload, caption, y) {
   const tx = png ? PAGE.m + size + 22 : PAGE.m;
   doc.font("Helvetica-Bold").fontSize(7.5).fillColor(C.ink).text("Verification", tx, y + 6, { lineBreak: false });
   doc.font("Helvetica").fontSize(7.3).fillColor(C.muted)
-    .text(caption, tx, y + 18, { width: 230, lineGap: 1.5 });
+    .text(caption, tx, y + 18, { width: 140, lineGap: 1.5 }); // narrow: the seal sits to the right
 }
 
 /** Signature line block at the bottom-right. */
@@ -650,6 +689,9 @@ function drawSignature(doc, issuer, y) {
     try { doc.image(sig, x + 25, y + 2, { fit: [w - 50, 40], align: "center", valign: "bottom" }); } catch { /* unreadable image */ }
   }
   rule(doc, y + 44, { x, w, color: C.body, width: 0.75 });
+  if (doc._F) {
+    seal(doc, x - 38, y + 38, 31, { fonts: doc._F, name: issuer.name || "", line2: "Finance office", year: String(new Date().getFullYear()), initials: initialsOf(issuer.name || "D"), color: S.green });
+  }
   doc.font("Helvetica-Bold").fontSize(8.5).fillColor(C.ink)
     .text(issuer.signatory?.name || "Authorised signatory", x, y + 50, { width: w, align: "center", lineBreak: false });
   doc.font("Helvetica").fontSize(7.5).fillColor(C.muted)
@@ -658,9 +700,9 @@ function drawSignature(doc, issuer, y) {
 
 /* ───────────────────────── INVOICE ───────────────────────── */
 
-async function buildInvoicePdf(invoice, { issuer = getIssuerProfile(), paidWith = null } = {}) {
+async function buildInvoicePdf(invoice, { issuer = getIssuerProfile(), paidWith = null, protect = true } = {}) {
   issuer = { ...getIssuerProfile(), ...(issuer || {}) };
-  const primary = issuer.primary || ISSUER_DEFAULTS.primary;
+  const primary = housePrimary(issuer.primary);
   const currency = String(pick(invoice, "currency") || "KES").toUpperCase();
   const number = pick(invoice, "invoice_number", "invoiceNumber") || `INV-${invoice?.id ?? ""}`;
   const status = String(pick(invoice, "status") || "issued").toLowerCase();
@@ -800,14 +842,14 @@ async function buildInvoicePdf(invoice, { issuer = getIssuerProfile(), paidWith 
     if (issuer.showSignatureLine !== false) drawSignature(doc, issuer, by);
 
     drawFooter(doc, issuer, issuer.invoiceFooter ?? ISSUER_DEFAULTS.invoiceFooter);
-  });
+  }, { protect, layers: layersFor(issuer, number, { number, status, total: t.total, billName, lines }) });
 }
 
 /* ───────────────────────── RECEIPT ───────────────────────── */
 
-async function buildReceiptPdf(receipt, { issuer = getIssuerProfile(), invoice = null } = {}) {
+async function buildReceiptPdf(receipt, { issuer = getIssuerProfile(), invoice = null, protect = true } = {}) {
   issuer = { ...getIssuerProfile(), ...(issuer || {}) };
-  const primary = issuer.primary || ISSUER_DEFAULTS.primary;
+  const primary = housePrimary(issuer.primary);
   const currency = String(pick(receipt, "currency") || pick(invoice, "currency") || "KES").toUpperCase();
   const number = pick(receipt, "receipt_number", "receiptNumber") || `RCT-${receipt?.id ?? ""}`;
   const amount = num(pick(receipt, "amount", "amount_paid", "total_amount"));
@@ -927,7 +969,7 @@ async function buildReceiptPdf(receipt, { issuer = getIssuerProfile(), invoice =
     if (issuer.showSignatureLine !== false) drawSignature(doc, issuer, by);
 
     drawFooter(doc, issuer, issuer.receiptFooter ?? ISSUER_DEFAULTS.receiptFooter);
-  });
+  }, { protect, layers: layersFor(issuer, number, { number, amount, from, reference, invNumber }) });
 }
 
 module.exports = {

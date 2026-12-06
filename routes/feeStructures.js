@@ -29,6 +29,22 @@
 const { createRepo: createStructRepo } = require("../services/feeStructures/repo");
 const { createFeeStructureService, totalsOf, slug, RESIDENCE } = require("../services/feeStructures/service");
 const { buildFeeStructurePdf } = require("../services/feeStructures/pdf");
+const { issueForRequest } = require("../utils/docKit/registry");
+
+/* Update 17: every fee structure PDF is registered (same structure -> same code), so a parent can check a
+   copy at /verify/doc. `issuer` is a request or a request-like { pool, tenant, user, get, protocol }. */
+function feeStructureSecurity(issuer, structure, totalsOfFn) {
+  if (!issuer || !structure) return Promise.resolve(null);
+  const t = totalsOfFn(structure);
+  return issueForRequest(issuer, {
+    type: "fee-structure",
+    ref: `fee-structure:${structure.id || structure.name}:${structure.academic_year || ""}`,
+    title: `Fee structure ${structure.academic_year || ""}: ${structure.name || ""}`.trim(),
+    holderName: null,
+    lines: [["Structure", structure.name || null], ["Academic year", structure.academic_year ? String(structure.academic_year) : null], ["Classes", (structure.classes || []).join(", ") || null], ["Total for the year", `KES ${Number(t.year || 0).toLocaleString("en-KE")}`]],
+    content: { items: structure.items || [], terms: structure.terms || [], due: structure.due_dates || {}, classes: structure.classes || [], residence: structure.residence || null },
+  });
+}
 
 /** The portal address the links point at: PUBLIC_APP_URL / FRONTEND_URL (first non-localhost), else the page's origin. */
 function publicBaseUrl(req) {
@@ -76,11 +92,12 @@ function mountFeeStructureRoutes(router, ctx) {
   const makeSenders = deps.makeSenders || ((req) => realSenders(req, smsConfigured));
 
   async function documentFor(req, structure, { link = "", student: who = null } = {}) {
-    const [school, channels] = await Promise.all([
+    const [school, channels, security] = await Promise.all([
       loadSchool(req),
       svc(req).paymentChannels().catch(() => []),
+      req.pool ? feeStructureSecurity(req, structure, totalsOf) : null,
     ]);
-    return buildFeeStructurePdf({ structure, school: school || {}, channels, link, student: who });
+    return buildFeeStructurePdf({ structure, school: school || {}, channels, link, student: who, security });
   }
 
   const fs = (req) => createFeeStructureService({

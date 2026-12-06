@@ -119,7 +119,7 @@ function fmtWhen(value, tz) {
 }
 
 /* ── PDF ────────────────────────────────────────────────────────────────── */
-async function buildAttendancePdf({ institution, assessment, did, didNot, tz }) {
+async function buildAttendancePdf({ institution, assessment, did, didNot, tz, security = null }) {
   const total = did.length + didNot.length;
   const audience = assessment.year_of_study ? `Year ${assessment.year_of_study} (all classes)` : (assessment.class_name || "");
   const num = (rows) => rows.map((r, i) => ({ ...r, n: i + 1 }));
@@ -178,15 +178,22 @@ async function buildAttendancePdf({ institution, assessment, did, didNot, tz }) 
     subtitle: [assessment.subject, audience].filter(Boolean).join("  ·  "),
     sections,
     landscape: false, // a name list reads better on a portrait page
+    security,
   });
 }
 
 /** One call for the controller: load + header + PDF. Returns { buffer, filename } or null if no such assessment. */
-async function generateAttendancePdf(pool, assessmentId, tz) {
+async function generateAttendancePdf(pool, assessmentId, tz, req = null) {
   const data = await loadAttendance(pool, assessmentId);
   if (!data) return null;
   const institution = await getInstitutionHeader(pool);
-  const buffer = await buildAttendancePdf({ institution, ...data, tz });
+  // update 16: registered in the document registry (QR code + document number) when called for a request
+  const security = req ? await require("./docKit/registry").issueForRequest(req, {
+    type: "attendance-report", ref: `e-assessment:${assessmentId}`, title: `Exam Attendance Register: ${String(data.assessment.title || "E-Assessment").slice(0, 120)}`,
+    lines: [["Assessment", data.assessment.title || "E-Assessment"], ["Subject", data.assessment.subject || null], ["Did the exam", String(data.did.length)], ["Did not do it", String(data.didNot.length)]],
+    content: { a: assessmentId, did: data.did.map((x) => [x.username || x.name, x.submittedAt || x.status || null]), not: data.didNot.map((x) => x.username || x.name) },
+  }) : null;
+  const buffer = await buildAttendancePdf({ institution, ...data, tz, security });
   const safeTitle = String(data.assessment.title || "assessment").replace(/[^A-Za-z0-9 _.-]+/g, "_").trim().slice(0, 60) || "assessment";
   return { buffer, filename: `Attendance - ${safeTitle}.pdf`, counts: { did: data.did.length, didNot: data.didNot.length } };
 }
