@@ -4,10 +4,12 @@ const combine = require("../utils/combinedSubjects");
 const { effScoreSql } = require("../utils/lmsExamShare"); // paper score with the LMS coursework share applied (final mark)
 const extras = require("../utils/examReportExtras");
 const { countFailedSubjects, getOverallResultWithFails } = require("../utils/grading");
+const { computeInsights } = require("../utils/examInsights");
 const {
   getMainExamAnalytics,
   getSubjectAnalytics,
   getStudentExaminationProfile,
+  getPassMark,
   loadNominalRoll,
   loadCombineMap,
   computeClassPerformance,
@@ -842,7 +844,123 @@ const getExamComparisonReport = async (req, res) => {
   }
 };
 
+/* =========================================================================
+   14. EXAMINATION INSIGHTS (update 26)
+   GET /main-exams/:id/analytics/insights            (the Analytics tab)
+   GET /main-exams/:mainExamId/reports/analysis       and the other analysis reports
+   Query: class=<class name> or classId=<Classes.id> to look at one class;
+          compare=<mainExamId> to compare with an earlier examination.
+   Everything comes from utils/examInsights.computeInsights over the Nominal
+   Roll, so the screen and every download agree (§51).
+========================================================================= */
+const MAX_INDIVIDUAL_PAGES = 400;
+
+/* Removes every position from the insights (institutions that do not rank learners). */
+function hidePositions(insights) {
+  (insights.candidates || []).forEach((c) => {
+    c.overall_position = null; c.class_position = null; c.prev_position = null; c.movement = null;
+    (c.detail || []).forEach((d) => { if (d) d.position = null; });
+  });
+  return insights;
+}
+
+function insightsHandler({ detail = false, report = "insights" } = {}) {
+  return async (req, res) => {
+    try {
+      const pool = req.pool;
+      const mainExamId = toInt(req.params.mainExamId || req.params.id);
+      if (!mainExamId) return res.status(400).json({ success: false, message: "Invalid id" });
+      const q = req.query || {};
+      const compareId = toInt(q.compare);
+      if (compareId && compareId === mainExamId) return res.status(400).json({ success: false, message: "Choose a different examination to compare with." });
+
+      const exam = await pool.request().input("id", sql.Int, mainExamId)
+        .query(`SELECT id, name, academic_year, term FROM main_examinations WHERE id = @id`);
+      const examination = exam.recordset[0];
+      if (!examination) return res.status(404).json({ success: false, message: "Main examination not found" });
+
+      // ?only=classes: just the classes that sat (the Report Centre's class picker) — no statistics
+      if (q.only === "classes") {
+        const roll = await loadNominalRoll(pool, mainExamId);
+        const counts = {};
+        (roll.rows || []).forEach((r) => { if (r.class) counts[r.class] = (counts[r.class] || 0) + 1; });
+        const classes = Object.keys(counts).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map((name) => ({ name, candidates: counts[name] }));
+        return res.json({ success: true, examination, classes, max_individual_pages: MAX_INDIVIDUAL_PAGES });
+      }
+
+      let scope = String(q.class || "").trim() || null;
+      const classId = toInt(q.classId);
+      if (!scope && classId) {
+        const c = await pool.request().input("classId", sql.Int, classId).query(`SELECT name FROM Classes WHERE id = @classId`);
+        if (!c.recordset[0]) return res.status(404).json({ success: false, message: "Class not found" });
+        scope = c.recordset[0].name;
+      }
+
+      let previous = null;
+      if (compareId) {
+        const p = await pool.request().input("id", sql.Int, compareId)
+          .query(`SELECT id, name, academic_year, term FROM main_examinations WHERE id = @id`);
+        if (!p.recordset[0]) return res.status(404).json({ success: false, message: "The examination to compare with was not found." });
+        previous = p.recordset[0];
+      }
+
+      const [roll, gradingSystem, passMark, prevRoll] = await Promise.all([
+        loadNominalRoll(pool, mainExamId),
+        examPct.loadGradingSystem(pool),
+        getPassMark(pool),
+        previous ? loadNominalRoll(pool, previous.id) : Promise.resolve(null),
+      ]);
+      // a class name that matches no candidate's class (typo, other school's class) is reported, not guessed
+      if (scope && !(roll.rows || []).some((r) => r.class === scope)) {
+        const known = [...new Set((roll.rows || []).map((r) => r.class).filter(Boolean))];
+        const hit = known.find((c) => String(c).trim().toLowerCase() === scope.toLowerCase());
+        if (hit) scope = hit;
+        else return res.status(404).json({ success: false, message: `No candidates from ${scope} sat this examination.` });
+      }
+      if (detail) {
+        const n = (roll.rows || []).filter((r) => !scope || r.class === scope).length;
+        if (n > MAX_INDIVIDUAL_PAGES) {
+          return res.status(400).json({ success: false, message: `Choose a class: one PDF holds up to ${MAX_INDIVIDUAL_PAGES} candidate pages and this examination has ${n} candidates.` });
+        }
+      }
+
+      const insights = computeInsights(roll, {
+        passMark, gradingSystem, scope, detail,
+        previousRoll: prevRoll, previousName: previous ? previous.name : null,
+      });
+      // Institution type: where positions are not shown (Settings › Institution type), none are sent to
+      // the screen either. The downloads drop them again in applyProfileToShape. TTC unchanged.
+      let showPositions = true;
+      try {
+        const { getInstitutionHeader } = require("../utils/reportExport");
+        const inst = await getInstitutionHeader(pool);
+        if (inst && inst.profile && inst.profile.showPositions === false) showPositions = false;
+      } catch (_e) { /* no settings row: positions shown, as before */ }
+      if (!showPositions) hidePositions(insights);
+      res.json({
+        success: true,
+        report,
+        generated_at: new Date().toISOString(),
+        examination,
+        previous_examination: previous,
+        show_positions: showPositions,
+        ...insights,
+      });
+    } catch (err) {
+      console.error("GET EXAM INSIGHTS ERROR:", err);
+      res.status(500).json({ success: false, message: "Server error building the examination analysis" });
+    }
+  };
+}
+
+const getExamInsights = insightsHandler();
+const getInsightsDetail = insightsHandler({ detail: true, report: "individual_analysis" });
+
 module.exports = {
+  getExamInsights,
+  getInsightsDetail,
+  MAX_INDIVIDUAL_PAGES,
+  hidePositions,
   getSummaryReport,
   getSubjectResultsReport,
   getStudentResultReport,

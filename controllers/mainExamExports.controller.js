@@ -14,8 +14,11 @@ const {
   getMissingMarksReport,
   getClassGenderReport,
   getExamComparisonReport,
+  getExamInsights,
+  getInsightsDetail,
   runHandler,
 } = require("./mainExamReports.controller");
+const { INSIGHT_SHAPES } = require("../utils/insightShapes");
 const extras = require("../utils/examReportExtras");
 const { getTimetable } = require("./examSubjectSession.controller");
 const {
@@ -944,59 +947,83 @@ const REPORTS = {
   "missing-marks": { handler: getMissingMarksReport, params: ["mainExamId"], shape: SHAPES.missingMarks },
   "class-gender-analysis": { handler: getClassGenderReport, params: ["mainExamId"], shape: SHAPES.classGenderAnalysis },
   "exam-comparison": { handler: getExamComparisonReport, params: ["mainExamId"], shape: SHAPES.examComparison },
+  // update 26: the analysis reports, all from the examination insights (utils/examInsights.js).
+  // Optional query: class / classId (one class) and compare (an earlier examination).
+  analysis: { handler: getExamInsights, params: ["mainExamId"], shape: INSIGHT_SHAPES.analysis },
+  "class-analysis": { handler: getExamInsights, params: ["mainExamId"], shape: INSIGHT_SHAPES.classAnalysis },
+  "subject-top": { handler: getExamInsights, params: ["mainExamId"], shape: INSIGHT_SHAPES.subjectTop },
+  "needs-support": { handler: getExamInsights, params: ["mainExamId"], shape: INSIGHT_SHAPES.needsSupport },
+  "score-distribution": { handler: getExamInsights, params: ["mainExamId"], shape: INSIGHT_SHAPES.scoreDistribution },
+  "individual-analysis": { handler: getInsightsDetail, params: ["mainExamId"], shape: INSIGHT_SHAPES.individualAnalysis },
 };
+
+/* Reports a report pack can hold: no subject, class or candidate in the URL. */
+const PACK_KEYS = Object.keys(REPORTS).filter((k) => REPORTS[k].params.length === 1);
+const QUERY_KEYS = ["class", "classId", "compare"];
+
+/* Builds one report file. Returns { buffer, filename } or { error: { statusCode, data } }.
+   Shared by the single-report routes and the report pack (ZIP). */
+async function produceExport(req, reportKey, format, routeParams, query) {
+  const config = REPORTS[reportKey];
+  const pool = req.pool;
+  const mainExamId = toInt(routeParams.mainExamId);
+  const params = {};
+  config.params.forEach((p) => { params[p] = routeParams[p]; });
+  const q = {};
+  QUERY_KEYS.forEach((k) => { if (query && query[k] != null && query[k] !== "") q[k] = query[k]; });
+
+  const { statusCode, data } = await runHandler(config.handler, { pool, params, query: q });
+  if (statusCode !== 200) return { error: { statusCode, data } };
+
+  const [examInfo, institution] = await Promise.all([loadExamHeaderInfo(pool, mainExamId), getInstitutionHeader(pool)]);
+  // Institution type: learner / trainee wording, levels or ratings, and no position columns where positions are off (TTC unchanged).
+  const shaped = applyProfileToShape(config.shape(data), institution.profile);
+  const scopeSlug = data && data.scope ? `-${slug(data.scope)}` : "";
+  const filenameBase = `${slug(examInfo.name)}-${reportKey}${scopeSlug}`;
+
+  if (format === "excel") {
+    const buffer = await buildReportWorkbook(shaped.excelSheets, {
+      schoolName: institution.schoolName,
+      examinationName: examInfo.name,
+      academicYear: examInfo.academic_year,
+    });
+    return { buffer, filename: `${filenameBase}.xlsx` };
+  }
+
+  // update 16: register the document so its QR code and code can be checked online
+  const rowCount = (shaped.pdfSections || []).reduce((n, sec) => n + ((sec && sec.rows) || []).length, 0);
+  const extra = QUERY_KEYS.filter((k) => q[k] != null).map((k) => `${k}=${q[k]}`);
+  const security = await issueForRequest(req, {
+    type: "exam-report",
+    ref: [`${mainExamId}:${reportKey}:${Object.values(params).join(":")}`, ...extra].join(":"),
+    title: [shaped.title, examInfo.name, data && data.scope ? data.scope : null].filter(Boolean).join(" · "),
+    lines: [["Report", shaped.title], ["Examination", examInfo.name], ["Academic year", examInfo.academic_year], ...(data && data.scope ? [["Class", data.scope]] : []), ["Rows", rowCount || null]],
+    content: { title: shaped.title, subtitle: shaped.subtitle || null, meta: shaped.meta || [], sections: (shaped.pdfSections || []).map((sec) => ({ h: sec.heading || null, rows: sec.rows || [], stats: sec.stats || [] })) },
+  });
+  const buffer = await buildReportPdf({
+    security,
+    institution,
+    examinationName: examInfo.name,
+    academicYear: examInfo.academic_year,
+    reportTitle: shaped.title,
+    subtitle: shaped.subtitle,
+    meta: shaped.meta,
+    landscape: shaped.landscape !== false,
+    sections: shaped.pdfSections,
+  });
+  return { buffer, filename: `${filenameBase}.pdf` };
+}
 
 /* Builds one Express handler for a given report key + format ("excel" |
    "pdf"). Registered twice per report in routes/mainExams.js. */
 function buildExportHandler(reportKey, format) {
-  const config = REPORTS[reportKey];
   return async (req, res) => {
     try {
-      const pool = req.pool;
       const mainExamId = toInt(req.params.mainExamId);
       if (!mainExamId) return res.status(400).json({ success: false, message: "Invalid main examination id" });
-
-      const params = {};
-      config.params.forEach((p) => { params[p] = req.params[p]; });
-
-      const { statusCode, data } = await runHandler(config.handler, { pool, params, query: req.query });
-      if (statusCode !== 200) return res.status(statusCode).json(data);
-
-      const [examInfo, institution] = await Promise.all([loadExamHeaderInfo(pool, mainExamId), getInstitutionHeader(pool)]);
-      // Institution type: learner / trainee wording, levels or ratings, and no position columns where positions are off (TTC unchanged).
-      const shaped = applyProfileToShape(config.shape(data), institution.profile);
-      const filenameBase = `${slug(examInfo.name)}-${reportKey}`;
-
-      if (format === "excel") {
-        const buffer = await buildReportWorkbook(shaped.excelSheets, {
-          schoolName: institution.schoolName,
-          examinationName: examInfo.name,
-          academicYear: examInfo.academic_year,
-        });
-        return sendExcelBuffer(res, buffer, `${filenameBase}.xlsx`);
-      }
-
-      // update 16: register the document so its QR code and code can be checked online
-      const rowCount = (shaped.pdfSections || []).reduce((n, sec) => n + ((sec && sec.rows) || []).length, 0);
-      const security = await issueForRequest(req, {
-        type: "exam-report",
-        ref: `${mainExamId}:${reportKey}:${Object.values(params).join(":")}`,
-        title: [shaped.title, examInfo.name].filter(Boolean).join(" · "),
-        lines: [["Report", shaped.title], ["Examination", examInfo.name], ["Academic year", examInfo.academic_year], ["Rows", rowCount || null]],
-        content: { title: shaped.title, subtitle: shaped.subtitle || null, meta: shaped.meta || [], sections: (shaped.pdfSections || []).map((sec) => ({ h: sec.heading || null, rows: sec.rows || [], stats: sec.stats || [] })) },
-      });
-      const buffer = await buildReportPdf({
-        security,
-        institution,
-        examinationName: examInfo.name,
-        academicYear: examInfo.academic_year,
-        reportTitle: shaped.title,
-        subtitle: shaped.subtitle,
-        meta: shaped.meta,
-        landscape: shaped.landscape !== false,
-        sections: shaped.pdfSections,
-      });
-      return sendPdfBuffer(res, buffer, `${filenameBase}.pdf`);
+      const out = await produceExport(req, reportKey, format, req.params, req.query);
+      if (out.error) return res.status(out.error.statusCode).json(out.error.data);
+      return format === "excel" ? sendExcelBuffer(res, out.buffer, out.filename) : sendPdfBuffer(res, out.buffer, out.filename);
     } catch (err) {
       console.error(`EXPORT REPORT ERROR (${reportKey}/${format}):`, err);
       res.status(500).json({ success: false, message: "Server error generating export" });
@@ -1004,4 +1031,65 @@ function buildExportHandler(reportKey, format) {
   };
 }
 
-module.exports = { REPORTS, SHAPES, buildExportHandler };
+/* update 26: REPORT PACK — several reports in one ZIP.
+   GET /main-exams/:mainExamId/reports/pack?keys=analysis,summary,…&format=pdf|excel|both
+   (+ class / classId / compare, passed to every report that uses them).
+   Each PDF is registered in Issued documents like a single download. A report
+   that cannot be made (e.g. a comparison with no earlier examination) is left
+   out and named in READ-ME.txt; the pack fails only if nothing could be made. */
+const MAX_PACK = 16;
+async function downloadReportPack(req, res) {
+  try {
+    const mainExamId = toInt(req.params.mainExamId);
+    if (!mainExamId) return res.status(400).json({ success: false, message: "Invalid main examination id" });
+    const format = ["pdf", "excel", "both"].includes(String(req.query.format)) ? String(req.query.format) : "pdf";
+    const keys = [...new Set(String(req.query.keys || "").split(",").map((k) => k.trim()).filter(Boolean))];
+    const bad = keys.filter((k) => !PACK_KEYS.includes(k));
+    if (!keys.length) return res.status(400).json({ success: false, message: "Choose at least one report for the pack." });
+    if (bad.length) return res.status(400).json({ success: false, message: `These reports cannot go in a pack: ${bad.join(", ")}.` });
+    if (keys.length > MAX_PACK) return res.status(400).json({ success: false, message: `A pack holds up to ${MAX_PACK} reports.` });
+
+    const JSZip = require("jszip");
+    const zip = new JSZip();
+    const formats = format === "both" ? ["pdf", "excel"] : [format];
+    const made = [];
+    const skipped = [];
+    for (const key of keys) {
+      for (const f of formats) {
+        // reports are made one after another: each reads the whole roll, so this keeps memory flat
+        const out = await produceExport(req, key, f, req.params, req.query);
+        if (out.error) {
+          skipped.push(`${key} (${f === "excel" ? "Excel" : "PDF"}): ${(out.error.data && out.error.data.message) || "could not be made"}`);
+          break; // the other format would fail for the same reason
+        }
+        zip.file(out.filename, out.buffer);
+        made.push(out.filename);
+      }
+    }
+    if (!made.length) return res.status(400).json({ success: false, message: skipped.join(" ") || "None of the reports could be made." });
+    const examInfo = await loadExamHeaderInfo(req.pool, mainExamId);
+    zip.file("READ-ME.txt", [
+      `Report pack: ${examInfo.name || "Main examination"}${examInfo.academic_year ? ` (${examInfo.academic_year})` : ""}`,
+      `Made: ${new Date().toISOString().replace("T", " ").slice(0, 16)} UTC`,
+      req.query.class || req.query.classId ? `Class: ${req.query.class || `id ${req.query.classId}`}` : "Scope: all classes",
+      "",
+      "Files:",
+      ...made.map((f) => `  ${f}`),
+      ...(skipped.length ? ["", "Not included:", ...skipped.map((x) => `  ${x}`)] : []),
+      "",
+      "Every PDF carries its own verification code and QR code (Issued documents).",
+    ].join("\r\n"));
+    const buffer = await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE", compressionOptions: { level: 6 } });
+    const name = `${slug(examInfo.name)}-report-pack${req.query.class ? `-${slug(req.query.class)}` : ""}.zip`;
+    res.setHeader("Content-Type", "application/zip");
+    res.setHeader("Content-Disposition", require("../utils/contentDisposition").attachment(name, "report-pack"));
+    res.setHeader("X-Pack-Files", String(made.length));
+    res.setHeader("X-Pack-Skipped", String(skipped.length));
+    return res.send(buffer);
+  } catch (err) {
+    console.error("REPORT PACK ERROR:", err);
+    res.status(500).json({ success: false, message: "Server error making the report pack" });
+  }
+}
+
+module.exports = { REPORTS, SHAPES, PACK_KEYS, buildExportHandler, produceExport, downloadReportPack };

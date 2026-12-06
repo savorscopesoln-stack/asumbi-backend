@@ -164,7 +164,7 @@ const corsOptions = {
   // bug in the export code itself) — so the report file downloads would
   // silently fall back to a generic name in production. Exposed here rather
   // than only working in dev (where the Vite proxy makes it same-origin).
-  exposedHeaders: ["Content-Disposition", "X-Doc-No", "X-Doc-Code", "X-Doc-Url"], // update 17: document number + verification code of a server-drawn PDF
+  exposedHeaders: ["Content-Disposition", "X-Doc-No", "X-Doc-Code", "X-Doc-Url", "X-Pack-Files", "X-Pack-Skipped"], // update 17: document number + verification code of a server-drawn PDF
   credentials: true,
 };
 

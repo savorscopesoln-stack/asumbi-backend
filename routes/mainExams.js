@@ -50,9 +50,11 @@ const {
   getMissingMarksReport,
   getClassGenderReport,
   getExamComparisonReport,
+  getExamInsights,
+  getInsightsDetail,
 } = require("../controllers/mainExamReports.controller");
 
-const { buildExportHandler } = require("../controllers/mainExamExports.controller");
+const { buildExportHandler, downloadReportPack } = require("../controllers/mainExamExports.controller");
 const { getSubjectCodes, updateSubjectCodes } = require("../controllers/mainExamSubjectCodes.controller");
 
 const { protect, requirePage } = require("../middleware/authMiddleware");
@@ -152,6 +154,9 @@ router.get("/:id/analytics", getMainExamAnalytics);
 router.get("/:id/analytics/students", getMainExamStudentAnalytics);
 router.get("/:id/analytics/students/:studentId", getStudentExaminationProfile);
 router.get("/:mainExamId/subjects/:subjectId/analytics", getSubjectAnalytics);
+// update 26: the whole Analytics tab in one call (?class=<name>&compare=<mainExamId>) — the same
+// computation as the analysis reports below (utils/examInsights.js).
+router.get("/:id/analytics/insights", getExamInsights);
 
 /* ---------------- Reports (§29-§33 — Phase 11) ----------------
    The 10 report types from §30, all authoritative/backend-computed
@@ -185,6 +190,13 @@ router.get("/:mainExamId/reports/students/:studentId/schedule", getCandidateSche
 router.get("/:mainExamId/reports/missing-marks", getMissingMarksReport);
 router.get("/:mainExamId/reports/class-gender-analysis", getClassGenderReport);
 router.get("/:mainExamId/reports/exam-comparison", getExamComparisonReport);
+// update 26: analysis reports (optional ?class= / ?classId= and ?compare=)
+router.get("/:mainExamId/reports/analysis", getExamInsights);
+router.get("/:mainExamId/reports/class-analysis", getExamInsights);
+router.get("/:mainExamId/reports/subject-top", getExamInsights);
+router.get("/:mainExamId/reports/needs-support", getExamInsights);
+router.get("/:mainExamId/reports/score-distribution", getExamInsights);
+router.get("/:mainExamId/reports/individual-analysis", getInsightsDetail);
 
 /* ---------------- Excel / PDF export (§29, §31-§33 — Phase 12-13) ----------------
    Same URL shape as the JSON report routes just above, with /excel or
@@ -223,6 +235,12 @@ router.get("/:mainExamId/reports/class-gender-analysis/excel", buildExportHandle
 router.get("/:mainExamId/reports/class-gender-analysis/pdf", buildExportHandler("class-gender-analysis", "pdf"));
 router.get("/:mainExamId/reports/exam-comparison/excel", buildExportHandler("exam-comparison", "excel"));
 router.get("/:mainExamId/reports/exam-comparison/pdf", buildExportHandler("exam-comparison", "pdf"));
+for (const key of ["analysis", "class-analysis", "subject-top", "needs-support", "score-distribution", "individual-analysis"]) {
+  router.get(`/:mainExamId/reports/${key}/excel`, buildExportHandler(key, "excel"));
+  router.get(`/:mainExamId/reports/${key}/pdf`, buildExportHandler(key, "pdf"));
+}
+// several reports in one ZIP (?keys=a,b,c&format=pdf|excel|both)
+router.get("/:mainExamId/reports/pack", downloadReportPack);
 
 /* =========================================================================
    ROUTE-LEVEL ERROR HANDLER

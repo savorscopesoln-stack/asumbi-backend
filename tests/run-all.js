@@ -26,6 +26,7 @@ require("./u21RenamedSubjects.test.js");
 require("./u22SubjectCodes.test.js");
 require("./u23ReportsRegister.test.js");
 require("./u24MeritGrades.test.js");
+require("./u26ExamInsights.test.js");
 require("./examReportExtras.test.js");
 require("./optionalSubjects.test.js");
 require("./downloadAccess.test.js");

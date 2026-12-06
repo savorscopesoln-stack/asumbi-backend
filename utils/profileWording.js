@@ -135,6 +135,8 @@ function applyProfileToShape(shaped, profile) {
         .filter(([label]) => !(hidePositions && POSITION_FIELD.test(String(label || ""))))
         .map(([label, value]) => [tx(label), value]);
     }
+    // a podium ranks learners 1-2-3: not shown where positions are off (update 26)
+    if (hidePositions && Array.isArray(sec.podium)) out.podium = null;
     if (Array.isArray(sec.stats)) out.stats = sec.stats.map((s) => ({ ...s, label: tx(s.label), sub: tx(s.sub) }));
     if (Array.isArray(sec.signatures)) out.signatures = sec.signatures.map((s) => (profile.terms?.teacher && /^Class teacher$/i.test(s) ? `Class ${profile.terms.teacher.toLowerCase()}` : s));
     return out;
