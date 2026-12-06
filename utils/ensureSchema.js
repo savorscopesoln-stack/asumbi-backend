@@ -38,6 +38,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     await require("../routes/competencies").ensureCompetencySchema(pool);
     await require("../routes/cbetMarks").ensureCbetSchema(pool);
     await require("../routes/timetable").ensureTimetableSchema(pool);
+    await require("../routes/profDocs").ensureProfDocsSchema(pool);
 
     /* ---------------- question-level allocation + undo history ----------------
        e_assessment_answer_assignments: when there are more teachers than

@@ -20,6 +20,7 @@ const PAGE_KEYS = [
   "E-Assessments",
   "Practicum",
   "Timetable",
+  "Professional Documents",
   "Registration",
   "Users",
   "Password Reset",

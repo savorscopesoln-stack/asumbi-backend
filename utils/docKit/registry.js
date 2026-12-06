@@ -31,7 +31,7 @@ const TYPES = {
   "report-card": "RC", "result-slip": "RS", transcript: "TR", "exam-report": "ER", "progress-report": "PR",
   receipt: "FR", invoice: "IN", statement: "FS", "fee-structure": "FT", certificate: "CT", "gate-pass": "GP",
   "leave-out": "LO", "attendance-report": "AR", "id-card": "ID", timetable: "TT", list: "LS", document: "DC",
-  analysis: "AN", practicum: "TP", "teacher-report": "TS",
+  analysis: "AN", practicum: "TP", "teacher-report": "TS", "prof-doc": "PD",
 };
 
 function newCode(rand = (n) => crypto.randomBytes(n)) {

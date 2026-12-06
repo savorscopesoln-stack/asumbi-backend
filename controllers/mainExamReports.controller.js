@@ -935,6 +935,8 @@ function insightsHandler({ detail = false, report = "insights" } = {}) {
         const { getInstitutionHeader } = require("../utils/reportExport");
         const inst = await getInstitutionHeader(pool);
         if (inst && inst.profile && inst.profile.showPositions === false) showPositions = false;
+        // update 27: findings and support reasons in the school's own words (learning area, unit, competence mark)
+        if (inst && inst.profile) require("../utils/profileWording").applyProfileToInsights(insights, inst.profile);
       } catch (_e) { /* no settings row: positions shown, as before */ }
       if (!showPositions) hidePositions(insights);
       res.json({

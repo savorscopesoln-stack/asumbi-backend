@@ -58,6 +58,9 @@ function wordRules(profile) {
     add(/\bPass Rate\b/g, () => "Competence Rate");
     add(/\bPass mark\b/g, () => "Competence mark");
     add(/\bpass mark\b/g, () => "competence mark");
+    // update 27 sweep: "Below pass" columns and "0 below pass" lines on CBET analysis reports
+    add(/\bBelow pass\b/g, () => "Not yet competent");
+    add(/\bbelow pass\b/g, () => "not yet competent");
   }
   return rules;
 }
@@ -133,7 +136,7 @@ function applyProfileToShape(shaped, profile) {
     if (Array.isArray(sec.fields)) {
       out.fields = sec.fields
         .filter(([label]) => !(hidePositions && POSITION_FIELD.test(String(label || ""))))
-        .map(([label, value]) => [tx(label), value]);
+        .map(([label, value]) => [tx(label), typeof value === "string" ? tx(value) : value]); // update 27: values too ("3 sat · 1 below pass")
     }
     // a podium ranks learners 1-2-3: not shown where positions are off (update 26)
     if (hidePositions && Array.isArray(sec.podium)) out.podium = null;
@@ -177,4 +180,16 @@ function documentWords(profile) {
   };
 }
 
-module.exports = { applyProfileToShape, documentWords, wordRules, rewriteText, POSITION_KEYS };
+/** Update 27 sweep: the analysis the SCREEN shows (key findings, why a learner needs support) gets the
+    same wording as the downloads: Learning area / Unit / Course for "subject", competence mark for CBET. */
+function applyProfileToInsights(insights, profile) {
+  if (!insights || !profile) return insights;
+  const rules = wordRules(profile);
+  if (!rules.length) return insights;
+  const tx = (s) => rewriteText(s, rules, false);
+  if (Array.isArray(insights.findings)) insights.findings = insights.findings.map(tx);
+  for (const c of insights.candidates || []) if (c && typeof c.support_reason === "string") c.support_reason = tx(c.support_reason);
+  return insights;
+}
+
+module.exports = { applyProfileToShape, applyProfileToInsights, documentWords, wordRules, rewriteText, POSITION_KEYS };

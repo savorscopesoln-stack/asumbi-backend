@@ -745,7 +745,9 @@ function drawPdfTable(doc, { columns, rows, totals, theme }) {
     // text columns may wrap down to ~45% of their longest value (never below 46pt)
     const minBody = isNumericCol[i] ? body : Math.min(body, Math.max(46, body * 0.45));
     const min = Math.max(minBody, headWord) + pad;
-    return { natural, min };
+    // the longest single word (heading or a number cell) never breaks mid-word: "Reflectio-n", "W-k"
+    const floor = (isNumericCol[i] ? Math.max(body, headWord) : headWord) + pad;
+    return { natural, min, floor: Math.min(floor, min) };
   });
 
   const n = columns.length;
@@ -768,6 +770,10 @@ function drawPdfTable(doc, { columns, rows, totals, theme }) {
     const spare = W - sum("min");
     const want = m.reduce((s, x) => s + (x.natural - x.min), 0) || 1;
     widths = m.map((x) => x.min + spare * ((x.natural - x.min) / want));
+  } else if (sum("floor") < W) {
+    // update 27: shrink only what can wrap; every column keeps its unbreakable floor
+    const k = (W - sum("floor")) / (m.reduce((s, x) => s + (x.min - x.floor), 0) || 1);
+    widths = m.map((x) => x.floor + (x.min - x.floor) * k);
   } else {
     const k = W / sum("min");
     widths = m.map((x) => x.min * k);
@@ -859,6 +865,41 @@ function drawSignatures(doc, y, labels) {
   if (last) { drawSeal(doc, last.x + last.w * 0.5, last.ly - 6, 36); }
   doc.lineWidth(1);
   return y + rowsNeeded * 54 + 6;
+}
+
+/* Update 27 (Professional Documents): an approval block with a stamp. approval = { status: "APPROVED" | "RETURNED"
+   | "SUBMITTED" | "DRAFT", lines: [[label, value]], note }. Green for approved, ochre otherwise. */
+function drawApproval(doc, y, approval) {
+  const L = doc.page.margins.left;
+  const W = contentWidth(doc);
+  const lines = (approval.lines || []).filter((x) => x && x[1] != null && x[1] !== "");
+  const note = approval.note ? safeText(String(approval.note)) : "";
+  doc.font(F.body).fontSize(8.5);
+  const noteH = note ? doc.heightOfString(note, { width: W * 0.62 - 20 }) + 6 : 0;
+  const h = Math.max(78, 18 + lines.length * 14 + noteH + 10);
+  if (y + h + 10 > bottomLimit(doc)) y = newPage(doc);
+  const ok = String(approval.status || "").toUpperCase() === "APPROVED";
+  const colour = ok ? "#1F4D3A" : "#B45309";
+  doc.roundedRect(L, y, W, h, 3).lineWidth(0.75).strokeColor(PDF.RULE).stroke();
+  let ly = y + 10;
+  lines.forEach(([label, value]) => {
+    doc.font(F.body).fontSize(7).fillColor(PDF.MUTED).text(String(label).toUpperCase(), L + 12, ly + 1, { width: 110, lineBreak: false, characterSpacing: 0.3 });
+    doc.font(F.bold).fontSize(9).fillColor(PDF.INK).text(clipText(doc, String(value), W * 0.62 - 130), L + 124, ly, { lineBreak: false });
+    ly += 14;
+  });
+  if (note) doc.font(F.body).fontSize(8.5).fillColor(PDF.MUTED).text(note, L + 12, ly + 2, { width: W * 0.62 - 20 });
+  // the stamp: a double-ruled rotated box with the status and the date
+  const sw = 168, sh = 54;
+  const cx = L + W - sw / 2 - 26, cy = y + h / 2;
+  doc.save();
+  doc.rotate(-8, { origin: [cx, cy] });
+  doc.roundedRect(cx - sw / 2, cy - sh / 2, sw, sh, 6).lineWidth(2).strokeColor(colour).stroke();
+  doc.roundedRect(cx - sw / 2 + 4, cy - sh / 2 + 4, sw - 8, sh - 8, 4).lineWidth(0.7).strokeColor(colour).stroke();
+  doc.font(F.bold).fontSize(17).fillColor(colour).text(String(approval.status || "").toUpperCase(), cx - sw / 2, cy - 15, { width: sw, align: "center", characterSpacing: 2, lineBreak: false });
+  if (approval.stampLine) doc.font(F.body).fontSize(7.5).fillColor(colour).text(safeText(approval.stampLine), cx - sw / 2 + 6, cy + 6, { width: sw - 12, align: "center", lineBreak: false });
+  doc.restore();
+  doc.lineWidth(1).fillColor(PDF.INK);
+  return y + h + 10;
 }
 
 /* The school's official seal (security layer 1), once per document. */
@@ -1103,6 +1144,7 @@ function buildReportPdf({ institution, examinationName, academicYear, reportTitl
           // a section that already says why it is empty doesn't also need an empty table under it
           drawPdfTable(doc, { columns: section.columns, rows: section.rows || [], totals: section.totals, theme });
         }
+        if (section.approval) { doc.y = drawApproval(doc, doc.y + 4, section.approval); }
         if (section.signatures && section.signatures.length) { doc.y = drawSignatures(doc, doc.y, section.signatures); }
         doc.x = L;
       });

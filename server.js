@@ -467,6 +467,8 @@ app.use("/api/report-notes", require("./routes/reportNotes"));
 // CBE core competencies and values (class teacher / office), CBET unit mark sheet (TVET), multi-exam progress reports.
 app.use("/api/competencies", require("./routes/competencies"));
 app.use("/api/cbet-marks", require("./routes/cbetMarks"));
+// Update 27: professional documents (schemes of work, lesson plans, records of work) with HoD / Deputy approval. Core: no module gate.
+app.use("/api/prof-docs", protect, require("./routes/profDocs"));
 {
   const progress = require("./controllers/progressReport.controller");
   app.get("/api/progress-reports", protect, requirePage("Reports"), progress.getProgress);

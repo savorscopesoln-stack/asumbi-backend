@@ -1,0 +1,258 @@
+/* =========================================================================
+   PROFESSIONAL DOCUMENTS: GENERATION AND CHECKS (update 27). Pure functions.
+
+   generateScheme   the teacher picks sub-strands (topics / sessions) from a curriculum design and
+                    the term's weeks; every lesson gets its outcomes, experiences and inquiry
+                    question from the design, spread over the lessons the design suggests
+   recordFromScheme the record of work starts as the scheme's lessons, each to be dated and reflected on
+   lessonPlanFromRow a lesson plan pre-filled from one scheme lesson
+   compliance       who has (not) submitted a scheme / record for each teaching assignment
+   matchDesign      the library design for a class + subject ("Grade 7 East" + "Maths")
+   cleanRows / cleanPlan  input limits for anything a browser sends
+========================================================================= */
+
+const MAX_ROWS = 800;
+const MAX_TEXT = 2000;
+const MAX_LIST = 20;
+
+const clip = (v, n = MAX_TEXT) => String(v == null ? "" : v).replace(/\u0000/g, "").slice(0, n);
+const toInt = (v, d = 0) => { const n = Number.parseInt(v, 10); return Number.isFinite(n) ? n : d; };
+const list = (v) => (Array.isArray(v) ? v : v == null || v === "" ? [] : String(v).split(/\n+/)).map((x) => clip(x, 600).trim()).filter(Boolean).slice(0, MAX_LIST);
+
+/** Items of `arr` for lesson i of n: proportional slices; when there are fewer items than lessons each lesson gets one. */
+function spread(arr, n, i) {
+  const L = arr.length;
+  if (!L || n <= 0) return [];
+  if (L <= n) return [arr[Math.min(L - 1, Math.floor((i * L) / n))]];
+  const a = Math.floor((i * L) / n);
+  const b = Math.floor(((i + 1) * L) / n);
+  return arr.slice(a, Math.max(b, a + 1));
+}
+
+/** Sub-strands of a design in teaching order, optionally only the chosen numbers (in the order chosen). */
+function chosenSubs(design, subNos) {
+  const all = [];
+  for (const s of (design && design.strands) || []) for (const sb of s.subs || []) all.push({ strand: s, sub: sb });
+  if (!Array.isArray(subNos) || !subNos.length) return all;
+  const by = new Map(all.map((x) => [String(x.sub.no), x]));
+  return subNos.map((n) => by.get(String(n))).filter(Boolean);
+}
+
+/**
+ * @param {object} p
+ * @param {object} p.design   { strands: [{ no, name, subs: [{ no, name, lessons, slo[], exp[], kiq[], ... }] }] }
+ * @param {string[]} [p.subNos] chosen sub-strands, in teaching order (default: all)
+ * @param {object} [p.lessonsOverride] { "1.1": 6 } lessons per sub-strand chosen by the teacher
+ * @param {number} p.weeks    weeks in the term; @param {number} p.lessonsPerWeek; @param {number} [p.startWeek=1]
+ * @param {Array<{week:number,label:string}>} [p.breaks] weeks with no teaching (half-term, assessment)
+ * @param {object} [p.defaults] format defaults (resources, assessment, trainer, references, ...)
+ */
+function generateScheme(p) {
+  const weeks = Math.max(1, Math.min(20, toInt(p.weeks, 13)));
+  const perWeek = Math.max(1, Math.min(15, toInt(p.lessonsPerWeek, 5)));
+  const startWeek = Math.max(1, Math.min(weeks, toInt(p.startWeek, 1)));
+  const breaks = new Map((Array.isArray(p.breaks) ? p.breaks : []).filter((b) => b && toInt(b.week) >= 1).map((b) => [toInt(b.week), clip(b.label || "No teaching", 80)]));
+  const defaults = p.defaults || {};
+  const override = p.lessonsOverride && typeof p.lessonsOverride === "object" ? p.lessonsOverride : {};
+
+  // the queue of lessons, sub-strand by sub-strand
+  const queue = [];
+  for (const { strand, sub } of chosenSubs(p.design, p.subNos)) {
+    const n = Math.max(1, Math.min(60, toInt(override[sub.no], toInt(sub.lessons, 0) || 2)));
+    for (let i = 0; i < n; i++) {
+      queue.push({
+        strand: clip(strand.name, 200), subStrand: clip(sub.name, 200), subNo: clip(sub.no, 20),
+        part: n > 1 ? `${i + 1}/${n}` : "",
+        slo: spread(sub.slo || [], n, i), exp: spread(sub.exp || [], n, i), kiq: spread(sub.kiq || [], n, i).slice(0, 2),
+        resources: clip(defaults.resources || "", 400), assessment: clip(defaults.assessment || "", 300),
+        ...(defaults.trainer ? { trainer: clip(defaults.trainer, 300) } : {}),
+        ...(defaults.references ? { references: clip(defaults.references, 300) } : {}),
+        ...(defaults.differentiation ? { differentiation: clip(defaults.differentiation, 300) } : {}),
+        ...(defaults.atl ? { atl: clip(defaults.atl, 200) } : {}),
+        reflection: "",
+      });
+    }
+  }
+  const total = queue.length;
+  const rows = [];
+  let q = 0;
+  for (let w = startWeek; w <= weeks; w++) {
+    if (breaks.has(w)) { rows.push({ week: w, break: breaks.get(w) }); continue; }
+    for (let l = 1; l <= perWeek; l++) {
+      if (q < queue.length) rows.push({ week: w, lesson: l, ...queue[q++] });
+      else rows.push({ week: w, lesson: l, strand: "", subStrand: "Revision / catch-up", slo: [], exp: [], kiq: [], resources: "", assessment: "", reflection: "" });
+    }
+  }
+  // what did not fit, by sub-strand
+  const left = new Map();
+  for (const x of queue.slice(q)) { const k = x.subNo; left.set(k, { no: k, name: x.subStrand, lessons: (left.get(k) || { lessons: 0 }).lessons + 1 }); }
+  const teachingWeeks = weeks - startWeek + 1 - [...breaks.keys()].filter((w) => w >= startWeek && w <= weeks).length;
+  return { rows, totalLessons: total, placedLessons: q, capacity: teachingWeeks * perWeek, unplaced: [...left.values()] };
+}
+
+/** A record of work from a scheme: one row per lesson, to be dated and reflected on as the term runs. */
+function recordFromScheme(schemeRows) {
+  return (schemeRows || []).map((r) => (r.break
+    ? { week: r.week, break: r.break }
+    : { week: r.week, lesson: r.lesson, date: "", strand: r.strand || "", subStrand: r.subStrand || "", workDone: list(r.slo).slice(0, 3).join("; "), reflection: "", covered: false }));
+}
+
+/** A lesson plan pre-filled from one scheme lesson. */
+function lessonPlanFromRow(row, format) {
+  const r = row || {};
+  const fields = { strand: clip(r.strand, 200), subStrand: clip(r.subStrand, 200), subNo: clip(r.subNo || "", 40) };
+  const sections = {
+    slo: list(r.slo), kiq: list(r.kiq), resources: clip(r.resources || "", 600),
+    competencies: list(r.competencies), values: list(r.values), pcis: list(r.pcis), links: list(r.links),
+  };
+  if (r.references) sections.references = clip(r.references, 400);
+  const exp = list(r.exp);
+  const kiq = list(r.kiq)[0];
+  const stepsDef = ((format && format.lesson && format.lesson.steps && format.lesson.steps.defaults) || []).map((s) => ({ ...s }));
+  const main = stepsDef.filter((s, i) => i > 0 && i < stepsDef.length - 1);
+  const activityKey = (format && format.lesson.steps.columns.some((c) => c.key === "activity")) ? "activity" : (format && format.lesson.steps.columns.some((c) => c.key === "trainer")) ? "trainee" : "learner";
+  const teacherKey = (format && format.lesson.steps.columns.some((c) => c.key === "trainer")) ? "trainer" : "teacher";
+  if (stepsDef.length) {
+    stepsDef[0][activityKey] = kiq ? `Link to the previous lesson; pose the inquiry question: ${kiq}` : "Link to the previous lesson and share the lesson outcomes.";
+    if (activityKey !== "activity") stepsDef[0][teacherKey] = "Introduces the lesson and the outcomes.";
+    main.forEach((s, i) => {
+      const part = spread(exp, main.length, i);
+      s[activityKey] = part.join("; ") || "";
+      if (activityKey !== "activity") s[teacherKey] = i === 0 ? "Explains, demonstrates and guides." : "Guides, observes and gives feedback.";
+    });
+    const last = stepsDef[stepsDef.length - 1];
+    last[activityKey] = kiq ? `Summarise the key points; learners answer: ${kiq}` : "Summarise the key points and check the outcomes.";
+    if (activityKey !== "activity") last[teacherKey] = "Sums up and checks learning.";
+  }
+  return { fields, sections, steps: stepsDef };
+}
+
+/* ---------- design matching ---------- */
+const SYN = [
+  [/\bmaths?\b|\bmathematic(s|al)( activities)?\b/, "mathematics"],
+  [/\bcre\b|christian religious/, "christian religious education"], [/\bire\b|islamic religious/, "islamic religious education"], [/\bhre\b|hindu religious/, "hindu religious education"],
+  [/\bsci(ence)?\s*(and|&)\s*tech(nology)?\b|\bscitech\b|\bscience\s*technology\b/, "science and technology"],
+  [/\bint(egrated)?\.?\s*sci(ence)?\b|\bisc\b/, "integrated science"],
+  [/\bagric(ulture)?(\s*(and|&)\s*nutrition)?\b/, "agriculture"], [/\bpre[\s-]*tech(nical)?(\s*studies)?\b|\bpts\b/, "pre-technical studies"],
+  [/\bcreative arts?\s*(and|&)\s*sports?\b|\bcas\b/, "creative arts and sports"], [/\bsocial studies\b|\bsst\b/, "social studies"],
+  [/\benglish( language)?( activities)?\b|\beng\b/, "english"], [/\bkiswahili( language)?( activities)?\b|\bkisw?\b/, "kiswahili"],
+  [/\benvironmental( activities)?\b/, "environmental activities"], [/\bcreative( arts)?( activities)?\b/, "creative"],
+  [/\bcomputer (science|studies)\b/, "computer studies"], [/\bhistory\b/, "history and citizenship"], [/\bcsl\b|community service/, "community service learning"],
+  [/\bphysical (and health )?education\b|\bpe\b/, "physical education"], [/\bict\b/, "ict skills"],
+];
+function normSubject(s) {
+  const t = String(s || "").toLowerCase().replace(/[^a-z0-9&\s-]/g, " ").replace(/\s+/g, " ").trim();
+  for (const [re, to] of SYN) if (re.test(t)) return to;
+  return t;
+}
+/** Grade number in a class name: "Grade 7 East", "G7", "Gr. 8B", "PP2" -> null. */
+function gradeOf(className) {
+  const m = String(className || "").match(/\b(?:grade|gr\.?|g)\s*(\d{1,2})(?![0-9])/i) || String(className || "").match(/^\s*(\d{1,2})\s*[a-z]?\s*$/i);
+  return m ? Number(m[1]) : null;
+}
+function matchDesign(index, { className, grade, subject }) {
+  const g = grade || gradeOf(className);
+  const want = normSubject(subject);
+  if (!want) return null;
+  // no grade in the class name (Form 3, Level 5, Year 8): only designs without a grade (school designs)
+  const cands = (index || []).filter((d) => (g == null ? d.grade == null : d.grade === g || d.grade == null));
+  const exact = cands.find((d) => normSubject(d.subject) === want);
+  if (exact) return exact;
+  return cands.find((d) => normSubject(d.subject).startsWith(want) || want.startsWith(normSubject(d.subject))) || null;
+}
+
+/* ---------- compliance ---------- */
+/**
+ * assignments: [{ teacherId, teacher, subjectId, subject, classId, className }]
+ * docs: [{ id, kind, teacher_id, subject, class_name, status, term, year, submitted_at, approved_at, reviewed_at, lessonPlans? }]
+ * -> rows: one per assignment with scheme / record status and lesson-plan count; notSubmitted: those with no submitted scheme
+ */
+function compliance({ assignments, docs, term, year }) {
+  const key = (t, s, c) => `${t}|${String(s || "").trim().toLowerCase()}|${String(c || "").trim().toLowerCase()}`;
+  const inTerm = (d) => toInt(d.term) === toInt(term) && toInt(d.year) === toInt(year);
+  const best = (a, b) => {
+    const rank = { approved: 4, submitted: 3, returned: 2, draft: 1 };
+    return !a || (rank[b.status] || 0) > (rank[a.status] || 0) ? b : a;
+  };
+  const scheme = new Map(); const record = new Map(); const plans = new Map();
+  for (const d of docs || []) {
+    if (d.kind !== "lesson_plan" && !inTerm(d)) continue;
+    const k = key(d.teacher_id, d.subject, d.class_name);
+    if (d.kind === "scheme") scheme.set(k, best(scheme.get(k), d));
+    else if (d.kind === "record") record.set(k, best(record.get(k), d));
+    else if (d.kind === "lesson_plan" && inTerm(d)) plans.set(k, (plans.get(k) || 0) + 1);
+  }
+  const rows = (assignments || []).map((a) => {
+    const k = key(a.teacherId, a.subject, a.className);
+    const s = scheme.get(k); const r = record.get(k);
+    return {
+      teacherId: a.teacherId, teacher: a.teacher, subject: a.subject, className: a.className,
+      scheme: s ? s.status : "missing", schemeId: s ? s.id : null, schemeSubmitted: s ? s.submitted_at || null : null,
+      record: r ? r.status : "missing", recordId: r ? r.id : null, recordChecked: r ? r.reviewed_at || null : null,
+      lessonPlans: plans.get(k) || 0,
+    };
+  });
+  rows.sort((x, y) => String(x.teacher).localeCompare(String(y.teacher)) || String(x.subject).localeCompare(String(y.subject)) || String(x.className).localeCompare(String(y.className), undefined, { numeric: true }));
+  const submitted = (st) => st === "submitted" || st === "approved";
+  return {
+    rows,
+    notSubmitted: rows.filter((r) => !submitted(r.scheme)),
+    summary: {
+      assignments: rows.length,
+      schemesSubmitted: rows.filter((r) => submitted(r.scheme)).length,
+      schemesApproved: rows.filter((r) => r.scheme === "approved").length,
+      recordsSubmitted: rows.filter((r) => submitted(r.record)).length,
+      teachersMissing: new Set(rows.filter((r) => !submitted(r.scheme)).map((r) => r.teacherId)).size,
+    },
+  };
+}
+
+/* ---------- input limits ---------- */
+const ROW_KEYS = ["week", "lesson", "break", "strand", "subStrand", "subNo", "part", "slo", "exp", "kiq", "resources", "assessment", "reflection", "trainer", "references",
+  "differentiation", "atl", "date", "workDone", "covered", "competencies", "values", "pcis", "links"];
+const LIST_KEYS = new Set(["slo", "exp", "kiq", "competencies", "values", "pcis", "links"]);
+function cleanRows(rows) {
+  if (!Array.isArray(rows)) return [];
+  return rows.slice(0, MAX_ROWS).map((r) => {
+    const o = {};
+    if (!r || typeof r !== "object") return o;
+    for (const k of ROW_KEYS) {
+      if (r[k] === undefined) continue;
+      if (k === "week" || k === "lesson") o[k] = r[k] === "" || r[k] == null ? "" : clip(r[k], 12);
+      else if (k === "covered") o[k] = !!r[k];
+      else if (LIST_KEYS.has(k)) o[k] = list(r[k]);
+      else o[k] = clip(r[k], k === "date" ? 20 : MAX_TEXT);
+    }
+    return o;
+  });
+}
+function cleanObject(obj, maxKeys = 40, maxLen = MAX_TEXT) {
+  const out = {};
+  if (!obj || typeof obj !== "object" || Array.isArray(obj)) return out;
+  for (const [k, v] of Object.entries(obj).slice(0, maxKeys)) {
+    if (!/^[a-zA-Z][a-zA-Z0-9_]{0,40}$/.test(k)) continue;
+    out[k] = Array.isArray(v) ? list(v) : clip(v, maxLen);
+  }
+  return out;
+}
+function cleanPlan(plan) {
+  const p = plan && typeof plan === "object" ? plan : {};
+  const steps = Array.isArray(p.steps) ? p.steps.slice(0, 20).map((s) => cleanObject(s, 10, 3000)) : [];
+  return { fields: cleanObject(p.fields), sections: cleanObject(p.sections, 40, 4000), steps };
+}
+
+/* ---------- custom (school) design ---------- */
+function cleanDesign(d) {
+  const strands = (Array.isArray(d && d.strands) ? d.strands : []).slice(0, 60).map((s, i) => ({
+    no: clip(s.no || `${i + 1}.0`, 12), name: clip(s.name, 200).trim() || `Strand ${i + 1}`,
+    subs: (Array.isArray(s.subs) ? s.subs : []).slice(0, 80).map((sb, j) => ({
+      no: clip(sb.no || `${i + 1}.${j + 1}`, 16), name: clip(sb.name, 200).trim() || `Sub strand ${j + 1}`,
+      lessons: Math.max(1, Math.min(60, toInt(sb.lessons, 2))),
+      slo: list(sb.slo), exp: list(sb.exp), kiq: list(sb.kiq).slice(0, 6),
+      competencies: list(sb.competencies).slice(0, 8), values: list(sb.values).slice(0, 8), pcis: list(sb.pcis).slice(0, 8), links: list(sb.links).slice(0, 8),
+    })),
+  }));
+  return strands;
+}
+
+module.exports = { generateScheme, recordFromScheme, lessonPlanFromRow, compliance, matchDesign, normSubject, gradeOf, spread, cleanRows, cleanPlan, cleanDesign, cleanObject, MAX_ROWS };
