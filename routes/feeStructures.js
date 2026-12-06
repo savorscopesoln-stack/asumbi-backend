@@ -125,7 +125,7 @@ function mountFeeStructureRoutes(router, ctx) {
 
   const sendPdf = (res, buf, name) => {
     res.setHeader("Content-Type", "application/pdf");
-    res.setHeader("Content-Disposition", `attachment; filename="${name.replace(/"/g, "")}"`);
+    res.setHeader("Content-Disposition", require("../utils/contentDisposition").attachment(name, "Fee-structure.pdf"));
     res.setHeader("Cache-Control", "no-store");
     res.send(buf);
   };

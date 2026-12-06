@@ -384,7 +384,7 @@ router.get("/my/:id/card.pdf", (req, res, next) => (String(req.user?.role || "")
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="Meal-card-${String(card.card_number || card.id).replace(/[^\w.-]+/g, "_")}.pdf"`);
     res.setHeader("Cache-Control", "private, no-store");
-    if (security) { res.setHeader("X-Doc-No", security.docNo); res.setHeader("X-Doc-Code", security.code); }
+    reg.setDocHeaders(res, security);
     res.send(pdf);
   } catch (err) {
     console.error("MEAL CARD PDF ERROR:", err);

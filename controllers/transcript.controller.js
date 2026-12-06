@@ -1,3 +1,4 @@
+const subjectResolve = require("../utils/subjectResolve");
 const sql = require("mssql");
 const { getInstitutionHeader, getSigningOfficials, getClassTeachers, getFooterStampDiskPath, sendPdfBuffer, urlToDiskPath, loadPdfImage } = require("../utils/reportExport");
 const { getReportFormConfig } = require("../utils/reportFormSubjects");
@@ -199,6 +200,7 @@ const buildTranscripts = async (pool, { scope, className, studentId, examId, sep
         me.id AS mainExaminationId, me.name AS examName, me.academic_year, me.term, me.start_date,
         m.subjectId, sub.name AS subjectName, sub.code AS subjectCode,
         ess.allow_concurrent, ess.paper_label,
+        ea.id AS eaId, ess.subject AS sessionSubject, ea.subject AS paperSubject,
         m.percentage
       FROM Marks m
       INNER JOIN Assessments a ON a.id = m.assessmentId AND a.sourceSystem = 'e_assessment'
@@ -212,8 +214,22 @@ const buildTranscripts = async (pool, { scope, className, studentId, examId, sep
     if (allowed) marksQuery += ` AND me.id IN (${allowed.join(",")})`; // integers only (sanitised above)
     marksQuery += ` ORDER BY me.start_date ASC, me.id ASC, sub.name ASC`;
 
+    // Update 21: bring stale subject text in line with renamed subjects first (throttled, never throws).
+    await subjectResolve.healSubjectText(pool);
     const marksResult = await marksReq.query(marksQuery);
     const marksRows = marksResult.recordset;
+    // Every paper's subject resolved to ONE current Subjects row (matched by paper id, never by an old name).
+    const subjectIndex = await subjectResolve.loadSubjectIndex(pool);
+    const paperSubject = await subjectResolve.resolvePaperSubjects(pool,
+      marksRows.filter((r) => r.eaId != null).map((r) => ({ eaId: r.eaId, texts: [r.sessionSubject, r.paperSubject] })), { index: subjectIndex });
+    marksRows.forEach((row) => {
+      const rs = row.eaId != null ? paperSubject.get(Number(row.eaId)) : null;
+      if (rs && (rs.id != null || !row.subjectName)) {
+        row.subjectId = rs.id != null ? rs.id : row.subjectId;
+        row.subjectName = rs.name || row.subjectName;
+        row.subjectCode = rs.code || row.subjectCode;
+      }
+    });
 
     // No marks in the Marks table is fine: a registered student who sat nothing still gets a transcript (AB / ABSENT / CRNM).
     // The exams are then the selected one, the allowed ones, or the one picked for the report card.
@@ -250,6 +266,7 @@ const buildTranscripts = async (pool, { scope, className, studentId, examId, sep
         });
       }
       examsMap.get(row.mainExaminationId).subjects.push({
+        eaId: row.eaId != null ? Number(row.eaId) : null,
         subjectId: row.subjectId,
         subjectCode: row.subjectCode || null,
         subjectName: row.subjectName || row.subjectCode || "Subject",
@@ -291,24 +308,39 @@ const buildTranscripts = async (pool, { scope, className, studentId, examId, sep
           SELECT DISTINCT x.sourceRefId AS eid FROM Marks m
           JOIN Assessments x ON x.id = m.assessmentId AND x.sourceSystem = 'e_assessment'
           WHERE x.sourceRefId IN (SELECT e_assessment_id FROM exam_subject_sessions WHERE main_examination_id IN (${examIdsInPlay.join(",")}) AND e_assessment_id IS NOT NULL)`)).recordset.map((r) => Number(r.eid)));
-        const codes = new Map((await pool.request().query(`SELECT name, code FROM Subjects`)).recordset.map((r) => [nm(r.name), r.code]));
+        const codes = new Map(subjectIndex.rows.map((r) => [nm(r.name), r.code]));
+        // the session's subject, resolved by its paper id (a renamed subject shows its current name, once)
+        const sessionSubject = await subjectResolve.resolvePaperSubjects(pool,
+          sessions.filter((ss) => ss.eaId != null).map((ss) => ({ eaId: ss.eaId, texts: [ss.subject] })), { index: subjectIndex });
+        sessions.forEach((ss) => {
+          const rs = ss.eaId != null ? sessionSubject.get(Number(ss.eaId)) : null;
+          ss.resolvedId = rs && rs.id != null ? Number(rs.id) : null;
+          ss.resolvedName = (rs && rs.name) || ss.subject;
+          ss.resolvedCode = (rs && rs.code) || null;
+        });
         students.forEach((st) => {
           const examsMap = byStudent.get(st.id);
           if (!examsMap) return;
           examsMap.forEach((exam, examId) => {
             const hadNoMarks = exam.subjects.length === 0; // decided before any AB row is added
             const have = new Set(exam.subjects.map((x) => nm(x.subjectName)));
+            const haveIds = new Set(exam.subjects.map((x) => x.subjectId).filter((x) => x != null).map(Number));
+            const havePapers = new Set(exam.subjects.map((x) => x.eaId).filter((x) => x != null).map(Number));
             const haveGroups = new Set(exam.subjects.map((x) => x.split_group).filter(Boolean));
             sessions.filter((ss) => Number(ss.examId) === Number(examId)).forEach((ss) => {
               const forThem = (ss.className && ss.className === st.studentClass) || (Number(st.yearOfStudy) > 0 && Number(ss.year_of_study) === Number(st.yearOfStudy));
               // a student with no marks at all in this exam did not sit it: every compulsory paper is AB, whatever the session status
-              if (!forThem || !releasedEa.has(Number(ss.eaId)) || isOptionalByName(ss.subject)) return;
-              const key = nm(ss.subject);
-              const group = splitGroupKey({ subject: ss.subject, paper_label: ss.paper_label, allow_concurrent: ss.allow_concurrent });
-              if (have.has(key) || (group && haveGroups.has(group))) return;
+              if (!forThem || !releasedEa.has(Number(ss.eaId)) || isOptionalByName(ss.subject) || isOptionalByName(ss.resolvedName)) return;
+              if (ss.resolvedId != null && optionalSubjectIds.has(ss.resolvedId)) return;
+              // the paper itself has a mark for this student: never AB, whatever its name says
+              if (havePapers.has(Number(ss.eaId))) return;
+              const key = nm(ss.resolvedName);
+              const group = splitGroupKey({ subject: ss.resolvedName, paper_label: ss.paper_label, allow_concurrent: ss.allow_concurrent });
+              if (have.has(key) || (ss.resolvedId != null && haveIds.has(ss.resolvedId)) || (group && haveGroups.has(group))) return;
               have.add(key);
+              if (ss.resolvedId != null) haveIds.add(ss.resolvedId);
               exam.subjects.push({
-                subjectId: null, subjectCode: codes.get(key) || null, subjectName: ss.subject,
+                eaId: Number(ss.eaId), subjectId: ss.resolvedId, subjectCode: ss.resolvedCode || codes.get(key) || null, subjectName: ss.resolvedName,
                 percentage: null, absent: true, split_group: group,
               });
             });
@@ -520,7 +552,7 @@ const downloadTranscripts = async (req, res) => {
   if (!result.ok) return res.status(result.status).json({ success: false, message: result.message });
   if (result.contentType === "application/pdf") return sendPdfBuffer(res, result.buffer, result.filename);
   res.setHeader("Content-Type", result.contentType);
-  res.setHeader("Content-Disposition", `attachment; filename="${result.filename.replace(/"/g, "")}"`);
+  res.setHeader("Content-Disposition", require("../utils/contentDisposition").attachment(result.filename, "Transcript.pdf"));
   res.send(result.buffer);
 };
 

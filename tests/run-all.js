@@ -22,6 +22,7 @@ require("./reportExport.test.js");
 require("./docKit.test.js");
 require("./documents.test.js");
 require("./u19Documents.test.js");
+require("./u21RenamedSubjects.test.js");
 require("./examReportExtras.test.js");
 require("./optionalSubjects.test.js");
 require("./downloadAccess.test.js");

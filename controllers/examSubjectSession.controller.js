@@ -477,6 +477,19 @@ const updateSubjectSession = async (req, res) => {
     `);
     if (paperExam.isPaperExam(mainExam)) await paperExam.ensurePaperAssessmentsForExam(pool, mainExamId, req.user?.id); // keeps title / out of in step
 
+    // Update 21: a changed subject is copied to the linked paper too, and its released marks follow it,
+    // so transcripts and reports never show the old name with no mark beside the new one.
+    if (String(subject || "").trim() !== String(current.subject || "").trim()) {
+      try {
+        const eaId = body.e_assessment_id !== undefined && !paperExam.isPaperExam(mainExam) ? toInt(body.e_assessment_id) : current.e_assessment_id;
+        if (eaId) await pool.request().input("eaId", sql.Int, eaId).input("subject", sql.NVarChar, String(subject).trim())
+          .query(`UPDATE e_assessments SET subject = @subject WHERE id = @eaId`);
+        await require("../utils/subjectResolve").healSubjectText(pool, { force: true });
+      } catch (syncErr) {
+        console.error("SUBJECT SESSION: paper subject sync skipped:", syncErr.message);
+      }
+    }
+
     await logExamAudit(pool, {
       mainExaminationId: mainExamId,
       examSubjectSessionId: id,

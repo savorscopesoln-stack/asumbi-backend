@@ -399,7 +399,7 @@ async function buildReportWorkbook(sheets, meta = {}) {
 
 function sendExcelBuffer(res, buffer, filename) {
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-  res.setHeader("Content-Disposition", `attachment; filename="${filename.replace(/"/g, "")}"`);
+  res.setHeader("Content-Disposition", require("./contentDisposition").attachment(filename, "report"));
   res.send(buffer);
 }
 
@@ -1114,7 +1114,7 @@ function buildReportPdf({ institution, examinationName, academicYear, reportTitl
 
 function sendPdfBuffer(res, buffer, filename) {
   res.setHeader("Content-Type", "application/pdf");
-  res.setHeader("Content-Disposition", `attachment; filename="${filename.replace(/"/g, "")}"`);
+  res.setHeader("Content-Disposition", require("./contentDisposition").attachment(filename, "report"));
   res.send(buffer);
 }
 

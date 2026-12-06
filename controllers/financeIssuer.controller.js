@@ -166,7 +166,7 @@ async function sendLetterhead(res, issuer, fileName) {
   const buf = await buildLetterheadDocx(issuer);
   const name = (fileName || letterheadFileName(issuer)).replace(/[^A-Za-z0-9._-]/g, "_");
   res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
-  res.setHeader("Content-Disposition", `attachment; filename="${name}"`);
+  res.setHeader("Content-Disposition", require("../utils/contentDisposition").attachment(name, "document.pdf"));
   res.setHeader("Content-Length", buf.length);
   res.setHeader("Cache-Control", "no-store");
   res.send(buf);

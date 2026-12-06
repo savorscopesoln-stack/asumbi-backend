@@ -406,7 +406,7 @@ module.exports = (poolPromise, sql) => {
       res.setHeader("Content-Type", "application/pdf");
       res.setHeader("Content-Disposition", `attachment; filename="Leave-permit-LP-${leave.id}.pdf"`);
       res.setHeader("Cache-Control", "private, no-store");
-      if (security) { res.setHeader("X-Doc-No", security.docNo); res.setHeader("X-Doc-Code", security.code); }
+      reg.setDocHeaders(res, security);
       res.send(pdf);
     } catch (err) {
       console.error("LEAVE PERMIT PDF ERROR:", err);

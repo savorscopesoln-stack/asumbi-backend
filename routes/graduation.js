@@ -242,7 +242,7 @@ router.post("/completion-certificates.pdf", async (req, res) => {
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="Completion-certificates-${certificates.length}.pdf"`);
     res.setHeader("Cache-Control", "private, no-store");
-    if (certificates.length === 1 && certificates[0].security) { res.setHeader("X-Doc-No", certificates[0].security.docNo); res.setHeader("X-Doc-Code", certificates[0].security.code); }
+    if (certificates.length === 1) reg.setDocHeaders(res, certificates[0].security);
     res.send(pdf);
   } catch (err) {
     console.error("COMPLETION CERTIFICATES ERROR:", err);

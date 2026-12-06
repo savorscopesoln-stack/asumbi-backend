@@ -1,3 +1,4 @@
+const subjectResolve = require("../utils/subjectResolve");
 const sql = require("mssql");
 const crypto = require("crypto");
 const jwt = require("jsonwebtoken");
@@ -3850,7 +3851,7 @@ const downloadSebConfig = async (req, res) => {
         "Content-Disposition": 'attachment; filename="offline-exams.seb"',
         "Cache-Control": "no-store",
         "X-Seb-Source": "offline",
-        "X-Seb-Start-Url": startURL,
+        "X-Seb-Start-Url": require("../utils/docKit/registry").headerSafe(startURL) || "",
       });
       return res.send(buildSebFile(plist));
     }
@@ -3971,7 +3972,7 @@ ${bool("showInputLanguage", false)}
       "Content-Type": "application/seb",
       "Content-Disposition": `attachment; filename="exam-${id}.seb"`,
       "Cache-Control": "no-store",
-      "X-Seb-Start-Url": startURL, // handy for checking which link the file opens
+      "X-Seb-Start-Url": require("../utils/docKit/registry").headerSafe(startURL) || "", // handy for checking which link the file opens
     });
     return res.send(body);
   } catch (err) {
@@ -6197,10 +6198,9 @@ WHERE s.id = @id
     const markScore = percentage != null && Number(sub.lms_weight) > 0 ? Math.round(percentage * sub.total_marks / 100) : sub.score;
 
     // e_assessments stores the subject as text, Marks needs the subject's id — look it up
-    const subjectLookup = await new sql.Request(transaction)
-      .input("subjectName", sql.NVarChar, sub.subject || "")
-      .query(`SELECT TOP 1 id FROM Subjects WHERE name = @subjectName`);
-    const subjectId = subjectLookup.recordset[0]?.id || null;
+    // Update 21: the session's subject first (it may have been edited after the paper was set), then the
+    // paper's text, then the subject an earlier release of this paper used — so a renamed subject still matches.
+    const subjectId = await subjectResolve.subjectIdForRelease(new sql.Request(transaction), sub.assessment_id, sub.subject);
 
     // Get-or-create the Assessments row this e_assessment maps to, so
     // Marks.assessmentId points at Assessments.id like every other mark
@@ -6256,10 +6256,8 @@ const releaseSubmissions = async (pool, submissionIds) => {
         const markScore = percentage != null && Number(sub.lms_weight) > 0 ? Math.round(percentage * sub.total_marks / 100) : sub.score;
 
         // e_assessments stores the subject as text, Marks needs the subject's id — look it up
-        const subjectLookup = await new sql.Request(transaction)
-          .input("subjectName", sql.NVarChar, sub.subject || "")
-          .query(`SELECT TOP 1 id FROM Subjects WHERE name = @subjectName`);
-        const subjectId = subjectLookup.recordset[0]?.id || null;
+        // Update 21: see releaseMarks — session text, paper text, then the subject an earlier release used.
+        const subjectId = await subjectResolve.subjectIdForRelease(new sql.Request(transaction), sub.assessment_id, sub.subject);
 
         // Get-or-create the Assessments row this e_assessment maps to —
         // see ensureAssessmentForEAssessment above; keeps this in sync

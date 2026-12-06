@@ -990,7 +990,7 @@ router.get(`${GB}/export.csv`, gbGate, gbView, staffAccess, async (req, res) => 
   try {
     const r = await gbExport.exportGradebook(req.pool, req.user, cid(req)); if (!r.ok) return rejected(res, r);
     res.setHeader("Content-Type", "text/csv; charset=utf-8"); res.setHeader("X-Content-Type-Options", "nosniff"); res.setHeader("Cache-Control", "private, no-store");
-    res.setHeader("Content-Disposition", `attachment; filename="${r.filename}"`); res.status(200).send(r.csv);
+    res.setHeader("Content-Disposition", require("../utils/contentDisposition").attachment(r.filename, "export.csv")); res.status(200).send(r.csv);
   } catch (e) { fail(res, e, "GRADEBOOK EXPORT"); }
 });
 router.post(`${GB}/results`, gbGate, publishPerm, staffAccess, async (req, res) => {
@@ -1113,7 +1113,7 @@ router.get(`${GB}/reports/progress.csv`, gbGate, gbView, staffAccess, async (req
   try {
     const r = await reports.exportProgressCsv(req.pool, req.user, cid(req)); if (!r.ok) return rejected(res, r);
     res.setHeader("Content-Type", "text/csv; charset=utf-8"); res.setHeader("X-Content-Type-Options", "nosniff"); res.setHeader("Cache-Control", "private, no-store");
-    res.setHeader("Content-Disposition", `attachment; filename="${r.filename}"`); res.status(200).send(r.csv);
+    res.setHeader("Content-Disposition", require("../utils/contentDisposition").attachment(r.filename, "export.csv")); res.status(200).send(r.csv);
   } catch (e) { fail(res, e, "REPORT PROGRESS CSV"); }
 });
 router.get(`${GB}/reports/submissions`, gbGate, gbView, staffAccess, async (req, res) => {

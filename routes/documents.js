@@ -58,7 +58,7 @@ function sendPdf(res, buffer, filename, sec) {
   res.setHeader("Content-Type", "application/pdf");
   res.setHeader("Content-Disposition", `attachment; filename="${safeFile(filename).replace(/"/g, "")}.pdf"`);
   res.setHeader("Cache-Control", "no-store");
-  if (sec && sec.docNo) { res.setHeader("X-Doc-No", sec.docNo); res.setHeader("X-Doc-Code", sec.code); if (sec.url) res.setHeader("X-Doc-Url", sec.url); }
+  reg.setDocHeaders(res, sec); // header-safe: an odd character in the verify address can never block the download
   res.send(buffer);
 }
 

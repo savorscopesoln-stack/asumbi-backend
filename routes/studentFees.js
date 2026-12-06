@@ -176,7 +176,7 @@ function createStudentFeesRouter(deps = {}) {
   async function sendStatement(s, studentId, res, req) {
     const summary = await s.studentStatement(studentId);
     const { getInstitutionHeader } = require("../utils/reportExport");
-    const { issueForRequest } = require("../utils/docKit/registry");
+    const { issueForRequest, setDocHeaders } = require("../utils/docKit/registry");
     const { statementLedger } = require("../services/studentFees/statementPdf");
     const institution = req.pool ? await getInstitutionHeader(req.pool).catch(() => ({})) : {};
     if (!institution.schoolName) institution.schoolName = summary.schoolName || "";
@@ -194,7 +194,7 @@ function createStudentFeesRouter(deps = {}) {
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="Fee-statement-${safe}-${today}.pdf"`);
     res.setHeader("Cache-Control", "no-store");
-    if (security && security.docNo) { res.setHeader("X-Doc-No", security.docNo); res.setHeader("X-Doc-Code", security.code); }
+    setDocHeaders(res, security);
     res.send(pdf);
   }
 

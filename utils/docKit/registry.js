@@ -209,13 +209,28 @@ async function lookup(repo, rawCode) {
 
 /* Where the printed QR code points: DOC_VERIFY_URL / PUBLIC_APP_URL / FRONTEND_URL (first non-localhost)
    + /verify/doc/:school/:code, else the API's own HTML page. */
+/* An address pasted into a hosting dashboard can carry invisible characters (zero-width space,
+   no-break space, smart quotes, a stray line break) that String.trim() keeps. Such a character in
+   the verify URL crashed every download ("Invalid character in header content X-Doc-Url") and
+   would also have broken the QR code, so the base is reduced to plain visible ASCII and must parse. */
+function cleanBase(v) {
+  const raw = String(v || "").replace(/[^\x21-\x7E]/g, "").replace(/^["'<]+|["'>]+$/g, "");
+  if (!/^https?:\/\//i.test(raw)) return "";
+  try {
+    const u = new URL(raw);
+    return `${u.protocol}//${u.host}${u.pathname}`.replace(/\/+$/, "");
+  } catch (_) {
+    return "";
+  }
+}
+
 function verifyUrlFor(req, tenant, code) {
-  const pick = (v) => String(v || "").split(",").map((x) => x.trim().replace(/\/+$/, "")).filter((x) => /^https?:\/\//.test(x));
+  const pick = (v) => String(v || "").split(",").map(cleanBase).filter(Boolean);
   const list = [...pick(process.env.DOC_VERIFY_URL), ...pick(process.env.PUBLIC_APP_URL), ...pick(process.env.FRONTEND_URL)];
   const base = list.find((x) => !/localhost|127\.0\.0\.1/.test(x)) || list[0];
   const t = encodeURIComponent(tenant || "default"), c = encodeURIComponent(code);
   if (base) return `${base}/verify/doc/${t}/${c}`;
-  const host = req && req.get ? req.get("host") : null;
+  const host = req && req.get ? String(req.get("host") || "").replace(/[^\x21-\x7E]/g, "") : null;
   return host ? `${req.protocol || "https"}://${host}/api/doc-verify/${t}/${c}/page` : `/verify/doc/${t}/${c}`;
 }
 
@@ -239,4 +254,23 @@ function protectFor(req) {
   return process.env.DOC_PROTECT !== "0";
 }
 
-module.exports = { protectFor, TYPES, CODE_RE, newCode, normaliseCode, canonical, contentHash, maskName, ensureTable, sqlRepo, memoryRepo, issue, lookup, verifyUrlFor, issueForRequest };
+/* Sets the document number / code / verify-address response headers. A header can only hold
+   visible ASCII; anything else is percent-encoded, and a value that still cannot be sent is
+   left out. Never throws: the PDF is always delivered. */
+const HEADER_OK = /^[\x20-\x7E]*$/;
+function headerSafe(v) {
+  if (v === null || v === undefined) return null;
+  let t = String(v);
+  if (!HEADER_OK.test(t)) { try { t = encodeURI(t.replace(/[\u0000-\u001f\u007f]/g, "")); } catch (_) { t = t.replace(/[^\x20-\x7E]/g, ""); } }
+  return HEADER_OK.test(t) && t ? t : null;
+}
+function setDocHeaders(res, sec) {
+  if (!res || !sec || !sec.docNo) return;
+  for (const [name, value] of [["X-Doc-No", sec.docNo], ["X-Doc-Code", sec.code], ["X-Doc-Url", sec.url]]) {
+    const v = headerSafe(value);
+    if (!v) continue;
+    try { res.setHeader(name, v); } catch (err) { console.error(`[docKit] header ${name} skipped:`, err.message); }
+  }
+}
+
+module.exports = { cleanBase, headerSafe, setDocHeaders, protectFor, TYPES, CODE_RE, newCode, normaliseCode, canonical, contentHash, maskName, ensureTable, sqlRepo, memoryRepo, issue, lookup, verifyUrlFor, issueForRequest };

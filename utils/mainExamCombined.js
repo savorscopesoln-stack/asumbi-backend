@@ -58,6 +58,7 @@ async function listCombinableExams(pool) {
 }
 
 async function buildCombinedResults(pool, mainExamId) {
+  await require("./subjectResolve").healSubjectText(pool); // update 21: renamed subjects (throttled, never throws)
   const exam = (await pool.request().input("id", sql.Int, mainExamId)
     .query(`SELECT id, name, term, academic_year FROM main_examinations WHERE id = @id`)).recordset[0];
   if (!exam) return null;

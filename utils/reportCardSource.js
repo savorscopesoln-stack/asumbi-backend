@@ -12,6 +12,7 @@
    more than one source.
 ========================================================================= */
 const sql = require("mssql");
+const subjectResolve = require("./subjectResolve");
 
 // Session statuses after which a missing submission means "did not sit" (same list as utils/examPercentages.js).
 const OVER = new Set(["ended", "completed", "done", "closed"]); // (no longer used for AB: see "released" below)
@@ -43,13 +44,16 @@ const subjectsByNames = async (pool, names) => {
 /** { mode, id, name, subjects:[{id,name,code}] } — what the report card may show right now. */
 async function getReportCardSource(pool) {
   await ensureColumn(pool);
+  await subjectResolve.healSubjectText(pool); // update 21: renamed subjects (throttled, never throws)
   const a = (await pool.request().query(
     `SELECT TOP 1 id, title, subject FROM e_assessments WHERE is_report_assessment = 1`)).recordset[0];
   if (a) {
     // released = marks for this assessment are in the Marks table -> a student with no mark is AB
     const rel = (await pool.request().input("aid", sql.Int, a.id).query(
       `SELECT TOP 1 1 AS ok FROM Marks m JOIN Assessments x ON x.id = m.assessmentId AND x.sourceSystem = 'e_assessment' WHERE x.sourceRefId = @aid`)).recordset.length > 0;
-    const subs = (await subjectsByNames(pool, [a.subject])).map((s) => ({ ...s, over: rel }));
+    // Update 21: the paper's subject is resolved by its id (a renamed subject keeps its marks and shows its current name)
+    const rs = (await subjectResolve.resolvePaperSubjects(pool, [{ eaId: a.id, texts: [a.subject] }])).get(Number(a.id));
+    const subs = rs ? [{ id: rs.id, name: rs.name, code: rs.code, over: rel }] : (await subjectsByNames(pool, [a.subject])).map((s) => ({ ...s, over: rel }));
     return { mode: "assessment", id: a.id, name: a.title, subjects: subs };
   }
   const e = (await pool.request().query(
@@ -63,14 +67,30 @@ async function getReportCardSource(pool) {
       SELECT DISTINCT x.sourceRefId AS eid FROM Marks m
       JOIN Assessments x ON x.id = m.assessmentId AND x.sourceSystem = 'e_assessment'
       WHERE x.sourceRefId IN (SELECT e_assessment_id FROM exam_subject_sessions WHERE main_examination_id = @id AND e_assessment_id IS NOT NULL)`)).recordset.map((r) => Number(r.eid)));
-    const overBy = new Map();
+    // Update 21: each session's subject is resolved through its paper id (not its text), so a renamed
+    // subject is listed once, under its current name, and keeps its marks.
+    const resolved = await subjectResolve.resolvePaperSubjects(pool,
+      subs.filter((r) => r.e_assessment_id != null).map((r) => ({ eaId: r.e_assessment_id, texts: [r.subject] })));
+    const byKey = new Map(); // one entry per subject (split papers / several classes share one)
+    const order = [];
     subs.forEach((r) => {
-      const k = String(r.subject || "").trim().toLowerCase();
+      const rs = r.e_assessment_id != null ? resolved.get(Number(r.e_assessment_id)) : null;
+      const entry = rs || { id: null, name: String(r.subject || "").trim(), code: null };
+      if (!entry.name) return;
+      const k = entry.id != null ? `id:${entry.id}` : `n:${entry.name.toLowerCase()}`;
       const done = r.e_assessment_id != null && releasedIds.has(Number(r.e_assessment_id));
-      overBy.set(k, overBy.has(k) ? overBy.get(k) || done : done);
+      if (!byKey.has(k)) { byKey.set(k, { id: entry.id, name: entry.name, code: entry.code || null, over: done }); order.push(k); }
+      else if (done) byKey.get(k).over = true;
     });
-    const subjects = (await subjectsByNames(pool, subs.map((s) => s.subject)))
-      .map((s) => ({ ...s, over: !!overBy.get(String(s.name || "").trim().toLowerCase()) }));
+    let subjects = order.map((k) => byKey.get(k));
+    // sessions without a paper yet (no e_assessment_id) still resolve by name, as before
+    const unlinked = subs.filter((r) => r.e_assessment_id == null).map((r) => r.subject);
+    if (unlinked.length) {
+      (await subjectsByNames(pool, unlinked)).forEach((sx) => {
+        const k = sx.id != null ? `id:${sx.id}` : `n:${String(sx.name).toLowerCase()}`;
+        if (!byKey.has(k)) { byKey.set(k, { ...sx, over: false }); subjects = subjects.concat([byKey.get(k)]); }
+      });
+    }
     return { mode: "exam", id: e.id, name: e.name, subjects };
   }
   return { mode: "none", id: null, name: null, subjects: [] };

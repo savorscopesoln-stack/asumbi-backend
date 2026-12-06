@@ -53,9 +53,9 @@ async function buildLmsCertificatePdf(req, courseId, where) {
 
 function sendCertificate(res, out) {
   res.setHeader("Content-Type", "application/pdf");
-  res.setHeader("Content-Disposition", `attachment; filename="${out.filename}"`);
+  res.setHeader("Content-Disposition", require("./contentDisposition").attachment(out.filename, "Certificate.pdf"));
   res.setHeader("Cache-Control", "private, no-store");
-  if (out.security) { res.setHeader("X-Doc-No", out.security.docNo); res.setHeader("X-Doc-Code", out.security.code); }
+  reg.setDocHeaders(res, out.security);
   res.send(out.pdf);
 }
 
