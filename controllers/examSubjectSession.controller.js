@@ -843,6 +843,25 @@ const publishTimetable = async (req, res) => {
       details: { subject_count: subjects.length },
     });
 
+    // update 34: tell the candidates' classes and the setting teachers that the timetable is out
+    try {
+      const ids = [...new Set(subjects.map((x) => toInt(x.e_assessment_id)).filter(Boolean))].slice(0, 200);
+      if (ids.length) {
+        const r = await pool.request().query(`
+          SELECT DISTINCT c.name AS className, ea.teacher_id
+          FROM e_assessments ea LEFT JOIN Classes c ON c.id = ea.class_id
+          WHERE ea.id IN (${ids.join(",")})`);
+        const rows = r.recordset || [];
+        const N = require("../utils/notify");
+        const title = `${mainExam.name || mainExam.title || "Main examination"}: timetable published`;
+        const by = { type: "exam", createdBy: toInt(req.user?.id) || null, createdBySource: req.user?.source || null, createdByName: req.user?.name || req.user?.username || null };
+        const classes = [...new Set(rows.map((x) => x.className).filter(Boolean))];
+        if (classes.length) await N.notifyClasses(pool, classes, { ...by, title, message: `The timetable for ${mainExam.name || mainExam.title || "the main examination"} is out (${subjects.length} paper${subjects.length === 1 ? "" : "s"}). Check your dates and times.`, link: "/student/timetable" });
+        const teachers = [...new Set(rows.map((x) => toInt(x.teacher_id)).filter(Boolean))].map((id) => ({ id, source: "Teachers" }));
+        if (teachers.length) await N.notifyUsers(pool, teachers, { ...by, title, message: `The main examination timetable with your paper has been published.`, link: "/teacher/e-assessments" });
+      }
+    } catch (e) { console.log("MAIN EXAM TIMETABLE NOTIFY:", e.message); }
+
     res.json({ success: true });
   } catch (err) {
     console.error("PUBLISH TIMETABLE ERROR:", err);

@@ -3,6 +3,11 @@ const { requireRecentAuth } = require("../utils/sessionToken"); // update 8: con
 const router = express.Router();
 const { sql } = require("../config/db");
 const { protect, authorize, requirePage, studentStrict } = require("../middleware/authMiddleware");
+// update 34: tell the student how their request ended (lazy: utils/notify needs config/db)
+const tellStudent = (pool, req, studentId, title, message) => require("../utils/notify").notifyOne(pool, studentId, "Students", {
+  title, message, type: "profile", link: "/student/profile",
+  createdBy: req.user?.id || null, createdBySource: req.user?.source || null, createdByName: req.user?.name || req.user?.username || null,
+});
 
 /* =========================================================
    PROFILE CHANGE REQUESTS
@@ -112,6 +117,10 @@ router.post("/", protect, studentStrict, requireRecentAuth("change_contact"), as
         VALUES
           (@studentId, @studentClass, @gender, @email, @phone, @assessmentNumber, 'pending')
       `);
+    await require("../utils/notify").notifyOffice(pool, "Profile Change Requests", {
+      title: "Profile change request", message: `${req.user?.name || "A student"} asked to change their profile details. Review it in Profile Change Requests.`,
+      type: "profile", link: "/profile-change-requests", createdBy: studentId, createdBySource: "Students", createdByName: req.user?.name || null,
+    });
 
     res.json({
       message: "Your change request has been submitted for admin approval",
@@ -239,6 +248,7 @@ router.put("/:id/approve", protect, requirePage("Profile Change Requests"), asyn
         WHERE id = @id
       `);
 
+    await tellStudent(pool, req, changeRequest.student_id, "Profile change approved", "Your profile change request was approved and your details have been updated.");
     res.json({ message: "Change request approved and applied" });
   } catch (err) {
     console.log("PROFILE CHANGE REQUEST APPROVE ERROR:", err);
@@ -261,7 +271,7 @@ router.put("/:id/reject", protect, requirePage("Profile Change Requests"), async
     const reqRes = await pool
       .request()
       .input("id", sql.Int, id)
-      .query(`SELECT status FROM student_profile_change_requests WHERE id = @id`);
+      .query(`SELECT status, student_id FROM student_profile_change_requests WHERE id = @id`);
 
     const changeRequest = reqRes.recordset[0];
 
@@ -289,6 +299,7 @@ router.put("/:id/reject", protect, requirePage("Profile Change Requests"), async
         WHERE id = @id
       `);
 
+    await tellStudent(pool, req, changeRequest.student_id, "Profile change not approved", `Your profile change request was not approved.${reason ? ` Reason: ${reason.slice(0, 200)}` : ""} Your details stay as they were.`);
     res.json({ message: "Change request rejected" });
   } catch (err) {
     console.log("PROFILE CHANGE REQUEST REJECT ERROR:", err);

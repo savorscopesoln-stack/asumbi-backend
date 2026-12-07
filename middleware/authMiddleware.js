@@ -11,7 +11,8 @@ require("dotenv").config();
    progress is never lost when the trial ends mid-exam). Fails OPEN — if the
    license can't be read, the request goes through.
 ========================================================= */
-const TRIAL_EXEMPT_PREFIXES = ["/api/auth", "/api/finance", "/api/tenant"];
+// /api/market/studio: a teacher's own contributor work (selling) is not the school's subscription (update 33).
+const TRIAL_EXEMPT_PREFIXES = ["/api/auth", "/api/finance", "/api/tenant", "/api/market/studio"];
 const trialGate = async (req, res, next) => {
   try {
     if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
@@ -76,6 +77,10 @@ const protect = (req, res, next) => {
        exchanged at POST /api/auth/report-link and must never work as a login itself. */
     if (decoded?.typ === "report-link" || decoded?.typ === "transcript-link" || decoded?.typ === "report-profile" || decoded?.typ === "teacher-report") {
       return res.status(401).json({ success: false, message: "This is a download link, not a login." });
+    }
+    /* Contributors marketplace (update 33): an independent contributor's login works ONLY on /api/market. */
+    if (decoded?.typ === "market-contributor") {
+      return res.status(401).json({ success: false, message: "This is a Doravo contributor login, not a school login." });
     }
 
     /* =====================================================

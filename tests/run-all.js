@@ -169,6 +169,8 @@ require("./indexSpecs.test.js");
 require("./notificationsArchive.test.js");
 require("./examMode.test.js");
 require("./offlineSchool.test.js");
+require("./u33Market.test.js");
+require("./u34Dashboards.test.js");
 
 // If any test promise never settles, Node's event loop simply empties and the
 // process exits with code 0 and NO summary — a silent false pass. Detect it.

@@ -227,6 +227,8 @@ app.use(["/api/offline-exams/sync", "/api/offline-exams/room/upload"], express.j
 // because bank signatures are checked over the raw body. Each URL carries a per-school,
 // per-channel token; the school comes from the URL, not a login. See routes/studentFeesHooks.js.
 app.use("/api/student-fees/hooks", require("./routes/studentFeesHooks")());
+// Contributors marketplace (update 33): M-Pesa callback for purchases (Doravo's paybill). Same rule: before the body parser.
+app.use("/api/market/hooks", require("./routes/marketHooks")());
 // Body limits. The old default (100 KB) rejected larger requests with
 // "PayloadTooLargeError". Answers (autosave + submit) can carry rich text and
 // music-paper drawings (small PNGs), so they get a big limit; everything else
@@ -454,6 +456,8 @@ app.use("/api/search", protect, searchRoutes);
 app.use("/api/notifications", protect, notificationsRoutes);
 app.use("/api/app-devices", require("./routes/appDevices")); // update 31: phone / computer notifications for the apps (POST protects itself; feed + revoke use the device token)
 app.use("/api/me/photo", protect, require("./routes/myPhoto")); // update 32: the signed-in person's own photo for the avatar in every portal (office accounts upload it here)
+// Contributors marketplace (update 33): /public (no login), /studio (contributors), /shop (schools), /desk (Doravo Finance). Each part checks its own login.
+app.use("/api/market", require("./routes/market")());
 app.use("/api/broadcast-notifications", protect, requirePage("Notifications"), broadcastNotificationsRoutes);
 // API-credential management (SMTP/Twilio) — a level above the
 // "Notifications" broadcast page permission, so this is admin-only
@@ -472,6 +476,7 @@ app.use("/api/competencies", require("./routes/competencies"));
 app.use("/api/cbet-marks", require("./routes/cbetMarks"));
 // Update 27: professional documents (schemes of work, lesson plans, records of work) with HoD / Deputy approval. Core: no module gate.
 app.use("/api/prof-docs", protect, require("./routes/profDocs"));
+app.use("/api/dashboard", require("./routes/dashboards")()); // update 34: Student / Teacher / Admin dashboard charts (protects internally)
 {
   const progress = require("./controllers/progressReport.controller");
   app.get("/api/progress-reports", protect, requirePage("Reports"), progress.getProgress);
@@ -1065,6 +1070,14 @@ app.get("/api/stats", protect, denyStudents, cacheResponse({ ttl: 30, shared: tr
     const users = await pool.request().query(`SELECT COUNT(*) c FROM Users WHERE ISNULL(isMaster, 0) = 0`);
     const active = await pool.request().query(`SELECT COUNT(*) c FROM Students WHERE status='active'`);
     const grads = await pool.request().query(`SELECT COUNT(*) c FROM Graduations`);
+    // update 34: "Accounts by role" was always empty — count the office accounts by role (plus teachers and students)
+    let roles = [];
+    try {
+      const r = await pool.request().query(`SELECT LOWER(ISNULL(role, 'user')) AS role, COUNT(*) AS c FROM Users WHERE ISNULL(isMaster, 0) = 0 GROUP BY LOWER(ISNULL(role, 'user'))`);
+      roles = (r.recordset || []).map((x) => ({ role: x.role, count: Number(x.c) || 0 }));
+      roles.push({ role: "teacher", count: Number(teachers.recordset[0].c) || 0 }, { role: "student", count: Number(students.recordset[0].c) || 0 });
+      roles = roles.filter((x) => x.count > 0).sort((a, b) => b.count - a.count);
+    } catch { roles = []; }
 
     res.json({
       students: students.recordset[0].c,
@@ -1072,7 +1085,7 @@ app.get("/api/stats", protect, denyStudents, cacheResponse({ ttl: 30, shared: tr
       users: users.recordset[0].c,
       activeStudents: active.recordset[0].c,
       graduates: grads.recordset[0].c,
-      roles: [],
+      roles,
     });
   } catch (err) {
     console.log("STATS ERROR:", err);
@@ -1708,8 +1721,9 @@ app.post("/api/marks/save", protect, authorize("teacher", "admin"), require("./u
     const aRes = await pool
       .request()
       .input("assessmentId", sql.Int, aId)
-      .query(`SELECT totalMarks FROM Assessments WHERE id = @assessmentId`);
+      .query(`SELECT totalMarks, name FROM Assessments WHERE id = @assessmentId`);
     const max = aRes.recordset?.[0]?.totalMarks || 100;
+    const newlyMarked = []; // update 34: students whose mark is new get an in-app notice (re-saves stay quiet)
 
     const getGrade = (p) => {
       if (p >= 75) return "Distinction";
@@ -1747,9 +1761,22 @@ app.post("/api/marks/save", protect, authorize("teacher", "admin"), require("./u
           ELSE
           BEGIN
             INSERT INTO Marks (studentId, assessmentId, subjectId, score, percentage, grade)
-            VALUES (@studentId, @assessmentId, @subjectId, @score, @percentage, @grade)
+            VALUES (@studentId, @assessmentId, @subjectId, @score, @percentage, @grade);
+            SELECT 1 AS inserted;
           END
-        `);
+        `).then((r) => { if (r && r.recordset && r.recordset[0] && r.recordset[0].inserted) newlyMarked.push(studentId); });
+    }
+
+    if (newlyMarked.length) {
+      let subjectName = "";
+      try { subjectName = (await pool.request().input("s", sql.Int, toInt(subjectId)).query(`SELECT name FROM Subjects WHERE id = @s`)).recordset?.[0]?.name || ""; } catch { /* name is optional */ }
+      const aName = aRes.recordset?.[0]?.name || "an assessment";
+      await require("./utils/notify").notifyUsers(pool, [...new Set(newlyMarked)].map((id) => ({ id, source: "Students" })), {
+        title: "New marks posted",
+        message: `Your ${subjectName ? `${subjectName} ` : ""}marks for "${aName}" are now available.`,
+        type: "marks", link: "/student/marks",
+        createdBy: toInt(req.user?.id) || null, createdBySource: req.user?.source || null, createdByName: req.user?.name || req.user?.username || null,
+      });
     }
 
     res.json({ message: "Marks saved successfully" });

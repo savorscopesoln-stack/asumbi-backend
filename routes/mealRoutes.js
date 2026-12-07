@@ -7,6 +7,15 @@ const { requirePage } = require("../middleware/authMiddleware");
    a student could assign/suspend cards, DELETE /delete-all, or read another student's daily meal
    codes. Now: a student may only GET their own card (/my/:id, /my/:id/daily-codes); everything
    else follows the admin "Meals" screen rule (admin, or a sub/module admin with the Meals page). */
+
+/* update 34: tell the student when their meal card changes (best-effort) */
+async function tellCardOwner(req, cardId, title, message) {
+  try {
+    const r = await req.pool.request().input("id", sql.Int, parseInt(cardId, 10) || 0).query(`SELECT student_id FROM meal_cards WHERE id = @id`);
+    const sid = r.recordset && r.recordset[0] && r.recordset[0].student_id;
+    if (sid) await require("../utils/notify").notifyOne(req.pool, sid, "Students", { title, message, type: "meals", link: "/student/meals", createdBy: req.user?.id || null, createdBySource: req.user?.source || null, createdByName: req.user?.name || req.user?.username || null });
+  } catch (e) { console.log("MEAL NOTIFY:", e.message); }
+}
 const mealsAdmin = requirePage("Meals");
 router.use((req, res, next) => {
   const role = String(req.user?.role || "").toLowerCase().trim();
@@ -147,6 +156,10 @@ router.post("/assign", async (req, res) => {
         )
       `);
 
+    await require("../utils/notify").notifyOne(pool, parseInt(student_id, 10), "Students", {
+      title: "Meal card issued", message: `You have a new meal card: ${meals_per_day} meal(s) a day for ${number_of_days} day(s).`,
+      type: "meals", link: "/student/meals", createdBy: req.user?.id || null, createdBySource: req.user?.source || null, createdByName: req.user?.name || req.user?.username || null,
+    });
     res.json({
       message: "Meal card assigned successfully",
     });
@@ -257,6 +270,7 @@ router.put("/suspend/:id", async (req, res) => {
         WHERE id = @id
       `);
 
+    await tellCardOwner(req, req.params.id, "Meal card suspended", "Your meal card has been suspended. Visit the office if you think this is a mistake.");
     res.json({ message: "Suspended" });
 
   } catch (err) {
@@ -278,6 +292,7 @@ router.put("/disable/:id", async (req, res) => {
         WHERE id = @id
       `);
 
+    await tellCardOwner(req, req.params.id, "Meal card disabled", "Your meal card has been disabled.");
     res.json({ message: "Disabled" });
 
   } catch (err) {
@@ -299,6 +314,7 @@ router.put("/activate/:id", async (req, res) => {
         WHERE id = @id
       `);
 
+    await tellCardOwner(req, req.params.id, "Meal card active", "Your meal card is active again. You can use it at the kitchen.");
     res.json({ message: "Activated" });
 
   } catch (err) {

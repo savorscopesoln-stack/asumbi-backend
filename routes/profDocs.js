@@ -268,7 +268,37 @@ const deps = {
   institution: (pool) => require("../utils/reportExport").getInstitutionHeader(pool),
   issue: (req, spec) => require("../utils/docKit/registry").issueForRequest(req, spec),
   protect: (req) => require("../utils/docKit/registry").protectFor(req),
+  // update 34: in-app notifications (best-effort, never throw)
+  notifyUsers: (pool, recipients, opts) => require("../utils/notify").notifyUsers(pool, recipients, opts),
+  officeRecipients: (pool, page) => require("../utils/notify").officeRecipients(pool, page),
 };
+
+/* update 34: who hears about a document.
+   Submitted  -> the reviewer teachers for that subject (HoD / Deputy), or the office when no teacher reviews it.
+   Returned / approved / commented by someone else -> the teacher who prepared it. */
+const KIND_WORD = { scheme: "scheme of work", lesson_plan: "lesson plan", record: "record of work" };
+async function tellReviewers(req, ctx, doc, title, message) {
+  try {
+    const subj = lower(doc.subject);
+    let recips = (ctx.settings.reviewers || [])
+      .filter((x) => Number(x.teacherId) !== doc.teacher_id && (!(x.subjects || []).length || (x.subjects || []).map(lower).includes(subj)))
+      .map((x) => ({ id: Number(x.teacherId), source: "Teachers" }));
+    const office = !recips.length ? await deps.officeRecipients(req.pool, PAGE) : [];
+    const common = { title, message, type: "prof_docs", createdBy: uid(req) || null, createdBySource: req.user?.source || null, createdByName: actor(req) };
+    if (recips.length) await deps.notifyUsers(req.pool, recips, { ...common, link: "/teacher/professional-documents" });
+    if (office.length) await deps.notifyUsers(req.pool, office, { ...common, link: "/professional-documents" });
+  } catch (e) { console.log("PROF DOCS NOTIFY:", e.message); }
+}
+async function tellTeacher(req, doc, title, message) {
+  try {
+    if (!doc.teacher_id || (role(req) === "teacher" && uid(req) === doc.teacher_id)) return;
+    await deps.notifyUsers(req.pool, [{ id: doc.teacher_id, source: "Teachers" }], {
+      title, message, type: "prof_docs", link: "/teacher/professional-documents",
+      createdBy: uid(req) || null, createdBySource: req.user?.source || null, createdByName: actor(req),
+    });
+  } catch (e) { console.log("PROF DOCS NOTIFY:", e.message); }
+}
+const docLabel = (doc) => `${KIND_WORD[doc.kind] || "document"} for ${doc.subject}, ${doc.class_name}`;
 
 /* ---------------- context: type, format, my role ---------------- */
 async function context(req) {
@@ -506,11 +536,29 @@ router.post("/docs", async (req, res) => {
     if (!subject || !className) return res.status(400).json({ message: "Choose the subject and the class." });
     const term = toInt(b.term); const year = toInt(b.year);
     if (!(term >= 1 && term <= 4) || !(year >= 2000 && year <= 2100)) return res.status(400).json({ message: "Choose the term and year." });
-    const rows = cleanBody(b.kind, b.rows);
+    let rows = cleanBody(b.kind, b.rows);
+    let autoTitle = null;
+    // update 34: a lesson plan can start on its own (no scheme needed) — blank in the school's format, or
+    // filled from one sub strand (topic) of a curriculum design: outcomes, inquiry questions, experiences, values...
+    if (b.kind === "lesson_plan" && !(rows.sections && Object.values(rows.sections).some((v) => (Array.isArray(v) ? v.length : String(v || "").trim())))) {
+      let seed = {};
+      const subNo = clip(b.subNo, 16).trim();
+      if (b.designKey && subNo) {
+        const design = await designFor(ctx, b.designKey);
+        if (!design) return res.status(404).json({ message: "Curriculum design not found." });
+        for (const st of design.strands || []) {
+          const sb = (st.subs || []).find((x) => String(x.no) === subNo);
+          if (sb) { seed = { strand: st.name, subStrand: sb.name, subNo: sb.no, slo: sb.slo, exp: sb.exp, kiq: sb.kiq, competencies: sb.competencies, values: sb.values, pcis: sb.pcis, links: sb.links }; break; }
+        }
+        if (!seed.subStrand) return res.status(400).json({ message: "That sub strand is not in the design." });
+      } else if (b.topic) seed = { subStrand: clip(b.topic, 200) };
+      rows = G.cleanPlan(G.lessonPlanFromRow(seed, ctx.format));
+      if (seed.subStrand) autoTitle = `${F.kindTitle(ctx.format, "lesson_plan")}: ${seed.subStrand} (${className})`;
+    }
     const header = { ...cleanHeader(b.header, ctx.format), teacher: actor(req), subject, className };
     const id = await ctx.repo.insertDoc({
       teacher_id: ctx.me, teacher_name: actor(req), kind: b.kind, format: ctx.format.key, subject_id: toInt(b.subjectId), subject, class_id: toInt(b.classId), class_name: className,
-      term, year, title: clip(b.title, 200) || `${F.kindTitle(ctx.format, b.kind)}: ${subject}, ${className}`, design_key: b.designKey ? clip(b.designKey, 90) : null, source_id: toInt(b.sourceId), header, rows,
+      term, year, title: clip(b.title, 200) || (autoTitle && autoTitle.slice(0, 200)) || `${F.kindTitle(ctx.format, b.kind)}: ${subject}, ${className}`, design_key: b.designKey ? clip(b.designKey, 90) : null, source_id: toInt(b.sourceId), header, rows,
     });
     res.status(201).json({ id });
   } catch (err) { fail(res, "CREATE", err, "Could not save the document"); }
@@ -596,6 +644,7 @@ router.post("/docs/:id/submit", async (req, res) => {
     if (empty) return res.status(400).json({ message: doc.kind === "lesson_plan" ? "Add the learning outcomes before submitting." : "The document has no lessons yet." });
     await ctx.repo.updateDoc(doc.id, { status: "submitted", submitted_at: new Date() });
     await ctx.repo.addComment({ doc_id: doc.id, author_id: ctx.me, author_name: actor(req), action: "submitted", body: clip((req.body || {}).note, 2000) || null });
+    await tellReviewers(req, ctx, doc, "Document submitted for review", `${actor(req)} submitted the ${docLabel(doc)} (term ${doc.term}, ${doc.year}). Please review it.`);
     res.json({ ok: true, status: "submitted" });
   } catch (err) { fail(res, "SUBMIT", err, "Could not submit the document"); }
 });
@@ -606,6 +655,8 @@ router.post("/docs/:id/comment", async (req, res) => {
     const text = clip((req.body || {}).text, 2000).trim();
     if (!text) return res.status(400).json({ message: "Write a comment." });
     await ctx.repo.addComment({ doc_id: doc.id, author_id: uid(req) || null, author_name: actor(req), action: "comment", body: text });
+    if (ctx.isTeacher && doc.teacher_id === ctx.me && doc.status !== "draft") await tellReviewers(req, ctx, doc, "Teacher replied on a document", `${actor(req)} replied on the ${docLabel(doc)}: "${text.slice(0, 140)}${text.length > 140 ? "…" : ""}"`);
+    await tellTeacher(req, doc, "New comment on your document", `${actor(req)} commented on your ${docLabel(doc)}: "${text.slice(0, 140)}${text.length > 140 ? "…" : ""}"`);
     res.status(201).json({ ok: true });
   } catch (err) { fail(res, "COMMENT", err, "Could not add the comment"); }
 });
@@ -620,6 +671,8 @@ async function review(req, res, action) {
   const now = new Date();
   await ctx.repo.updateDoc(doc.id, { status: action, reviewed_by: uid(req) || null, reviewed_by_name: actor(req), reviewed_at: now, approved_at: action === "approved" ? now : null });
   await ctx.repo.addComment({ doc_id: doc.id, author_id: uid(req) || null, author_name: actor(req), action, body: comment || null });
+  if (action === "approved") await tellTeacher(req, doc, "Document approved", `Your ${docLabel(doc)} was approved by ${actor(req)}.${comment ? ` Note: "${comment.slice(0, 140)}"` : ""}`);
+  else await tellTeacher(req, doc, "Document returned for changes", `${actor(req)} returned your ${docLabel(doc)}: "${comment.slice(0, 160)}${comment.length > 160 ? "…" : ""}"`);
   res.json({ ok: true, status: action });
 }
 router.post("/docs/:id/return", async (req, res) => { try { await review(req, res, "returned"); } catch (err) { fail(res, "RETURN", err, "Could not return the document"); } });

@@ -75,4 +75,66 @@ async function notifyOne(pool, id, source, opts) {
   return notifyUsers(pool, [{ id, source }], opts);
 }
 
-module.exports = { notifyUsers, notifyOne };
+/* ---------------------------------------------------------------------------
+   update 34: group helpers, so every route can reach the right people in one line.
+   All of them are best-effort like notifyUsers: they never throw.
+--------------------------------------------------------------------------- */
+const OFFICE_ROLES = ["admin", "module_admin", "sub_admin", "sub_admin_2"];
+const parsePerms = (v) => { try { const a = JSON.parse(v || "[]"); return Array.isArray(a) ? a : []; } catch { return []; } };
+
+/** Office accounts that can open `page` (administrators always; sub-admins with that page). page=null: administrators only. */
+async function officeRecipients(pool, page = null) {
+  try {
+    const r = await pool.request().query(`SELECT id, role, permissions FROM Users WHERE ISNULL(isMaster, 0) = 0 AND LOWER(role) IN ('admin','module_admin','sub_admin','sub_admin_2')`);
+    return (r.recordset || []).filter((u) => {
+      const role = String(u.role || "").toLowerCase();
+      if (role === "admin") return true;
+      if (!page || !OFFICE_ROLES.includes(role)) return false;
+      return parsePerms(u.permissions).includes(page);
+    }).map((u) => ({ id: u.id, source: "Users" }));
+  } catch (err) {
+    console.log("NOTIFY OFFICE LOOKUP ERROR:", err.message);
+    return [];
+  }
+}
+async function notifyOffice(pool, page, opts) {
+  if (!pool) return;
+  return notifyUsers(pool, await officeRecipients(pool, page), opts);
+}
+
+/** Active students of the named classes (case-insensitive). ["*"] = every active student. */
+async function studentsOfClasses(pool, classNames) {
+  try {
+    const names = (Array.isArray(classNames) ? classNames : [classNames]).map((c) => String(c || "").trim()).filter(Boolean);
+    if (!names.length) return [];
+    const req = pool.request();
+    let where = "LOWER(ISNULL(status, 'active')) = 'active'";
+    if (!names.includes("*")) {
+      const ps = names.slice(0, 300).map((n, i) => { req.input(`c${i}`, sql.NVarChar(120), n.toUpperCase()); return `@c${i}`; });
+      where += ` AND UPPER(LTRIM(RTRIM(studentClass))) IN (${ps.join(", ")})`;
+    }
+    const r = await req.query(`SELECT id FROM Students WHERE ${where}`);
+    return (r.recordset || []).map((x) => ({ id: x.id, source: "Students" }));
+  } catch (err) {
+    console.log("NOTIFY CLASS LOOKUP ERROR:", err.message);
+    return [];
+  }
+}
+async function notifyClasses(pool, classNames, opts) {
+  if (!pool) return;
+  return notifyUsers(pool, await studentsOfClasses(pool, classNames), opts);
+}
+
+async function allTeachers(pool) {
+  try { return ((await pool.request().query(`SELECT id FROM Teachers`)).recordset || []).map((x) => ({ id: x.id, source: "Teachers" })); }
+  catch (err) { console.log("NOTIFY TEACHERS LOOKUP ERROR:", err.message); return []; }
+}
+async function notifyAllTeachers(pool, opts) {
+  if (!pool) return;
+  return notifyUsers(pool, await allTeachers(pool), opts);
+}
+
+module.exports = {
+  notifyUsers, notifyOne,
+  officeRecipients, notifyOffice, studentsOfClasses, notifyClasses, allTeachers, notifyAllTeachers,
+};

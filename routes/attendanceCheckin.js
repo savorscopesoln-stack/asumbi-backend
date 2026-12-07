@@ -98,7 +98,26 @@ function createAttendanceCheckinRouter(deps = {}) {
   router.get("/settings", ...staff, wrap((req) => svc(req).getSettings()));
 
   router.get("/sessions", ...staff, wrap((req) => svc(req).listSessions({ date: req.query.date, from: req.query.from, to: req.query.to }, actor(req))));
-  router.post("/sessions", ...staff, wrap((req) => svc(req).createSession(req.body || {}, actor(req))));
+  // update 34: the classes on the register get an in-app notice that check-in is on (best-effort)
+  const notifyClasses = deps.notifyClasses || ((pool, classes, opts) => require("../utils/notify").notifyClasses(pool, classes, opts));
+  router.post("/sessions", ...staff, wrap(async (req) => {
+    const out = await svc(req).createSession(req.body || {}, actor(req));
+    try {
+      const a = actor(req);
+      const when = (iso) => new Date(iso).toLocaleTimeString("en-KE", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Africa/Nairobi" });
+      const classes = Array.isArray(out && out.classes) ? out.classes : (req.body && req.body.classes) || [];
+      const opensAt = (out && out.opens_at) || (req.body && req.body.opens_at);
+      const closesAt = (out && out.closes_at) || (req.body && req.body.closes_at);
+      if (classes.length && opensAt) {
+        await notifyClasses(req.pool, classes, {
+          title: `Attendance check-in: ${(out && out.period) || (req.body && req.body.period) || "register"}`,
+          message: `Check in on ${(out && out.session_date) || (req.body && req.body.session_date)} between ${when(opensAt)} and ${when(closesAt)} (EAT) from your Attendance page.`,
+          type: "attendance", link: "/student/attendance", createdBy: a.id, createdBySource: req.user?.source || null, createdByName: a.name || a.label,
+        });
+      }
+    } catch (e) { console.log("CHECK-IN NOTIFY:", e.message); }
+    return out;
+  }));
   router.get("/sessions/:id", ...staff, wrap((req) => svc(req).sessionDetail(id(req.params.id), actor(req))));
   router.get("/sessions/:id/qr", ...staff, wrap((req, res) => { res.set("Cache-Control", "no-store"); return svc(req).qrFor(id(req.params.id), actor(req)); }));
   router.post("/sessions/:id/close", ...staff, wrap((req) => svc(req).closeSession(id(req.params.id), actor(req))));

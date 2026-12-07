@@ -137,10 +137,13 @@ test("compliance: one row per teaching assignment, best status wins, missing lis
 
 /* ---------------- routes ---------------- */
 let TYPE = "junior";
+const SENT = []; // update 34: notifications the routes sent
 Object.assign(router._deps, {
   institution: async () => ({ schoolName: "Kisumu Hills Comprehensive School", address: "P.O. Box 1, Kisumu", profile: P.profileFromSettings({ institutionType: TYPE }) }),
   issue: async (_req, spec) => ({ docNo: "PD-0001", code: "ABCD-EFGH-JKMN", url: "https://portal.test/verify/doc/khs/ABCD-EFGH-JKMN", spec }),
   protect: () => false,
+  notifyUsers: async (_pool, recipients, opts) => { SENT.push({ to: recipients.map((r) => `${r.source}:${r.id}`), title: opts.title, message: opts.message, link: opts.link }); },
+  officeRecipients: async () => [{ id: 1, source: "Users" }],
 });
 let REPO;
 router._deps.repo = () => REPO;
@@ -440,4 +443,49 @@ serial("sweep: every school type runs scheme -> record -> lesson plan -> approve
     }
   }
   assert.deepStrictEqual(problems, []);
+});
+
+/* ---------------- update 34: notifications + stand-alone lesson plans ---------------- */
+serial("u34: submit tells the subject's reviewer; return / approve / comment tell the teacher; none to yourself", async () => {
+  TYPE = "junior"; reset(SEED()); SENT.length = 0;
+  const created = await call("post", "/docs", { user: T1, body: { kind: "lesson_plan", subject: "Mathematics", className: "Grade 7 East", term: 1, year: 2027, topic: "Fractions" } });
+  assert.equal(created.statusCode, 201);
+  const id = created.body.id;
+  const doc = REPO._state.docs.find((d) => d.id === id);
+  assert.equal(doc.kind, "lesson_plan");
+  assert.equal(doc.rows.fields.subStrand, "Fractions");
+  assert.ok(doc.rows.steps.length >= 3, "the school's lesson steps are laid out");
+  assert.ok(/Fractions/.test(doc.title));
+  // no learning outcomes yet -> cannot submit
+  assert.equal((await call("post", "/docs/:id/submit", { user: T1, params: { id } })).statusCode, 400);
+  doc.rows.sections.slo = ["Identify proper and improper fractions."];
+  assert.equal((await call("post", "/docs/:id/submit", { user: T1, params: { id } })).statusCode, 200);
+  assert.deepEqual(SENT.map((n) => [n.to.join(","), n.title, n.link]), [["Teachers:12", "Document submitted for review", "/teacher/professional-documents"]]);
+  assert.ok(/lesson plan for Mathematics, Grade 7 East/.test(SENT[0].message));
+  await call("post", "/docs/:id/comment", { user: T1, params: { id }, body: { text: "Please look at step 2" } });
+  assert.deepEqual(SENT.slice(1).map((n) => [n.to.join(","), n.title]), [["Teachers:12", "Teacher replied on a document"]], "the teacher's reply goes to the reviewer, never back to the teacher");
+  SENT.splice(1);
+  await call("post", "/docs/:id/return", { user: T2, params: { id }, body: { comment: "Add a resource list." } });
+  assert.deepEqual(SENT.slice(1).map((n) => [n.to.join(","), n.title]), [["Teachers:11", "Document returned for changes"]]);
+  assert.ok(/Add a resource list/.test(SENT[1].message));
+  await call("post", "/docs/:id/submit", { user: T1, params: { id } });
+  await call("post", "/docs/:id/approve", { user: SUB, params: { id }, body: {} });
+  await call("post", "/docs/:id/comment", { user: SUB, params: { id }, body: { text: "Well done" } });
+  assert.deepEqual(SENT.slice(2).map((n) => n.title), ["Document submitted for review", "Document approved", "New comment on your document"]);
+});
+serial("u34: English has no reviewer teacher, so the office hears about it; a lesson plan can start from a design topic", async () => {
+  TYPE = "junior"; reset(SEED()); SENT.length = 0;
+  const lib = await call("get", "/library/:key", { user: T1, params: { key: "g7-mathematics" } });
+  const sub = lib.body.design.strands[0].subs[0];
+  const fromDesign = await call("post", "/docs", { user: T1, body: { kind: "lesson_plan", subject: "Mathematics", className: "Grade 7 East", term: 1, year: 2027, designKey: "g7-mathematics", subNo: sub.no } });
+  assert.equal(fromDesign.statusCode, 201);
+  const d1 = REPO._state.docs.find((d) => d.id === fromDesign.body.id);
+  assert.equal(d1.rows.fields.subStrand, sub.name);
+  assert.deepEqual(d1.rows.sections.slo, sub.slo);
+  assert.equal((await call("post", "/docs", { user: T1, body: { kind: "lesson_plan", subject: "Mathematics", className: "Grade 7 East", term: 1, year: 2027, designKey: "g7-mathematics", subNo: "99.99" } })).statusCode, 400);
+  const eng = await call("post", "/docs", { user: T2, body: { kind: "lesson_plan", subject: "English", className: "Grade 7 East", term: 1, year: 2027, topic: "Listening" } });
+  const e = REPO._state.docs.find((d) => d.id === eng.body.id);
+  e.rows.sections.slo = ["Listen for main ideas."];
+  assert.equal((await call("post", "/docs/:id/submit", { user: T2, params: { id: eng.body.id } })).statusCode, 200);
+  assert.deepEqual(SENT.map((n) => [n.to.join(","), n.link]), [["Users:1", "/professional-documents"]]);
 });

@@ -395,6 +395,16 @@ router.put("/versions/:id/unplace", office, async (req, res) => {
   } catch (err) { fail(res, "UNPLACE", err, "Could not take the card off"); }
 });
 
+/* update 34: in-app notices when a timetable goes live (best-effort, never blocks the publish) */
+async function announce(req, title, message, { students = false, teachers = false } = {}) {
+  try {
+    const N = require("../utils/notify");
+    const by = { type: "timetable", createdBy: toInt(req.user && req.user.id) || null, createdBySource: (req.user && req.user.source) || null, createdByName: actor(req) };
+    if (students) await N.notifyClasses(req.pool, ["*"], { ...by, title, message, link: "/student/my-timetable" });
+    if (teachers) await N.notifyAllTeachers(req.pool, { ...by, title, message, link: "/teacher/timetable" });
+  } catch (e) { console.log("TIMETABLE NOTIFY:", e.message); }
+}
+
 router.post("/versions/:id/publish", office, async (req, res) => {
   try {
     const id = toInt(req.params.id);
@@ -403,6 +413,7 @@ router.post("/versions/:id/publish", office, async (req, res) => {
     const r = await req.pool.request().input("id", sql.Int, id).input("p", sql.Bit, on ? 1 : 0)
       .query(`UPDATE tt_versions SET published = @p, updated_at = GETDATE() WHERE id = @id; SELECT @@ROWCOUNT AS n`);
     if (!(r.recordset[0] && r.recordset[0].n)) return res.status(404).json({ message: "Timetable not found." });
+    if (on) await announce(req, "New timetable published", "A new class timetable has been published. Open My timetable to see your lessons.", { students: true, teachers: true });
     res.json({ ok: true, published: on });
   } catch (err) { fail(res, "PUBLISH", err, "Could not publish the timetable"); }
 });
@@ -647,6 +658,7 @@ router.post("/exams/publish", office, async (req, res) => {
     if (!result) return res.status(400).json({ message: "Generate the exam timetable first." });
     result.published = !(req.body && req.body.published === false);
     await setStore(req.pool, "exam_result", result, actor(req));
+    if (result.published) await announce(req, "Exam timetable published", "The examination timetable has been published. Check your papers, dates and venues (teachers: your invigilation duties).", { students: true, teachers: true });
     res.json({ ok: true, published: result.published });
   } catch (err) { fail(res, "EXAMS PUBLISH", err, "Could not publish the exam timetable"); }
 });

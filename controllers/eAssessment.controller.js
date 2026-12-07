@@ -6502,6 +6502,7 @@ module.exports = {
   createEAssessment, updateEAssessment, getEAssessments, getEAssessmentById,
   addEAssessmentQuestion, getAssessmentQuestions, updateQuestion, deleteQuestion,
   bulkAddQuestions, parseQuestionsDocx,
+  insertQuestionRow, // update 33: the marketplace delivers bought papers through the same insert
 
   // public (no-auth) cover-page preview for the /take-assessment picker
   getPublicAssessmentCovers,

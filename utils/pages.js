@@ -40,6 +40,7 @@ const PAGE_KEYS = [
   "LMS",
   "Fees",
   "Invigilator",
+  "Marketplace", // update 33: buy exams, assignments and question sets from Doravo contributors
 ];
 
 /* Keep only valid, de-duplicated page keys from whatever was submitted. */
