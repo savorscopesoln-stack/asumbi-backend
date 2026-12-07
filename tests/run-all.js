@@ -107,6 +107,8 @@ require("./lmsNotifications.test.js");
 require("./lmsPlanner.test.js");
 require("./lmsDashboard.test.js");
 require("./lmsCalendarFeed.test.js");
+require("./u31AppDevices.test.js");
+require("./u32MyPhoto.test.js");
 require("./lmsAssignments.test.js");
 require("./lmsSubmissions.test.js");
 require("./lmsRubrics.test.js");

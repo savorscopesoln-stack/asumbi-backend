@@ -51,6 +51,7 @@ const schemaReadyPromises = listTenantKeys().map((tenantKey) =>
       await require("./utils/tenantLicense").ensureTenantLicenseSchema(pool);
       await require("./utils/tenantModules").ensureTenantModulesSchema(pool);
       await require("./utils/tenantPageAccess").ensureTenantPageAccessSchema(pool);
+      await require("./utils/appDevices").ensureAppDevicesSchema(pool).catch((e) => console.error(`AppDevices schema skipped (tenant "${tenantKey}"):`, e.message)); // update 31
       await require("./utils/lmsSchema").ensureLmsSchema(pool, tenantKey); // LMS tables (additive, versioned; never throws)
       await require("./services/studentFees/schema").ensureStudentFeesSchema(pool); // student fees tables (additive; never throws)
       await require("./services/feeStructures/schema").ensureFeeStructuresSchema(pool); // fee structures (additive; never throws)
@@ -451,6 +452,8 @@ app.use("/api/fees", protect, moduleGate("fees"), feesRoutes);
 app.use("/api/student-fees", moduleGate("fees"), require("./routes/studentFees")()); // M7: the fee LOCKS (feeLock.js) are separate and stay as they are
 app.use("/api/search", protect, searchRoutes);
 app.use("/api/notifications", protect, notificationsRoutes);
+app.use("/api/app-devices", require("./routes/appDevices")); // update 31: phone / computer notifications for the apps (POST protects itself; feed + revoke use the device token)
+app.use("/api/me/photo", protect, require("./routes/myPhoto")); // update 32: the signed-in person's own photo for the avatar in every portal (office accounts upload it here)
 app.use("/api/broadcast-notifications", protect, requirePage("Notifications"), broadcastNotificationsRoutes);
 // API-credential management (SMTP/Twilio) — a level above the
 // "Notifications" broadcast page permission, so this is admin-only

@@ -3125,6 +3125,16 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       )
       ALTER TABLE Users ADD mfaEnabled BIT NOT NULL DEFAULT 0
     `);
+    /* update 32: office accounts (admin / module admin / sub-admins) can have a profile photo too; it shows
+       in the sidebar avatar instead of initials. Students and Teachers already have photoUrl. */
+    await pool.request().query(`
+      IF EXISTS (SELECT * FROM sysobjects WHERE name='Users' AND xtype='U')
+      AND NOT EXISTS (
+        SELECT * FROM sys.columns
+        WHERE Name = N'photoUrl' AND Object_ID = Object_ID(N'Users')
+      )
+      ALTER TABLE Users ADD photoUrl NVARCHAR(500) NULL
+    `);
 
     /* ================= AI-ASSISTED ESSAY MARKING WALLET/BILLING =================
        Master Implementation Prompt, Phase 2. See
