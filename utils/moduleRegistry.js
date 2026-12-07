@@ -13,6 +13,8 @@
      practicum   Practicum (M4)
      website     School Website (admin editing; the public site keeps working)
      timetable   Timetabling: class timetable generator, course bulletin + registration, paper exam timetable
+     live        Live Classes (update 35): sold separately, defaultOn false (fails closed). Public classes sold by
+                 creators do not need it; school classrooms do.
      guides      Interactive guides (update 11 / 12): the Guides button, the Guides pages and the Show me / Guide me
                  walk-throughs. In every plan and on by default; Finance can switch it off for one school.
                  No API to gate (the guides live in the frontend): the switch reaches the app through
@@ -188,6 +190,21 @@ const MODULE_DEFS = {
       { key: "timetables", label: "Class timetables", desc: "Timetable generator, course bulletin and the exam timetable, and everyone's own timetable.",
         pages: { admin: ["Timetable"], student: ["/student/my-timetable"], teacher: ["/teacher/timetable"] } },
       { key: "registration", label: "Course registration", desc: "Students register for courses from the bulletin.", pages: { student: ["/student/course-registration"] } },
+    ],
+  },
+  live: {
+    label: "Live Classes",
+    desc: "Teach online: classrooms, live video and screen sharing, shared notes and whiteboard, chat, polls, hand-raising and automatic attendance. Sold separately (not part of Core or any plan).",
+    soldSeparately: true, // not in any plan: a school buys it on its own (Finance → Modules & plan)
+    defaultOn: false, // a school without a row does NOT have it (fails closed like the LMS) — Finance switches it on when the school buys it
+    tiers: { base: ["live_core"] },
+    addons: [],
+    pages: { admin: ["Live Classes"], student: ["/student/live"], teacher: ["/teacher/live"] },
+    features: [
+      { key: "teach", label: "Teaching live", desc: "Teachers create classrooms and teach live; the office sees lessons and attendance.",
+        pages: { admin: ["Live Classes"], teacher: ["/teacher/live"] },
+        offNote: "Teachers can no longer start lessons for the school. Public classes they sell through a Doravo creator account are not affected." },
+      { key: "learn", label: "Students joining live lessons", desc: "Students see their live lessons and join them.", pages: { student: ["/student/live"] } },
     ],
   },
   guides: {

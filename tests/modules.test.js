@@ -29,7 +29,9 @@ test("registry: every page key / route exists where it should; the plans only us
   assert.ok(R.PLANS.premium.modules.exams.addons.includes("exams_ai") && R.PLANS.premium.modules.exams.addons.includes("exams_offline"));
   assert.ok(!R.PLANS.basic.modules.exams && !R.PLANS.standard.modules.practicum, "plans differ");
   // every module that is on by default is in Premium ("everything"), so applying it never switches one off
-  for (const [k, d] of Object.entries(R.MODULE_DEFS)) if (!d.always) assert.ok(R.PLANS.premium.modules[k], `premium lacks ${k}`);
+  for (const [k, d] of Object.entries(R.MODULE_DEFS)) if (!d.always && !d.soldSeparately) assert.ok(R.PLANS.premium.modules[k], `premium lacks ${k}`);
+  // update 35: Live Classes is sold on its own, never inside a plan
+  for (const plan of Object.values(R.PLANS)) assert.ok(!plan.modules.live, "live is not in a plan");
   assert.ok(R.PLANS.standard.modules.timetable, "timetabling is in Standard");
   assert.deepStrictEqual(M.MODULES.lms.tiers, R.MODULE_DEFS.lms.tiers, "LMS tiers unchanged");
   assert.deepStrictEqual(M.expandFlags("boarding", {}), [], "single-tier modules need no tier");
@@ -42,7 +44,8 @@ test("M5 defaults: a school with no rows keeps every module ON (all add-ons) exc
   for (const k of ["exams", "attendance", "fees", "boarding", "council", "practicum", "website", "core"]) assert.strictEqual(all[k].enabled, true, k);
   assert.ok(all.exams.flags.includes("exams_ai") && all.exams.flags.includes("exams_offline"));
   assert.strictEqual(all.lms.enabled, false, "LMS still fails closed");
-  assert.deepStrictEqual(R.unlicensedPages(all).admin, ["LMS"]);
+  assert.deepStrictEqual(R.unlicensedPages(all).admin, ["LMS", "Live Classes"]); // update 35: Live Classes fails closed too
+  assert.strictEqual(all.live.enabled, false, "Live Classes is off until bought");
   assert.ok(R.unlicensedPages(all).student.includes("/student/courses"));
 });
 
@@ -75,7 +78,7 @@ test("page locks: Finance switches + unlicensed pages are merged; landing pages 
   const locks = await P.getPageLocks(pool, t);
   assert.ok(locks.disabled.admin.includes("Gate") && locks.disabled.admin.includes("Student Council") && locks.disabled.admin.includes("LMS"));
   assert.ok(!locks.disabled.admin.includes("Dashboard"));
-  assert.deepStrictEqual(locks.unlicensed.admin.sort(), ["LMS", "Student Council"]);
+  assert.deepStrictEqual(locks.unlicensed.admin.sort(), ["LMS", "Live Classes", "Student Council"]); // update 35: Live Classes is off until bought
   assert.ok(locks.unlicensed.student.includes("/student/council") && !locks.unlicensed.admin.includes("Gate"), "Finance-off is not 'not in plan'");
 });
 

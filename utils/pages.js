@@ -41,6 +41,7 @@ const PAGE_KEYS = [
   "Fees",
   "Invigilator",
   "Marketplace", // update 33: buy exams, assignments and question sets from Doravo contributors
+  "Live Classes", // update 35: the school's live classrooms, lessons and attendance (Live Classes module)
 ];
 
 /* Keep only valid, de-duplicated page keys from whatever was submitted. */
