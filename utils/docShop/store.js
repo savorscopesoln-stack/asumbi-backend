@@ -85,6 +85,12 @@ const STATEMENTS = [
   `IF COL_LENGTH('ds_orders', 'quantity') IS NULL ALTER TABLE ds_orders ADD quantity INT NULL`,
   `IF COL_LENGTH('ds_orders', 'doc_ids') IS NULL ALTER TABLE ds_orders ADD doc_ids NVARCHAR(1000) NULL`,
   `IF COL_LENGTH('ds_orders', 'credits') IS NULL ALTER TABLE ds_orders ADD credits INT NULL`,
+  // update 43: policy consent, "I paid" claims and notes (paid twice -> refund due)
+  `IF COL_LENGTH('ds_customers', 'consent_at') IS NULL ALTER TABLE ds_customers ADD consent_at DATETIME2 NULL`,
+  `IF COL_LENGTH('ds_customers', 'consent_version') IS NULL ALTER TABLE ds_customers ADD consent_version NVARCHAR(20) NULL`,
+  `IF COL_LENGTH('ds_orders', 'claim_receipt') IS NULL ALTER TABLE ds_orders ADD claim_receipt NVARCHAR(40) NULL`,
+  `IF COL_LENGTH('ds_orders', 'claimed_at') IS NULL ALTER TABLE ds_orders ADD claimed_at DATETIME2 NULL`,
+  `IF COL_LENGTH('ds_orders', 'note') IS NULL ALTER TABLE ds_orders ADD note NVARCHAR(300) NULL`,
   `IF OBJECT_ID(N'ds_settings', N'U') IS NULL
    CREATE TABLE ds_settings (store_key NVARCHAR(40) NOT NULL PRIMARY KEY, value NVARCHAR(MAX) NULL, updated_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME())`,
   `IF OBJECT_ID(N'ds_audit', N'U') IS NULL
@@ -117,9 +123,11 @@ function sqlStore(pool) {
   const q = () => pool.request();
   const DOC_COLS = { title: sql.NVarChar(200), subject: sql.NVarChar(160), class_name: sql.NVarChar(120), term: sql.Int, year: sql.Int, paid: sql.Bit, paid_order_id: sql.Int, paid_at: sql.DateTime2 };
   const ORDER_COLS = { status: sql.NVarChar(12), manual: sql.Bit, checkout_request_id: sql.NVarChar(80), merchant_request_id: sql.NVarChar(80), mpesa_receipt: sql.NVarChar(40), paid_amount: sql.Decimal(10, 2),
-    paid_at: sql.DateTime2, confirmed_by: sql.NVarChar(120), failure_reason: sql.NVarChar(300), refund_reason: sql.NVarChar(300), refunded_at: sql.DateTime2, credits: sql.Int };
+    paid_at: sql.DateTime2, confirmed_by: sql.NVarChar(120), failure_reason: sql.NVarChar(300), refund_reason: sql.NVarChar(300), refunded_at: sql.DateTime2, credits: sql.Int,
+    phone: sql.NVarChar(16), claim_receipt: sql.NVarChar(40), claimed_at: sql.DateTime2, note: sql.NVarChar(300) };
   const CUST_COLS = { name: sql.NVarChar(120), email: sql.NVarChar(254), school_name: sql.NVarChar(160), school_type: sql.NVarChar(20), tsc_no: sql.NVarChar(20), password_hash: sql.NVarChar(200),
-    status: sql.NVarChar(12), failed_logins: sql.Int, locked_until: sql.DateTime2, last_login_at: sql.DateTime2 };
+    status: sql.NVarChar(12), failed_logins: sql.Int, locked_until: sql.DateTime2, last_login_at: sql.DateTime2,
+    phone: sql.NVarChar(16), consent_at: sql.DateTime2, consent_version: sql.NVarChar(20) };
   return {
     /* customers */
     async insertCustomer(c) {
@@ -199,11 +207,17 @@ function sqlStore(pool) {
         return (res.recordset || []).length > 0;
       } catch (e) { if (/UX_ds_orders_receipt|duplicate key/i.test(e.message || "")) throw dupErr(); throw e; }
     },
+    /* update 43: pending M-Pesa prompts to ask Safaricom about (the callback may never arrive) */
+    async pendingPrompts(olderThan, newerThan) {
+      return (await q().input("a", sql.DateTime2, olderThan).input("b", sql.DateTime2, newerThan)
+        .query(`SELECT TOP 50 * FROM ds_orders WHERE status = 'pending' AND manual = 0 AND checkout_request_id IS NOT NULL AND created_at <= @a AND created_at >= @b ORDER BY id`)).recordset.map(orderRow);
+    },
     async listOrders({ status, q: text, customerId } = {}) {
       const r = q(); const w = [];
-      if (status) { r.input("s", sql.NVarChar(12), status); w.push("o.status = @s"); }
+      if (status === "attention") w.push("((o.claim_receipt IS NOT NULL AND o.status <> 'paid' AND o.status <> 'refunded') OR (o.note IS NOT NULL AND o.status = 'paid'))");
+      else if (status) { r.input("s", sql.NVarChar(12), status); w.push("o.status = @s"); }
       if (customerId) { r.input("c", sql.Int, customerId); w.push("o.customer_id = @c"); }
-      if (text) { r.input("q", sql.NVarChar(130), `%${text}%`); w.push("(c.name LIKE @q OR o.phone LIKE @q OR o.mpesa_receipt LIKE @q OR o.title LIKE @q OR CAST(o.id AS NVARCHAR(12)) = @q)"); }
+      if (text) { r.input("q", sql.NVarChar(130), `%${text}%`); w.push("(c.name LIKE @q OR o.phone LIKE @q OR o.mpesa_receipt LIKE @q OR o.claim_receipt LIKE @q OR o.title LIKE @q OR CAST(o.id AS NVARCHAR(12)) = @q)"); }
       return (await r.query(`SELECT TOP 500 o.*, c.name AS customer_name, c.phone AS customer_phone FROM ds_orders o LEFT JOIN ds_customers c ON c.id = o.customer_id
         ${w.length ? `WHERE ${w.join(" AND ")}` : ""} ORDER BY o.id DESC`)).recordset.map(orderRow);
     },
@@ -246,7 +260,7 @@ function memoryStore() {
   const now = () => new Date();
   const copy = (x) => (x == null ? x : JSON.parse(JSON.stringify(x)));
   const revive = (o, keys) => { if (!o) return o; for (const k of keys) if (o[k]) o[k] = new Date(o[k]); return o; };
-  const ORDER_DATES = ["created_at", "updated_at", "paid_at", "refunded_at"];
+  const ORDER_DATES = ["created_at", "updated_at", "paid_at", "refunded_at", "claimed_at"];
   return {
     _state: st,
     async insertCustomer(c) {
@@ -271,6 +285,10 @@ function memoryStore() {
     async deleteDoc(id) { st.docs = st.docs.filter((x) => x.id !== id); },
     async insertOrder(o) { const id = ++st.id.o; st.orders.push({ status: "pending", manual: false, ...copy(o), amount: Number(o.amount), id, created_at: now(), updated_at: now() }); return id; },
     async getOrder(id) { const o = st.orders.find((x) => x.id === id); return o ? orderRow(revive(copy(o), ORDER_DATES)) : null; },
+    async pendingPrompts(olderThan, newerThan) {
+      return st.orders.filter((o) => o.status === "pending" && !o.manual && o.checkout_request_id && new Date(o.created_at) <= olderThan && new Date(o.created_at) >= newerThan)
+        .map((o) => orderRow(revive(copy(o), ORDER_DATES)));
+    },
     async orderByCheckout(co) { const o = st.orders.find((x) => x.checkout_request_id === co); return o ? orderRow(revive(copy(o), ORDER_DATES)) : null; },
     async orderByReceipt(rc) { const o = st.orders.find((x) => x.mpesa_receipt === rc); return o ? orderRow(revive(copy(o), ORDER_DATES)) : null; },
     async updateOrder(id, patch, from = null) {
@@ -281,10 +299,11 @@ function memoryStore() {
     },
     async listOrders({ status, q: text, customerId } = {}) {
       const t = String(text || "").toLowerCase();
-      return st.orders.filter((o) => (!status || o.status === status) && (!customerId || o.customer_id === customerId)).map((o) => {
+      const attention = (o) => (o.claim_receipt && o.status !== "paid" && o.status !== "refunded") || (o.note && o.status === "paid");
+      return st.orders.filter((o) => (!status || (status === "attention" ? attention(o) : o.status === status)) && (!customerId || o.customer_id === customerId)).map((o) => {
         const c = st.customers.find((x) => x.id === o.customer_id) || {};
         return orderRow({ ...copy(o), customer_name: c.name || null, customer_phone: c.phone || null });
-      }).filter((o) => !t || [o.customer_name, o.phone, o.mpesa_receipt, o.title, String(o.id)].some((v) => String(v || "").toLowerCase().includes(t))).reverse();
+      }).filter((o) => !t || [o.customer_name, o.phone, o.mpesa_receipt, o.claim_receipt, o.title, String(o.id)].some((v) => String(v || "").toLowerCase().includes(t))).reverse();
     },
     async stats(monthStart) {
       const paid = st.orders.filter((o) => o.status === "paid");

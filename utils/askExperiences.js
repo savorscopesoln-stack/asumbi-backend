@@ -6,8 +6,11 @@
        Knowledge  what learners come to know and understand  (discuss, identify, explain, research ...)
        Skill      what learners practise and do              (practise, make, write, demonstrate, solve ...)
        Attitude   values and dispositions                    (appreciate, value, respect, care, work together ...)
-   and each one is labelled "Knowledge:", "Skill:" or "Attitude:" so the tutor / teacher and the
-   reviewer see the ASK balance at a glance.
+   Update 44: the documents no longer print "Knowledge:", "Skill:" or "Attitude:". The activity
+   speaks for itself (the order stays Knowledge, then Skill, then Attitude). Old labelled rows are
+   read correctly and the label is dropped. Missing kinds come from the ASK library
+   (utils/askLibrary.js) per learning area, seeded per design / sub strand / lesson and never
+   repeated inside one document (p.used, a Set shared by the whole scheme).
 
    Where they come from, in order:
      1. the experiences the design gives this lesson (the proportional share, as before)
@@ -23,12 +26,14 @@ const LABEL = { K: "Knowledge", S: "Skill", A: "Attitude" };
 const LABEL_SW = { K: "Maarifa", S: "Ujuzi", A: "Mtazamo" };
 const LABEL_RE = /^\s*(?:\(?\s*(knowledge|skills?|attitudes?|maarifa|ujuzi|stadi|mtazamo|mwelekeo|k|s|a)\s*\)?\s*[:\-–]\s*|\(\s*(k|s|a)\s*\)\s*)/i;
 const MAX_EXP = 6;
+const MIN_RICH = 4; // update 44: lessons carry at least 4 experiences (3 kinds + one more practice)
+const LIB = require("./askLibrary");
 
 const ATTITUDE_ANYWHERE = /\b(appreciat\w*|respect\w*|car(e|ing) for|concern for|empath\w*|unity|patriot\w*|responsib\w*|integrity|toleran\w*|love for|positive attitude|show (care|concern|respect|love|kindness|empathy)|value (the|their|each|others|diversity)|courteous|kindness|honest\w*|peace\w*|self[- ]esteem|social justice)\b/i;
 // verbs, matched as whole words anywhere in the sentence; the EARLIEST verb decides
 const ATT_WORDS = "appreciat\\w*|value[sd]?|valuing|respect\\w*|acknowledg\\w*|embrac\\w*|desir\\w*|enjoy\\w*|cherish\\w*|celebrat\\w*|uphold\\w*|advocat\\w*|show (?:care|concern|respect|love|kindness|empathy|interest|patience|tolerance)|demonstrate (?:respect|concern|care|love|empathy|patience|integrity)|develop (?:a )?(?:positive|love|interest|respect)\\w*|empathi[sz]\\w*|be (?:proud|willing|responsible|kind)|care (?:for|about)";
 const SKILL_WORDS = "practi[sc]\\w*|demonstrat\\w*|make|making|makes|prepar\\w*|collect\\w*|draw\\w*|writ\\w*|construct\\w*|build\\w*|design\\w*|creat\\w*|use|uses|using|apply\\w*|perform\\w*|play\\w*|sing\\w*|danc\\w*|model\\w*|measur\\w*|calculat\\w*|solv\\w*|comput\\w*|convert\\w*|work out|plant\\w*|carry out|carries out|conduct\\w*|role[- ]?play\\w*|dramati[sz]\\w*|compos\\w*|record\\w*|sketch\\w*|paint\\w*|mould\\w*|mold\\w*|weav\\w*|cook\\w*|experiment\\w*|investigat\\w*|operat\\w*|handl\\w*|present\\w*|simulat\\w*|micro-?teach\\w*|plan|plans|planning|compil\\w*|organi[sz]\\w*|sort\\w*|count\\w*|trac(?:e|es|ing)|colou?r\\w*|recit\\w*|pronounc\\w*|spell\\w*|typ(?:e|es|ing)|cod(?:e|es|ing)|program\\w*|produc\\w*|improvis\\w*|assembl\\w*|install\\w*|repair\\w*|fabricat\\w*|sew\\w*|knit\\w*|weld\\w*|manipulat\\w*|estimat\\w*|tabulat\\w*|plot\\w*|label\\w*|fill\\w*|undertak\\w*|teach\\w*|facilitat\\w*|deliver\\w*|generat\\w*|edit\\w*|draft\\w*|read aloud|act out|mim(?:e|ing)|fold\\w*|cut|cutting|join\\w*|mix\\w*|grow\\w*|rear\\w*|clean\\w*|arrang\\w*|decorat\\w*|print\\w*|photograph\\w*|film\\w*|search the internet|search online|navigat\\w*|display\\w*|exhibit\\w*|keep a|journal\\w*|role|dialogue|conversation";
-const KNOW_WORDS = "discuss\\w*|identif\\w*|explain\\w*|describ\\w*|defin\\w*|state|states|list|lists|listing|name|names|naming|outlin\\w*|research\\w*|search\\w*|read|reads|reading|listen\\w*|watch\\w*|view\\w*|brainstorm\\w*|explor\\w*|distinguish\\w*|compar\\w*|examin\\w*|analy[sz]\\w*|recall\\w*|recogni[sz]\\w*|look up|find out|interpret\\w*|infer\\w*|talk\\w*|study|studies|studying|learn\\w*|observ\\w*|classif\\w*|categori[sz]\\w*|differentiat\\w*|evaluat\\w*|critiqu\\w*|assess\\w*|relat(?:e|es|ing)|summari[sz]\\w*|highlight\\w*|locat\\w*|match\\w*|answer\\w*|ask|asks|question\\w*|debat\\w*|narrat\\w*|retell\\w*|deduc\\w*|predict\\w*|reason\\w*|think\\w*|consider\\w*|review\\w*|revis\\w*|consult\\w*|determin\\w*|understand\\w*|reflect\\w*";
+const KNOW_WORDS = "discuss\\w*|identif\\w*|explain\\w*|describ\\w*|defin\\w*|state|states|list|lists|listing|name|names|naming|outlin\\w*|research\\w*|search\\w*|read|reads|reading|listen\\w*|watch\\w*|view\\w*|brainstorm\\w*|explor\\w*|distinguish\\w*|compar\\w*|examin\\w*|analy[sz]\\w*|recall\\w*|recogni[sz]\\w*|look up|find out|interpret\\w*|infer\\w*|talk\\w*|study|studies|studying|learn(?!ers?\\b)\\w*|observ\\w*|classif\\w*|categori[sz]\\w*|differentiat\\w*|evaluat\\w*|critiqu\\w*|assess\\w*|relat(?:e|es|ing)|summari[sz]\\w*|highlight\\w*|locat\\w*|match\\w*|answer\\w*|ask|asks|question\\w*|debat\\w*|narrat\\w*|retell\\w*|deduc\\w*|predict\\w*|reason\\w*|think\\w*|consider\\w*|review\\w*|revis\\w*|consult\\w*|determin\\w*|understand\\w*|reflect\\w*";
 // Kiswahili designs (Kiswahili, KSL wording in Kiswahili): infinitives
 const SW_ATT = "kuthamini|kufurahia|kuheshimu|kujali|kuonyesha (?:heshima|upendo|ukarimu|uzalendo|kujali|uvumilivu)|kudumisha|kuenzi|kupenda|uzalendo|umoja|upendo|uwajibikaji|heshima|uadilifu|amani|uvumilivu";
 const SW_SKILL = "kuandika|kutunga|kuigiza|kutumia|kuchora|kukariri|kutamka|kutayarisha|kuunda|kubuni|kujaza|kusoma kwa sauti|kufanya|kucheza|kuimba|kuwasilisha|kunakili|kusimulia|kughani|kuendeleza|kupanga|kuchanganua|kutengeneza|kukusanya|kurekodi|kuhariri|kujizoeza|kufanyia mazoezi|kuunganisha|kuambatanisha|kuonyesha";
@@ -38,7 +43,7 @@ const RX = { A: rx(ATT_WORDS), S: rx(SKILL_WORDS), K: rx(KNOW_WORDS) };
 const RX_SW = { A: rx(SW_ATT), S: rx(SW_SKILL), K: rx(SW_KNOW) };
 const SWAHILI = /\b(ku[a-z]{3,}|na wenzake|wanafunzi|mwanafunzi|kwa kutumia|katika|kuhusu|ambapo|vikundi|kikundi)\b/gi;
 const isSwahili = (t) => (String(t || "").match(SWAHILI) || []).length >= 2;
-const LEAD_IN = /^\s*(?:(?:in|working in) (?:pairs|groups|small groups|turns)[,\s]*|individually[,\s]*|as a class[,\s]*|with (?:the )?(?:help|guidance|support) of (?:the )?(?:teacher|tutor|trainer|parents?|guardians?|resource person)[,\s]*|(?:the )?(?:learners?|pupils?|students?|(?:teacher )?trainees?) (?:are|is) (?:guided|encouraged|assisted|helped|taken through|led) (?:to|through)\s*|(?:the )?(?:learners?|pupils?|students?|(?:teacher )?trainees?)(?: to| should| will| can| could)?\s+|(?:to\s+)|(?:guide|encourage|let|ask|have|assist|help) (?:the )?(?:learners?|pupils?|students?|(?:teacher )?trainees?) (?:to\s+)?|o\s+|[-•*·]\s*|\d+[.)]\s*|[a-z][.)]\s+)+/i;
+const LEAD_IN = /^\s*(?:(?:in|working in) (?:pairs|groups|small groups|turns)(?: or (?:pairs|groups|small groups))?[,\s]*|individually[,\s]*|as a class[,\s]*|with (?:the )?(?:help|guidance|support) of (?:the )?(?:teacher|tutor|trainer|parents?|guardians?|resource person)[,\s]*|(?:the )?(?:learners?|pupils?|students?|(?:teacher )?trainees?) (?:are|is) (?:guided|encouraged|assisted|helped|taken through|led) (?:to|through)\s*|(?:the )?(?:learners?|pupils?|students?|(?:teacher )?trainees?)(?: to| should| will| can| could)?\s+|(?:to\s+)|(?:guide|encourage|let|ask|have|assist|help) (?:the )?(?:learners?|pupils?|students?|(?:teacher )?trainees?) (?:to\s+)?|o\s+|[-•*·]\s*|\d+[.)]\s*|[a-z][.)]\s+)+/i;
 
 const clean = (s) => String(s == null ? "" : s).replace(/\s+/g, " ").trim();
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
@@ -83,7 +88,10 @@ function classify(s) {
   // attitude words elsewhere in the sentence ("... care for the environment and unity while working together")
   // beat a knowledge verb or a very general start (develop, engage, share, work ...), not a clear skill
   const weak = /^(develop|engag|participat|take part|share|work|interact|cooperat|collaborat)/i.test(t);
-  if (!sw && ATTITUDE_ANYWHERE.test(raw) && (!best || best[0] === "K" || weak)) return "A";
+  // update 44: a capitalised name inside the sentence ("Our Rights and Responsibilities", a sub strand
+  // title) is not an attitude word
+  const plain = raw.replace(/(?!^)\b[A-Z][a-z\u00C0-\u024F]+/g, "X");
+  if (!sw && ATTITUDE_ANYWHERE.test(plain) && (!best || best[0] === "K" || weak)) return "A";
   return best ? best[0] : "K";
 }
 
@@ -100,12 +108,12 @@ function fromOutcome(kind, slo, words, index = 0) {
     return pick([`${cap(w)} watafakari na kueleza darasani jinsi wanavyoweza ${o}`, `Kwa vikundi, ${w} watoe mifano ya nyumbani, shuleni au katika jamii inayoonyesha jinsi ya ${o}`]);
   }
   if (kind === "K") return pick([
-    `In groups, ${pl} read, discuss and explain how to ${o}`,
-    `${cap(pl)} use the learning resources to find out how to ${o}, and share their findings`,
-    `${cap(pl)} answer questions and talk about how to ${o}`,
+    `In groups, ${pl} read and discuss, then ${o}`,
+    `${cap(pl)} use the learning resources to find out and ${o}, then share their findings`,
+    `Guided by questions from the teacher, ${pl} ${o}`,
   ]);
   if (kind === "S") return pick([
-    `In pairs or groups, ${pl} practise to ${o}, and present their work`,
+    `In pairs or groups, ${pl} ${o}, and present their work`,
     `${cap(pl)} carry out a task in which they ${o}, then check each other's work`,
     `Individually, ${pl} apply what they have learnt to ${o}`,
   ]);
@@ -157,7 +165,12 @@ const wordsOf = (format, sw) => {
   return { learners: w.endsWith("s") ? w : `${w}s`, trainee: /trainee/i.test(w), sw: !!sw };
 };
 
-const label = (kind, text, sw) => `${(sw ? LABEL_SW : LABEL)[kind]}: ${cap(noStop(text))}.`;
+// update 44: no "Knowledge:" / "Skill:" / "Attitude:" label any more; the text speaks for itself
+const label = (kind, text) => `${cap(noStop(parseLabel(text).text))}.`;
+
+/* "appreciate importance of X" -> "appreciate the importance of X" */
+const fixArticle = (o) => o.replace(/^((?:\w+\s+){0,2}?)(importance|role|value|need|use|uses|benefits?|contribution|significance)\s+of\b/i,
+  (m, pre, noun) => (/\b(the|a|an|its|their|our|his|her)\s+$/i.test(pre) ? m : `${pre}the ${noun} of`));
 
 /**
  * Make one lesson's learning experiences ASK-complete.
@@ -171,11 +184,15 @@ const label = (kind, text, sw) => `${(sw ? LABEL_SW : LABEL)[kind]}: ${cap(noSto
  * @returns {string[]} at least 3 labelled experiences, Knowledge first, then Skill, then Attitude
  */
 function askExperiences(p, format) {
-  // a Kiswahili design (or subject) gets Kiswahili labels and wording: Maarifa, Ujuzi, Mtazamo
+  // a Kiswahili design (or subject) gets Kiswahili wording
   const sample = [...(p.pool || []), ...(p.exp || []), ...(p.slo || [])].join(" ");
   const sw = /kiswahili/i.test(p.subject || "") || isSwahili(sample);
   const words = wordsOf(format, sw);
   const index = Math.max(0, Number(p.index) || 0);
+  const family = LIB.familyOf(p.subject, p.designKey || "") || "generic";
+  const topic = p.topic ? LIB.topicPhrase(noStop(p.topic), sw) : "";
+  const used = p.used instanceof Set ? p.used : null;
+  const seedBase = `${p.designKey || p.subject || ""}|${topic}`;
   const own = (Array.isArray(p.exp) ? p.exp : []).map(clean).filter(Boolean);
   const seen = new Set();
   const keyOf = (t) => String(t).toLowerCase().replace(/[^a-z0-9\u00C0-\u024F]+/g, " ").trim();
@@ -189,35 +206,72 @@ function askExperiences(p, format) {
 
   const pool = (Array.isArray(p.pool) ? p.pool : []).map(clean).filter(Boolean).map((e) => ({ kind: classify(e), text: parseLabel(e).text }));
   const slo = (Array.isArray(p.slo) ? p.slo : []).map(clean).filter(Boolean);
+  // a written experience must read as the kind it stands for (no label any more to say so)
+  const opt = (k, salt) => ({
+    family, sw, trainee: words.trainee, pl: sw ? "" : words.learners, topic: topic || (sw ? "mada hii" : "the topic"),
+    seed: `${seedBase}|${index}|${salt || ""}`, used, accept: (t) => classify(t) === k && !seen.has(keyOf(t)),
+  });
+  const outcomeText = (k, o, salt) => {
+    let oo = lowFirst(noStop(o).replace(LEAD_IN, ""));
+    if (!oo) return "";
+    if (k === "A") oo = fixArticle(oo);
+    return LIB.fromOutcomeLib(k, oo, opt(k, salt));
+  };
+  const fresh = (k, salt) => {
+    const outs = slo.filter((x) => classify(x) === k);
+    for (let j = 0; j < outs.length; j++) {
+      const t = outcomeText(k, outs[(index + j) % outs.length], salt);
+      if (t) return t;
+    }
+    return LIB.pick(k, opt(k, salt));
+  };
   for (const k of KINDS) {
     if (items.some((x) => x.kind === k)) continue;
     const fromPool = pool.filter((x) => x.kind === k);
     let done = false;
     for (let j = 0; j < fromPool.length && !done; j++) done = add(k, fromPool[(index + j) % fromPool.length].text);
     if (done) continue;
-    const outs = slo.filter((x) => classify(x) === k);
-    for (let j = 0; j < outs.length && !done; j++) done = add(k, fromOutcome(k, outs[(index + j) % outs.length], words, index));
+    done = add(k, fresh(k));
     if (done) continue;
-    add(k, general(k, p.topic, words, index));
+    const g = general(k, p.topic, words, index);
+    if (classify(g) === k) done = add(k, g);
+    if (!done) done = add(k, LIB.pick(k, { ...opt(k, "x"), used: null }));
+    // the sub strand name itself reads as another kind ("Virtues: honesty"): name it plainly
+    if (!done) done = add(k, LIB.pick(k, { ...opt(k, "y"), topic: sw ? "mada hii" : "this topic", used: null }));
+    if (!done) add(k, g);
   }
-  // variety across a scheme (p.vary): when the sub strand has a single design activity of a kind, every
-  // second lesson gets a fresh one of that kind, written from an outcome (or the sub strand), not a repeat
-  if (p.vary && index % 2 === 1) {
+  // variety across a scheme (p.vary): an activity already printed in an earlier lesson of this document
+  // gives way to an unused design activity of that kind, then to a fresh one from the library
+  if (p.vary && index >= 1) {
+    for (const it of [...items]) {
+      const key = `d|${keyOf(it.text)}`;
+      if (!used || !used.has(key)) continue;
+      const k = it.kind;
+      const spare = pool.find((x) => x.kind === k && !seen.has(keyOf(x.text)) && !used.has(`d|${keyOf(x.text)}`));
+      const alt = spare ? spare.text : fresh(k, `v${items.indexOf(it)}`);
+      if (alt && !seen.has(keyOf(alt)) && !used.has(`d|${keyOf(alt)}`)) { items.splice(items.indexOf(it), 1, { kind: k, text: clean(alt) }); seen.add(keyOf(alt)); }
+    }
+  } else if (p.vary && !used && index >= 1) {
     for (const k of KINDS) {
       const ofKind = pool.filter((x) => x.kind === k);
       const mine = items.filter((x) => x.kind === k);
       if (ofKind.length !== 1 || mine.length !== 1 || keyOf(mine[0].text) !== keyOf(ofKind[0].text)) continue;
-      const outs = slo.filter((x) => classify(x) === k);
-      const alt = outs.length ? fromOutcome(k, outs[Math.floor(index / 2) % outs.length], words, Math.floor(index / 2)) : general(k, p.topic, words, Math.floor(index / 2));
+      const alt = fresh(k, "v");
       if (alt) { items.splice(items.indexOf(mine[0]), 1); seen.delete(keyOf(mine[0].text)); add(k, alt); }
     }
+  }
+  // richer lessons (scheme generation): one more practical activity when a lesson has only three
+  if (p.vary && items.length < MIN_RICH) {
+    const extra = LIB.pick("S", opt("S", "rich"));
+    if (extra) add("S", extra);
   }
   // Knowledge, Skill, Attitude order; keep the first of each kind, then extras up to MAX_EXP
   const firsts = KINDS.map((k) => items.find((x) => x.kind === k)).filter(Boolean);
   const extras = items.filter((x) => !firsts.includes(x));
   const chosen = [...firsts, ...extras.slice(0, Math.max(0, MAX_EXP - firsts.length))];
   chosen.sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind));
-  return chosen.map((x) => label(x.kind, x.text, sw));
+  if (used) for (const x of chosen) used.add(`d|${keyOf(x.text)}`);
+  return chosen.map((x) => label(x.kind, x.text));
 }
 
 /** { K, S, A, total, ok } for a list of experiences (ok: at least 3, one of each kind). */

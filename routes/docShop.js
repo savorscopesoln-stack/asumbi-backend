@@ -115,6 +115,13 @@ function createDocShopRouter(deps = {}) {
     const out = await S.startPayment(req.store, req.customer, req.params.id, (req.body || {}).phone, await settingsOf(req.store), { stkPush: (t, p) => mpesa.stkPush(t, p), callbackUrl: callbackUrl() });
     res.status(201).json(out);
   }));
+  // update 43: "I paid but it is still locked" (Finance checks the M-Pesa code), your data, delete account
+  router.post("/app/docs/:id/claim", customer, json, limiter(10, 60 * 60000), wrap(async (req, res) => res.json(await S.claimPayment(req.store, req.customer, req.params.id, (req.body || {}).receipt, await settingsOf(req.store)))));
+  router.get("/app/me/data", customer, wrap(async (req, res) => {
+    res.setHeader("Cache-Control", "private, no-store");
+    res.json(await S.exportMyData(req.store, req.customer));
+  }));
+  router.post("/app/me/delete", customer, json, limiter(5, 60 * 60000), wrap(async (req, res) => res.json(await S.deleteAccount(req.store, req.customer, (req.body || {}).password))));
   router.get("/app/orders", customer, wrap(async (req, res) => res.json({ orders: await S.customerOrders(req.store, req.customer) })));
   router.get("/app/orders/:id", customer, wrap(async (req, res) => res.json(await S.orderStatus(req.store, req.customer, req.params.id, { stkQuery: (t, id) => mpesa.stkQuery(t, id) }))));
   router.get("/app/docs/:id/export/:fmt", customer, wrap(async (req, res) => {
@@ -139,9 +146,32 @@ function createDocShopRouter(deps = {}) {
   router.post("/desk/customers/:id/reset-password", ...desk, wrap(async (req, res) => res.json(await S.resetCustomerPassword(req.store, req.params.id, by(req)))));
   router.get("/desk/settings", ...desk, wrap(async (req, res) => res.json({ settings: await settingsOf(req.store) })));
   router.put("/desk/settings", ...desk, json, wrap(async (req, res) => res.json({ settings: await S.saveSettings(req.store, req.body || {}, by(req)) })));
+  // update 43: why the M-Pesa prompt does not come, and a KSh 1 test prompt
+  router.get("/desk/mpesa", ...desk, wrap(async (req, res) => { let cb = ""; try { cb = callbackUrl(); } catch { cb = ""; } res.json(S.mpesaCheck(process.env, cb)); }));
+  router.post("/desk/mpesa/test", ...desk, json, limiter(6, 10 * 60000), wrap(async (req, res) => {
+    let cb = ""; try { cb = callbackUrl(); } catch { cb = ""; }
+    const check = S.mpesaCheck(process.env, cb);
+    const out = await S.mpesaTest(mpesa, (req.body || {}).phone, cb);
+    await req.store.audit(by(req), "mpesa.test", "settings", null, { ok: out.ok, message: out.message });
+    res.json({ ...out, check });
+  }));
   router.get("/desk/audit", ...desk, wrap(async (req, res) => res.json({ audit: await req.store.listAudit() })));
 
   router.all("*", (req, res) => res.status(404).json({ message: "Not found" }));
+
+  // update 43: every minute, ask Safaricom about prompts whose callback has not arrived, so a teacher who paid
+  // gets the document even if the callback is lost (only on the real server, never in tests).
+  if (!deps.store && process.env.DOCSHOP_RECONCILE !== "0" && process.env.NODE_ENV !== "test") {
+    let busy = false;
+    const timer = setInterval(async () => {
+      if (busy || !mpesa.isConfigured("market")) return;
+      busy = true;
+      try { const r = await S.reconcilePending(await getStore(), (t, id) => mpesa.stkQuery(t, id)); if (r.paid) console.log(`[doc-shop] unlocked ${r.paid} paid order(s) from M-Pesa status`); }
+      catch (e) { console.warn("[doc-shop] reconcile:", e.message); }
+      busy = false;
+    }, 60000);
+    if (timer.unref) timer.unref();
+  }
   return router;
 }
 

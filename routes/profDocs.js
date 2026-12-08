@@ -587,11 +587,11 @@ router.post("/docs", async (req, res) => {
         seedMinutes = lessonMinutesOf(ctx, design);
         for (const st of design.strands || []) {
           const sb = (st.subs || []).find((x) => String(x.no) === subNo);
-          if (sb) { seed = { strand: st.name, subStrand: sb.name, subNo: sb.no, slo: sb.slo, exp: sb.exp, kiq: sb.kiq, competencies: sb.competencies, values: sb.values, pcis: sb.pcis, links: sb.links }; break; }
+          if (sb) { seed = { strand: sb.strand || st.name, subStrand: sb.name, subNo: sb.no, slo: sb.slo, exp: sb.exp, kiq: sb.kiq, competencies: sb.competencies, values: sb.values, pcis: sb.pcis, links: sb.links }; break; }
         }
         if (!seed.subStrand) return res.status(400).json({ message: "That sub strand is not in the design." });
       } else if (b.topic) seed = { subStrand: clip(b.topic, 200) };
-      rows = G.cleanPlan(G.lessonPlanFromRow(seed, ctx.format, { minutes: seedMinutes }));
+      rows = G.cleanPlan(G.lessonPlanFromRow(seed, ctx.format, { minutes: seedMinutes, subject, designKey: b.designKey ? String(b.designKey) : "" }));
       if (seed.subStrand) autoTitle = `${F.kindTitle(ctx.format, "lesson_plan")}: ${seed.subStrand} (${className})`;
     }
     const header = { ...cleanHeader(b.header, ctx.format), teacher: actor(req), subject, className };
@@ -661,7 +661,7 @@ router.post("/docs/:id/lesson-plan", async (req, res) => {
     let extra = {};
     const design = s.design_key ? await designFor(ctx, s.design_key) : null;
     if (design) for (const st of design.strands || []) for (const sb of st.subs || []) if (String(sb.no) === String(row.subNo)) extra = { competencies: sb.competencies, values: sb.values, pcis: sb.pcis, links: sb.links, pool: sb.exp, sloAll: sb.slo };
-    const plan = G.lessonPlanFromRow({ ...row, ...extra }, ctx.format, { minutes: lessonMinutesOf(ctx, design) });
+    const plan = G.lessonPlanFromRow({ ...row, ...extra }, ctx.format, { minutes: lessonMinutesOf(ctx, design), subject: (design && design.subject) || s.subject, designKey: s.design_key || "" });
     plan.fields.week = String(row.week || ""); plan.fields.lessonNo = String(row.lesson || "");
     const id = await ctx.repo.insertDoc({
       teacher_id: ctx.me, teacher_name: actor(req), kind: "lesson_plan", format: s.format, subject_id: s.subject_id, subject: s.subject, class_id: s.class_id, class_name: s.class_name,

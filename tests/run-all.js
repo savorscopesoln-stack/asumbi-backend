@@ -180,6 +180,8 @@ require("./u40TeacherDocs.test.js");
 require("./u41SeniorLibrary.test.js");
 require("./u41FinanceAppFix.test.js");
 require("./u42RecordRules.test.js");
+require("./u43PaymentSafety.test.js");
+require("./u44CurriculumAsk.test.js");
 
 // If any test promise never settles, Node's event loop simply empties and the
 // process exits with code 0 and NO summary — a silent false pass. Detect it.

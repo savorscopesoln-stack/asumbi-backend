@@ -1,5 +1,6 @@
 /* Update 38: CBE and DTE professional documents carry ASK learning experiences (Knowledge, Skill,
-   Attitude): at least 3 in every lesson, one of each kind, labelled (utils/askExperiences.js). */
+   Attitude): at least 3 in every lesson, one of each kind (utils/askExperiences.js).
+   Update 44: no "Knowledge:" / "Skill:" / "Attitude:" labels in documents; the activity speaks for itself. */
 const { suite, test, assert } = require("./helpers/tinytest");
 suite("u39AskExperiences.test.js");
 const F = require("../utils/profDocFormats");
@@ -10,7 +11,8 @@ const P = require("../utils/pedagogy");
 
 const cbe = F.formatForType("junior");
 const dte = F.formatForType("ttc");
-const kinds = (exp) => exp.map((e) => A.parseLabel(e).kind);
+const kinds = (exp) => exp.map((e) => A.parseLabel(e).kind || A.classify(e));
+const LABELLED = /^(Knowledge|Skill|Attitude|Maarifa|Ujuzi|Mtazamo):/;
 
 test("classify: knowledge, skill and attitude verbs, wherever the verb sits", () => {
   const cases = [
@@ -33,21 +35,23 @@ test("classify: knowledge, skill and attitude verbs, wherever the verb sits", ()
   for (const [t, k] of cases) assert.strictEqual(A.classify(t), k, t);
 });
 
-test("one lesson: at least 3, one of each kind, Knowledge then Skill then Attitude, labelled", () => {
+test("one lesson: at least 3, one of each kind, Knowledge then Skill then Attitude, not labelled", () => {
   const exp = A.askExperiences({ exp: ["Discuss materials for compost"], pool: ["Discuss materials for compost", "Make compost using the heap method"], slo: ["Appreciate compost manure"], topic: "Soil Conservation" }, cbe);
   assert.ok(exp.length >= 3);
   assert.deepStrictEqual(kinds(exp), ["K", "S", "A"]);
-  assert.ok(exp[0].startsWith("Knowledge: Discuss materials"));
-  assert.ok(exp[1].startsWith("Skill: Make compost"), "a missing kind is borrowed from the sub strand first");
-  assert.ok(/^Attitude: Learners .*appreciate compost manure/.test(exp[2]), "then written from the outcome of that kind");
+  assert.ok(!exp.some((e) => LABELLED.test(e)), JSON.stringify(exp));
+  assert.ok(exp[0].startsWith("Discuss materials"));
+  assert.ok(exp[1].startsWith("Make compost"), "a missing kind is borrowed from the sub strand first");
+  assert.ok(/learners .*appreciate compost manure/i.test(exp[2]), "then written from the outcome of that kind: " + exp[2]);
   assert.deepStrictEqual(A.askExperiences({ exp }, cbe), exp, "running it again changes nothing");
 });
 
 test("nothing in the design: general experiences named after the sub strand; DTE wording for trainees", () => {
   const exp = A.askExperiences({ exp: [], topic: "Micro Teaching" }, dte);
   assert.deepStrictEqual(kinds(exp), ["K", "S", "A"]);
-  assert.ok(exp.every((e) => /Micro Teaching/.test(e)));
-  assert.ok(/teacher trainees/i.test(exp.join(" ")) && /their own teaching/.test(exp[2]));
+  assert.ok(exp.every((e) => /micro teaching/i.test(e)), JSON.stringify(exp));
+  assert.ok(/teacher trainees/i.test(exp.join(" ")), JSON.stringify(exp));
+  assert.ok(/teach|learners/i.test(exp.join(" ")), "professional wording for trainees: " + JSON.stringify(exp));
 });
 
 test("every lesson of every built-in CBE and DTE design passes the ASK check", () => {
@@ -71,17 +75,20 @@ test("Kiswahili designs get Maarifa, Ujuzi, Mtazamo in Kiswahili", () => {
   const row = LIB.builtinIndex().find((d) => /kiswahili/i.test(d.subject) && d.system !== "dte");
   const out = G.generateScheme({ design: LIB.builtinDesign(row.key), weeks: 1, lessonsPerWeek: 3, format: cbe, defaults: cbe.defaults });
   const exp = out.rows.find((r) => r.subNo).exp;
-  assert.ok(/^Maarifa: /.test(exp[0]) && exp.some((e) => /^Ujuzi: /.test(e)) && exp.some((e) => /^Mtazamo: /.test(e)), JSON.stringify(exp));
+  assert.deepStrictEqual(kinds(exp).slice(0, 1), ["K"], JSON.stringify(exp));
+  assert.ok(A.askBalance(exp).ok, JSON.stringify(exp));
+  assert.ok(!exp.some((e) => LABELLED.test(e)), JSON.stringify(exp));
   assert.ok(!/Knowledge|Skill|Attitude|Learners/.test(exp.join(" ")));
 });
 
 test("lesson plans: an ASK section, steps that follow it, and old unlabelled scheme rows are completed", () => {
-  assert.ok(cbe.lesson.sections.some((s) => s.key === "exp" && /ASK/.test(s.label)));
+  assert.ok(cbe.lesson.sections.some((s) => s.key === "exp" && /learning experiences/i.test(s.label) && !/ASK|Knowledge/.test(s.label)));
   assert.ok(dte.lesson.sections.some((s) => s.key === "exp"));
   const plan = G.lessonPlanFromRow({ subStrand: "Soil Conservation", slo: ["Identify materials", "Prepare compost", "Appreciate compost"], exp: ["Discuss materials"] }, cbe, { minutes: 40 });
   assert.deepStrictEqual(kinds(plan.sections.exp), ["K", "S", "A"]);
   const main = plan.steps.slice(1, -1).map((s) => s.activity);
-  assert.ok(/Knowledge:/.test(main[0]) && /Skill:/.test(main[1]) && /Attitude:/.test(main[2]), JSON.stringify(main));
+  assert.deepStrictEqual(main.map((m) => A.classify(m)), ["K", "S", "A"], JSON.stringify(main));
+  assert.ok(!main.some((m) => /Knowledge:|Skill:|Attitude:/.test(m)), JSON.stringify(main));
   // the approaches panel reads the plain activity, without the label
   const ap = P.suggestApproaches({ subject: "Agriculture", subStrand: "Soil Conservation", slo: ["Prepare compost"], exp: plan.sections.exp }, cbe, 40, 4);
   assert.ok(!JSON.stringify(ap).includes("Knowledge:"));

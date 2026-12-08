@@ -48,7 +48,7 @@ function chosenSubs(design, subNos) {
  * @param {number} p.weeks    weeks in the term; @param {number} p.lessonsPerWeek; @param {number} [p.startWeek=1]
  * @param {Array<{week:number,label:string}>} [p.breaks] weeks with no teaching (half-term, assessment)
  * @param {object} [p.defaults] format defaults (resources, assessment, trainer, references, ...)
- * @param {object} [p.format]   the FORMATS entry; CBE and DTE get ASK-labelled experiences (utils/askExperiences.js)
+ * @param {object} [p.format]   the FORMATS entry; CBE and DTE get ASK-balanced experiences (utils/askExperiences.js, utils/askLibrary.js)
  */
 function generateScheme(p) {
   const weeks = Math.max(1, Math.min(20, toInt(p.weeks, 13)));
@@ -59,6 +59,17 @@ function generateScheme(p) {
   const override = p.lessonsOverride && typeof p.lessonsOverride === "object" ? p.lessonsOverride : {};
   // update 38: CBE and DTE lessons always carry Knowledge, Skill and Attitude experiences (at least 3)
   const ask = ASK.usesAsk(p.format);
+  // update 44: learning experiences come from the ASK library per learning area and are never repeated
+  // inside one scheme; built-in resources and assessment are written per learning area and lesson
+  const LIBR = require("./askLibrary");
+  const used = new Set();
+  const subject = (p.design && p.design.subject) || "";
+  const designKey = (p.design && p.design.key) || "";
+  const family = LIBR.familyOf(subject, designKey);
+  const fd = (p.format && p.format.defaults) || {};
+  const sw = /kiswahili/i.test(subject) && !/english/i.test(subject);
+  const ownResources = !ask || (defaults.resources && defaults.resources !== fd.resources);
+  const ownAssessment = !ask || (defaults.assessment && defaults.assessment !== fd.assessment);
 
   // the queue of lessons, sub-strand by sub-strand
   const queue = [];
@@ -66,12 +77,13 @@ function generateScheme(p) {
     const n = Math.max(1, Math.min(60, toInt(override[sub.no], toInt(sub.lessons, 0) || 2)));
     for (let i = 0; i < n; i++) {
       queue.push({
-        strand: clip(strand.name, 200), subStrand: clip(sub.name, 200), subNo: clip(sub.no, 20),
+        strand: clip(sub.strand || strand.name, 200), subStrand: clip(sub.name, 200), subNo: clip(sub.no, 20),
         part: n > 1 ? `${i + 1}/${n}` : "",
         slo: spread(sub.slo || [], n, i),
-        exp: ask ? ASK.askExperiences({ exp: spread(sub.exp || [], n, i), pool: sub.exp, slo: sub.slo, topic: sub.name, index: i, vary: true }, p.format) : spread(sub.exp || [], n, i),
+        exp: ask ? ASK.askExperiences({ exp: spread(sub.exp || [], n, i), pool: sub.exp, slo: sub.slo, topic: sub.name, index: i, vary: true, subject, designKey, used }, p.format) : spread(sub.exp || [], n, i),
         kiq: spread(sub.kiq || [], n, i).slice(0, 2),
-        resources: clip(defaults.resources || "", 400), assessment: clip(defaults.assessment || "", 300),
+        resources: clip(ownResources ? (defaults.resources || "") : LIBR.resourcesFor(family, `${designKey}|${sub.no}|${i}`, sw, p.format && p.format.key === "dte"), 400),
+        assessment: clip(ownAssessment ? (defaults.assessment || "") : LIBR.assessmentFor(i, n, `${designKey}|${sub.no}`, sw), 300),
         ...(defaults.trainer ? { trainer: clip(defaults.trainer, 300) } : {}),
         ...(defaults.references ? { references: clip(defaults.references, 300) } : {}),
         ...(defaults.differentiation ? { differentiation: clip(defaults.differentiation, 300) } : {}),
@@ -117,8 +129,19 @@ function lessonPlanFromRow(row, format, opts = {}) {
   let exp = list(r.exp);
   // update 38: CBE / DTE plans list at least 3 learning experiences, one each for Knowledge, Skill and Attitude
   if (ASK.usesAsk(format) && (exp.length || r.subStrand)) {
-    exp = ASK.askExperiences({ exp, pool: list(r.pool), slo: [...list(r.slo), ...list(r.sloAll)], topic: r.subStrand, index: r.askIndex != null ? toInt(r.askIndex, 0) : Math.max(0, toInt(String(r.part || "").split("/")[0], 1) - 1) }, format);
+    exp = ASK.askExperiences({ exp, pool: list(r.pool), slo: [...list(r.slo), ...list(r.sloAll)], topic: r.subStrand, subject: opts.subject || r.subject || "", designKey: opts.designKey || "", index: r.askIndex != null ? toInt(r.askIndex, 0) : Math.max(0, toInt(String(r.part || "").split("/")[0], 1) - 1) }, format);
     sections.exp = exp;
+    // update 44: a complete KICD plan: resources, organisation of learning and an extended activity
+    const LIBR = require("./askLibrary");
+    const subj = opts.subject || r.subject || "";
+    const swp = /kiswahili/i.test(subj) || ASK.isSwahili([...exp, ...list(r.slo)].join(" "));
+    const trainee = format.key === "dte";
+    const fam = LIBR.familyOf(subj, opts.designKey || "");
+    const topicP = LIBR.topicPhrase(String(r.subStrand || "").replace(/[.;:,]+$/, ""), swp) || (swp ? "mada hii" : "the topic");
+    const seed = `${opts.designKey || subj}|${r.subNo || r.subStrand || ""}|${r.part || ""}`;
+    if (!sections.resources) sections.resources = LIBR.resourcesFor(fam, seed, swp, trainee);
+    if (!r.organisation) sections.organisation = LIBR.organisationFor(exp, { sw: swp, pl: learners });
+    if (!r.extended) sections.extended = LIBR.extendedFor(fam, { sw: swp, trainee, pl: learners, topic: topicP, seed });
   }
   const kiq = list(r.kiq)[0];
   const stepsDef = ((format && format.lesson && format.lesson.steps && format.lesson.steps.defaults) || []).map((s) => ({ ...s }));

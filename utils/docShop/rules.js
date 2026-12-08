@@ -41,6 +41,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   previewRows: 6, // lessons of a scheme / record shown in full before payment (the rest show topics only)
   manualPay: "", // shown when the M-Pesa prompt cannot be sent, e.g. "Paybill 123456, account = the order number"
   supportPhone: "",
+  supportEmail: "",             // update 43: shown in the usage and privacy policies
   // update 42: rules Doravo Finance sets (all off by default, so nothing changes until Finance switches them on)
   recordMinLessons: 0,          // a record of work must contain at least this many lessons (0 = no minimum)
   recordNeedsPaidScheme: false, // a record of work can only be made from a scheme of work the teacher has paid for
@@ -57,11 +58,14 @@ function mergeSettings(v) {
     previewRows: rows >= 0 && rows <= 40 ? rows : DEFAULT_SETTINGS.previewRows,
     manualPay: str(s.manualPay, 400),
     supportPhone: str(s.supportPhone, 40),
+    supportEmail: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(str(s.supportEmail, 254)) ? str(s.supportEmail, 254).toLowerCase() : "",
     recordMinLessons: Math.max(0, Math.min(300, int(s.recordMinLessons, 0))),
     recordNeedsPaidScheme: s.recordNeedsPaidScheme === true,
     lessonPlanMinBuy: Math.max(1, Math.min(50, int(s.lessonPlanMinBuy, 1))),
   };
 }
+/* update 43: the version of the Usage Policy and the Data Collection and Protection Policy a teacher accepts */
+const POLICY_VERSION = "2026-11-30";
 const priceFor = (kind, settings) => mergeSettings(settings).prices[kind] ?? 0;
 
 /* Lessons that count towards the record of work minimum (update 42): real lessons only. Half-term break
@@ -84,7 +88,7 @@ function signupProblem(b) {
   const pw = String(b.password || "");
   if (pw.length < 8 || !/[A-Za-z]/.test(pw) || !/\d/.test(pw)) return "Use a password of at least 8 characters with letters and numbers.";
   if (b.schoolType && !TYPE_KEYS.has(String(b.schoolType))) return "Choose your level from the list.";
-  if (!b.terms) return "Accept the terms to continue.";
+  if (!b.terms) return "Accept the Usage Policy and the Data Collection and Protection Policy to continue.";
   return null;
 }
 function profile(b) {
@@ -137,6 +141,6 @@ const accountRef = (orderId) => `DTD${orderId}`;
 const ORDER_RE = /^DTD(\d{1,9})$/i;
 
 module.exports = {
-  err, str, int, msisdn, money, KINDS, KIND_WORD, TYPES, TYPE_KEYS, typeOf, DEFAULT_SETTINGS, mergeSettings, priceFor, lessonCount,
+  err, str, int, msisdn, money, KINDS, KIND_WORD, TYPES, TYPE_KEYS, typeOf, DEFAULT_SETTINGS, mergeSettings, priceFor, lessonCount, POLICY_VERSION,
   signupProblem, profile, customerView, maskRows, maskPlan, maskBody, lockedCount, accountRef, ORDER_RE, LOCK, OUTLINE_KEYS,
 };

@@ -35,7 +35,7 @@ const F = (key, label, extra = {}) => ({ key, label, ...extra });
 const CBE_SCHEME = [
   C("week", "Week", 4), C("lesson", "Lesson", 4), C("strand", "Strand", 10), C("subStrand", "Sub strand", 11),
   C("slo", "Specific learning outcomes", 22, { list: true }), C("kiq", "Key inquiry question(s)", 12, { list: true }),
-  C("exp", "Learning experiences (ASK)", 22, { list: true }), C("resources", "Learning resources", 12),
+  C("exp", "Learning experiences", 22, { list: true }), C("resources", "Learning resources", 12),
   C("assessment", "Assessment", 10), C("reflection", "Reflection", 9),
 ];
 const CBE_RECORD = [
@@ -48,7 +48,7 @@ const CBE_LESSON = {
     F("slo", "Specific learning outcomes", { hint: "By the end of the lesson, the learner should be able to:", list: true }),
     F("kiq", "Key inquiry question(s)", { list: true }),
     // update 38: ASK, at least one Knowledge, one Skill and one Attitude experience in every lesson
-    F("exp", "Learning experiences (ASK: Knowledge, Skill, Attitude)", { list: true }),
+    F("exp", "Suggested learning experiences", { list: true }),
     F("resources", "Learning resources"),
     F("organisation", "Organisation of learning", { hint: "Individual, pairs or groups; where the lesson takes place." }),
     F("competencies", "Core competencies", { list: true }), F("values", "Values", { list: true }), F("pcis", "Pertinent and contemporary issues", { list: true }),

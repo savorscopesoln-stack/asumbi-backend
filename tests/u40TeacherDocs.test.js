@@ -168,7 +168,7 @@ test("editing: rows locked (402) until paid, title and header editable; delete w
 });
 
 /* ---------------- payments ---------------- */
-test("payment: STK on Doravo's paybill with DTD ref, callback unlocks; repeat callback is idempotent; status poll never pays", async () => {
+test("payment: STK on Doravo's paybill with DTD ref, callback unlocks; repeat callback is idempotent; a pending status answer does not pay", async () => {
   const store = ST.memoryStore();
   const c = await newCustomer(store);
   const { id } = await S.generateScheme(store, c, schemeBody({ save: true }), SET);
@@ -176,8 +176,9 @@ test("payment: STK on Doravo's paybill with DTD ref, callback unlocks; repeat ca
   const out = await S.startPayment(store, c, id, "0712345678", SET, { stkPush: okStk(calls), callbackUrl: "https://x/cb" });
   assert.strictEqual(out.status, "pending"); assert.strictEqual(out.amount, 100);
   assert.strictEqual(calls[0].tenant, "market"); assert.strictEqual(calls[0].accountRef, `DTD${out.orderId}`); assert.strictEqual(calls[0].amount, 100); assert.strictEqual(calls[0].phone, "254712345678");
-  const st1 = await S.orderStatus(store, c, out.orderId, { stkQuery: async () => ({ state: "success" }) }, new Date(Date.now() + 60000));
-  assert.strictEqual(st1.status, "pending", "a query never marks paid");
+  const st0 = await S.orderStatus(store, c, out.orderId, { stkQuery: async () => ({ state: "pending" }) }, new Date(Date.now() + 60000));
+  assert.strictEqual(st0.status, "pending", "still waiting for the PIN");
+  // update 43: Safaricom's own status answer unlocks (so a lost callback never leaves a paying teacher with nothing)
   const cb = { checkoutRequestId: "ws_CO_1", state: "success", receipt: "TKA1B2C3D4", amount: 100, paidAt: new Date() };
   assert.strictEqual((await S.handleStkCallback(store, cb)).ok, true);
   assert.strictEqual((await S.handleStkCallback(store, cb)).already, true);

@@ -1,0 +1,429 @@
+{
+ "_about": "Hand-written content for sub strands whose text was lost or scrambled in the PDF extraction of the KICD designs (u44). Keys are '<design key>|<sub strand number>'. Only the fields given here replace the extracted ones; the sub strand is marked reconstructed:true. Written to the KICD pattern: outcomes start with an action verb (knowledge, skill, then attitude), experiences are learner activities, questions are open.",
+
+ "g1-christian-religious-education-activities|4.1": {
+  "slo": ["identify items they can share with others at home and in school", "share items with others as guided by Acts 4:32", "appreciate sharing as a way of showing love to others."],
+  "exp": ["read or listen to Acts 4:32 about the early believers sharing what they had", "name items they can share with others at home and in school (food, crayons, storybooks, toys)", "in pairs, share items such as crayons and storybooks during class activities", "role play sharing food or toys with a friend", "sing songs about sharing", "draw and colour items they can share with others"],
+  "kiq": ["Why should we share with others?"]
+ },
+ "g1-christian-religious-education-activities|4.2": {
+  "slo": ["state ways of obeying parents and teachers", "list the importance of obeying parents as guided by Ephesians 6:1-3", "desire to obey parents, teachers and other people in authority."],
+  "exp": ["in pairs, read Ephesians 6:1-3", "in groups, mention why they should obey their parents and teachers", "role play obeying instructions given at home and in school", "sing songs about obedience", "draw and colour a picture of a child helping a parent"],
+  "kiq": ["Why should you obey your parents?"]
+ },
+ "g1-christian-religious-education-activities|4.3": {
+  "slo": ["identify situations in which they should tell the truth", "say why it is good to tell the truth as guided by Ephesians 4:25", "desire to be honest in their daily lives."],
+  "exp": ["play a truth-telling game in class", "read Ephesians 4:25", "say why they should always tell the truth", "role play returning a lost item to the teacher", "sing songs about honesty", "write Ephesians 4:25 on flash cards and display them in the CRE corner"],
+  "kiq": ["Why is it good to speak the truth?"]
+ },
+ "g1-christian-religious-education-activities|4.4": {
+  "slo": ["identify things they are thankful for", "say thank you to God and to others for what they receive", "appreciate thanking God and others in their daily lives."],
+  "exp": ["name gifts and favours they receive from God, parents and teachers", "say why they should thank their parents", "read Psalm 107:1 in turns", "practise saying 'thank you' to one another in class", "sing songs of thanksgiving", "say a short prayer to thank God for His gifts"],
+  "kiq": ["Why should you thank God and your parents?"]
+ },
+ "g2-christian-religious-education-activities|4.1": {
+  "slo": ["identify items they can share with others at school and at home", "state the importance of sharing with others as guided by Hebrews 13:16", "desire to share items to promote harmonious living."],
+  "exp": ["in pairs, list various items that can be shared at school", "in pairs, talk about instances they have shared items with those in need", "list the importance of sharing with others", "role play sharing items in class", "sing a song on sharing", "write Hebrews 13:16 on flash cards and read aloud."],
+  "kiq": ["Why is it important to share with others?"]
+ },
+ "g2-christian-religious-education-activities|4.5": {
+  "slo": ["identify ways in which people hurt others", "explain why they should forgive others as guided by Colossians 3:13", "practise forgiving others in their daily lives."],
+  "exp": ["watch a video clip on ways people hurt others", "read Colossians 3:13 in turns", "say why they should forgive those who wrong them", "role play asking for and giving forgiveness", "sing a song on forgiveness."]
+ },
+ "g2-christian-religious-education-activities|4.6": {
+  "slo": ["identify tasks they do at home and in school", "state ways of showing responsibility as guided by Colossians 3:23", "demonstrate responsibility by doing their tasks well at home and in school."],
+  "exp": ["read Colossians 3:23 in turns", "list tasks they do at home and in school (cleaning the classroom, taking care of books, feeding animals)", "discuss how to take care of their personal and school property", "role play doing simple tasks at home", "sing songs about responsibility", "read Colossians 3:23 with a parent or guardian at home."],
+  "kiq": ["How do you show responsibility at home and in school?"]
+ },
+ "g2-christian-religious-education-activities|4.7": {
+  "slo": ["identify simple chores they do at home, school and in church", "explain the importance of hard work as guided by Proverbs 6:6-8", "demonstrate hard work by completing homework and doing simple chores on time."],
+  "exp": ["read Proverbs 6:6-8 about the ant", "in pairs, say how they help at home, school and in church", "watch a video clip of ants at work and talk about what they see", "role play doing simple chores at home and in school", "sing songs on hard work", "complete their homework on time and share how they did it."],
+  "kiq": ["Why is it important to work hard?"]
+ },
+ "g2-english-language-activities|11.1.1": {
+  "exp": ["listen to a conversation or audio recording about the environment and pick out words with the target letter-sound combinations", "repeat words with the target letter-sound combinations after the teacher or an audio recording", "match pictures with words related to the theme", "use words related to the theme in oral sentences", "take part in a conversation about caring for the environment, taking turns to speak and listen", "play language games such as 'I spy' using words related to the theme"]
+ },
+ "g2-english-language-activities|11.2.1": {
+  "exp": ["identify words with the target letter-sound combinations from flash cards or a chart", "read phrases related to the theme from a chart or flash cards", "in groups, read a short text related to the theme, moving from word by word to phrasal reading", "take part in timed reading with peers", "read aloud a grade-appropriate text with expression as peers listen", "read texts related to the theme from a digital device"]
+ },
+ "g2-english-language-activities|14.2.1": {
+  "exp": ["pick out words with the target letter-sound combinations from a text", "practise pronouncing words with the target letter-sound combinations correctly", "in pairs, read a grade-appropriate text at the right speed and with expression", "listen to a model reading by the teacher or an audio recording and imitate it", "take part in choral and individual reading of a text related to the theme", "take part in a readers' theatre"]
+ },
+ "g2-kiswahili-language-activities|8.4.1": {
+  "name": "Matumizi ya huu na hii",
+  "slo": ["kutambua matumizi ya huu na hii katika sentensi", "kutumia huu na hii ipasavyo katika sentensi", "kuchangamkia kutumia huu na hii katika mawasiliano ya kila siku."],
+  "exp": ["kutambua maneno huu na hii kwa kutumia nyenzo halisi, kadi za maneno au chati", "kusikiliza kifungu kuhusu hospitalini na kutambua matumizi ya huu na hii", "kutunga sentensi kwa kutumia huu na hii (k.v. mkono huu, mikono hii, dawa hii) akishirikiana na wenzake", "kujaza mapengo kwa kutumia huu na hii", "kucheza michezo ya lugha inayohusu matumizi ya huu na hii"],
+  "kiq": ["Tunatumia maneno huu na hii vipi tunapozungumza?"]
+ },
+ "g3-christian-religious-education-activities|4.1": {
+  "slo": ["narrate the story of Ananias and Sapphira (Acts 5:1-11)", "state the importance of being honest", "practise honesty in their daily lives."],
+  "exp": ["picture read the story of Ananias and Sapphira in Acts 5:1-11", "retell the story in turns", "discuss lessons learnt from the story", "role play situations that show honesty at home and in school", "sing songs on honesty", "write a short message on honesty and display it in the CRE corner"]
+ },
+ "g3-christian-religious-education-activities|4.2": {
+  "slo": ["identify things they thank God for", "say why they should thank God for their families as guided by Psalm 136:1", "appreciate God by thanking Him always."],
+  "exp": ["write Psalm 136:1 on flash cards and read it aloud in class", "list things they thank God for (life, family, food, school)", "say a simple 'Thank you' prayer to God", "sing songs of thanksgiving", "draw and colour pictures of things they are thankful for"]
+ },
+ "g3-christian-religious-education-activities|4.3": {
+  "slo": ["identify ways in which people wrong others", "explain why they should forgive those who wrong them as guided by Colossians 3:13", "practise forgiving others in their daily lives."],
+  "exp": ["observe and read pictures of people being wronged by others", "read Colossians 3:13 in turns", "discuss why they should forgive others", "role play asking for and giving forgiveness", "play a game on forgiveness."]
+ },
+ "g3-christian-religious-education-activities|4.4": {
+  "slo": ["identify people they can trust for their safety", "recite Proverbs 11:13 on being trustworthy", "desire to be trustworthy at home and in school."],
+  "exp": ["list people they can trust for their own safety (parents, guardians, teachers)", "read and recite Proverbs 11:13", "discuss what to do when approached by strangers", "role play keeping a secret and keeping promises", "sing songs about trusting God"]
+ },
+ "g3-english-language-activities|3.2.2": {
+  "exp": ["in pairs or groups, read a story related to the theme", "talk about the topic and purpose of the text", "identify the main idea of the text", "answer questions on where and when events in the story took place and who the characters are", "arrange pictures or sentence strips in the order in which events happened in the story", "retell the story to peers in their own words"]
+ },
+ "g3-english-language-activities|3.3.1": {
+  "exp": ["listen to a story or song containing indefinite pronouns (nobody, anybody, somebody)", "pick out indefinite pronouns from sentences on a chart or digital device", "complete sentences using nobody, anybody or somebody", "construct oral and written sentences using indefinite pronouns", "play a language game using indefinite pronouns"]
+ },
+ "g3-english-language-activities|4.4.1": {
+  "exp": ["observe samples of good handwriting from charts, books or digital devices", "talk about aspects of good handwriting (letter formation, size, spacing, slant)", "watch the teacher model correct formation of letters and words", "copy words related to the theme neatly and legibly", "write sentences related to the theme in clear handwriting", "display their work for peer assessment"]
+ },
+ "g4-christian-religious-education|4.1": {
+  "slo": ["narrate the story of Joseph and Potiphar's wife (Genesis 39:7-12)", "identify people they can trust at home and in school", "demonstrate trustworthiness in their daily lives."],
+  "exp": ["in turns, read Genesis 39:7-12 and narrate the story", "discuss how Joseph showed that he could be trusted", "list people they can trust at home and in school", "role play situations where they keep promises", "write a short poem on trust", "sing songs on trusting God"],
+  "kiq": ["Whom do you trust at home and in school?"]
+ },
+ "g4-christian-religious-education|4.2": {
+  "slo": ["state reasons for telling the truth as guided by Ephesians 4:25", "identify consequences of telling lies", "practise truthfulness in their daily lives."],
+  "exp": ["read Ephesians 4:25 and discuss its meaning", "list consequences of telling lies", "share experiences where telling the truth helped them", "role play telling the truth in difficult situations", "compose and sing songs on truthfulness"],
+  "kiq": ["Why should you always tell the truth?"]
+ },
+ "g4-christian-religious-education|4.3": {
+  "slo": ["state the commandment on honouring parents (Exodus 20:12)", "explain the importance of obeying parents and those in authority", "desire to obey parents, teachers and other people in authority."],
+  "exp": ["read Exodus 20:12 and state what it teaches about parents", "discuss ways of obeying parents, teachers and community leaders", "list the blessings of obedience", "role play obeying instructions at home and in school", "write Exodus 20:12 on a chart and display it in class"],
+  "kiq": ["Why is it important to obey parents and those in authority?"]
+ },
+ "g4-christian-religious-education|4.4": {
+  "slo": ["retell Jesus Christ's teaching on loving one another (John 13:34-35)", "identify ways of showing love to others", "demonstrate love to others at home, in school and in the community."],
+  "exp": ["in groups, retell Jesus Christ's teaching on love in John 13:34-35", "discuss ways of showing love to family members, friends and neighbours", "visit or help a needy person in the community", "role play acts of love", "make cards with messages of love and give them to others"],
+  "kiq": ["How can you show love to others?"]
+ },
+ "g4-christian-religious-education|4.5": {
+  "slo": ["identify their responsibilities at home, in school and in church", "explain the importance of being responsible as guided by Galatians 6:5", "demonstrate responsibility in their daily lives."],
+  "exp": ["read Galatians 6:5 and discuss its meaning", "list their responsibilities at home, in school and in church", "discuss the consequences of being irresponsible", "role play carrying out duties responsibly", "draw up a personal duty roster for home and school"],
+  "kiq": ["How do you show responsibility at home, in school and in church?"]
+ },
+ "g4-christian-religious-education|4.6": {
+  "slo": ["explain the meaning of holiness as guided by 1 Peter 1:15-16", "identify ways of living a holy life as young people", "desire to lead a holy life."],
+  "exp": ["in pairs, read 1 Peter 1:15-16 and discuss the meaning of holiness", "list ways of living a holy life (praying, reading the Bible, keeping away from bad company)", "discuss things that make young people lose holiness", "sing songs on holiness", "write a prayer asking God to help them lead a holy life"],
+  "kiq": ["Why should you lead a holy life as a young person?"]
+ },
+ "g5-agriculture-and-nutrition|4.2": {
+  "name": "Innovative Gardening",
+  "slo": ["identify innovative gardening practices for growing crops", "make a vertical or horizontal garden using locally available materials", "grow selected crops in an innovative garden", "adopt the use of vertical and horizontal gardens in growing crops."],
+  "exp": ["watch or observe video clips, pictures and photographs showing innovative gardening practices (vertical and horizontal gardens)", "discuss crops that can be grown in vertical and horizontal gardens", "collect locally available materials (sacks, containers, bottles, old tyres) for making innovative gardens", "in groups, make a vertical or horizontal garden at school or at home", "plant and take care of selected crops in the innovative garden", "share their experiences on innovative gardening with peers"],
+  "kiq": ["How can crops be grown in vertical and horizontal gardens?"]
+ },
+ "g5-kiswahili|9.2.1": {
+  "name": "Kusoma kwa Mapana: Matini ya Kujichagulia",
+  "slo": ["kutambua matini za aina mbalimbali za kusoma na kuchagua zinazomvutia", "kusoma matini alizochagua ili kufaidika na ujumbe na lugha iliyotumiwa", "kufurahia usomaji wa aina mbalimbali za matini ili kupanua mawazo yake."]
+ },
+ "g6-christian-religious-education|2.4": {
+  "name": "Faith in God: Elisha",
+  "slo": ["describe how Elisha recovered the axe head (2 Kings 6:1-7)", "exercise faith in God to overcome challenges in life", "trust in God's power when faced with challenges."]
+ },
+ "g6-islamic-religious-education|5.1": {
+  "name": "Virtues: Work as a form of Ibadah",
+  "slo": ["state the reasons why work is considered as Ibadah", "explain the benefits of working hard in Islam", "appreciate work as a form of Ibadah."],
+  "exp": ["discuss why work is considered Ibadah in Islam", "brainstorm on the benefits of hard work to the individual and the community", "perform short skits on work as a form of Ibadah", "read and discuss a hadith on earning a living through one's own hands", "make posters on the dignity of work"]
+ },
+ "g6-islamic-religious-education|5.2": {
+  "name": "Prohibitions in Islam: Intoxicants",
+  "slo": ["identify types of intoxicants rampant in the community", "explain the Islamic teachings on intoxicants (Q 5:90-91)", "describe the effects of intoxicants on the individual and society", "desire to keep away from intoxicants."],
+  "exp": ["discuss and list intoxicants rampant in the community", "read Q 5:90-91 and discuss the Islamic teachings on intoxicants", "discuss the effects of intoxicants on the individual, family and society", "use story-telling and dramatisation to show the dangers of intoxicants", "create posters on the dangers of intoxicants and display them in school"]
+ },
+ "g6-islamic-religious-education|5.2.2": {
+  "slo": ["identify resources that are often wasted at home and in school", "explain the Islamic teachings on israf (Q 7:31, Q 17:26-27)", "describe the effects of israf on the individual and society", "desire to use resources responsibly."],
+  "exp": ["discuss resources that are often wasted, e.g. food, water, electricity and time", "read Q 7:31 and Q 17:26-27 and discuss what they teach about israf", "brainstorm on the effects of israf and make presentations", "role play responsible use of resources at home and in school", "make a personal plan on avoiding wastage"]
+ },
+ "g6-islamic-religious-education|5.4": {
+  "name": "Islamic Manners: When Travelling",
+  "slo": ["recite the dua for travelling", "explain the Islamic etiquette to observe when travelling", "appreciate the importance of reciting the dua when travelling."],
+  "exp": ["read the dua for travelling (Q 43:13-14: Subhanal-ladhi sakhkhara lana hadha wa ma kunna lahu muqrinin, wa inna ila rabbina lamunqalibun)", "listen to a recitation of the dua for travelling and memorise it", "discuss the etiquette of travelling in Islam (seeking permission, choosing a leader, being kind to fellow travellers)", "role play reciting the dua before setting out on a journey", "write the dua on a chart and display it in class"]
+ },
+ "g6-mathematics|1.5": {
+  "exp": ["use place value charts to identify decimals up to ten thousandths", "round off decimals to 1, 2 and 3 decimal places using number lines and charts", "convert decimals to fractions and fractions to decimals using real objects and charts", "convert decimals to percentages and percentages to decimals in shopping and sports contexts", "in pairs or groups, add and subtract decimals up to 4 decimal places in real-life situations", "play digital games involving decimals"]
+ },
+ "g7-arabic|1.1": {
+  "exp": ["listen to an audio recording on greetings and introduction", "collaborate with peers to identify the main idea in the recorded text", "respond to simple questions on greetings and introduction of self and others", "role play greeting and introducing self and others in Arabic", "watch a short video clip and say what it is mainly about"]
+ },
+ "g7-islamic-religious-education|5.1": {
+  "slo": ["identify sources of morality in Islam", "explain the dimensions of morality in Islam (relationship with Allah, self, others and the environment)", "appreciate the importance of good morals in daily life."],
+  "exp": ["research online or from available materials on the sources of morality in Islam (Qur'an, Sunnah, Ijma, Qiyas)", "discuss the dimensions of morality in Islam and make notes", "read and discuss a hadith on good character", "dramatise acts of good and bad morals and discuss them", "make posters on good morals and display them in class"]
+ },
+ "g7-islamic-religious-education|5.2": {
+  "slo": ["explain the Islamic teachings on selected virtues (truthfulness, patience, generosity)", "describe ways of practising the virtues in daily life", "desire to practise virtues in their daily life."],
+  "exp": ["discuss the Islamic teachings on truthfulness, patience and generosity", "read and discuss selected Qur'an verses and hadith on virtues", "share experiences where they practised the virtues", "role play situations that show the virtues", "compose a poem or song on virtues"],
+  "kiq": ["Why should a Muslim be virtuous?"]
+ },
+ "g7-islamic-religious-education|5.3": {
+  "slo": ["identify types of drugs abused in the community", "describe the effects of drug abuse on the individual and society", "explain the Islamic teachings on drug abuse", "desire to keep away from drug abuse."],
+  "exp": ["list down some types of drugs abused in the community", "discuss causes and effects of drug abuse", "read and discuss Q 5:90-91 and a hadith on intoxicants", "invite a resource person to talk about the dangers of drug abuse", "make posters and slogans against drug abuse"],
+  "kiq": ["What causes drug abuse?", "Why does Islam prohibit drug abuse?"]
+ },
+ "g8-german|2.6": {
+  "slo": ["identify information from reading texts for comprehension", "extract specific information from reading comprehension texts", "read texts for enjoyment."],
+  "exp": ["read names of ingredients for specific dishes and kitchen items", "read texts on preparation of simple meals and answer questions", "research online or at the library and read short texts on meals in Germany and share findings with peers", "read sample recipes and answer given questions."]
+ },
+ "g9-islamic-religious-education|5.1": {
+  "slo": ["explain the Islamic teachings on modesty, contentment and trustworthiness", "research on the significance of modesty, contentment and trustworthiness in Islam", "practise modesty, contentment and trustworthiness in daily life."],
+  "exp": ["discuss the Islamic teachings on modesty, contentment and trustworthiness", "research online or from available materials on the significance of these virtues", "read and discuss relevant Qur'an verses and hadith", "dramatise acts that show modesty, contentment and trustworthiness", "write an essay on the significance of trustworthiness in society"],
+  "kiq": ["Why is it important for Muslims to be modest, content and trustworthy?"]
+ },
+ "g9-islamic-religious-education|5.2": {
+  "name": "Significance of Good Morals",
+  "slo": ["explain the significance of good morals in Islam", "describe ways of promoting good morals in society", "desire to uphold Islamic morals in daily life."],
+  "exp": ["research online or from available materials on the significance of good morals in Islam", "dramatise acts of Islamic morality and discuss the lessons", "discuss ways of promoting good morals at home, in school and in the community", "share experiences on practising good morals", "make posters on Islamic morals and display them in school"],
+  "kiq": ["Why is it important to uphold good morals?"]
+ },
+ "g9-islamic-religious-education|5.3": {
+  "slo": ["explain the Islamic teachings on zina (Q 17:32)", "describe the effects of zina on the individual, family and society", "identify ways of avoiding zina", "desire to uphold chastity."],
+  "exp": ["in groups, discuss the effects of zina", "read and discuss Q 17:32 and Q 24:30-31", "discuss ways of avoiding zina (lowering the gaze, avoiding bad company, fasting, early marriage)", "listen to a resource person on chastity", "make presentations on the importance of chastity"],
+  "kiq": ["Why does Islam prohibit zina?"]
+ },
+ "g10-agriculture|2.4": {
+  "slo": ["describe the types of bees in a colony and their roles", "identify types of beehives and beekeeping equipment", "explain the siting, stocking and management of beehives", "describe the harvesting and processing of hive products", "appreciate beekeeping as an income-generating enterprise."],
+  "exp": ["observe pictures, videos or live specimens of honey bees and identify the queen, drones and workers", "discuss the roles of each type of bee in the colony", "compare types of beehives (log, Kenya top-bar, Langstroth) and beekeeping equipment", "visit an apiary or watch a video on siting, stocking and management of beehives", "discuss harvesting and processing of honey, beeswax and other hive products", "discuss safety measures in beekeeping"],
+  "kiq": ["How can beekeeping be practised as a profitable enterprise?"]
+ },
+ "g10-biology|1.4": {
+  "slo": ["describe the chemical composition of carbohydrates, proteins and lipids", "carry out food tests for starch, reducing and non-reducing sugars, proteins and lipids", "explain the properties and functions of enzymes", "investigate factors affecting enzyme activity", "appreciate the importance of chemicals of life in living organisms."],
+  "exp": ["use print or digital resources to search for information on the composition and functions of carbohydrates, proteins and lipids", "carry out food tests using iodine solution, Benedict's solution, Biuret reagent and the grease spot test", "discuss the properties and functions of enzymes", "carry out experiments to investigate the effect of temperature, pH and substrate concentration on enzyme activity", "present findings in tables and graphs and discuss them with peers"],
+  "kiq": ["Why are chemicals of life important in living organisms?"]
+ },
+ "g10-building-construction|3.1": {
+  "slo": ["identify the constituent materials of concrete", "describe the properties and uses of concrete", "prepare a concrete mix in given proportions", "carry out placing, compacting and curing of concrete", "appreciate the use of concrete in building construction."],
+  "exp": ["identify constituent materials for concrete (cement, sand, coarse aggregates and water)", "discuss concrete mix ratios and their uses", "batch materials by volume and mix concrete by hand", "carry out a slump test to determine workability", "place, compact and cure concrete in a simple formwork", "observe safety precautions when handling cement and concrete"],
+  "kiq": ["How is concrete made and used in building construction?"]
+ },
+ "g10-building-construction|4.3": {
+  "slo": ["identify materials, fittings and tools used in pipework", "describe methods of joining pipes", "carry out cutting, bending and joining of pipes", "appreciate the importance of proper pipework in buildings."],
+  "exp": ["identify pipe materials (PVC, PPR, galvanised iron, copper) and fittings (elbows, tees, sockets, valves)", "discuss tools used in pipework and their care", "demonstrate cutting, threading and joining of pipes", "install a simple water supply line in a workshop setting", "test the installed pipework for leakages", "observe safety precautions during pipework"],
+  "kiq": ["Why is proper pipework important in a building?"]
+ },
+ "g10-electricity|2.1": {
+  "slo": ["describe properties of magnets and magnetic materials", "map magnetic field patterns around magnets and current-carrying conductors", "explain the applications of electromagnetism", "appreciate the use of magnetism in electrical machines."],
+  "exp": ["carry out experiments to identify magnetic and non-magnetic materials", "use iron filings or a plotting compass to map magnetic field patterns", "demonstrate the magnetic effect of an electric current in a straight conductor and a solenoid", "make a simple electromagnet and test factors affecting its strength", "discuss applications of electromagnets (relays, bells, motors)"],
+  "kiq": ["How is magnetism applied in electrical machines?"]
+ },
+ "g10-electricity|2.3": {
+  "slo": ["explain the concept of inductance", "identify types of inductors and their uses", "describe factors affecting inductance", "appreciate the use of inductors in electrical circuits."],
+  "exp": ["use print or digital resources to search for information on self-inductance and mutual inductance", "identify types of inductors (air core, iron core, ferrite core)", "carry out experiments to show factors affecting inductance (number of turns, core material, cross-sectional area)", "connect inductors in series and parallel and discuss the effect", "discuss applications of inductors in circuits (chokes, filters, transformers)"],
+  "kiq": ["How do inductors affect the flow of current in a circuit?"]
+ },
+ "g10-english|1.21.1": {
+  "no": "1.1.3",
+  "slo": ["identify specific information in an oral text", "filter relevant from irrelevant information in an oral text", "extract key information from an oral text for specific purposes", "appreciate the importance of listening selectively."],
+  "exp": ["listen to an audio or teacher-read text on etiquette and identify specific information", "discuss strategies for filtering information when listening", "make notes on key information while listening", "answer questions based on the information extracted", "role play situations requiring selective listening such as announcements and instructions"],
+  "kiq": ["How do we pick out the information we need when listening?"]
+ },
+ "g10-english|4.3.2": {
+  "slo": ["identify noun and verb phrases in texts", "use noun and verb phrases correctly in sentences", "appreciate the use of phrases in communication."],
+  "exp": ["identify noun phrases and verb phrases in a text on travel", "discuss the structure of noun phrases (determiner, pre-modifier, head, post-modifier) and verb phrases (auxiliary and main verb)", "expand simple noun phrases with modifiers", "construct sentences using noun and verb phrases", "peer review each other's sentences"],
+  "kiq": ["How do phrases make our communication clearer?"]
+ },
+ "g10-english|6.3.2": {
+  "slo": ["identify relative and adverbial clauses in texts", "use relative and adverbial clauses in sentences", "appreciate the use of clauses in communication."],
+  "exp": ["pick out relative clauses introduced by who, whom, whose, which and that from a text on culture", "identify adverbial clauses of time, place, reason, condition and contrast", "combine sentences using relative pronouns and subordinating conjunctions", "write a short paragraph on a cultural practice using relative and adverbial clauses", "share and peer review their paragraphs"],
+  "kiq": ["How do clauses help us add detail to what we say?"]
+ },
+ "g10-english|8.3.2": {
+  "slo": ["identify simple, compound, complex and compound-complex sentences in texts", "construct different types of sentences", "appreciate the use of sentence variety in communication."],
+  "exp": ["pick out sentence types from a text on health and safety", "discuss the features of simple, compound, complex and compound-complex sentences", "combine simple sentences to form compound and complex sentences", "write a paragraph on health and safety using varied sentence types", "peer review sentences for variety and correctness"],
+  "kiq": ["Why should we vary the types of sentences we use?"]
+ },
+ "g10-english|9.3.2": {
+  "slo": ["identify count and non-count nouns in texts", "use verbs that agree with their subjects, including count and non-count nouns", "appreciate the importance of subject-verb agreement in communication."],
+  "exp": ["sort nouns from a text on income into count and non-count nouns", "discuss rules of subject-verb agreement with count and non-count nouns (much/many, few/little)", "complete sentences with verbs that agree with their subjects", "correct errors of agreement in sample sentences", "write sentences about types and sources of income observing subject-verb agreement"],
+  "kiq": ["Why is subject-verb agreement important in writing?"]
+ },
+ "g10-german|1.1": {
+  "slo": ["identify vocabulary related to family members in oral texts", "introduce self and family members orally", "ask and answer simple questions about family", "appreciate their own and other people's families."],
+  "exp": ["listen to audio texts on family and pick out names of family members", "practise the pronunciation of vocabulary on family", "in pairs, ask and answer questions on family (Wie heißt deine Mutter? Hast du Geschwister?)", "introduce family members using a family photo or family tree", "role play conversations on family"],
+  "kiq": ["How do we talk about our families in German?"]
+ },
+ "g10-german|1.2": {
+  "slo": ["read short texts on family for comprehension", "identify specific information in texts on family", "enjoy reading texts in German."],
+  "exp": ["read short texts, emails or profiles about families", "answer comprehension questions on the texts", "match family members to descriptions", "read aloud texts on family with correct pronunciation", "read family-related texts from digital sources"],
+  "kiq": ["What can we learn about families from reading?"]
+ },
+ "g10-german|1.4": {
+  "slo": ["identify possessive articles (mein, dein, sein, ihr) in texts", "use possessive articles and the present tense of haben and sein in sentences", "appreciate correct grammar in communication."],
+  "exp": ["identify possessive articles in texts on family", "complete conjugation tables of haben and sein", "fill in gaps with correct possessive articles", "construct sentences about family members using possessive articles", "play grammar games on possessive articles"],
+  "kiq": ["How do we show possession in German?"]
+ },
+ "g10-islamic-religious-education|1.3": {
+  "slo": ["describe the types of verses in the Qur'an (Muhkamat and Mutashabihat)", "distinguish between Makki and Madani verses", "appreciate the different types of verses in understanding the Qur'an."],
+  "exp": ["discuss the meaning of Muhkamat and Mutashabihat verses with reference to Q 3:7", "identify examples of Makki and Madani verses and their characteristics", "make a comparison chart of Makki and Madani verses", "listen to a resource person on types of verses", "present findings in class"],
+  "kiq": ["Why is it important to know the types of verses in the Qur'an?"]
+ },
+ "g10-islamic-religious-education|1.4": {
+  "slo": ["describe the kinds of asbaabu al-nuzuul for easy application of the Qur'an", "assess the benefits of asbaabu al-nuzuul for easy understanding of the Qur'an", "appreciate the role of asbaabu al-nuzuul in the interpretation of the Qur'an."]
+ },
+ "g10-islamic-religious-education|1.5": {
+  "slo": ["recite Surah al-Furqan (Q 25:61-77) with tajwid", "explain the teachings of Q 25:61-77 on the qualities of Ibadur-Rahman", "apply the teachings in daily life", "appreciate the qualities of the servants of the Most Merciful."],
+  "exp": ["listen to a recitation of Q 25:61-77 and recite the verses observing tajwid", "read the translation and discuss the qualities of Ibadur-Rahman (humility, night prayer, moderation in spending, avoiding shirk, falsehood and zina)", "discuss how to apply the teachings in daily life", "memorise selected verses", "write a summary of the qualities of Ibadur-Rahman"],
+  "kiq": ["What qualities make one a servant of the Most Merciful?"]
+ },
+ "g10-literature-in-english|5.3.2": {
+  "slo": ["discuss the themes in the autobiography for literary analysis", "relate the themes in the autobiography to real life", "appreciate the autobiography as a source of life lessons."],
+  "exp": ["read an autobiography", "brainstorm on the themes brought out in the autobiography", "discuss how the author's experiences bring out the themes", "write a short reflection relating a theme to their own life"]
+ },
+ "g10-literature-in-english|7.3.2": {
+  "slo": ["explain the values depicted in an autobiography for lifelong learning", "relate the values in the autobiography to their own lives", "appreciate the values depicted in autobiographies."],
+  "exp": ["select an autobiography from a collection of non-fiction materials and read", "collaborate to discuss the values depicted", "identify incidents in the autobiography that bring out the values", "write a short autobiographical piece reflecting a value"],
+  "kiq": ["What lessons can be drawn from an autobiography?", "How can one write an autobiography?"]
+ },
+ "g10-marine-and-fisheries-technology|3.1": {
+  "slo": ["explain the concept of capture fisheries", "describe types of capture fisheries (inland, marine, artisanal, industrial)", "identify major fishing grounds in Kenya", "appreciate the role of capture fisheries in the economy."],
+  "exp": ["brainstorm the meaning of capture fisheries", "use print or digital resources to research types of capture fisheries", "locate major fishing grounds in Kenya on a map (Lake Victoria, Lake Turkana, Lake Naivasha, the Indian Ocean)", "visit a fish landing site or watch a video on capture fisheries", "discuss the contribution of capture fisheries to food security and livelihoods"],
+  "kiq": ["How does capture fisheries contribute to food security and livelihoods?"]
+ },
+ "g11-christian-religious-education|3.5": {
+  "slo": ["explain the Christian teaching on sin", "describe the doctrine of salvation", "discuss the role of Jesus Christ in salvation", "appreciate God's gift of salvation."],
+  "exp": ["read Genesis 3, Romans 3:23 and Romans 6:23 and discuss the Christian teaching on sin", "discuss the doctrine of salvation with reference to John 3:16 and Ephesians 2:8-9", "compare teachings on salvation in different Christian denominations", "invite a resource person to talk about sin and salvation", "write a reflection on the meaning of salvation"],
+  "kiq": ["How can a Christian obtain salvation?"]
+ },
+ "g11-computer-studies|3.3": {
+  "slo": ["explain the types of database models used in computing (hierarchical, network, relational, object-oriented)", "describe the components of a database management system (DBMS) and the data dictionary", "represent a database structure using an entity relationship diagram (ERD)", "create a relational database for a real-life task using a DBMS", "acknowledge the importance of relational databases in computing."],
+  "exp": ["use print and digital resources to search for information on database models and share with peers", "discuss the components of a DBMS and the role of a data dictionary", "watch a video on entity relationship diagrams and identify entities, attributes and relationships", "list entities and attributes for a real-life system (school, library, employees) and draw an ERD", "create tables, set primary and foreign keys and enter records using a DBMS", "discuss the uses of databases in society"]
+ },
+ "g11-english|3.4.1": {
+  "slo": ["identify the parts of a paragraph (topic sentence, supporting sentences, concluding sentence)", "write well-structured paragraphs on a given topic", "appreciate the role of well-structured paragraphs in effective writing."],
+  "exp": ["read sample paragraphs on artificial intelligence in education and identify their parts", "discuss the features of a good topic sentence and supporting details", "rearrange jumbled sentences to form coherent paragraphs", "write a paragraph on the use of AI in education", "peer review paragraphs for unity and coherence"],
+  "kiq": ["How does a well-structured paragraph help the reader?"]
+ },
+ "g11-english|5.3.2": {
+  "slo": ["identify adverb, adjective and prepositional phrases in texts", "use adverb, adjective and prepositional phrases in sentences", "appreciate the use of phrases in enriching communication."],
+  "exp": ["identify phrases in a text on career opportunities", "classify phrases as adverb, adjective or prepositional phrases", "expand sentences using the phrases", "write a short paragraph on a career of their choice using the phrases", "peer review each other's work"],
+  "kiq": ["How do phrases enrich our sentences?"]
+ },
+ "g11-english|9.2.1": {
+  "exp": ["read a text on budgeting and answer questions such as: Who is telling the story? How does the way the story is told affect meaning?", "identify figurative expressions, irony and diction in the text and explain their effect", "describe the mood of the text", "pick out words and phrases used to present facts and opinions", "discuss the surface and deeper meaning of the text with peers"]
+ },
+ "g11-english|9.2.2": {
+  "slo": ["distinguish facts from opinions in texts", "identify words that signal opinions", "evaluate the reliability of information in texts", "appreciate the importance of distinguishing facts from opinions."],
+  "exp": ["read texts on budgets and spending money wisely, including advertisements", "pick out statements of fact and opinion", "identify words that signal opinions (I think, in my view, best, should)", "verify facts using reliable sources", "write a short review separating facts from opinions"],
+  "kiq": ["Why should we distinguish facts from opinions?"]
+ },
+ "g11-history-and-citizenship|3.5": {
+  "name": "2nd Generation of Industrial Revolution",
+  "slo": ["discuss the characteristics of the 2nd Generation of Industrial revolution up to the early 20th century", "compare factors that led to the 2nd Generation of Industrial revolution in selected countries in the world", "assess the impact of the 2nd Generation of Industrial revolution in selected countries in the world", "apply initiatives to promote industrialisation in society", "appreciate the role of industrialisation in promoting development in society."],
+  "exp": ["use digital or print media to find out the characteristics of the 2nd Generation of Industrial revolution in selected countries (Egypt, Nigeria, Russia, Belgium and Japan)", "search for information on the factors that led to the 2nd Generation of Industrial revolution in the world", "debate the impact of the 2nd Generation of Industrial revolution on human development", "develop initiatives to promote industrialisation in society and make presentations", "compose a poem on the value of industrialisation in promoting development"]
+ },
+ "g11-history-and-citizenship|4.2": {
+  "slo": ["explain the concepts of peace and conflict transformation", "examine the causes of conflict in society", "discuss strategies for conflict transformation", "appreciate the role of peace in national development."],
+  "exp": ["brainstorm on the meaning of peace and conflict transformation", "use print or digital media to research on causes of conflict in Kenya and the world", "discuss strategies for conflict transformation (dialogue, mediation, negotiation, arbitration)", "role play mediation of a conflict", "compose peace messages and display them in school"],
+  "kiq": ["How can conflicts be transformed into lasting peace?"]
+ },
+ "g11-islamic-religious-education|1.2": {
+  "slo": ["recite the selected Surah/verses with tajwid", "explain the teachings of the selected Surah/verses", "apply the teachings in daily life", "appreciate the guidance of the Qur'an."],
+  "exp": ["listen to a recitation of the selected Surah/verses and recite observing tajwid", "read the translation and discuss the teachings", "memorise the selected verses", "discuss how to apply the teachings in daily life", "make presentations on the lessons learnt"],
+  "kiq": ["How do the teachings of the selected verses guide a Muslim's life?"]
+ },
+ "g11-marine-and-fisheries-technology|2.1": {
+  "slo": ["describe fish cage culture", "identify materials and designs of fish cages", "explain factors to consider in siting a fish cage", "appreciate cage culture as a fish farming practice."],
+  "exp": ["brainstorm the meaning of cage culture", "use print or digital resources to research designs and materials for fish cages", "discuss factors considered in siting fish cages (water depth, water quality, current, security)", "make a model of a fish cage using locally available materials", "visit or watch a video of cage farming in Lake Victoria"],
+  "kiq": ["How can cage culture improve fish production?"]
+ },
+ "g12-business-studies|3.1": {
+  "slo": ["explain the meaning and importance of insurance", "describe the principles of insurance", "identify types of insurance policies", "appreciate the role of insurance in managing risk."],
+  "exp": ["discuss the meaning, importance and terms used in insurance", "discuss the principles of insurance (utmost good faith, insurable interest, indemnity, subrogation, contribution, proximate cause)", "search for information on types of insurance policies (life and general insurance)", "invite a resource person from an insurance company", "analyse a sample insurance policy document"],
+  "kiq": ["How does insurance help individuals and businesses manage risk?"]
+ },
+ "g12-chemistry|3.2": {
+  "slo": ["describe the general formula and nomenclature of alkanoic acids", "prepare ethanoic acid in the laboratory", "investigate the physical and chemical properties of alkanoic acids", "explain the uses of alkanoic acids", "appreciate the uses of alkanoic acids in daily life."],
+  "exp": ["draw structures and name alkanoic acids up to six carbon atoms using IUPAC rules", "prepare ethanoic acid by oxidation of ethanol", "carry out experiments on reactions of ethanoic acid with metals, carbonates, bases and alcohols (esterification)", "discuss the uses of alkanoic acids (vinegar, preservatives, esters)", "observe safety precautions when handling acids"],
+  "kiq": ["How are alkanoic acids useful in daily life?"]
+ },
+ "g12-chemistry|3.4": {
+  "slo": ["explain the meaning of polymers and polymerisation", "distinguish between addition and condensation polymerisation", "describe properties and uses of natural and synthetic polymers", "evaluate the environmental impact of synthetic polymers", "appreciate the uses of polymers in daily life."],
+  "exp": ["brainstorm on the meaning of monomers, polymers and polymerisation", "write equations for the formation of polyethene, PVC and nylon", "compare natural (rubber, starch, proteins) and synthetic polymers (plastics, nylon)", "discuss the environmental effects of plastics and ways of managing plastic waste", "make a model of a polymer chain using locally available materials"],
+  "kiq": ["How can we enjoy the benefits of polymers while protecting the environment?"]
+ },
+ "g12-english|3.4.1": {
+  "slo": ["identify features of a well-developed paragraph (unity, coherence, emphasis)", "use transitional devices to link ideas within and between paragraphs", "write coherent paragraphs on the ethical use of AI", "appreciate the role of paragraphing in effective writing."],
+  "exp": ["analyse sample paragraphs on AI and creativity for unity and coherence", "identify transitional devices in texts", "rewrite poorly organised paragraphs", "write paragraphs on innovative and ethical use of AI", "peer review each other's paragraphs"],
+  "kiq": ["What makes a paragraph coherent?"]
+ },
+ "g12-english|9.2.2": {
+  "slo": ["identify the narrative voice and point of view in a text", "describe the tone of a text", "explain how narrative voice and tone affect meaning", "appreciate the role of narrative voice and tone in texts."],
+  "exp": ["read texts on digital financial services and identify the narrator and point of view (first, second, third person)", "pick out words that reveal the writer's tone", "discuss how the point of view and tone affect meaning", "rewrite a passage from a different point of view", "share their work with peers"],
+  "kiq": ["How do narrative voice and tone shape the meaning of a text?"]
+ },
+ "g12-english|9.3.2": {
+  "slo": ["identify relative pronouns and their antecedents in sentences", "use verbs that agree with the antecedents of relative pronouns", "appreciate subject-verb agreement in communication."],
+  "exp": ["identify relative pronouns (who, which, that) and their antecedents in a text", "discuss agreement in sentences such as 'one of the apps that are…'", "complete sentences with correct verb forms", "correct agreement errors in sample sentences", "write sentences on digital financial services observing agreement"],
+  "kiq": ["How does the antecedent decide the verb after a relative pronoun?"]
+ },
+ "g12-english|9.4.2": {
+  "slo": ["identify techniques of making writing lively (vivid description, figurative language, dialogue, varied sentences)", "use the techniques in their writing", "appreciate lively writing for reader engagement."],
+  "exp": ["read sample texts and identify techniques that make writing lively", "discuss the effect of figurative language, dialogue and sensory detail", "rewrite a dull passage to make it lively", "write a story or article on digital financial services using the techniques", "peer review and edit each other's work"],
+  "kiq": ["How can a writer keep the reader interested?"]
+ },
+ "g12-hindu-religious-education|3.1": {
+  "slo": ["explain the core beliefs in the four faiths that promote individual well-being", "analyse how the core beliefs promote communal well-being", "appreciate the role of the core beliefs in promoting well-being."],
+  "exp": ["research the core beliefs (Karma, Dharma, Samsara, Moksha) and present in class", "discuss with peers the application of the core beliefs from the four faiths in promoting individual and communal well-being", "do creative writing based on selected case studies that show the effects of the Law of Karma", "share experiences on how the core beliefs guide daily conduct"]
+ },
+ "g12-islamic-religious-education|1.2": {
+  "slo": ["explain the purpose of scientific facts in the Qur'an", "describe scientific discoveries mentioned in the Qur'an", "recite the selected verses on scientific concepts in the Qur'an", "appreciate the contribution of the Qur'an to science."]
+ },
+ "g12-islamic-religious-education|3.1": {
+  "slo": ["explain the meaning of tranquillity (sakina) in Islam", "discuss ways of attaining tranquillity", "describe the benefits of tranquillity to the individual and society", "appreciate the importance of tranquillity in a Muslim's life."],
+  "exp": ["discuss the meaning of sakina with reference to Q 48:4 and Q 13:28", "brainstorm ways of attaining tranquillity (dhikr, salah, reciting the Qur'an, patience)", "discuss the benefits of tranquillity to the individual and society", "share experiences on coping with stress through tranquillity", "make presentations on tranquillity"],
+  "kiq": ["Why is tranquillity important in the life of a Muslim?"]
+ },
+ "g12-literature-in-english|5.3.1": {
+  "name": "Fiction: Play from Africa and the Rest of the World",
+  "slo": ["analyse the stylistic devices in the set play for artistic appreciation", "examine moral lessons in the set play", "appreciate the play as a tool for correcting vices in society."],
+  "exp": ["conduct a reader's theatre to read the set play", "discuss stylistic devices used in the play and share with peers", "summarise the stylistic devices used in the play on a chart", "discuss moral lessons drawn from the play and relate them to society"]
+ },
+ "g12-literature-in-english|7.3.1": {
+  "slo": ["discuss how history influences short stories for literary analysis", "relate the historical and cultural context to events in the short stories", "appreciate the role of history and culture in shaping fiction."],
+  "exp": ["search online and offline for information on the history of the country of origin of the short story", "read selected short stories from the anthology", "discuss how historical events shape the plot and characters", "make presentations on the historical context of the stories"]
+ },
+ "g12-media-technology|1.3": {
+  "slo": ["describe the stages of media production (pre-production, production and post-production)", "plan a media production", "produce media content using available tools", "appreciate teamwork in media production."],
+  "exp": ["brainstorm the stages of media production", "develop a script, storyboard and shooting schedule", "capture audio, images or video using available devices", "edit the content using editing software", "present the product for peer review"],
+  "kiq": ["What goes into producing good media content?"]
+ },
+ "g12-theatre-and-film|2.4": {
+  "slo": ["plan a theatre or film production", "produce and stage a 30-to-45-minute stage play before an audience or produce and screen a 30-to-40-minute film", "evaluate the production using audience and peer feedback", "appreciate teamwork in production."]
+ },
+ "dte-english|4.1.2": {
+  "slo": ["use knowledge of prefixes, roots and suffixes to analyse the internal structure of words", "distinguish free and bound morphemes in language", "apply word formation processes to facilitate learning", "use ICTs to conduct research on word formation processes", "compare and contrast closed and open word classes in oral and written texts", "exemplify the importance of correct usage of English words for effective communication."],
+  "exp": ["brainstorm the meaning of the term morphology using mind maps", "search the Internet for information about prefixes, roots and suffixes in different word classes", "categorise words from a sample print or digital text into closed or open word classes", "conduct a jigsaw activity on different word formation processes", "make video recordings on word formation processes (prefixation, suffixation, compounding, affixation, clipping, conversion, reduplication, coinage, acronyms) and share them with peers", "create a PowerPoint presentation explaining word formation processes with examples"],
+  "kiq": ["How are words formed in the English language?", "How can ICTs enhance our knowledge of words?"]
+ },
+ "dte-inclusive-education|4.0.2": {
+  "slo": ["evaluate the social, economic and cultural barriers that may impede effective inclusion of learners", "explore ways of alleviating social, economic and cultural barriers in a learning setting to support inclusion", "appreciate the need to alleviate social, economic and cultural barriers that may impede the participation of all learners."],
+  "exp": ["brainstorm and search online on the social, economic and cultural barriers (gender, ethnicity, poverty and cultural practices) that may impede effective inclusion of learners in a learning setting", "discuss ways of alleviating social, economic and cultural barriers in a learning setting", "visit a learning institution to observe practices that support inclusion and write a report", "role play strategies of supporting learners affected by these barriers"]
+ },
+ "dte-philosophical-and-sociological-foundations|5.3": {
+  "slo": ["examine the impact of the environment on education", "investigate environmental challenges that affect education in the community", "take part in environmental conservation activities in the community", "acknowledge the need to provide a suitable learning environment for learners."],
+  "exp": ["brainstorm on the impact of the environment on education", "carry out a survey on environmental challenges that affect education in the community", "take part in environmental conservation activities such as tree planting and clean-ups", "discuss ways of providing a suitable learning environment and present in plenary"]
+ },
+ "g3-kiswahili-language-activities|2.1": {
+  "no": "2.5"
+ },
+ "g3-kiswahili-language-activities|4.1.1": {
+  "name": "Kusikiliza na Kuzungumza: Matamshi Bora"
+ },
+ "g3-kiswahili-language-activities|6.1.1": {
+  "name": "Matamshi Bora"
+ },
+ "dte-kiswahili|2.3.1": {
+  "name": "Mbinu za Kufundishia Kusoma: Kusoma kwa Ufahamu"
+ },
+ "dte-kiswahili|2.3.2": {
+  "name": "Mbinu za Kufundishia Kusoma: Kusoma kwa Ufasaha"
+ },
+ "dte-kiswahili|3.1.2": {
+  "name": "Vipengele na Aina za Mawasiliano"
+ },
+ "dte-kiswahili|4.4.4": {
+  "name": "Isimujamii"
+ }
+}

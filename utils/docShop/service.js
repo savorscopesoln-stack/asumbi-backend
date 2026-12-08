@@ -22,8 +22,11 @@ async function signup(store, body) {
   const hash = await bcrypt.hash(String(b.password), 10);
   try {
     const c = await store.insertCustomer({ phone: R.msisdn(b.phone), ...R.profile(b), password_hash: hash });
-    await store.audit(`T:${c.id}`, "customer.signup", "customer", c.id, { type: c.school_type });
-    return c;
+    // update 43: when and which version of the usage and privacy policies the teacher accepted
+    const consent = { consent_at: new Date(), consent_version: R.POLICY_VERSION };
+    await store.updateCustomer(c.id, consent);
+    await store.audit(`T:${c.id}`, "customer.signup", "customer", c.id, { type: c.school_type, policies: R.POLICY_VERSION });
+    return { ...c, ...consent };
   } catch (e) {
     if (e.code === "DUP") throw err(409, "This phone number already has an account. Sign in instead.");
     throw e;
@@ -63,6 +66,93 @@ async function changePassword(store, id, { current, next } = {}) {
   return { ok: true };
 }
 
+/* ---------------- your data (update 43, Data Protection Act 2019) ---------------- */
+async function exportMyData(store, customer) {
+  const docs = await store.listDocs(customer.id);
+  const full = [];
+  for (const d of docs) {
+    const x = d.paid ? await store.getDoc(d.id) : null; // unpaid documents are previews: only their details
+    full.push({ id: d.id, kind: d.kind, title: d.title, subject: d.subject, className: d.class_name, term: d.term, year: d.year, paid: !!d.paid,
+      created: iso(d.created_at), ...(x ? { header: x.header, content: x.rows } : {}) });
+  }
+  const orders = (await store.listOrders({ customerId: customer.id })).map((o) => ({ ref: R.accountRef(o.id), title: o.title, amount: Number(o.amount), status: o.status,
+    phone: o.phone || "", receipt: o.mpesa_receipt || "", at: iso(o.created_at), paidAt: iso(o.paid_at) }));
+  return {
+    exportedAt: new Date().toISOString(), service: "Doravo Teacher Docs",
+    profile: { ...R.customerView(customer), consentVersion: customer.consent_version || "", consentAt: iso(customer.consent_at), lastLogin: iso(customer.last_login_at) },
+    documents: full, payments: orders,
+  };
+}
+/* Deleting an account removes the documents and the personal details. Payment records stay (amount, date,
+   M-Pesa code, with the phone number hidden) because Kenyan tax law requires business records to be kept. */
+async function deleteAccount(store, customer, password) {
+  if (!(await bcrypt.compare(String(password || ""), customer.password_hash || ""))) throw err(400, "Wrong password. Type your current password to delete your account.");
+  for (const d of await store.listDocs(customer.id)) await store.deleteDoc(d.id);
+  for (const o of await store.listOrders({ customerId: customer.id })) if (o.phone) await store.updateOrder(o.id, { phone: `${String(o.phone).slice(0, 5)}****${String(o.phone).slice(-2)}` });
+  const crypto = require("crypto");
+  await store.updateCustomer(customer.id, {
+    phone: `del${customer.id}`.slice(0, 16), name: "Deleted account", email: null, school_name: null, tsc_no: null,
+    password_hash: await bcrypt.hash(crypto.randomBytes(24).toString("hex"), 10), status: "deleted", failed_logins: 0, locked_until: null,
+  });
+  if (store.addCredits && Number(customer.plan_credits) > 0) await store.addCredits(customer.id, -Number(customer.plan_credits));
+  await store.audit(`T:${customer.id}`, "customer.deleted", "customer", customer.id, null);
+  return { ok: true };
+}
+
+/* ---------------- M-Pesa check for Doravo Finance (update 43) ---------------- */
+/* Which settings the Teacher Docs prompt uses, where each one comes from, and what is wrong. Never shows secrets. */
+function mpesaCheck(env = process.env, callbackUrl = "") {
+  const pick = (k) => {
+    if (env[`${k}_MARKET`]) return { value: env[`${k}_MARKET`], from: `${k}_MARKET` };
+    if (env[k]) return { value: env[k], from: `${k} (shared, no _MARKET value)` };
+    return { value: "", from: "missing" };
+  };
+  const vars = {};
+  for (const k of ["MPESA_ENV", "MPESA_CONSUMER_KEY", "MPESA_CONSUMER_SECRET", "MPESA_SHORTCODE", "MPESA_PASSKEY", "MPESA_TYPE", "MPESA_TILL"]) vars[k] = pick(k);
+  const secret = (v) => (v ? `set (${String(v).length} characters)` : "missing");
+  const envName = (vars.MPESA_ENV.value || "sandbox").toLowerCase();
+  const type = String(vars.MPESA_TYPE.value || "paybill").toLowerCase() === "till" ? "till" : "paybill";
+  const problems = [];
+  if (envName !== "production") problems.push(`MPESA_ENV_MARKET is "${envName}". Real prompts need MPESA_ENV_MARKET = production (sandbox only reaches Safaricom's test system).`);
+  if (!vars.MPESA_CONSUMER_KEY.value || !vars.MPESA_CONSUMER_SECRET.value) problems.push("MPESA_CONSUMER_KEY_MARKET and MPESA_CONSUMER_SECRET_MARKET are needed (from your Daraja production app).");
+  if (!vars.MPESA_PASSKEY.value) problems.push("MPESA_PASSKEY_MARKET is missing. Safaricom emails the production passkey after Go Live.");
+  if (!/^\d{5,7}$/.test(vars.MPESA_SHORTCODE.value)) problems.push("MPESA_SHORTCODE_MARKET must be your paybill number, or for a till the Store number (also called the HO number), not the till number.");
+  if (type === "till" && !/^\d{5,8}$/.test(vars.MPESA_TILL.value)) problems.push("MPESA_TILL_MARKET must be the till number that receives the money.");
+  if (type === "till" && vars.MPESA_TILL.value && vars.MPESA_TILL.value === vars.MPESA_SHORTCODE.value) problems.push("MPESA_SHORTCODE_MARKET and MPESA_TILL_MARKET are the same. For a till, the shortcode is the Store (HO) number and is different from the till number.");
+  if (!/^https:\/\/[^/\s]+\.[^/\s]+\//i.test(String(callbackUrl || ""))) problems.push("PUBLIC_API_URL_MARKET is missing. Set it to https://asumbi-backend.onrender.com so Safaricom can tell Doravo the payment went through.");
+  if (!env.FEES_WEBHOOK_SECRET) problems.push("FEES_WEBHOOK_SECRET is missing (24+ random characters). It protects the payment callback.");
+  return {
+    environment: envName, type, shortcode: vars.MPESA_SHORTCODE.value, till: type === "till" ? vars.MPESA_TILL.value : "",
+    consumerKey: secret(vars.MPESA_CONSUMER_KEY.value), consumerSecret: secret(vars.MPESA_CONSUMER_SECRET.value), passkey: secret(vars.MPESA_PASSKEY.value),
+    callbackHost: (() => { try { return new URL(callbackUrl).host; } catch { return ""; } })(),
+    sources: Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, v.from])),
+    problems, ready: problems.length === 0,
+  };
+}
+/* Plain-language meaning of Daraja's error messages. */
+function mpesaHint(message) {
+  const m = String(message || "").toLowerCase();
+  if (/invalid access token|invalid credentials|client_credentials|unauthori|wrong credentials|400\.008/.test(m)) return "The consumer key / secret do not match the environment. Use the PRODUCTION app's key and secret with MPESA_ENV_MARKET = production.";
+  if (/merchant does not exist|invalid businessshortcode|invalid shortcode/.test(m)) return "Safaricom does not know this shortcode for M-Pesa Express. For a till use the Store (HO) number as MPESA_SHORTCODE_MARKET, and make sure the production Daraja app was approved for that number.";
+  if (/invalid partyb|partyb/.test(m)) return "The till number (MPESA_TILL_MARKET) is wrong or not under this Store number.";
+  if (/password|passkey|wrong credentials|400\.002/.test(m)) return "The passkey does not belong to this shortcode. Use the production passkey Safaricom emailed for the Store / paybill number.";
+  if (/callback/.test(m)) return "Safaricom refused the callback URL. Set PUBLIC_API_URL_MARKET to https://asumbi-backend.onrender.com.";
+  if (/transactiontype|transaction type/.test(m)) return "The shortcode type is wrong. Set MPESA_TYPE_MARKET = till for Buy Goods, or paybill for a paybill.";
+  if (/system is busy|timed out|could not reach|spike/.test(m)) return "Safaricom was busy or unreachable. Try again in a minute.";
+  if (/not set up|not configured/.test(m)) return "Some M-Pesa settings are missing (see the list above).";
+  return "";
+}
+async function mpesaTest(mpesa, phoneIn, callbackUrl) {
+  const phone = R.msisdn(phoneIn);
+  if (!phone) throw err(400, "Type the phone number that should get the KSh 1 test prompt.");
+  try {
+    const out = await mpesa.stkPush("market", { phone, amount: 1, accountRef: "DTDTEST", description: "Test", callbackUrl });
+    return { ok: true, message: `Prompt sent to 0${phone.slice(-9)}. Enter the PIN to pay KSh 1 to your own till, or cancel: either way the setup works.`, checkoutRequestId: out.checkoutRequestId || "" };
+  } catch (e) {
+    return { ok: false, message: String(e.message || "M-Pesa error").slice(0, 300), hint: mpesaHint(e.message) };
+  }
+}
+
 /* ---------------- formats, library, designs ---------------- */
 function formatFor(type) {
   const t = R.typeOf(type);
@@ -74,7 +164,7 @@ function meta(settings, now = new Date()) {
   const s = R.mergeSettings(settings);
   const formats = {};
   for (const t of R.TYPES) if (!formats[t.format]) { const f = F.formatForType(t.key); formats[t.format] = { format: f, kinds: Object.fromEntries(R.KINDS.map((k) => [k, F.kindTitle(f, k)])) }; }
-  return { enabled: s.enabled, types: R.TYPES, formats, prices: s.prices, previewRows: s.previewRows, termWeeks: F.TERM_WEEKS, terms: [1, 2, 3], defaultTerm: F.defaultTerm(now), supportPhone: s.supportPhone,
+  return { enabled: s.enabled, types: R.TYPES, formats, prices: s.prices, previewRows: s.previewRows, termWeeks: F.TERM_WEEKS, terms: [1, 2, 3], defaultTerm: F.defaultTerm(now), supportPhone: s.supportPhone, supportEmail: s.supportEmail, policyVersion: R.POLICY_VERSION,
     rules: { recordMinLessons: s.recordMinLessons, recordNeedsPaidScheme: s.recordNeedsPaidScheme, lessonPlanMinBuy: s.lessonPlanMinBuy } };
 }
 function library(type) {
@@ -193,10 +283,10 @@ async function createLessonPlan(store, customer, body) {
   if (design && b.subNo) {
     const hit = findSub(design, b.subNo);
     if (!hit) throw err(400, "That topic is not in the design.");
-    seed = { strand: hit.st.name, subStrand: hit.sb.name, subNo: hit.sb.no, slo: hit.sb.slo, exp: hit.sb.exp, kiq: hit.sb.kiq, competencies: hit.sb.competencies, values: hit.sb.values, pcis: hit.sb.pcis, links: hit.sb.links, pool: hit.sb.exp, sloAll: hit.sb.slo };
+    seed = { strand: hit.sb.strand || hit.st.name, subStrand: hit.sb.name, subNo: hit.sb.no, slo: hit.sb.slo, exp: hit.sb.exp, kiq: hit.sb.kiq, competencies: hit.sb.competencies, values: hit.sb.values, pcis: hit.sb.pcis, links: hit.sb.links, pool: hit.sb.exp, sloAll: hit.sb.slo };
   } else if (b.topic) seed = { subStrand: R.str(b.topic, 200) };
   else throw err(400, "Pick the topic from a curriculum design, or type the topic.");
-  const plan = G.cleanPlan(G.lessonPlanFromRow(seed, format, { minutes: R.int(b.minutes, 0) || lessonMinutes(design, format) }));
+  const plan = G.cleanPlan(G.lessonPlanFromRow(seed, format, { minutes: R.int(b.minutes, 0) || lessonMinutes(design, format), subject: (design && design.subject) || base.subject, designKey }));
   const id = await store.insertDoc({
     customer_id: customer.id, kind: "lesson_plan", school_type: type, format: format.key, subject: base.subject, class_name: base.className, term: base.term, year: base.year,
     title: `${F.kindTitle(format, "lesson_plan")}: ${seed.subStrand} (${base.className})`.slice(0, 200), design_key: designKey, design: custom, source_id: null, row_index: null,
@@ -265,7 +355,7 @@ async function planFromScheme(store, customer, schemeId, rowIndex) {
   const design = designOfDoc(s);
   const hit = design ? findSub(design, row.subNo) : null;
   const extra = hit ? { competencies: hit.sb.competencies, values: hit.sb.values, pcis: hit.sb.pcis, links: hit.sb.links, pool: hit.sb.exp, sloAll: hit.sb.slo } : {};
-  const plan = G.lessonPlanFromRow({ ...row, ...extra }, format, { minutes: lessonMinutes(design, format) });
+  const plan = G.lessonPlanFromRow({ ...row, ...extra }, format, { minutes: lessonMinutes(design, format), subject: (design && design.subject) || s.subject, designKey: s.design_key || "" });
   plan.fields.week = String(row.week || ""); plan.fields.lessonNo = String(row.lesson || "");
   const id = await store.insertDoc({
     customer_id: customer.id, kind: "lesson_plan", school_type: s.school_type, format: s.format, subject: s.subject, class_name: s.class_name, term: s.term, year: s.year,
@@ -379,8 +469,21 @@ async function startPayment(store, customer, docId, phoneIn, settings, deps) {
   }
   const phone = R.msisdn(phoneIn);
   if (!phone) throw err(400, "Enter the M-Pesa number that will pay (e.g. 0712 345 678).");
+  // update 43: a second tap within 90 s does not send a second prompt (no paying twice by accident)
+  const now = Date.now();
+  const recent = (await store.listOrders({ customerId: customer.id })).find((o) => o.status === "pending" && !o.manual && o.checkout_request_id
+    && (o.doc_id === d.id || (o.doc_ids || []).includes(d.id)) && now - new Date(o.created_at).getTime() < 90000);
+  if (recent) {
+    return { orderId: recent.id, status: "pending", amount: Number(recent.amount), reused: true,
+      message: `We already sent an M-Pesa prompt to 0${String(recent.phone || phone).slice(-9)}. Check your phone and enter your PIN.` };
+  }
   const orderId = await store.insertOrder({ ...orderBase, amount, phone, status: "pending" });
   try {
+    if (deps.callbackUrl !== undefined && !/^https:\/\/[^/\s]+\//i.test(String(deps.callbackUrl || ""))) {
+      // without a public https callback Safaricom refuses the prompt; Finance sees why under Teacher Docs > M-Pesa check
+      await store.audit("system", "mpesa.misconfigured", "order", orderId, { reason: "PUBLIC_API_URL_MARKET is missing or not https" });
+      throw Object.assign(new Error("M-Pesa callback URL is not set"), { status: 503 });
+    }
     const out = await deps.stkPush("market", { phone, amount: Math.ceil(amount), accountRef: R.accountRef(orderId), description: "Teacher Docs", callbackUrl: deps.callbackUrl });
     await store.updateOrder(orderId, { checkout_request_id: out.checkoutRequestId || null, merchant_request_id: out.merchantRequestId || null });
     await store.audit(`T:${customer.id}`, "order.started", "order", orderId, { doc: d.id, amount });
@@ -394,14 +497,19 @@ async function startPayment(store, customer, docId, phoneIn, settings, deps) {
         message: s.manualPay ? `${s.manualPay} Use account ${R.accountRef(orderId)} and KSh ${Math.ceil(amount)}.` : `The M-Pesa prompt is not available right now. Contact Doravo${s.supportPhone ? ` on ${s.supportPhone}` : ""} with order ${R.accountRef(orderId)}.` };
     }
     await store.updateOrder(orderId, { status: "failed", failure_reason: String(e.message || "M-Pesa error").slice(0, 300) });
-    throw err(502, `M-Pesa could not send the prompt: ${e.message}`);
+    await store.audit("system", "mpesa.prompt_failed", "order", orderId, { error: String(e.message || "").slice(0, 300) });
+    throw err(502, `M-Pesa could not send the prompt (${String(e.message || "error").slice(0, 120)}). No money was taken. Try again in a minute${s.supportPhone ? ` or call Doravo on ${s.supportPhone}` : ""}.`);
   }
 }
 /* From the STK callback or a Finance confirmation. Idempotent; a status query never marks an order paid. */
 async function completePayment(store, orderId, { receipt, amount, paidAt, confirmedBy } = {}) {
   const o = await store.getOrder(orderId);
   if (!o) return { ok: false, reason: "order not found" };
-  if (o.status === "paid") return { ok: true, already: true, orderId: o.id };
+  if (o.status === "paid") {
+    // paid earlier from Safaricom's status answer: the late callback adds the receipt
+    if (receipt && !o.mpesa_receipt) { try { await store.updateOrder(o.id, { mpesa_receipt: String(receipt).slice(0, 40) }); } catch { /* receipt on another order */ } }
+    return { ok: true, already: true, orderId: o.id };
+  }
   if (o.status === "refunded") return { ok: false, reason: "order was refunded" };
   const paid = amount == null ? Number(o.amount) : Number(amount);
   if (paid + 0.001 < Math.ceil(Number(o.amount))) {
@@ -424,10 +532,17 @@ async function completePayment(store, orderId, { receipt, amount, paidAt, confir
     const doc = await store.getDoc(id);
     // a plan deleted, or unlocked by another payment, since this order started becomes a prepaid plan instead
     if (doc && doc.customer_id === o.customer_id && !doc.paid) { await unlockDoc(store, id, o.id, at); unlocked += 1; }
-    else if (doc && ids.length === 1) unlocked += 1;
+    else if (doc && doc.paid && doc.paid_order_id === o.id) unlocked += 1;
   }
-  const credits = o.kind === "lesson_plan" && o.quantity > 1 ? Math.max(0, o.quantity - unlocked) : 0;
+  // Nobody pays and gets nothing (update 43): a lesson plan paid for twice becomes a prepaid plan; any other
+  // document that was already unlocked (or deleted) is flagged for Doravo Finance to refund.
+  const credits = o.kind === "lesson_plan" ? Math.max(0, (o.quantity || 1) - unlocked) : 0;
   if (credits && store.addCredits) { await store.updateOrder(o.id, { credits }); await store.addCredits(o.customer_id, credits); }
+  if (o.kind !== "lesson_plan" && unlocked === 0) {
+    const note = `Paid but the document was already unlocked or deleted. Refund KSh ${Math.ceil(paid)} to the teacher.`;
+    await store.updateOrder(o.id, { note });
+    await store.audit(confirmedBy || "mpesa", "order.refund_due", "order", o.id, { doc: o.doc_id, amount: paid });
+  }
   await store.audit(confirmedBy || "mpesa", "order.paid", "order", o.id, { receipt, amount: paid, doc: o.doc_id, ...(ids.length > 1 || credits ? { docs: ids, unlocked, credits } : {}) });
   return { ok: true, already: false, orderId: o.id };
 }
@@ -444,22 +559,61 @@ async function handleStkCallback(store, parsed) {
 async function orderStatus(store, customer, id, deps = {}, now = new Date()) {
   let o = await store.getOrder(R.int(id, 0));
   if (!o || o.customer_id !== customer.id) throw err(404, "Payment not found.");
-  if (o.status === "pending" && !o.manual && o.checkout_request_id && deps.stkQuery && now - new Date(o.created_at) > 25000) {
-    try {
-      const q = await deps.stkQuery("market", o.checkout_request_id);
-      if (q && (q.state === "failed" || q.state === "cancelled")) { await store.updateOrder(o.id, { status: q.state, failure_reason: String(q.resultDesc || "").slice(0, 300) }, ["pending"]); o = await store.getOrder(o.id); }
-    } catch { /* only a hint */ }
+  if (o.status === "pending" && !o.manual && o.checkout_request_id && deps.stkQuery && now - new Date(o.created_at) > 15000) {
+    await askSafaricom(store, o, deps.stkQuery);
+    o = await store.getOrder(o.id);
   }
   if (o.status === "pending" && !o.manual && now - new Date(o.created_at) > 10 * 60000) {
     await store.updateOrder(o.id, { status: "failed", failure_reason: "No answer from M-Pesa. If money left your phone, send the M-Pesa message to Doravo." }, ["pending"]);
     o = await store.getOrder(o.id);
   }
-  return { id: o.id, docId: o.doc_id, status: o.status, manual: !!o.manual, amount: Number(o.amount), quantity: o.quantity || 1, credits: o.credits || 0, receipt: o.mpesa_receipt || "", failureReason: o.failure_reason || "", accountRef: R.accountRef(o.id) };
+  return { id: o.id, docId: o.doc_id, status: o.status, manual: !!o.manual, amount: Number(o.amount), quantity: o.quantity || 1, credits: o.credits || 0, claimed: !!o.claim_receipt, note: o.note || "", receipt: o.mpesa_receipt || "", failureReason: o.failure_reason || "", accountRef: R.accountRef(o.id) };
+}
+/* update 43: Safaricom's own status answer (server to server, with Doravo's credentials) is enough to unlock:
+   if the callback never reaches us, the teacher still gets the document. The receipt is added by the callback
+   when it arrives. */
+async function askSafaricom(store, o, stkQuery) {
+  try {
+    const q = await stkQuery("market", o.checkout_request_id);
+    if (!q) return null;
+    if (q.state === "success") return completePayment(store, o.id, { amount: o.amount, confirmedBy: "mpesa-status" });
+    if (q.state === "failed" || q.state === "cancelled") await store.updateOrder(o.id, { status: q.state, failure_reason: String(q.resultDesc || "").slice(0, 300) }, ["pending"]);
+    return q;
+  } catch { return null; /* only a hint; the callback or the next check decides */ }
+}
+/* Runs every minute on the server: prompts 20 s to 30 min old whose callback has not arrived. */
+async function reconcilePending(store, stkQuery, now = new Date()) {
+  if (!store.pendingPrompts) return { checked: 0 };
+  const list = await store.pendingPrompts(new Date(now.getTime() - 20000), new Date(now.getTime() - 30 * 60000));
+  let paid = 0;
+  for (const o of list) { const r = await askSafaricom(store, o, stkQuery); if (r && r.ok && !r.already) paid += 1; }
+  return { checked: list.length, paid };
+}
+/* "I paid but it is still locked": the teacher types the M-Pesa code; Doravo Finance checks it and confirms.
+   A claim never unlocks by itself (anyone could type a code). */
+async function claimPayment(store, customer, docId, receiptIn, settings) {
+  const receipt = String(receiptIn || "").trim().toUpperCase().replace(/\s+/g, "");
+  if (!RECEIPT_RE.test(receipt)) throw err(400, "Type the M-Pesa code from the payment SMS, e.g. TKA1B2C3D4.");
+  const d = await ownDoc(store, customer, docId);
+  if (d.paid) return { ok: true, already: true, message: "This document is already unlocked." };
+  const used = await store.orderByReceipt(receipt);
+  if (used && used.status === "paid") throw err(409, "That M-Pesa code has already been used for another payment.");
+  const s = R.mergeSettings(settings);
+  let o = (await store.listOrders({ customerId: customer.id })).find((x) => (x.doc_id === d.id || (x.doc_ids || []).includes(d.id)) && x.status !== "paid" && x.status !== "refunded");
+  if (!o) {
+    const id = await store.insertOrder({ customer_id: customer.id, doc_id: d.id, kind: d.kind, title: d.title, amount: R.priceFor(d.kind, s), phone: customer.phone, status: "pending" });
+    await store.updateOrder(id, { manual: true });
+    o = await store.getOrder(id);
+  }
+  await store.updateOrder(o.id, { claim_receipt: receipt, claimed_at: new Date() });
+  await store.audit(`T:${customer.id}`, "order.claimed", "order", o.id, { receipt, doc: d.id });
+  return { ok: true, orderId: o.id, message: `Thank you. Doravo will check M-Pesa code ${receipt} and unlock your document${s.supportPhone ? `. Questions: ${s.supportPhone}` : ""}.` };
 }
 const orderView = (o) => ({
   id: o.id, ref: R.accountRef(o.id), docId: o.doc_id, kind: o.kind, title: o.title || "", amount: Number(o.amount), quantity: o.quantity || 1, credits: o.credits || 0, status: o.status, manual: !!o.manual, phone: o.phone || "",
   receipt: o.mpesa_receipt || "", paidAt: iso(o.paid_at), at: iso(o.created_at), failureReason: o.failure_reason || "", refundReason: o.refund_reason || "",
   customer: o.customer_name ? { id: o.customer_id, name: o.customer_name, phone: o.customer_phone } : undefined, confirmedBy: o.confirmed_by || "",
+  claimReceipt: o.claim_receipt || "", claimedAt: iso(o.claimed_at), note: o.note || "",
 });
 async function customerOrders(store, customer) { return (await store.listOrders({ customerId: customer.id })).map(orderView); }
 
@@ -526,6 +680,7 @@ async function saveSettings(store, body, by) {
 }
 
 module.exports = {
+  exportMyData, deleteAccount, mpesaCheck, mpesaHint, mpesaTest, reconcilePending, claimPayment, askSafaricom,
   signup, login, updateProfile, changePassword, formatFor, meta, library, builtinDesign, resolveDesign, buildScheme, generateScheme, createLessonPlan,
   recordFromScheme, planFromScheme, listDocs, readDoc, updateDoc, deleteDoc, ownDoc, startPayment, completePayment, handleStkCallback, orderStatus,
   customerOrders, orderView, deskOverview, deskOrders, confirmOrder, refundOrder, deskCustomers, setCustomerStatus, resetCustomerPassword, saveSettings, RECEIPT_RE,

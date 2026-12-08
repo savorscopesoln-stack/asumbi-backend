@@ -11,8 +11,11 @@
 const JSZip = require("jszip");
 const F = require("./profDocFormats");
 
-const asText = (v) => (Array.isArray(v) ? v.filter(Boolean).map((x) => `• ${x}`).join("\n") : v == null ? "" : String(v));
-const flat = (v) => (Array.isArray(v) ? v.filter(Boolean).join("; ") : v == null ? "" : String(v));
+// update 44: documents saved before update 44 carry "Knowledge: / Skill: / Attitude:" labels; print the activity only
+const ASK_LABEL = /^\s*(?:knowledge|skills?|attitudes?|maarifa|ujuzi|mtazamo)\s*:\s*/i;
+const unlabel = (x) => (typeof x === "string" ? x.replace(ASK_LABEL, "").replace(/^[a-z]/, (c) => c.toUpperCase()) : x);
+const asText = (v) => (Array.isArray(v) ? v.filter(Boolean).map((x) => `• ${unlabel(x)}`).join("\n") : v == null ? "" : String(v));
+const flat = (v) => (Array.isArray(v) ? v.filter(Boolean).map(unlabel).join("; ") : v == null ? "" : String(v));
 const STATUS = { draft: "DRAFT", submitted: "SUBMITTED", returned: "RETURNED", approved: "APPROVED" };
 const fmtDate = (d) => {
   if (!d) return "";
