@@ -268,7 +268,8 @@ function familyOf(subject) {
 }
 
 function context(p) {
-  const slo = listOf(p.slo); const exp = listOf(p.exp); const kiq = listOf(p.kiq);
+  // update 38: ASK labels ("Knowledge: ...") are for the reader; the procedure uses the plain activity
+  const slo = listOf(p.slo); const exp = listOf(p.exp).map((x) => require("./askExperiences").parseLabel(x).text).filter(Boolean); const kiq = listOf(p.kiq);
   const subject = lc(p.subject); const topic = lc(p.subStrand) || lc(p.topic) || lc(p.strand);
   const text = `${subject} ${lc(p.strand)} ${topic} ${slo.join(" ")}`;
   const sloText = slo.join(" ");

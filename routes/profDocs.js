@@ -523,7 +523,7 @@ router.post("/generate/scheme", async (req, res) => {
     const breaks = Array.isArray(b.breaks) ? b.breaks : (ctx.settings.breaks || []).filter((x) => x.term === term);
     const out = G.generateScheme({
       design, subNos: Array.isArray(b.subNos) ? b.subNos.slice(0, 200).map(String) : null, lessonsOverride: b.lessonsOverride,
-      weeks, lessonsPerWeek: toInt(b.lessonsPerWeek, design.lessonsPerWeek || 5), startWeek: toInt(b.startWeek, 1), breaks, defaults: ctx.format.defaults,
+      weeks, lessonsPerWeek: toInt(b.lessonsPerWeek, design.lessonsPerWeek || 5), startWeek: toInt(b.startWeek, 1), breaks, defaults: ctx.format.defaults, format: ctx.format,
     });
     res.json({ ...out, design: { key: design.key, subject: design.subject, grade: design.grade, edition: design.edition, lessonsPerWeek: design.lessonsPerWeek } });
   } catch (err) { fail(res, "GENERATE", err, "Could not prepare the scheme"); }
@@ -658,7 +658,7 @@ router.post("/docs/:id/lesson-plan", async (req, res) => {
     // competencies, values, issues and links come from the design's sub-strand
     let extra = {};
     const design = s.design_key ? await designFor(ctx, s.design_key) : null;
-    if (design) for (const st of design.strands || []) for (const sb of st.subs || []) if (String(sb.no) === String(row.subNo)) extra = { competencies: sb.competencies, values: sb.values, pcis: sb.pcis, links: sb.links };
+    if (design) for (const st of design.strands || []) for (const sb of st.subs || []) if (String(sb.no) === String(row.subNo)) extra = { competencies: sb.competencies, values: sb.values, pcis: sb.pcis, links: sb.links, pool: sb.exp, sloAll: sb.slo };
     const plan = G.lessonPlanFromRow({ ...row, ...extra }, ctx.format, { minutes: lessonMinutesOf(ctx, design) });
     plan.fields.week = String(row.week || ""); plan.fields.lessonNo = String(row.lesson || "");
     const id = await ctx.repo.insertDoc({
