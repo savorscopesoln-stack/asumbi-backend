@@ -87,54 +87,33 @@ test("learning areas map to their families", () => {
   for (const [s, f] of cases) assert.strictEqual(AL.familyOf(s, ""), f, s);
 });
 
-// One pass over every built-in design, shared by the two tests below. It yields after each design so the
-// timers of the other (async) test files keep running while it works.
+// One pass over every built-in design, shared by the two tests below. It runs in a worker thread
+// (tests/helpers/u44GenerateAll.js) so it does not hold up the timers of the other test files.
+const { Worker } = require("worker_threads");
 let allRuns = null;
 function generateAll() {
-  if (!allRuns) allRuns = (async () => {
-    const runs = [];
-    for (const row of LIB.builtinIndex()) {
-      await new Promise((r) => setImmediate(r));
-      const format = row.system === "dte" ? dte : cbe;
-      const out = G.generateScheme({ design: LIB.builtinDesign(row.key), weeks: 14, lessonsPerWeek: 5, format, defaults: format.defaults });
-      runs.push({ key: row.key, rows: out.rows.filter((r) => r.subNo) });
-    }
-    return runs;
-  })();
+  if (!allRuns) allRuns = new Promise((resolve, reject) => {
+    const w = new Worker(path.join(__dirname, "helpers", "u44GenerateAll.js"));
+    w.once("message", resolve);
+    w.once("error", reject);
+    w.once("exit", (code) => { if (code !== 0) reject(new Error(`generator stopped with code ${code}`)); });
+  });
   return allRuns;
 }
 
 test("every lesson of every built-in CBE and DTE scheme: ASK-balanced, at least 4 experiences, no labels", async () => {
-  let lessons = 0;
-  let four = 0;
-  for (const run of await generateAll()) {
-    for (const r of run.rows) {
-      lessons++;
-      assert.ok(A.askBalance(r.exp).ok, `${run.key} ${r.subNo} ${r.part}: ${JSON.stringify(r.exp)}`);
-      assert.ok(!r.exp.some((e) => LABELLED.test(e)), `${run.key} ${r.subNo}: label`);
-      assert.ok(r.exp.length <= 6);
-      if (r.exp.length >= 4) four++;
-    }
-  }
-  assert.ok(lessons > 9000, `${lessons} lessons`);
-  assert.strictEqual(four, lessons, `${four}/${lessons} lessons have 4 or more experiences`);
+  const r = await generateAll();
+  assert.ok(r.lessons > 15000, `${r.lessons} lessons`);
+  assert.deepStrictEqual(r.unbalanced.slice(0, 3), [], `${r.unbalanced.length} unbalanced`);
+  assert.deepStrictEqual(r.labelled.slice(0, 3), [], `${r.labelled.length} labelled`);
+  assert.deepStrictEqual(r.over6.slice(0, 3), []);
+  assert.strictEqual(r.four, r.lessons, `${r.four}/${r.lessons} lessons have 4 or more experiences`);
 });
 
 test("no repetition: almost no experience is printed twice in one scheme, and no two lessons in a row are the same", async () => {
-  let lines = 0;
-  let repeats = 0;
-  for (const run of await generateAll()) {
-    const seen = new Map();
-    let prev = null;
-    for (const r of run.rows) {
-      const k = r.exp.join("|");
-      if (prev && prev.subNo === r.subNo) assert.notStrictEqual(k, prev.k, `${run.key} ${r.subNo} ${r.part}`);
-      prev = { subNo: r.subNo, k };
-      for (const e of r.exp) { lines++; seen.set(e, (seen.get(e) || 0) + 1); }
-    }
-    for (const n of seen.values()) if (n > 1) repeats += n - 1;
-  }
-  assert.ok(repeats / lines < 0.01, `${repeats} of ${lines} lines repeated`);
+  const r = await generateAll();
+  assert.deepStrictEqual(r.sameAsPrevious.slice(0, 3), [], `${r.sameAsPrevious.length} lessons repeat the one before`);
+  assert.ok(r.repeats / r.lines < 0.01, `${r.repeats} of ${r.lines} lines repeated`);
 });
 
 test("schemes: the skill strand (Listening and Speaking, Reading ...) is printed for language designs; resources and assessment vary by learning area and lesson", () => {

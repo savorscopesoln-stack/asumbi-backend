@@ -59,9 +59,13 @@ function buildConfig(tenantKey) {
     pool: {
       max: process.env.DB_POOL_MAX ? parseInt(process.env.DB_POOL_MAX, 10) : 50,
       min: process.env.DB_POOL_MIN ? parseInt(process.env.DB_POOL_MIN, 10) : 2,
+      // update 45: 5 minutes (was 30 s). Opening a new connection to Azure SQL from Render takes several
+      // round trips (TCP, TLS, login), so closing idle connections after 30 s made the next burst of
+      // requests pay that cost again. min (2) already keeps connections open, so this does not change
+      // whether a serverless database can auto-pause.
       idleTimeoutMillis: process.env.DB_POOL_IDLE_MS
         ? parseInt(process.env.DB_POOL_IDLE_MS, 10)
-        : 30000,
+        : 300000,
       acquireTimeoutMillis: process.env.DB_POOL_ACQUIRE_TIMEOUT_MS
         ? parseInt(process.env.DB_POOL_ACQUIRE_TIMEOUT_MS, 10)
         : 8000,
@@ -77,8 +81,16 @@ function buildConfig(tenantKey) {
     requestTimeout: process.env.DB_REQUEST_TIMEOUT_MS
       ? parseInt(process.env.DB_REQUEST_TIMEOUT_MS, 10)
       : 45000,
+    // update 45: by default mssql 12 runs an extra "SELECT 1" on the connection EVERY time a query borrows
+    // one from the pool, so every query cost two trips to the database. With Render and Azure SQL far
+    // apart that doubled the time of every API call. "socket" checks that the connection is logged in
+    // and its socket is open, without a query. A connection that died is still thrown away (pool
+    // "error" handler below). DB_VALIDATE_CONNECTION=sql brings the old behaviour back.
+    validateConnection: validateMode(process.env.DB_VALIDATE_CONNECTION),
   };
 }
+
+const { validateMode } = require("../utils/dbTuning"); // update 45
 
 // =========================================================
 // CONNECTION POOL — reconnects on demand instead of caching

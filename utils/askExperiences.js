@@ -45,7 +45,11 @@ const SWAHILI = /\b(ku[a-z]{3,}|na wenzake|wanafunzi|mwanafunzi|kwa kutumia|kati
 const isSwahili = (t) => (String(t || "").match(SWAHILI) || []).length >= 2;
 const LEAD_IN = /^\s*(?:(?:in|working in) (?:pairs|groups|small groups|turns)(?: or (?:pairs|groups|small groups))?[,\s]*|individually[,\s]*|as a class[,\s]*|with (?:the )?(?:help|guidance|support) of (?:the )?(?:teacher|tutor|trainer|parents?|guardians?|resource person)[,\s]*|(?:the )?(?:learners?|pupils?|students?|(?:teacher )?trainees?) (?:are|is) (?:guided|encouraged|assisted|helped|taken through|led) (?:to|through)\s*|(?:the )?(?:learners?|pupils?|students?|(?:teacher )?trainees?)(?: to| should| will| can| could)?\s+|(?:to\s+)|(?:guide|encourage|let|ask|have|assist|help) (?:the )?(?:learners?|pupils?|students?|(?:teacher )?trainees?) (?:to\s+)?|o\s+|[-•*·]\s*|\d+[.)]\s*|[a-z][.)]\s+)+/i;
 
-const clean = (s) => String(s == null ? "" : s).replace(/\s+/g, " ").trim();
+// Pure text helpers are called thousands of times per scheme on the same library lines; a small cache
+// (cleared when it grows past 20,000 entries) keeps scheme generation fast. Output is unchanged.
+const memo = (fn) => { const m = new Map(); return (s) => { const k = s == null ? "" : String(s); let v = m.get(k); if (v === undefined) { if (m.size > 20000) m.clear(); v = fn(k); m.set(k, v); } return v; }; };
+const KEY_OF = memo((t) => t.toLowerCase().replace(/[^a-z0-9\u00C0-\u024F]+/g, " ").trim());
+const clean = memo((s) => s.replace(/\s+/g, " ").trim());
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 const lowFirst = (s) => (s && !/^[A-Z]{2}/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
 const noStop = (s) => clean(s).replace(/[.;,:]+$/, "");
@@ -71,7 +75,8 @@ function firstHits(t, set) {
 }
 
 /** "K" | "S" | "A" for one experience or outcome. Unclear ones count as Knowledge. */
-function classify(s) {
+const classify = memo(classifyText); // cached: same text, same answer
+function classifyText(s) {
   const p = parseLabel(s);
   if (p.kind) return p.kind;
   const raw = p.text;
@@ -195,7 +200,7 @@ function askExperiences(p, format) {
   const seedBase = `${p.designKey || p.subject || ""}|${topic}`;
   const own = (Array.isArray(p.exp) ? p.exp : []).map(clean).filter(Boolean);
   const seen = new Set();
-  const keyOf = (t) => String(t).toLowerCase().replace(/[^a-z0-9\u00C0-\u024F]+/g, " ").trim();
+  const keyOf = KEY_OF;
   const items = []; // { kind, text }
   const add = (kind, text) => {
     const tx = clean(text); const key = keyOf(tx);

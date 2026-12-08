@@ -171,6 +171,10 @@ const corsOptions = {
   // than only working in dev (where the Vite proxy makes it same-origin).
   exposedHeaders: ["Content-Disposition", "X-Doc-No", "X-Doc-Code", "X-Doc-Url", "X-Pack-Files", "X-Pack-Skipped"], // update 17: document number + verification code of a server-drawn PDF
   credentials: true,
+  // update 45: let the browser keep the CORS "preflight" answer for 2 hours (Chrome's limit). Without it
+  // Chrome keeps it 5 seconds per URL, so nearly every API call from www.doravocore.co.ke made two trips to
+  // the server (OPTIONS, then the real call) - very noticeable on Kenyan mobile networks.
+  maxAge: 7200,
 };
 
 /* ================= SOCKET.IO ================= */
@@ -206,6 +210,7 @@ io.on("connection", (socket) => {
 });
 
 /* ================= MIDDLEWARE ================= */
+app.use(require("./utils/requestTiming").requestTiming()); // update 45: Server-Timing header + slow-request log
 app.use(cors(corsOptions));
 
 // Gzip JSON/text responses (the admin E-Assessments lists are large and
@@ -366,11 +371,20 @@ app.get("/api/health", async (req, res) => {
   // ?deep=1 (sent by the frontend while someone is still on the login page) also runs a trivial
   // query, so a paused Azure SQL Serverless DB starts resuming BEFORE the first real request.
   let db = undefined;
+  let dbMs;
   if (req.query.deep) {
-    try { await req.pool.request().query("SELECT 1 AS ok"); db = "ok"; } catch (e) { db = "unavailable"; }
+    try {
+      await req.pool.request().query("SELECT 1 AS ok");
+      // update 45: a second, timed query = one trip from this server to the database and back
+      const t0 = Date.now();
+      await req.pool.request().query("SELECT 1 AS ok");
+      dbMs = Date.now() - t0;
+      db = "ok";
+    } catch (e) { db = "unavailable"; }
   }
   res.status(200).json({
     db,
+    dbMs,
     status: "ok",
     message: "Doravo Core backend is running",
     timestamp: new Date().toISOString()

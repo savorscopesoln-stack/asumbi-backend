@@ -397,14 +397,17 @@ const EXTENDED_TRAINEE = ["{Pl} prepare a short lesson plan on {t} for a learner
 const EXTENDED_SW = ["Nyumbani, kutumia alichojifunza kuhusu {t} katika mazungumzo na mwanafamilia na kuwaeleza wenzake darasani", "kutafuta mifano ya {t} katika magazeti, vitabu au redio na kuiwasilisha katika kipindi kijacho", "kuandika kifungu kifupi kinachohusu {t} na kumsomea mzazi au mlezi"];
 
 /* ---------------- functions ---------------- */
-const clean = (s) => String(s == null ? "" : s).replace(/\s+/g, " ").trim();
+// Pure text helpers are called thousands of times per scheme on the same library lines; a small cache
+// (cleared when it grows past 20,000 entries) keeps scheme generation fast. Output is unchanged.
+const memo = (fn) => { const m = new Map(); return (s) => { const k = s == null ? "" : String(s); let v = m.get(k); if (v === undefined) { if (m.size > 20000) m.clear(); v = fn(k); m.set(k, v); } return v; }; };
+const clean = memo((s) => s.replace(/\s+/g, " ").trim());
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 function hash(str) {
   let h = 2166136261;
   for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
   return h >>> 0;
 }
-const keyOf = (t) => String(t).toLowerCase().replace(/[^a-z0-9\u00C0-\u024F]+/g, " ").trim();
+const keyOf = memo((t) => t.toLowerCase().replace(/[^a-z0-9\u00C0-\u024F]+/g, " ").trim());
 
 /* The sub strand name as it reads inside a sentence: the focus after a colon ("Extensive Reading:
    Independent Reading" -> "independent reading"), in lower case unless it holds a proper noun. */
