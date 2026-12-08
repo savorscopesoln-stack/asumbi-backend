@@ -98,8 +98,9 @@ function recordFromScheme(schemeRows) {
 }
 
 /** A lesson plan pre-filled from one scheme lesson. */
-function lessonPlanFromRow(row, format) {
+function lessonPlanFromRow(row, format, opts = {}) {
   const r = row || {};
+  const learners = (() => { const w = (format && format.words && format.words.learner) || "learner"; return w.endsWith("s") ? w : `${w}s`; })();
   const fields = { strand: clip(r.strand, 200), subStrand: clip(r.subStrand, 200), subNo: clip(r.subNo || "", 40) };
   const sections = {
     slo: list(r.slo), kiq: list(r.kiq), resources: clip(r.resources || "", 600),
@@ -121,10 +122,14 @@ function lessonPlanFromRow(row, format) {
       if (activityKey !== "activity") s[teacherKey] = i === 0 ? "Explains, demonstrates and guides." : "Guides, observes and gives feedback.";
     });
     const last = stepsDef[stepsDef.length - 1];
-    last[activityKey] = kiq ? `Summarise the key points; learners answer: ${kiq}` : "Summarise the key points and check the outcomes.";
+    last[activityKey] = kiq ? `Summarise the key points; ${learners} answer: ${kiq}` : "Summarise the key points and check the outcomes.";
     if (activityKey !== "activity") last[teacherKey] = "Sums up and checks learning.";
   }
-  return { fields, sections, steps: stepsDef };
+  // update 36: the template times add up to one length (35 min for CBE); fit them to this lesson's length
+  const minutes = toInt(opts.minutes, 0) || (format && format.defaults && format.defaults.lessonMinutes) || 0;
+  const steps = require("./pedagogy").scaleStepTimes(stepsDef, minutes);
+  if (minutes && format && format.lesson.fields.some((f) => f.key === "duration")) fields.duration = `${minutes} min`;
+  return { fields, sections, steps };
 }
 
 /* ---------- design matching ---------- */

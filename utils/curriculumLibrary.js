@@ -1,6 +1,7 @@
 /* =========================================================================
    CURRICULUM LIBRARY (update 27, Professional Documents)
-   Built-in: KICD curriculum designs, Grades 1 to 10, read from backend/data/curriculum
+   Built-in: KICD curriculum designs, Grades 1 to 10 (system "cbe") and the Diploma in Teacher Education
+   designs for teacher training colleges (system "dte", update 36), read from backend/data/curriculum
    (index.json + one file per design, loaded on first use and cached). Each design:
      { key, grade, level, subject, lessonsPerWeek, lessonMinutes, edition, source,
        strands: [{ no, name, subs: [{ no, name, lessons, slo[], exp[], kiq[], competencies[], values[], pcis[], links[] }] }] }
@@ -42,18 +43,29 @@ function builtinDesign(key) {
   }
 }
 
-/** Built-in designs a type uses (Kenyan CBE types only), by grade band. */
-function builtinFor(type, TYPE_GRADES) {
+/** Curriculum system of a design row: "cbe" (Grades 1 to 10) or "dte" (Diploma in Teacher Education). */
+function systemOf(d) { return (d && d.system) || "cbe"; }
+
+/** Built-in designs a library type may open: its own system only (a college never sees Grade 4 designs). */
+function builtinForSystem(system) {
+  return builtinIndex().filter((d) => systemOf(d) === system);
+}
+
+/** Built-in designs a type uses: CBE types by grade band; ttc gets every DTE design. */
+function builtinFor(type, TYPE_GRADES, TYPE_SYSTEM = {}) {
+  const system = TYPE_SYSTEM[type] || (TYPE_GRADES[type] ? "cbe" : null);
+  if (!system) return [];
+  if (system !== "cbe") return builtinForSystem(system);
   const band = TYPE_GRADES[type];
   if (!band) return [];
-  return builtinIndex().filter((d) => d.grade >= band[0] && d.grade <= band[1]);
+  return builtinForSystem("cbe").filter((d) => d.grade >= band[0] && d.grade <= band[1]);
 }
 
 /** Summary row of a design (what lists show). */
 function summarise(d, extra = {}) {
   const strands = d.strands || [];
   return {
-    key: d.key, grade: d.grade ?? null, level: d.level || "", subject: d.subject || "", lessonsPerWeek: d.lessonsPerWeek || null,
+    key: d.key, system: systemOf(d), grade: d.grade ?? null, level: d.level || "", subject: d.subject || "", category: d.category || "", lessonsPerWeek: d.lessonsPerWeek || null,
     lessonMinutes: d.lessonMinutes || null, edition: d.edition || "", source: d.source || "",
     strands: Array.isArray(strands) ? strands.length : strands, subStrands: Array.isArray(strands) ? strands.reduce((n, s) => n + (s.subs || []).length, 0) : d.subStrands,
     lessons: Array.isArray(strands) ? strands.reduce((n, s) => n + (s.subs || []).reduce((m, x) => m + (Number(x.lessons) || 0), 0), 0) : d.lessons,
@@ -61,4 +73,4 @@ function summarise(d, extra = {}) {
   };
 }
 
-module.exports = { builtinIndex, builtinDesign, builtinFor, summarise, KEY_RE };
+module.exports = { builtinIndex, builtinDesign, builtinFor, builtinForSystem, systemOf, summarise, KEY_RE };

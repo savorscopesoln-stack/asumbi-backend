@@ -37,7 +37,7 @@ test("formats: every school type has its own scheme, lesson plan and record form
 test("library: KICD designs load, keys are safe, Grade 7 Mathematics has its strands and outcomes", () => {
   const idx = LIB.builtinIndex();
   assert.ok(idx.length >= 100, `designs: ${idx.length}`);
-  assert.ok(idx.every((d) => d.grade >= 1 && d.grade <= 12 && d.subject));
+  assert.ok(idx.filter((d) => LIB.systemOf(d) === "cbe").every((d) => d.grade >= 1 && d.grade <= 12 && d.subject));
   const d = LIB.builtinDesign("g7-mathematics");
   assert.ok(d && d.strands.length >= 5);
   const subs = d.strands.flatMap((s) => s.subs);
@@ -88,7 +88,7 @@ test("recordFromScheme and lessonPlanFromRow use the scheme content", () => {
   }
 });
 test("matchDesign: class names and subject nicknames find the library design", () => {
-  const idx = LIB.builtinIndex();
+  const idx = LIB.builtinForSystem("cbe"); // what a CBE school's library holds (colleges get the DTE designs instead)
   assert.equal(G.matchDesign(idx, { className: "Grade 7 East", subject: "Maths" }).key, "g7-mathematics");
   assert.equal(G.matchDesign(idx, { className: "G8B", subject: "Integrated Science" }).grade, 8);
   assert.equal(G.matchDesign(idx, { className: "Grade 9 North", subject: "Pre-Technical Studies" }).grade, 9);
@@ -378,7 +378,7 @@ test("sweep: report field VALUES are rewritten as well as labels (\"3 sat · 1 b
 });
 test("library: sub strand names are clean (no column bleed, dangling brackets or empty names)", () => {
   const bad = [];
-  for (const d of LIB.builtinIndex()) {
+  for (const d of LIB.builtinForSystem("cbe")) {
     const des = LIB.builtinDesign(d.key);
     for (const s of des.strands) {
       if (/[●•\uf0b7]/.test(s.name) || !s.name) bad.push(`${d.key} ${s.no} ${s.name}`);
@@ -488,4 +488,40 @@ serial("u34: English has no reviewer teacher, so the office hears about it; a le
   e.rows.sections.slo = ["Listen for main ideas."];
   assert.equal((await call("post", "/docs/:id/submit", { user: T2, params: { id: eng.body.id } })).statusCode, 200);
   assert.deepEqual(SENT.map((n) => [n.to.join(","), n.link]), [["Users:1", "/professional-documents"]]);
+});
+
+/* update 36: lesson plans timed to the design's lesson length; POST /approaches (research-backed ways to teach a lesson) */
+const minsOf = (steps) => steps.reduce((n, s) => n + (parseInt(String(s.time || ""), 10) || 0), 0);
+serial("routes (update 36): plans add up to the lesson length; approaches for CBE and for a DTE college", async () => {
+  TYPE = "junior"; reset(SEED());
+  const design = LIB.builtinDesign("g7-integrated-science");
+  const sub = design.strands[1].subs[0];
+  const lp = await call("post", "/docs", { user: T1, body: { kind: "lesson_plan", subject: "Integrated Science", className: "Grade 7 East", term: 1, year: 2027, designKey: design.key, subNo: sub.no } });
+  assert.equal(lp.statusCode, 201);
+  const plan = REPO._state.docs.find((d) => d.id === lp.body.id);
+  assert.equal(minsOf(plan.rows.steps), 40, "Grade 7: 40-minute lessons");
+  const a = await call("post", "/approaches", { user: T1, body: { subject: "Integrated Science", className: "Grade 7 East", designKey: design.key, subNo: sub.no } });
+  assert.equal(a.statusCode, 200);
+  assert.equal(a.body.minutes, 40);
+  assert.equal(a.body.approaches[0].key, "inquiry5e");
+  assert.ok(a.body.approaches.every((x) => minsOf(x.steps) === 40 && x.evidence.length));
+  const own = await call("post", "/approaches", { user: T1, body: { subject: "Mathematics", subStrand: "Fractions", slo: ["add fractions using objects and diagrams"], className: "Grade 4 North", minutes: 35 } });
+  assert.equal(own.statusCode, 200);
+  assert.ok(own.body.approaches.some((x) => x.key === "cpa"));
+  assert.ok(own.body.approaches.every((x) => minsOf(x.steps) === 35));
+  assert.equal((await call("post", "/approaches", { user: T1, body: {} })).statusCode, 400, "nothing to go on");
+  // a college: DTE designs, 60-minute lessons, teacher trainees, microteaching offered; Grade designs are blocked
+  TYPE = "ttc"; reset(SEED());
+  const dte = LIB.builtinDesign("dte-curriculum-studies");
+  const d = await call("post", "/approaches", { user: T1, body: { subject: dte.subject, designKey: dte.key, subNo: dte.strands[0].subs[0].no } });
+  assert.equal(d.statusCode, 200);
+  assert.equal(d.body.minutes, 60);
+  assert.ok(d.body.approaches.some((x) => x.key === "micro"));
+  assert.ok(d.body.approaches.every((x) => minsOf(x.steps) === 60));
+  const dlp = await call("post", "/docs", { user: T1, body: { kind: "lesson_plan", subject: dte.subject, className: "Year 1", term: 1, year: 2027, designKey: dte.key, subNo: dte.strands[0].subs[0].no } });
+  assert.equal(dlp.statusCode, 201);
+  assert.equal(minsOf(REPO._state.docs.find((x) => x.id === dlp.body.id).rows.steps), 60, "DTE: one-hour lessons");
+  const cross = await call("post", "/approaches", { user: T1, body: { subject: "Integrated Science", designKey: "g7-integrated-science", subNo: sub.no } });
+  assert.equal(cross.statusCode, 404, "a college cannot open a Grade 7 design");
+  TYPE = "junior";
 });

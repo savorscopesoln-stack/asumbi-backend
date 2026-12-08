@@ -70,7 +70,8 @@ const FORMATS = {
     key: "dte", label: "Diploma in Teacher Education (CBE)", authority: "KICD Diploma in Teacher Education",
     words: { strand: "Strand", subStrand: "Sub strand", lesson: "Lesson", subject: "Learning area", className: "Class", learner: "teacher trainee", teacher: "Tutor" },
     scheme: { title: "Scheme of Work", columns: CBE_SCHEME, header: [] },
-    lesson: { title: "Lesson Plan", ...CBE_LESSON, fields: CBE_LESSON.fields.map((f) => (f.key === "rollBoys" ? { ...f, label: "Male" } : f.key === "rollGirls" ? { ...f, label: "Female" } : f)) },
+    lesson: { title: "Lesson Plan", ...CBE_LESSON, fields: CBE_LESSON.fields.map((f) => (f.key === "rollBoys" ? { ...f, label: "Male" } : f.key === "rollGirls" ? { ...f, label: "Female" } : f)),
+      sections: CBE_LESSON.sections.map((f) => (f.key === "slo" ? { ...f, hint: "By the end of the lesson, the teacher trainee should be able to:" } : f)) },
     record: { title: "Record of Work Covered", columns: CBE_RECORD },
     defaults: { resources: "Course book, curriculum design, charts, digital devices", assessment: "Observation, oral questions, microteaching, written task", lessonMinutes: 60 },
   },
@@ -199,8 +200,11 @@ const FORMATS = {
 
 // Institution type (utils/institutionProfiles.js) -> format
 const TYPE_FORMAT = { primary: "cbe", junior: "cbe", senior: "cbe", ttc: "dte", tvet: "cbet", tti: "knec", cambridge: "cambridge", edexcel: "edexcel", ib: "ib", american: "american" };
-// Built-in KICD curriculum library applies to these types; the rest bring their own syllabus (school library).
-const LIBRARY_TYPES = new Set(["primary", "junior", "senior"]);
+// Built-in KICD curriculum library applies to these types (ttc: the DTE designs); the rest bring their own syllabus (school library).
+const LIBRARY_TYPES = new Set(["primary", "junior", "senior", "ttc"]);
+// Which built-in designs each library type sees: KICD CBE school designs, or the KICD Diploma in Teacher
+// Education (DTE, Pre-Primary and Primary) designs for teacher training colleges.
+const TYPE_SYSTEM = { primary: "cbe", junior: "cbe", senior: "cbe", ttc: "dte" };
 // Library grade bands a type uses
 const TYPE_GRADES = { primary: [1, 6], junior: [7, 9], senior: [10, 12] };
 
@@ -233,4 +237,4 @@ function defaultTerm(date = new Date()) {
   return { term: 3, year: y };
 }
 
-module.exports = { FORMATS, TYPE_FORMAT, LIBRARY_TYPES, TYPE_GRADES, KINDS, TERM_WEEKS, LESSON_FROM_ROW, formatForType, kindTitle, defaultTerm };
+module.exports = { FORMATS, TYPE_FORMAT, LIBRARY_TYPES, TYPE_SYSTEM, TYPE_GRADES, KINDS, TERM_WEEKS, LESSON_FROM_ROW, formatForType, kindTitle, defaultTerm };
