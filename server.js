@@ -237,6 +237,8 @@ app.use("/api/student-fees/hooks", require("./routes/studentFeesHooks")());
 app.use("/api/market/hooks", require("./routes/marketHooks")());
 // Live Classes (update 35): M-Pesa callback for paid public classes (Doravo's paybill). Same rule: before the body parser.
 app.use("/api/live/hooks", require("./routes/liveHooks")());
+// Doravo Teacher Docs (update 40): M-Pesa callback for documents bought by independent teachers (Doravo's paybill). Same rule: before the body parser.
+app.use("/api/doc-shop/hooks", require("./routes/docShopHooks")());
 // Body limits. The old default (100 KB) rejected larger requests with
 // "PayloadTooLargeError". Answers (autosave + submit) can carry rich text and
 // music-paper drawings (small PNGs), so they get a big limit; everything else
@@ -468,6 +470,8 @@ app.use("/api/me/photo", protect, require("./routes/myPhoto")); // update 32: th
 app.use("/api/market", require("./routes/market")());
 // Live Classes (update 35): /public (no login), /my + /classes (learners and students), /teach (teachers), /room (join), /school (office), /desk (Doravo Finance). Each part checks its own login.
 app.use("/api/live", require("./routes/live")());
+// Doravo Teacher Docs (update 40): /public (no login), /app (independent teachers, own login), /desk (Doravo Finance). Each part checks its own login.
+app.use("/api/doc-shop", require("./routes/docShop")());
 app.use("/api/broadcast-notifications", protect, requirePage("Notifications"), broadcastNotificationsRoutes);
 // API-credential management (SMTP/Twilio) — a level above the
 // "Notifications" broadcast page permission, so this is admin-only
@@ -716,7 +720,7 @@ async function getAllTableNames(pool) {
 
   const list = result.recordset
     .map((r) => r.TABLE_NAME)
-    .filter((n) => !RECORD_TABLE_BLOCKLIST.has(n.toLowerCase()) && !/^(live_|mkt_)/i.test(n)); // marketplace + live classes: own audited APIs only (password hashes, money)
+    .filter((n) => !RECORD_TABLE_BLOCKLIST.has(n.toLowerCase()) && !/^(live_|mkt_)/i.test(n) && !/^ds_/i.test(n)); // marketplace + live classes + Teacher Docs (ds_): own audited APIs only (password hashes, money)
 
   recordTablesCache.set(pool, { list, expires: Date.now() + SCHEMA_CACHE_TTL_MS });
   return list;

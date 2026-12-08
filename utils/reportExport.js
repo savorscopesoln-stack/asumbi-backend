@@ -451,7 +451,7 @@ const HOUSE_THEME = { primary: S.green, onPrimary: "#FFFFFF", zebra: S.cream, ru
 /* Fonts and per-document context. Drawing is synchronous from start to end of one
    buildReportPdf call, so these module-level slots are never shared between documents. */
 let F = { ...FALLBACK };
-let CUR = { inst: {}, sec: null, sealDrawn: false };
+let CUR = { inst: {}, sec: null, sealDrawn: false, plain: false };
 
 const contentWidth = (doc) => doc.page.width - doc.page.margins.left - doc.page.margins.right;
 const bottomLimit = (doc) => doc.page.height - doc.page.margins.bottom;
@@ -516,7 +516,7 @@ function drawLetterhead(doc, institution, theme) {
   const y = Math.max(doc.y, top + LOGO) + 7;
   doc.rect(L, y, W, 1.4).fill(theme.primary);
   // security layer: this "hairline" is microtext
-  microLine(doc, L, L + W, y + 3, `${institution.schoolName || "Doravo Core"} · ${(CUR.sec && CUR.sec.docNo) || "official document"} · genuine`, { font: F.body, size: 2.1, color: S.green });
+  if (!CUR.plain) microLine(doc, L, L + W, y + 3, `${institution.schoolName || "Doravo Core"} · ${(CUR.sec && CUR.sec.docNo) || "official document"} · genuine`, { font: F.body, size: 2.1, color: S.green });
   return y + 18;
 }
 
@@ -862,7 +862,7 @@ function drawSignatures(doc, y, labels) {
     last = { x, ly, w };
   });
   // the official seal overlaps the last signature line
-  if (last) { drawSeal(doc, last.x + last.w * 0.5, last.ly - 6, 36); }
+  if (last && !CUR.plain) { drawSeal(doc, last.x + last.w * 0.5, last.ly - 6, 36); }
   doc.lineWidth(1);
   return y + rowsNeeded * 54 + 6;
 }
@@ -929,8 +929,8 @@ function addPageFurniture(doc, { schoolName, reportTitle, examinationName, pages
     const PH = doc.page.height;
     const PW = doc.page.width;
     // security layers on every page: personalised watermark, colour-shifting thread, bead border (fingerprint)
-    watermark(doc, `${schoolName || "Doravo Core"} · ${docNo || reportTitle || "official document"}`, { font: F.head, size: 9, opacity: 0.04 });
-    securityThread(doc, 13, 70, PH - 140, `${schoolName || "Doravo Core"} ${docNo || ""} genuine`, { font: F.bold });
+    if (!CUR.plain) watermark(doc, `${schoolName || "Doravo Core"} · ${docNo || reportTitle || "official document"}`, { font: F.head, size: 9, opacity: 0.04 });
+    if (!CUR.plain) securityThread(doc, 13, 70, PH - 140, `${schoolName || "Doravo Core"} ${docNo || ""} genuine`, { font: F.bold });
     beads(doc, 0, 0, PW, 9, { seq: sec && sec.fingerprint });
     beads(doc, 0, PH - 9, PW, 9, { seq: sec && sec.fingerprint });
     if (i > range.start) {
@@ -940,10 +940,10 @@ function addPageFurniture(doc, { schoolName, reportTitle, examinationName, pages
       const right = clipText(doc, safeText(reportTitle), W / 2 - 10);
       doc.text(right, L + W - doc.widthOfString(right), 26, { lineBreak: false });
       doc.rect(L, 39, W, 0.8).fill(S.green);
-      microLine(doc, L, L + W, 41.2, `${schoolName || ""} · ${docNo || ""} · genuine`, { font: F.body, size: 2, color: S.green });
+      if (!CUR.plain) microLine(doc, L, L + W, 41.2, `${schoolName || ""} · ${docNo || ""} · genuine`, { font: F.body, size: 2, color: S.green });
     }
     const fy = PH - 38;
-    microLine(doc, L, L + W, fy - 1, `${schoolName || ""} · ${docNo || reportTitle || ""} · page ${i - range.start + 1} · genuine`, { font: F.body, size: 2.1, color: S.mid });
+    if (!CUR.plain) microLine(doc, L, L + W, fy - 1, `${schoolName || ""} · ${docNo || reportTitle || ""} · page ${i - range.start + 1} · genuine`, { font: F.body, size: 2.1, color: S.mid });
     doc.font(F.body).fontSize(7.2).fillColor(PDF.MUTED);
     doc.text(clipText(doc, safeText([reportTitle, examinationName, schoolName].filter(Boolean).join("  ·  ")), W - 170), L, fy + 6, { lineBreak: false });
     const pg = `${docNo ? `${docNo}  ·  ` : ""}Page ${i - range.start + 1} of ${range.count}`;
@@ -1091,9 +1091,11 @@ function drawTimetablePdf(doc, { days }, theme) {
                 signatures?, pageBreakBefore? }]
    meta: extra [label, value] rows for the details block (e.g. Class).
    `landscape` defaults true since most of these are wide result tables. */
-function buildReportPdf({ institution, examinationName, academicYear, reportTitle, subtitle, sections, landscape = true, meta = [], security = null }) {
+function buildReportPdf({ institution, examinationName, academicYear, reportTitle, subtitle, sections, landscape = true, meta = [], security = null, plain = false }) {
   // One house style (Savannah, update 16). `security` = { docNo, code, url, fingerprint, protect }
   // from utils/docKit/registry.issueForRequest adds the QR code, document number and bead fingerprint.
+  // `plain` (update 40, Teacher Docs): a teacher's own document, not issued by a school: no seal, no
+  // "official / genuine" microtext or watermark, no edit lock. Letterhead, layout and signature lines stay.
   const theme = HOUSE_THEME;
   const inst = institution || {};
   return new Promise((resolve, reject) => {
@@ -1103,10 +1105,10 @@ function buildReportPdf({ institution, examinationName, academicYear, reportTitl
       margins: { top: PDF.TOP, bottom: PDF.BOTTOM, left: PDF.M, right: PDF.M },
       bufferPages: true,
       info: { Title: [reportTitle, examinationName].filter(Boolean).join(" — "), Author: inst.schoolName || "", Creator: "Doravo Core", Subject: security && security.docNo ? `Document ${security.docNo}` : "Official document" },
-      ...protectOptions(!(security && security.protect === false)),
+      ...protectOptions(!plain && !(security && security.protect === false)),
     });
     F = registerFonts(doc);
-    CUR = { inst, sec: security && security.docNo ? security : null, sealDrawn: false };
+    CUR = { inst, sec: security && security.docNo && !plain ? security : null, sealDrawn: false, plain: !!plain };
     const chunks = [];
     doc.on("data", (chunk) => chunks.push(chunk));
     doc.on("end", () => resolve(Buffer.concat(chunks)));
@@ -1150,7 +1152,7 @@ function buildReportPdf({ institution, examinationName, academicYear, reportTitl
       });
 
       // no signature block: the seal closes the document when there is room
-      if (!CUR.sealDrawn && doc.y + 84 <= bottomLimit(doc)) {
+      if (!CUR.sealDrawn && !CUR.plain && doc.y + 84 <= bottomLimit(doc)) {
         const L = doc.page.margins.left;
         const W = contentWidth(doc);
         drawSeal(doc, L + W - 46, doc.y + 42, 32);

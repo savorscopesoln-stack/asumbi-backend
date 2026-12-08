@@ -176,6 +176,7 @@ require("./u36DteLibrary.test.js");
 require("./u37Pedagogy.test.js");
 require("./u38BugHunt.test.js");
 require("./u39AskExperiences.test.js");
+require("./u40TeacherDocs.test.js");
 
 // If any test promise never settles, Node's event loop simply empties and the
 // process exits with code 0 and NO summary — a silent false pass. Detect it.

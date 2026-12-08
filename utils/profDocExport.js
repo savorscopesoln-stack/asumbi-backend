@@ -102,7 +102,7 @@ function pdfSections(doc, format, ctx = {}) {
     const rows = tableRows(doc, format).map((r) => (r.lesson && !r.reflection && cols.some((c) => c.key === "reflection") ? { ...r, reflection: "\u00A0".repeat(18) } : r));
     sections.push({ heading: doc.kind === "record" ? `${w.lesson}s taught` : `Weekly plan (${rows.filter((r) => r.lesson).length} ${w.lesson.toLowerCase()}s)`, columns: cols, rows });
   }
-  sections.push({ approval: approvalBlock(doc, ctx) });
+  if (!ctx.noApproval) sections.push({ approval: approvalBlock(doc, ctx) }); // update 40: independent teachers (Doravo Teacher Docs) have no school review
   sections.push({ signatures: [format.words.teacher, ctx.reviewerTitle || "Head of department", "Deputy / Principal"] });
   return sections;
 }
@@ -172,10 +172,12 @@ async function buildDocx(doc, format, ctx = {}) {
   } else {
     parts.push(table(columnsFor(doc, format), tableRows(doc, format), W));
   }
-  const a = approvalBlock(doc, ctx);
-  parts.push(para(`Status: ${a.status}${a.stampLine ? ` (${a.stampLine})` : ""}`, { bold: true, size: 18, before: 200, color: a.status === "APPROVED" ? "1F4D3A" : "B45309" }));
-  for (const [l, v] of a.lines) if (v) parts.push(para(`${l}: ${v}`, { size: 17 }));
-  if (a.note) parts.push(para(a.note, { size: 17, color: "57534E" }));
+  if (!ctx.noApproval) {
+    const a = approvalBlock(doc, ctx);
+    parts.push(para(`Status: ${a.status}${a.stampLine ? ` (${a.stampLine})` : ""}`, { bold: true, size: 18, before: 200, color: a.status === "APPROVED" ? "1F4D3A" : "B45309" }));
+    for (const [l, v] of a.lines) if (v) parts.push(para(`${l}: ${v}`, { size: 17 }));
+    if (a.note) parts.push(para(a.note, { size: 17, color: "57534E" }));
+  }
   const sig = [format.words.teacher, ctx.reviewerTitle || "Head of department", "Deputy / Principal"];
   parts.push(table(sig.map((s, i) => ({ key: `s${i}`, label: s, width: 10 })), [Object.fromEntries(sig.map((_, i) => [`s${i}`, "\nSignature: ______________   Date: __________"]))], W));
   if (ctx.security && ctx.security.code) parts.push(para(`Document ${ctx.security.docNo || ""} · verification code ${ctx.security.code}${ctx.security.url ? ` · ${ctx.security.url}` : ""}`, { size: 14, color: "78716C", before: 120 }));
