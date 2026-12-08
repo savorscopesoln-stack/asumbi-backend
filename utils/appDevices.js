@@ -61,7 +61,11 @@ async function ensureAppDevicesSchema(pool) {
 /* POST /api/app-devices: the signed-in person registers this app. `previous` (the token the app held
    before, if any) is revoked when it belongs to the same person. */
 async function registerDevice(pool, user, tenant, { platform, label, previous } = {}) {
-  if (!user || !user.id || !user.source) return { ok: false, status: 401, message: "Sign in first." };
+  if (!user) return { ok: false, status: 401, message: "Sign in first." };
+  // Update 41 fix: platform accounts (Doravo Finance: id null, source "Env") have no school user to send
+  // notifications to. Refuse with 403, NOT 401: the website signs out on any 401, which logged Finance out
+  // of the Android / Windows apps straight after signing in.
+  if (!user.id || !user.source) return { ok: false, status: 403, code: "APP_NOTIFY_NOT_AVAILABLE", message: "App notifications are for school accounts." };
   if (user.examOnly) return { ok: false, status: 403, message: "Not available during an exam session." };
   const p = String(platform || "").toLowerCase();
   if (!PLATFORMS[p]) return { ok: false, status: 400, message: "Unknown app." };

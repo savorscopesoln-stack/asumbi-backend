@@ -20,7 +20,7 @@ const KIND_WORD = { scheme: "scheme of work", record: "record of work", lesson_p
 const TYPES = [
   { key: "primary", label: "Primary school (CBE Grades 1–6)" },
   { key: "junior", label: "Junior school (CBE Grades 7–9)" },
-  { key: "senior", label: "Senior school (CBE Grade 10 and up)" },
+  { key: "senior", label: "Senior school (CBE Grades 10–12)" },
   { key: "ttc", label: "Teacher training college (DTE)" },
   { key: "tvet", label: "TVET college (CDACC CBET)" },
   { key: "tti", label: "Technical institute (KNEC modular)" },
@@ -41,6 +41,10 @@ const DEFAULT_SETTINGS = Object.freeze({
   previewRows: 6, // lessons of a scheme / record shown in full before payment (the rest show topics only)
   manualPay: "", // shown when the M-Pesa prompt cannot be sent, e.g. "Paybill 123456, account = the order number"
   supportPhone: "",
+  // update 42: rules Doravo Finance sets (all off by default, so nothing changes until Finance switches them on)
+  recordMinLessons: 0,          // a record of work must contain at least this many lessons (0 = no minimum)
+  recordNeedsPaidScheme: false, // a record of work can only be made from a scheme of work the teacher has paid for
+  lessonPlanMinBuy: 1,          // lesson plans are paid for at least this many at a time (1 = one by one)
 });
 function mergeSettings(v) {
   const s = v && typeof v === "object" ? v : {};
@@ -53,9 +57,22 @@ function mergeSettings(v) {
     previewRows: rows >= 0 && rows <= 40 ? rows : DEFAULT_SETTINGS.previewRows,
     manualPay: str(s.manualPay, 400),
     supportPhone: str(s.supportPhone, 40),
+    recordMinLessons: Math.max(0, Math.min(300, int(s.recordMinLessons, 0))),
+    recordNeedsPaidScheme: s.recordNeedsPaidScheme === true,
+    lessonPlanMinBuy: Math.max(1, Math.min(50, int(s.lessonPlanMinBuy, 1))),
   };
 }
 const priceFor = (kind, settings) => mergeSettings(settings).prices[kind] ?? 0;
+
+/* Lessons that count towards the record of work minimum (update 42): real lessons only. Half-term break
+   rows, empty rows and the "Revision / catch-up" rows the scheme adds to fill the term do not count. */
+const FILLER = /^revision\s*\/\s*catch-up$/i;
+function lessonCount(rows) {
+  if (!Array.isArray(rows)) return 0;
+  return rows.filter((r) => r && typeof r === "object" && !r.break && (
+    String(r.strand || "").trim() || (String(r.subStrand || "").trim() && !FILLER.test(String(r.subStrand).trim())) || (Array.isArray(r.slo) && r.slo.some((x) => String(x || "").trim()))
+  )).length;
+}
 
 /* ---------------- accounts ---------------- */
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/i;
@@ -81,7 +98,7 @@ function profile(b) {
 }
 const customerView = (c) => (c ? {
   id: c.id, name: c.name, phone: c.phone, email: c.email || "", schoolName: c.school_name || "", schoolType: c.school_type || "junior",
-  tscNo: c.tsc_no || "", status: c.status, joined: c.created_at ? new Date(c.created_at).toISOString() : null,
+  tscNo: c.tsc_no || "", status: c.status, planCredits: Math.max(0, Number(c.plan_credits) || 0), joined: c.created_at ? new Date(c.created_at).toISOString() : null,
 } : null);
 
 /* ---------------- preview (before payment) ----------------
@@ -120,6 +137,6 @@ const accountRef = (orderId) => `DTD${orderId}`;
 const ORDER_RE = /^DTD(\d{1,9})$/i;
 
 module.exports = {
-  err, str, int, msisdn, money, KINDS, KIND_WORD, TYPES, TYPE_KEYS, typeOf, DEFAULT_SETTINGS, mergeSettings, priceFor,
+  err, str, int, msisdn, money, KINDS, KIND_WORD, TYPES, TYPE_KEYS, typeOf, DEFAULT_SETTINGS, mergeSettings, priceFor, lessonCount,
   signupProblem, profile, customerView, maskRows, maskPlan, maskBody, lockedCount, accountRef, ORDER_RE, LOCK, OUTLINE_KEYS,
 };

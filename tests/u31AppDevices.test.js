@@ -25,7 +25,7 @@ test("registerDevice: token is <school>.<48 hex>; only the SHA-256 is stored; th
   const again = await D.registerDevice(makeMockPool([SCHEMA]).pool, student, "eregi", { platform: "windows" }); assert.notStrictEqual(again.token, r.token); assert.strictEqual(again.pollSeconds, 120);
 });
 test("registerDevice: no sign-in, exam-only sessions, unknown apps and odd school keys are refused before any write", async () => {
-  for (const [u, opts, t, status] of [[null, { platform: "android" }, "x", 401], [{}, { platform: "android" }, "x", 401], [{ ...student, examOnly: true }, { platform: "android" }, "x", 403], [student, { platform: "ios" }, "x", 400], [student, {}, "x", 400], [student, { platform: "android" }, "a b", 400]]) {
+  for (const [u, opts, t, status] of [[null, { platform: "android" }, "x", 401], [{}, { platform: "android" }, "x", 403], [{ id: null, username: "finance", role: "finance", source: "Env", tenant: "default" }, { platform: "android" }, "x", 403], [{ ...student, examOnly: true }, { platform: "android" }, "x", 403], [student, { platform: "ios" }, "x", 400], [student, {}, "x", 400], [student, { platform: "android" }, "a b", 400]]) {
     const m = makeMockPool([SCHEMA]); const r = await D.registerDevice(m.pool, u, t, opts);
     assert.deepStrictEqual([r.ok, r.status], [false, status]); assert.ok(!m.log.some((x) => /INSERT|UPDATE/.test(x.sql)));
   }

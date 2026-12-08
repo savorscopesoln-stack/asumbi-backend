@@ -80,6 +80,11 @@ const STATEMENTS = [
    CREATE INDEX IX_ds_orders_checkout ON ds_orders (checkout_request_id)`,
   `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_ds_orders_receipt' AND object_id = OBJECT_ID(N'ds_orders'))
    CREATE UNIQUE INDEX UX_ds_orders_receipt ON ds_orders (mpesa_receipt) WHERE mpesa_receipt IS NOT NULL`,
+  // update 42: prepaid lesson plans (bought in a set) and orders that cover several documents
+  `IF COL_LENGTH('ds_customers', 'plan_credits') IS NULL ALTER TABLE ds_customers ADD plan_credits INT NOT NULL CONSTRAINT DF_ds_customers_plan_credits DEFAULT 0`,
+  `IF COL_LENGTH('ds_orders', 'quantity') IS NULL ALTER TABLE ds_orders ADD quantity INT NULL`,
+  `IF COL_LENGTH('ds_orders', 'doc_ids') IS NULL ALTER TABLE ds_orders ADD doc_ids NVARCHAR(1000) NULL`,
+  `IF COL_LENGTH('ds_orders', 'credits') IS NULL ALTER TABLE ds_orders ADD credits INT NULL`,
   `IF OBJECT_ID(N'ds_settings', N'U') IS NULL
    CREATE TABLE ds_settings (store_key NVARCHAR(40) NOT NULL PRIMARY KEY, value NVARCHAR(MAX) NULL, updated_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME())`,
   `IF OBJECT_ID(N'ds_audit', N'U') IS NULL
@@ -104,13 +109,15 @@ function docRow(r, full) {
   delete d.header_json; delete d.body_json; delete d.design_json;
   return d;
 }
-const orderRow = (r) => (r ? { ...r, manual: !!r.manual, amount: Number(r.amount), paid_amount: r.paid_amount == null ? null : Number(r.paid_amount) } : null);
+const docIdsOf = (v) => { const a = Array.isArray(v) ? v : parse(v, null); return Array.isArray(a) ? a.map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 60) : null; };
+const orderRow = (r) => (r ? { ...r, manual: !!r.manual, amount: Number(r.amount), paid_amount: r.paid_amount == null ? null : Number(r.paid_amount),
+  quantity: r.quantity == null ? 1 : Number(r.quantity), doc_ids: docIdsOf(r.doc_ids), credits: r.credits == null ? 0 : Number(r.credits) } : null);
 
 function sqlStore(pool) {
   const q = () => pool.request();
   const DOC_COLS = { title: sql.NVarChar(200), subject: sql.NVarChar(160), class_name: sql.NVarChar(120), term: sql.Int, year: sql.Int, paid: sql.Bit, paid_order_id: sql.Int, paid_at: sql.DateTime2 };
   const ORDER_COLS = { status: sql.NVarChar(12), manual: sql.Bit, checkout_request_id: sql.NVarChar(80), merchant_request_id: sql.NVarChar(80), mpesa_receipt: sql.NVarChar(40), paid_amount: sql.Decimal(10, 2),
-    paid_at: sql.DateTime2, confirmed_by: sql.NVarChar(120), failure_reason: sql.NVarChar(300), refund_reason: sql.NVarChar(300), refunded_at: sql.DateTime2 };
+    paid_at: sql.DateTime2, confirmed_by: sql.NVarChar(120), failure_reason: sql.NVarChar(300), refund_reason: sql.NVarChar(300), refunded_at: sql.DateTime2, credits: sql.Int };
   const CUST_COLS = { name: sql.NVarChar(120), email: sql.NVarChar(254), school_name: sql.NVarChar(160), school_type: sql.NVarChar(20), tsc_no: sql.NVarChar(20), password_hash: sql.NVarChar(200),
     status: sql.NVarChar(12), failed_logins: sql.Int, locked_until: sql.DateTime2, last_login_at: sql.DateTime2 };
   return {
@@ -130,10 +137,20 @@ function sqlStore(pool) {
       for (const [k, t] of Object.entries(CUST_COLS)) if (k in patch) { r.input(k, t, patch[k]); set.push(`${k} = @${k}`); }
       if (set.length) await r.query(`UPDATE ds_customers SET ${set.join(", ")} WHERE id = @id`);
     },
+    /* Prepaid lesson plans (update 42). useCredit is atomic: two tabs cannot spend the same credit. */
+    async useCredit(id) {
+      const r = await q().input("id", sql.Int, id).query(`UPDATE ds_customers SET plan_credits = plan_credits - 1 OUTPUT INSERTED.plan_credits WHERE id = @id AND plan_credits > 0`);
+      return (r.recordset || []).length ? { ok: true, left: r.recordset[0].plan_credits } : { ok: false, left: 0 };
+    },
+    async addCredits(id, n) {
+      const r = await q().input("id", sql.Int, id).input("n", sql.Int, n)
+        .query(`UPDATE ds_customers SET plan_credits = CASE WHEN plan_credits + @n < 0 THEN 0 ELSE plan_credits + @n END OUTPUT INSERTED.plan_credits WHERE id = @id`);
+      return (r.recordset || [])[0]?.plan_credits ?? 0;
+    },
     async listCustomers({ q: text } = {}) {
       const r = q(); let where = "";
       if (text) { r.input("q", sql.NVarChar(130), `%${text}%`); where = "WHERE c.name LIKE @q OR c.phone LIKE @q OR c.school_name LIKE @q OR c.email LIKE @q"; }
-      return (await r.query(`SELECT TOP 500 c.id, c.phone, c.name, c.email, c.school_name, c.school_type, c.tsc_no, c.status, c.created_at, c.last_login_at,
+      return (await r.query(`SELECT TOP 500 c.id, c.phone, c.name, c.email, c.school_name, c.school_type, c.tsc_no, c.status, c.plan_credits, c.created_at, c.last_login_at,
         (SELECT COUNT(*) FROM ds_docs d WHERE d.customer_id = c.id) AS docs,
         (SELECT COALESCE(SUM(o.paid_amount), 0) FROM ds_orders o WHERE o.customer_id = c.id AND o.status = 'paid') AS spent
         FROM ds_customers c ${where} ORDER BY c.id DESC`)).recordset.map((x) => ({ ...x, spent: Number(x.spent || 0) }));
@@ -164,7 +181,8 @@ function sqlStore(pool) {
     async insertOrder(o) {
       const r = await q().input("c", sql.Int, o.customer_id).input("d", sql.Int, o.doc_id).input("k", sql.NVarChar(20), o.kind).input("t", sql.NVarChar(200), o.title)
         .input("a", sql.Decimal(10, 2), o.amount).input("p", sql.NVarChar(16), o.phone).input("s", sql.NVarChar(12), o.status || "pending")
-        .query(`INSERT INTO ds_orders (customer_id, doc_id, kind, title, amount, phone, status) OUTPUT INSERTED.id VALUES (@c, @d, @k, @t, @a, @p, @s)`);
+        .input("qn", sql.Int, o.quantity || 1).input("ids", sql.NVarChar(1000), o.doc_ids && o.doc_ids.length ? JSON.stringify(o.doc_ids) : null)
+        .query(`INSERT INTO ds_orders (customer_id, doc_id, kind, title, amount, phone, status, quantity, doc_ids) OUTPUT INSERTED.id VALUES (@c, @d, @k, @t, @a, @p, @s, @qn, @ids)`);
       return r.recordset[0].id;
     },
     async getOrder(id) { return orderRow((await q().input("id", sql.Int, id).query(`SELECT TOP 1 * FROM ds_orders WHERE id = @id`)).recordset[0]); },
@@ -233,12 +251,14 @@ function memoryStore() {
     _state: st,
     async insertCustomer(c) {
       if (st.customers.some((x) => x.phone === c.phone)) throw dupErr();
-      const row = { status: "active", failed_logins: 0, locked_until: null, last_login_at: null, ...copy(c), id: ++st.id.c, created_at: now() };
+      const row = { status: "active", failed_logins: 0, locked_until: null, last_login_at: null, plan_credits: 0, ...copy(c), id: ++st.id.c, created_at: now() };
       st.customers.push(row); return { ...row };
     },
     async customerByPhone(phone) { const c = st.customers.find((x) => x.phone === phone); return c ? { ...c } : null; },
     async customerById(id) { const c = st.customers.find((x) => x.id === id); return c ? { ...c } : null; },
     async updateCustomer(id, patch) { const c = st.customers.find((x) => x.id === id); if (c) Object.assign(c, patch); },
+    async useCredit(id) { const c = st.customers.find((x) => x.id === id); if (!c || !(c.plan_credits > 0)) return { ok: false, left: 0 }; c.plan_credits -= 1; return { ok: true, left: c.plan_credits }; },
+    async addCredits(id, n) { const c = st.customers.find((x) => x.id === id); if (!c) return 0; c.plan_credits = Math.max(0, (c.plan_credits || 0) + n); return c.plan_credits; },
     async listCustomers({ q: text } = {}) {
       const t = String(text || "").toLowerCase();
       return st.customers.filter((c) => !t || [c.name, c.phone, c.school_name, c.email].some((v) => String(v || "").toLowerCase().includes(t))).slice().reverse()
@@ -250,9 +270,9 @@ function memoryStore() {
     async updateDoc(id, p) { const d = st.docs.find((x) => x.id === id); if (d) Object.assign(d, copy(p), { updated_at: now() }); },
     async deleteDoc(id) { st.docs = st.docs.filter((x) => x.id !== id); },
     async insertOrder(o) { const id = ++st.id.o; st.orders.push({ status: "pending", manual: false, ...copy(o), amount: Number(o.amount), id, created_at: now(), updated_at: now() }); return id; },
-    async getOrder(id) { const o = st.orders.find((x) => x.id === id); return o ? revive(copy(o), ORDER_DATES) : null; },
-    async orderByCheckout(co) { const o = st.orders.find((x) => x.checkout_request_id === co); return o ? revive(copy(o), ORDER_DATES) : null; },
-    async orderByReceipt(rc) { const o = st.orders.find((x) => x.mpesa_receipt === rc); return o ? revive(copy(o), ORDER_DATES) : null; },
+    async getOrder(id) { const o = st.orders.find((x) => x.id === id); return o ? orderRow(revive(copy(o), ORDER_DATES)) : null; },
+    async orderByCheckout(co) { const o = st.orders.find((x) => x.checkout_request_id === co); return o ? orderRow(revive(copy(o), ORDER_DATES)) : null; },
+    async orderByReceipt(rc) { const o = st.orders.find((x) => x.mpesa_receipt === rc); return o ? orderRow(revive(copy(o), ORDER_DATES)) : null; },
     async updateOrder(id, patch, from = null) {
       const o = st.orders.find((x) => x.id === id);
       if (!o || (from && from.length && !from.includes(o.status))) return false;
@@ -263,7 +283,7 @@ function memoryStore() {
       const t = String(text || "").toLowerCase();
       return st.orders.filter((o) => (!status || o.status === status) && (!customerId || o.customer_id === customerId)).map((o) => {
         const c = st.customers.find((x) => x.id === o.customer_id) || {};
-        return { ...copy(o), customer_name: c.name || null, customer_phone: c.phone || null };
+        return orderRow({ ...copy(o), customer_name: c.name || null, customer_phone: c.phone || null });
       }).filter((o) => !t || [o.customer_name, o.phone, o.mpesa_receipt, o.title, String(o.id)].some((v) => String(v || "").toLowerCase().includes(t))).reverse();
     },
     async stats(monthStart) {

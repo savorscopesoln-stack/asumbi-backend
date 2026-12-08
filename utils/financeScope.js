@@ -16,6 +16,7 @@ const FINANCE_API_PREFIXES = [
   "/api/tenant",
   "/api/market",          // the marketplace desk (market.js does its own role checks)
   "/api/live",            // the live-classes desk (live*.js do their own role checks)
+  "/api/doc-shop/desk",   // update 41 fix: the Teacher Docs desk (routes/docShop.js: protect + financeOnly)
   "/api/notifications",
   "/api/me",
   "/api/health",

@@ -146,6 +146,20 @@ function lessonPlanFromRow(row, format, opts = {}) {
 
 /* ---------- design matching ---------- */
 const SYN = [
+  // update 41, Senior School: the specific subjects first, so "Fasihi ya Kiswahili" is not "Kiswahili",
+  // "Literature in English" is not "English" and "Essential Mathematics" is not "Core Mathematics"
+  [/\bfasihi\b/, "fasihi ya kiswahili"], [/\bliterature\b|\blit\b/, "literature in english"],
+  [/\bessential math/, "essential mathematics"], [/\bgeneral sci(ence)?\b/, "general science"],
+  [/\bmusic\b/, "music and dance"], [/\btheatre\b|\bdrama\b/, "theatre and film"], [/\bfine arts?\b|\bart (and|&) design\b/, "fine arts"],
+  [/\bsports? (and|&) rec/, "sports and recreation"], [/\bhome science\b|\bhomesci\b/, "home science"],
+  [/\bbusiness( studies)?\b/, "business studies"], [/\bgeog(raphy)?\b/, "geography"],
+  [/\bbio(logy)?\b/, "biology"], [/\bchem(istry)?\b/, "chemistry"], [/\bphys(ics)?\b(?!\s*(and|&)?\s*(health|ed))/, "physics"],
+  [/\bindigenous\b/, "indigenous languages"], [/\bksl\b|sign language/, "kenya sign language"],
+  [/\bmandarin\b|\bchinese\b/, "mandarin chinese"],
+  [/\bmarine\b/, "marine and fisheries technology"], [/\bmedia tech/, "media technology"], [/\bpower mech/, "power mechanics"],
+  [/\bmetal ?work\b/, "metalwork"], [/\bwood ?work\b/, "woodwork"], [/\bbuilding( construction)?\b/, "building construction"],
+  [/\belectricity\b|\belectrical\b/, "electricity"], [/\baviation\b/, "aviation"],
+  [/\bcore math/, "mathematics"],
   [/\bmaths?\b|\bmathematic(s|al)( activities)?\b/, "mathematics"],
   [/\bcre\b|christian religious/, "christian religious education"], [/\bire\b|islamic religious/, "islamic religious education"], [/\bhre\b|hindu religious/, "hindu religious education"],
   [/\bsci(ence)?\s*(and|&)\s*tech(nology)?\b|\bscitech\b|\bscience\s*technology\b/, "science and technology"],
@@ -158,7 +172,7 @@ const SYN = [
   [/\bphysical (and health )?education\b|\bpe\b/, "physical education"], [/\bict\b/, "ict skills"],
 ];
 function normSubject(s) {
-  const t = String(s || "").toLowerCase().replace(/[^a-z0-9&\s-]/g, " ").replace(/\s+/g, " ").trim();
+  const t = String(s || "").toLowerCase().replace(/\b([a-z])\.(?=[a-z]\b)/g, "$1").replace(/[^a-z0-9&\s-]/g, " ").replace(/\s+/g, " ").trim();
   for (const [re, to] of SYN) if (re.test(t)) return to;
   return t;
 }

@@ -109,7 +109,7 @@ function createDocShopRouter(deps = {}) {
   router.get("/app/docs/:id", customer, wrap(async (req, res) => res.json(await S.readDoc(req.store, req.customer, req.params.id, await settingsOf(req.store)))));
   router.put("/app/docs/:id", customer, json, wrap(async (req, res) => res.json(await S.updateDoc(req.store, req.customer, req.params.id, req.body || {}))));
   router.delete("/app/docs/:id", customer, wrap(async (req, res) => res.json(await S.deleteDoc(req.store, req.customer, req.params.id))));
-  router.post("/app/docs/:id/record", customer, wrap(async (req, res) => { const r = await S.recordFromScheme(req.store, req.customer, req.params.id); res.status(r.existing ? 200 : 201).json(r); }));
+  router.post("/app/docs/:id/record", customer, wrap(async (req, res) => { const r = await S.recordFromScheme(req.store, req.customer, req.params.id, await settingsOf(req.store)); res.status(r.existing ? 200 : 201).json(r); }));
   router.post("/app/docs/:id/lesson-plan", customer, json, wrap(async (req, res) => { const r = await S.planFromScheme(req.store, req.customer, req.params.id, (req.body || {}).rowIndex); res.status(r.existing ? 200 : 201).json(r); }));
   router.post("/app/docs/:id/pay", customer, json, limiter(12, 10 * 60000), wrap(async (req, res) => {
     const out = await S.startPayment(req.store, req.customer, req.params.id, (req.body || {}).phone, await settingsOf(req.store), { stkPush: (t, p) => mpesa.stkPush(t, p), callbackUrl: callbackUrl() });

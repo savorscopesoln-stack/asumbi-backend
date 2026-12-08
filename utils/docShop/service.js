@@ -74,7 +74,8 @@ function meta(settings, now = new Date()) {
   const s = R.mergeSettings(settings);
   const formats = {};
   for (const t of R.TYPES) if (!formats[t.format]) { const f = F.formatForType(t.key); formats[t.format] = { format: f, kinds: Object.fromEntries(R.KINDS.map((k) => [k, F.kindTitle(f, k)])) }; }
-  return { enabled: s.enabled, types: R.TYPES, formats, prices: s.prices, previewRows: s.previewRows, termWeeks: F.TERM_WEEKS, terms: [1, 2, 3], defaultTerm: F.defaultTerm(now), supportPhone: s.supportPhone };
+  return { enabled: s.enabled, types: R.TYPES, formats, prices: s.prices, previewRows: s.previewRows, termWeeks: F.TERM_WEEKS, terms: [1, 2, 3], defaultTerm: F.defaultTerm(now), supportPhone: s.supportPhone,
+    rules: { recordMinLessons: s.recordMinLessons, recordNeedsPaidScheme: s.recordNeedsPaidScheme, lessonPlanMinBuy: s.lessonPlanMinBuy } };
 }
 function library(type) {
   const t = R.typeOf(type);
@@ -169,6 +170,19 @@ async function generateScheme(store, customer, body, settings) {
 }
 
 /* ---------------- lesson plans and records ---------------- */
+/* Update 42: lesson plans the teacher already paid for in a set unlock as they are made. The credit is taken
+   atomically from the customer; the order it came from is noted so a refund of that order re-locks the plan. */
+async function spendPlanCredit(store, customer, docId) {
+  if (!store.useCredit) return false;
+  const used = await store.useCredit(customer.id);
+  if (!used.ok) return false;
+  const src = (await store.listOrders({ customerId: customer.id }))
+    .filter((o) => o.status === "paid" && o.kind === "lesson_plan" && Number(o.credits) > 0).sort((a, b) => a.id - b.id)[0] || null;
+  if (src) await store.updateOrder(src.id, { credits: Number(src.credits) - 1 });
+  await unlockDoc(store, docId, src ? src.id : null, new Date());
+  await store.audit(`T:${customer.id}`, "doc.unlocked_credit", "doc", docId, { order: src ? src.id : null, left: used.left });
+  return true;
+}
 async function createLessonPlan(store, customer, body) {
   const b = body || {};
   const type = R.typeOf(b.type) ? b.type : customer.school_type;
@@ -189,7 +203,8 @@ async function createLessonPlan(store, customer, body) {
     header: headerFor(b, format, base), rows: plan,
   });
   await store.audit(`T:${customer.id}`, "doc.created", "doc", id, { kind: "lesson_plan", type });
-  return { id };
+  const prepaid = await spendPlanCredit(store, customer, id);
+  return { id, ...(prepaid ? { prepaid: true } : {}) };
 }
 async function ownDoc(store, customer, id) {
   const doc = await store.getDoc(R.int(id, 0));
@@ -202,15 +217,39 @@ async function ownScheme(store, customer, id) {
   return s;
 }
 const designOfDoc = (doc) => (doc.design ? doc.design : doc.design_key ? builtinDesign(doc.school_type, doc.design_key) : null);
-async function recordFromScheme(store, customer, schemeId) {
+/* Update 42: the rules Doravo Finance can switch on for a record of work. Checked when the record is made and
+   again before it is paid for (a record made before a rule was switched on is still held to it). */
+function recordRuleProblem(format, scheme, rows, settings) {
+  const s = R.mergeSettings(settings);
+  const kinds = { scheme: F.kindTitle(format, "scheme").toLowerCase(), record: F.kindTitle(format, "record").toLowerCase() };
+  const word = (format.words && format.words.lesson ? format.words.lesson : "Lesson").toLowerCase();
+  if (s.recordNeedsPaidScheme && !(scheme && scheme.paid)) {
+    return err(402, scheme
+      ? `Unlock (pay for) this ${kinds.scheme} first. A ${kinds.record} can only be made from a ${kinds.scheme} you have paid for.`
+      : `A ${kinds.record} can only be made from a ${kinds.scheme} you have paid for, and its ${kinds.scheme} is no longer in your documents. Make and unlock the ${kinds.scheme} again.`,
+    { code: "SCHEME_NOT_PAID" });
+  }
+  if (s.recordMinLessons > 0) {
+    const n = R.lessonCount(rows);
+    if (n < s.recordMinLessons) {
+      return err(400, `A ${kinds.record} needs at least ${s.recordMinLessons} ${word}s. This ${kinds.scheme} has ${n} ${word}${n === 1 ? "" : "s"} (breaks and revision / catch-up rows do not count). Add more topics or weeks to the ${kinds.scheme}, then try again.`,
+        { code: "RECORD_TOO_SHORT", have: n, need: s.recordMinLessons });
+    }
+  }
+  return null;
+}
+async function recordFromScheme(store, customer, schemeId, settings) {
   const s = await ownScheme(store, customer, schemeId);
   const existing = (await store.listDocs(customer.id)).find((d) => d.kind === "record" && d.source_id === s.id);
   if (existing) return { id: existing.id, existing: true };
   const { format } = formatFor(s.school_type);
+  const rows = G.recordFromScheme(s.rows);
+  const problem = recordRuleProblem(format, s, rows, settings);
+  if (problem) throw problem;
   const id = await store.insertDoc({
     customer_id: customer.id, kind: "record", school_type: s.school_type, format: s.format, subject: s.subject, class_name: s.class_name, term: s.term, year: s.year,
     title: `${F.kindTitle(format, "record")}: ${s.subject}, ${s.class_name}`.slice(0, 200), design_key: s.design_key, design: s.design, source_id: s.id, row_index: null,
-    header: { ...s.header }, rows: G.recordFromScheme(s.rows),
+    header: { ...s.header }, rows,
   });
   await store.audit(`T:${customer.id}`, "doc.created", "doc", id, { kind: "record", from: s.id });
   return { id };
@@ -234,7 +273,8 @@ async function planFromScheme(store, customer, schemeId, rowIndex) {
     design_key: s.design_key, design: s.design, source_id: s.id, row_index: i, header: { ...s.header }, rows: G.cleanPlan(plan),
   });
   await store.audit(`T:${customer.id}`, "doc.created", "doc", id, { kind: "lesson_plan", from: s.id, row: i });
-  return { id };
+  const prepaid = await spendPlanCredit(store, customer, id);
+  return { id, ...(prepaid ? { prepaid: true } : {}) };
 }
 
 /* ---------------- reading and editing ---------------- */
@@ -248,9 +288,17 @@ async function listDocs(store, customer, settings) {
 async function readDoc(store, customer, id, settings) {
   const d = await ownDoc(store, customer, id);
   const view = { ...summaryView(d, settings), header: d.header || {} };
-  if (d.paid) return { doc: { ...view, rows: d.rows }, locked: false, lockedCount: 0 };
+  const planCredits = Math.max(0, Number(customer.plan_credits) || 0);
+  if (d.paid) return { doc: { ...view, rows: d.rows }, locked: false, lockedCount: 0, planCredits };
   const rows = R.maskBody(d.kind, d.rows, settings);
-  return { doc: { ...view, rows }, locked: true, lockedCount: d.kind === "lesson_plan" ? 0 : R.lockedCount(rows) };
+  const out = { doc: { ...view, rows }, locked: true, lockedCount: d.kind === "lesson_plan" ? 0 : R.lockedCount(rows), planCredits };
+  if (d.kind === "lesson_plan") { const b = await planBundle(store, customer, d, settings); if (b.size > 1) out.bundle = bundleView(b, settings); }
+  if (d.kind === "record") {
+    const scheme = d.source_id ? await store.getDoc(d.source_id) : null;
+    const p = recordRuleProblem(formatFor(d.school_type).format, scheme && scheme.customer_id === customer.id ? scheme : null, d.rows, settings);
+    if (p) out.blocked = p.message;
+  }
+  return out;
 }
 async function updateDoc(store, customer, id, body) {
   const d = await ownDoc(store, customer, id);
@@ -288,13 +336,41 @@ async function deleteDoc(store, customer, id) {
 async function unlockDoc(store, docId, orderId, at) {
   await store.updateDoc(docId, { paid: true, paid_order_id: orderId, paid_at: at });
 }
+/* Update 42: when Finance sells lesson plans in sets of N, one payment covers N plans: this one, the teacher's
+   other locked plans (oldest first), and the rest as prepaid plans that unlock as soon as they are made. */
+async function planBundle(store, customer, d, settings) {
+  const size = R.mergeSettings(settings).lessonPlanMinBuy;
+  if (size <= 1) return { size: 1, docs: [d], credits: 0 };
+  const others = (await store.listDocs(customer.id)).filter((x) => x.kind === "lesson_plan" && !x.paid && x.id !== d.id).sort((a, b) => a.id - b.id);
+  const docs = [d, ...others.slice(0, size - 1)];
+  return { size, docs, credits: size - docs.length };
+}
+const bundleView = (b, settings) => ({
+  size: b.size, credits: b.credits, unitPrice: R.priceFor("lesson_plan", settings), amount: R.priceFor("lesson_plan", settings) * b.size,
+  docs: b.docs.map((x) => ({ id: x.id, title: x.title })),
+});
 /* deps: { stkPush(tenant, {...}), callbackUrl } */
 async function startPayment(store, customer, docId, phoneIn, settings, deps) {
   const s = R.mergeSettings(settings);
   if (!s.enabled) throw err(503, "Teacher Docs payments are paused for a moment. Try again later.");
   const d = await ownDoc(store, customer, docId);
   if (d.paid) throw err(409, "This document is already unlocked.");
-  const amount = R.priceFor(d.kind, s);
+  if (d.kind === "record") {
+    const scheme = d.source_id ? await store.getDoc(d.source_id) : null;
+    const problem = recordRuleProblem(formatFor(d.school_type).format, scheme && scheme.customer_id === customer.id ? scheme : null, d.rows, s);
+    if (problem) throw problem;
+  }
+  if (d.kind === "lesson_plan" && Number(customer.plan_credits) > 0 && (await spendPlanCredit(store, customer, d.id))) {
+    return { orderId: null, status: "paid", amount: 0, prepaid: true, message: "Unlocked with one of the lesson plans you already paid for." };
+  }
+  let amount = R.priceFor(d.kind, s);
+  let bundle = null;
+  if (d.kind === "lesson_plan" && amount > 0 && s.lessonPlanMinBuy > 1) {
+    const b = await planBundle(store, customer, d, s);
+    bundle = { quantity: b.size, doc_ids: b.docs.map((x) => x.id), title: `${b.size} × ${F.kindTitle(formatFor(d.school_type).format, "lesson_plan")}` };
+    amount = amount * b.size;
+  }
+  const orderBase = { customer_id: customer.id, doc_id: d.id, kind: d.kind, title: bundle ? bundle.title : d.title, ...(bundle ? { quantity: bundle.quantity, doc_ids: bundle.doc_ids } : {}) };
   if (amount <= 0) {
     const orderId = await store.insertOrder({ customer_id: customer.id, doc_id: d.id, kind: d.kind, title: d.title, amount: 0, phone: null, status: "paid" });
     await store.updateOrder(orderId, { paid_amount: 0, paid_at: new Date(), confirmed_by: "free" });
@@ -303,12 +379,12 @@ async function startPayment(store, customer, docId, phoneIn, settings, deps) {
   }
   const phone = R.msisdn(phoneIn);
   if (!phone) throw err(400, "Enter the M-Pesa number that will pay (e.g. 0712 345 678).");
-  const orderId = await store.insertOrder({ customer_id: customer.id, doc_id: d.id, kind: d.kind, title: d.title, amount, phone, status: "pending" });
+  const orderId = await store.insertOrder({ ...orderBase, amount, phone, status: "pending" });
   try {
     const out = await deps.stkPush("market", { phone, amount: Math.ceil(amount), accountRef: R.accountRef(orderId), description: "Teacher Docs", callbackUrl: deps.callbackUrl });
     await store.updateOrder(orderId, { checkout_request_id: out.checkoutRequestId || null, merchant_request_id: out.merchantRequestId || null });
     await store.audit(`T:${customer.id}`, "order.started", "order", orderId, { doc: d.id, amount });
-    return { orderId, status: "pending", amount, message: out.customerMessage || "Check your phone and enter your M-Pesa PIN." };
+    return { orderId, status: "pending", amount, ...(bundle ? { quantity: bundle.quantity } : {}), message: out.customerMessage || "Check your phone and enter your M-Pesa PIN." };
   } catch (e) {
     if (e.status === 503) {
       // M-Pesa prompts are not set up: the order waits for a manual payment that Doravo Finance confirms with the receipt
@@ -342,8 +418,17 @@ async function completePayment(store, orderId, { receipt, amount, paidAt, confir
     throw e;
   }
   if (!changed) return { ok: true, already: true, orderId: o.id };
-  if (await store.getDoc(o.doc_id)) await unlockDoc(store, o.doc_id, o.id, at);
-  await store.audit(confirmedBy || "mpesa", "order.paid", "order", o.id, { receipt, amount: paid, doc: o.doc_id });
+  const ids = o.doc_ids && o.doc_ids.length ? o.doc_ids : [o.doc_id];
+  let unlocked = 0;
+  for (const id of ids) {
+    const doc = await store.getDoc(id);
+    // a plan deleted, or unlocked by another payment, since this order started becomes a prepaid plan instead
+    if (doc && doc.customer_id === o.customer_id && !doc.paid) { await unlockDoc(store, id, o.id, at); unlocked += 1; }
+    else if (doc && ids.length === 1) unlocked += 1;
+  }
+  const credits = o.kind === "lesson_plan" && o.quantity > 1 ? Math.max(0, o.quantity - unlocked) : 0;
+  if (credits && store.addCredits) { await store.updateOrder(o.id, { credits }); await store.addCredits(o.customer_id, credits); }
+  await store.audit(confirmedBy || "mpesa", "order.paid", "order", o.id, { receipt, amount: paid, doc: o.doc_id, ...(ids.length > 1 || credits ? { docs: ids, unlocked, credits } : {}) });
   return { ok: true, already: false, orderId: o.id };
 }
 async function handleStkCallback(store, parsed) {
@@ -369,10 +454,10 @@ async function orderStatus(store, customer, id, deps = {}, now = new Date()) {
     await store.updateOrder(o.id, { status: "failed", failure_reason: "No answer from M-Pesa. If money left your phone, send the M-Pesa message to Doravo." }, ["pending"]);
     o = await store.getOrder(o.id);
   }
-  return { id: o.id, docId: o.doc_id, status: o.status, manual: !!o.manual, amount: Number(o.amount), receipt: o.mpesa_receipt || "", failureReason: o.failure_reason || "", accountRef: R.accountRef(o.id) };
+  return { id: o.id, docId: o.doc_id, status: o.status, manual: !!o.manual, amount: Number(o.amount), quantity: o.quantity || 1, credits: o.credits || 0, receipt: o.mpesa_receipt || "", failureReason: o.failure_reason || "", accountRef: R.accountRef(o.id) };
 }
 const orderView = (o) => ({
-  id: o.id, ref: R.accountRef(o.id), docId: o.doc_id, kind: o.kind, title: o.title || "", amount: Number(o.amount), status: o.status, manual: !!o.manual, phone: o.phone || "",
+  id: o.id, ref: R.accountRef(o.id), docId: o.doc_id, kind: o.kind, title: o.title || "", amount: Number(o.amount), quantity: o.quantity || 1, credits: o.credits || 0, status: o.status, manual: !!o.manual, phone: o.phone || "",
   receipt: o.mpesa_receipt || "", paidAt: iso(o.paid_at), at: iso(o.created_at), failureReason: o.failure_reason || "", refundReason: o.refund_reason || "",
   customer: o.customer_name ? { id: o.customer_id, name: o.customer_name, phone: o.customer_phone } : undefined, confirmedBy: o.confirmed_by || "",
 });
@@ -402,9 +487,12 @@ async function refundOrder(store, id, reason, by) {
   const why = R.str(reason, 300);
   if (why.length < 4) throw err(400, "Write the reason for the refund.");
   await store.updateOrder(o.id, { status: "refunded", refund_reason: why, refunded_at: new Date() }, ["paid"]);
+  // re-lock every document this order unlocked (a set of lesson plans, including prepaid ones already used)
+  for (const d of await store.listDocs(o.customer_id)) if (d.paid && d.paid_order_id === o.id) await store.updateDoc(d.id, { paid: false, paid_order_id: null, paid_at: null });
   const d = await store.getDoc(o.doc_id);
-  if (d && d.paid_order_id === o.id) await store.updateDoc(d.id, { paid: false, paid_order_id: null, paid_at: null });
-  await store.audit(by, "order.refunded", "order", o.id, { reason: why });
+  if (d && d.paid && d.paid_order_id === o.id) await store.updateDoc(d.id, { paid: false, paid_order_id: null, paid_at: null });
+  if (o.credits > 0 && store.addCredits) { await store.addCredits(o.customer_id, -o.credits); await store.updateOrder(o.id, { credits: 0 }); }
+  await store.audit(by, "order.refunded", "order", o.id, { reason: why, ...(o.credits ? { creditsRemoved: o.credits } : {}) });
   return { ok: true };
 }
 async function deskCustomers(store, q = {}) {

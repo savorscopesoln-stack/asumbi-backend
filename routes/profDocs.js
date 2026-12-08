@@ -5,7 +5,7 @@
    Formats follow the school type (utils/profDocFormats.js): KICD CBE for primary / junior / senior,
    DTE for teacher training colleges, CDACC CBET learning + session plans for TVET, KNEC modular for
    technical institutes, Cambridge / Edexcel / IB MYP / American unit-based plans for international schools.
-   Content: the built-in KICD curriculum library (Grades 1 to 10, utils/curriculumLibrary.js) plus the
+   Content: the built-in KICD curriculum library (Grades 1 to 12, utils/curriculumLibrary.js) plus the
    school's own designs (missing subjects, edited copies, every non-KICD syllabus).
    Workflow: teacher drafts -> submits -> the HoD / Deputy (office page "Professional Documents", or a
    teacher named a reviewer in the settings) comments, returns or approves -> the PDF carries the stamp.
@@ -350,10 +350,12 @@ async function libraryList(ctx) {
   const builtin = F.LIBRARY_TYPES.has(ctx.type) && system ? LIB.builtinForSystem(system) : [];
   const band = F.TYPE_GRADES[ctx.type];
   const school = await ctx.repo.listSchoolDesigns();
-  const replaced = new Set(school.map((d) => d.base_key).filter(Boolean));
+  // update 41: a copy of a retired key (g10-mathematics) still replaces its successor (g10-core-mathematics)
+  const replaced = new Set(school.map((d) => d.base_key).filter(Boolean).map(LIB.canonicalKey));
   const out = builtin.filter((d) => !replaced.has(d.key)).map((d) => ({ ...LIB.summarise(d), origin: "kicd", recommended: system === "cbe" ? !!band && d.grade >= band[0] && d.grade <= band[1] : true }));
   for (const d of school) {
-    out.push({ ...LIB.summarise({ key: schoolKey(d.id), grade: d.grade, level: d.level, subject: d.subject, lessonsPerWeek: d.lessons_per_week, edition: d.edition || "School design", strands: d.strands }),
+    const base = d.base_key ? LIB.builtinDesign(d.base_key) : null;
+    out.push({ ...LIB.summarise({ key: schoolKey(d.id), grade: d.grade, level: d.level, subject: d.subject, category: base ? base.category : "", lessonsPerWeek: d.lessons_per_week, edition: d.edition || "School design", strands: d.strands }),
       origin: "school", id: d.id, baseKey: d.base_key || null, updatedBy: d.updated_by || null, recommended: true });
   }
   out.sort((a, b) => (b.recommended - a.recommended) || ((a.grade ?? 99) - (b.grade ?? 99)) || String(a.category || "").localeCompare(String(b.category || "")) || a.subject.localeCompare(b.subject));
@@ -367,7 +369,7 @@ async function designFor(ctx, key) {
     const d = school.find((x) => x.id === Number(m[1]));
     return d ? { key: k, origin: "school", id: d.id, baseKey: d.base_key, grade: d.grade, level: d.level, subject: d.subject, lessonsPerWeek: d.lessons_per_week, edition: d.edition || "School design", strands: d.strands } : null;
   }
-  const copyOf = school.find((x) => x.base_key === k);
+  const copyOf = school.find((x) => x.base_key && LIB.canonicalKey(x.base_key) === LIB.canonicalKey(k));
   if (copyOf) return designFor(ctx, schoolKey(copyOf.id));
   if (!F.LIBRARY_TYPES.has(ctx.type)) return null;
   const d = LIB.builtinDesign(k);

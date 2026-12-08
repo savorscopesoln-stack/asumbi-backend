@@ -1,6 +1,6 @@
 /* =========================================================================
    CURRICULUM LIBRARY (update 27, Professional Documents)
-   Built-in: KICD curriculum designs, Grades 1 to 10 (system "cbe") and the Diploma in Teacher Education
+   Built-in: KICD curriculum designs, Grades 1 to 12 (system "cbe") and the Diploma in Teacher Education
    designs for teacher training colleges (system "dte", update 36), read from backend/data/curriculum
    (index.json + one file per design, loaded on first use and cached). Each design:
      { key, grade, level, subject, lessonsPerWeek, lessonMinutes, edition, source,
@@ -8,19 +8,26 @@
    School designs (table prof_curriculum) add subjects the library does not have, or replace a
    built-in design with the school's edited copy (same key, school copy wins).
    The content was read from the KICD rationalised designs (Grades 1 to 9, 2024) and the Senior
-   School Grade 10 first edition; see proj/research/profdocs for how it was extracted.
+   School designs (update 41: all 39 subjects for Grades 10, 11 and 12, July 2025 / October 2025 /
+   March 2026 editions, each with its pathway in `category`: Core, STEM, Social Sciences,
+   Arts & Sports Science, All learners); see proj/research/profdocs and proj/research/senior.
+   index.json `aliases` maps retired keys (g10-mathematics -> g10-core-mathematics) so saved
+   documents and school copies made before update 41 still open their design.
 ========================================================================= */
 const fs = require("fs");
 const path = require("path");
 
 const DIR = path.join(__dirname, "..", "data", "curriculum");
 let INDEX = null;
+let ALIASES = {};
 const CACHE = new Map();
 
 function builtinIndex() {
   if (INDEX) return INDEX;
   try {
-    INDEX = JSON.parse(fs.readFileSync(path.join(DIR, "index.json"), "utf8")).designs || [];
+    const raw = JSON.parse(fs.readFileSync(path.join(DIR, "index.json"), "utf8"));
+    INDEX = raw.designs || [];
+    ALIASES = raw.aliases && typeof raw.aliases === "object" ? raw.aliases : {};
   } catch (err) {
     console.error("[curriculum] library index missing:", err.message);
     INDEX = [];
@@ -28,9 +35,17 @@ function builtinIndex() {
   return INDEX;
 }
 
+/** Current key for a design key (retired keys map to their replacement; unknown keys are returned unchanged). */
+function canonicalKey(key) {
+  builtinIndex();
+  const k = String(key || "");
+  return Object.prototype.hasOwnProperty.call(ALIASES, k) ? ALIASES[k] : k;
+}
+
 const KEY_RE = /^[a-z0-9][a-z0-9-]{1,80}$/;
 function builtinDesign(key) {
   if (!KEY_RE.test(String(key || ""))) return null;
+  key = canonicalKey(key);
   if (CACHE.has(key)) return CACHE.get(key);
   if (!builtinIndex().some((d) => d.key === key)) return null;
   try {
@@ -43,7 +58,7 @@ function builtinDesign(key) {
   }
 }
 
-/** Curriculum system of a design row: "cbe" (Grades 1 to 10) or "dte" (Diploma in Teacher Education). */
+/** Curriculum system of a design row: "cbe" (Grades 1 to 12) or "dte" (Diploma in Teacher Education). */
 function systemOf(d) { return (d && d.system) || "cbe"; }
 
 /** Built-in designs a library type may open: its own system only (a college never sees Grade 4 designs). */
@@ -73,4 +88,4 @@ function summarise(d, extra = {}) {
   };
 }
 
-module.exports = { builtinIndex, builtinDesign, builtinFor, builtinForSystem, systemOf, summarise, KEY_RE };
+module.exports = { builtinIndex, builtinDesign, canonicalKey, builtinFor, builtinForSystem, systemOf, summarise, KEY_RE };
