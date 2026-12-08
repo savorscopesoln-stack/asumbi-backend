@@ -2,6 +2,10 @@ require("dotenv").config();
 // Phase 11: in production, refuse to start with a missing/default/short JWT_SECRET (see the file header).
 require("./utils/securityStartupCheck").enforceSecurityConfig();
 const express = require("express");
+// Update 37 bug hunt: a rejected promise in any async route goes to the error handlers instead of crashing Node.
+const asyncErrors = require("./utils/asyncErrors");
+asyncErrors.install(express);
+asyncErrors.guardProcess();
 const http = require("http");
 const cors = require("cors");
 const { Server } = require("socket.io");
@@ -214,6 +218,8 @@ try {
   console.warn("compression package not installed — run `npm install` to enable response gzip");
 }
 app.options("*", cors(corsOptions));
+// Update 37 bug hunt: the Doravo Finance account may only reach the finance desk APIs (see utils/financeScope.js).
+app.use(require("./utils/financeScope").financeScope);
 // The camera-photo upload posts a webcam frame AND a full-screen screenshot
 // as base64 data URLs, which easily exceeds express.json()'s 100kb default
 // (the request used to be rejected with 413 and silently dropped). Give just
@@ -659,7 +665,7 @@ const RECORD_TABLE_ALIASES = { teachers: "Teachers", users: "Users", students: "
 
 // Column NAME patterns that must never reach the client, or be
 // written to, regardless of table.
-const RECORD_SENSITIVE_COLUMN_PATTERN = /password|secret|token|apikey|api_key/i;
+const RECORD_SENSITIVE_COLUMN_PATTERN = /password|secret|token|apikey|api_key|sealed|private_?key|mfa/i;
 // Round 8: the protected master account is hidden from the data manager list, but the write routes took any id.
 // Every UPDATE/DELETE on Users now skips it, and nobody can flip the flag itself.
 const notMasterSql = (table) => (String(table).toLowerCase() === "users" ? " AND ISNULL([isMaster], 0) = 0" : "");
@@ -669,6 +675,21 @@ const RECORD_LOCKED_COLUMNS = new Set(["ismaster"]);
 // pure internal bookkeeping.
 // tenant_license holds the trial period Doravo Finance sets — a school's own admins must not be able to edit it.
 const RECORD_TABLE_BLOCKLIST = new Set(["sysdiagrams", "tenant_page_access", "lms_guardian_links", "lms_offline_packs", "lms_offline_pack_lessons", "lms_offline_actions", "lms_paths", "lms_path_items", "lms_path_learners", "lms_help_requests", "lms_office_hours", "tenant_license", "tenant_modules", "lms_user_permissions", "lms_audit_log", "lms_schema_migrations", "lms_settings", "lms_courses", "lms_course_staff", "lms_course_sections", "lms_course_events", "lms_course_enrolments", "lms_enrolment_history", "lms_course_templates", "lms_course_approvals", "lms_lessons", "lms_lesson_blocks", "lms_media_files", "lms_lesson_versions", "lms_lesson_progress", "lms_lesson_prerequisites", "lms_learning_outcomes", "lms_outcome_tags", "lms_announcements", "lms_calendar_feeds", "lms_assignments", "lms_submissions", "lms_submission_files", "lms_rubrics", "lms_rubric_criteria", "lms_rubric_levels", "lms_assignment_rubrics", "lms_submission_grades", "lms_submission_rubric_scores", "lms_assignment_releases", "lms_student_releases", "lms_extensions", "lms_questions", "lms_question_versions", "lms_quizzes", "lms_quiz_questions", "lms_quiz_rules", "lms_flashcard_ratings", "lms_grade_categories", "lms_grade_items", "lms_grades", "lms_grade_history", "lms_quiz_attempts", "lms_quiz_answers", "lms_certificates", "lms_badges", "lms_badge_awards", "lms_forums", "lms_threads", "lms_posts", "lms_post_reports", "lms_groups", "lms_group_members", "lms_peer_review_rounds", "lms_peer_reviews", "lms_peer_review_scores"]); // LMS grants/audit/settings are edited only through validated, audited /api/lms endpoints
+
+// Bug hunt (update 37): more tables the data manager must never show or edit, for the same reason as tenant_license.
+//  - Doravo billing: exam credits, AI-marking credits and prices, Doravo invoices/receipts and the SMS allowance
+//    (an admin could otherwise give the school free credits or reset the monthly SMS count).
+//  - Sign-in and device secrets: passkeys (a row added here would sign in as any account, even the master one),
+//    the offline-exams certificate authority (sealed private key), computer and sync-device keys, app devices.
+//  - Append-only audit trails and the issued-documents register (revocations go through /api/documents).
+//  - Money received from parents: fee payments and M-Pesa payment intents change only through the audited fee pages.
+for (const t of [
+  "institution_wallets", "wallet_ledger", "credit_issuances", "institution_payments", "institution_exam_billing_settings",
+  "student_exam_entitlements", "student_exam_payments", "ai_marking_wallets", "ai_marking_ledger", "ai_marking_pricing",
+  "ai_marking_adjustments", "finance_invoices", "finance_receipts", "finance_audit_log", "sms_usage",
+  "userpasskeys", "offline_exam_ca", "offline_computers", "e_assessment_sync_devices", "appdevices",
+  "exam_audit_log", "fee_audit", "offline_write_log", "issued_documents", "fee_payments", "fee_payment_intents",
+]) RECORD_TABLE_BLOCKLIST.add(t);
 
 const TEXT_COLUMN_TYPES = new Set(["char", "varchar", "nchar", "nvarchar", "text", "ntext"]);
 
@@ -1250,7 +1271,8 @@ app.post("/api/upload", protect, adminOnly, upload.single("file"), async (req, r
 /* =========================================================
    MARKS
 ========================================================= */
-app.get("/api/marks/:assessmentId", protect, marksScopeForStudents, async (req, res) => {
+// Numbers only: otherwise "/api/marks/filter" and "/api/marks/report" (defined further down) land here as assessment "filter"/"report" and always answer [].
+app.get("/api/marks/:assessmentId(\\d+)", protect, marksScopeForStudents, async (req, res) => {
   try {
     const pool = req.pool;
     const assessmentId = toInt(req.params.assessmentId);
@@ -2131,6 +2153,7 @@ app.use((err, req, res, next) => {
   }
   return next(err);
 });
+app.use(asyncErrors.finalErrorHandler); // JSON 500, no stack trace (update 37)
 
 const LISTEN_BACKLOG = process.env.LISTEN_BACKLOG
   ? parseInt(process.env.LISTEN_BACKLOG, 10)

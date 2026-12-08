@@ -38,7 +38,7 @@ test("students cannot read another learner's marks/positions/profile by changing
   const m2 = { user: { id: 2, role: "teacher" } }; marksScopeForStudents(m2, {}, () => {}); assert.strictEqual(m2.marksOnlyStudentId, null);
   const src = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
   for (const r of ["/api/student/marks", "/api/student/positions", "/api/report-card-source", "/api/student/profile"]) assert.ok(new RegExp(`app\\.get\\("${r.replace(/\//g, "\\/")}", protect, ownStudentIdForStudents,`).test(src), r);
-  const i = src.indexOf('app.get("/api/marks/:assessmentId", protect, marksScopeForStudents,'); assert.ok(i > 0);
+  const i = src.indexOf('app.get("/api/marks/:assessmentId(\\\\d+)", protect, marksScopeForStudents,'); assert.ok(i > 0);
   assert.ok(/AND studentId = @onlyStudentId/.test(src.slice(i, src.indexOf("\n});", i))));
 });
 

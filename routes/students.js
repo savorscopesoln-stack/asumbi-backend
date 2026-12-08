@@ -26,7 +26,7 @@ router.post("/", async (req, res) => {
     // ================= STUDENTS =================
    if (type === "students") {
 
-  for (let row of data) {
+  for (let row of rows) {
 
     const phone = (row.phone || "").toString().trim();
 
