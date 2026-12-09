@@ -492,6 +492,8 @@ app.use("/api/market", require("./routes/market")());
 app.use("/api/live", require("./routes/live")());
 // Doravo Teacher Docs (update 40): /public (no login), /app (independent teachers, own login), /desk (Doravo Finance). Each part checks its own login.
 app.use("/api/doc-shop", require("./routes/docShop")());
+// Festive themes (update 51): /public (no login, every page reads it), /desk (Doravo Finance).
+app.use("/api/festive", require("./routes/festive")());
 app.use("/api/broadcast-notifications", protect, requirePage("Notifications"), broadcastNotificationsRoutes);
 // API-credential management (SMTP/Twilio) — a level above the
 // "Notifications" broadcast page permission, so this is admin-only
