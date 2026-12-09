@@ -15,9 +15,9 @@
        effective limit is N x max, and a restart resets them. That is enough to stop
        accidents and casual abuse; it is NOT a defence against a distributed
        attack — put a real limiter (reverse proxy / WAF) in front for that.
-     - Behind a proxy, req.ip is the proxy unless `app.set("trust proxy", ...)` is
-       configured. That only matters for the no-user fallback, which `protect`
-       makes unreachable on these routes.
+     - Update 46: server.js sets `trust proxy` and utils/clientIp.js makes req.ip the real visitor. (Before, req.ip was the proxy;
+       that only matters for the no-user fallback, which `protect`
+       makes unreachable on these routes.)
      - It limits requests, not provider spend. Spend is bounded separately: a job
        needs wallet balance, and Phase 8 suggestions have their own hourly cap.
 

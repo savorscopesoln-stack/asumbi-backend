@@ -21,7 +21,7 @@ function limited(key, now = Date.now()) {
   if (!h || now - h.start > WINDOW_MS) { if (hits.size >= MAX_KEYS) hits.clear(); hits.set(key, { start: now, n: 1 }); return false; }
   h.n += 1; return h.n > MAX_HITS;
 }
-const clientOf = (req) => String((req.headers && req.headers["x-forwarded-for"]) || req.ip || "?").split(",")[0].trim().slice(0, 64) || "?";
+const clientOf = (req) => req.clientIp || String((req.headers && req.headers["x-forwarded-for"]) || req.ip || "?").split(",")[0].trim().slice(0, 64) || "?";
 const TENANT_RE = /^[A-Za-z0-9_-]{1,40}$/;
 const NO = { success: true, valid: false };
 

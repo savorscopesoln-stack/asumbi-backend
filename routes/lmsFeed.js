@@ -3,7 +3,7 @@
    GET /api/lms-feed/:tenant/:secret.ics
    Every failure (bad school, bad/revoked secret, no licence, inactive student, rate limited aside) answers the same 404.
    Rate limit (in memory, per server instance): 60 requests a minute per client address plus a ceiling of 1200 a minute for the
-   whole feed, so one noisy client cannot load the database. The server has no `trust proxy` setting, so the client address is
+   whole feed, so one noisy client cannot load the database. Update 46: server.js now sets `trust proxy` and req.clientIp (the checked visitor address); before that the client address was
    the first X-Forwarded-For entry when present (a spoofed header can only dodge the per-client limit; the 192-bit secret
    cannot be guessed and the global ceiling still holds).
 ========================================================================= */
@@ -24,7 +24,7 @@ function limited(key, now = Date.now()) {
 }
 let all = { start: 0, n: 0 };
 function hitAll(now) { if (now - all.start > WINDOW_MS) all = { start: now, n: 0 }; all.n += 1; return all.n > GLOBAL_MAX; }
-const clientOf = (req) => String((req.headers && req.headers["x-forwarded-for"]) || req.ip || "?").split(",")[0].trim().slice(0, 64) || "?";
+const clientOf = (req) => req.clientIp || String((req.headers && req.headers["x-forwarded-for"]) || req.ip || "?").split(",")[0].trim().slice(0, 64) || "?";
 const notFound = (res) => res.status(404).type("text/plain").set("Cache-Control", "no-store").send("Not found");
 const TENANT_RE = /^[A-Za-z0-9_-]{1,40}$/;
 

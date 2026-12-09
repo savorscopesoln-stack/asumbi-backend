@@ -106,6 +106,11 @@ const { startExamScheduler } = require("./utils/examScheduler");
    APP INIT
 ========================================================= */
 const app = express();
+// Update 46: the website now reaches this API through Vercel (www.doravocore.co.ke/api -> here), behind Render's own
+// proxies. Trust the forwarded headers so req.protocol is https and req.ip is the visitor, not a proxy (utils/clientIp.js).
+// TRUST_PROXY=off for a server that is not behind a proxy.
+const { trustProxySetting, realClientIp } = require("./utils/clientIp");
+app.set("trust proxy", trustProxySetting());
 const server = http.createServer(app);
 
 /* =========================================================
@@ -210,6 +215,7 @@ io.on("connection", (socket) => {
 });
 
 /* ================= MIDDLEWARE ================= */
+app.use(realClientIp()); // update 46: req.ip = the real visitor (left-most X-Forwarded-For), for every limiter and log below
 app.use(require("./utils/requestTiming").requestTiming()); // update 45: Server-Timing header + slow-request log
 app.use(cors(corsOptions));
 

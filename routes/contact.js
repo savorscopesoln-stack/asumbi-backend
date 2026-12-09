@@ -28,7 +28,7 @@ const WINDOW_MS = 10 * 60 * 1000;
 const hits = new Map(); // key -> [timestamps]
 function overLimit(req, kind, max) {
   // Behind Render's proxy req.ip is the proxy, so the visitor comes from X-Forwarded-For (same as lmsVerify / feesVerify).
-  const ip = String((req.headers && req.headers["x-forwarded-for"]) || req.ip || "?").split(",")[0].trim().slice(0, 64) || "?";
+  const ip = req.clientIp || String((req.headers && req.headers["x-forwarded-for"]) || req.ip || "?").split(",")[0].trim().slice(0, 64) || "?";
   const key = `${kind}|${req.tenant || "default"}|${ip}`;
   const now = Date.now();
   const recent = (hits.get(key) || []).filter((t) => now - t < WINDOW_MS);

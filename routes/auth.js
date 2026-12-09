@@ -41,7 +41,7 @@ const LOGIN_WINDOW_MS = 10 * 60 * 1000;
 const LOGIN_MAX_PER_USER = 10;
 const LOGIN_MAX_PER_IP = 100;
 const loginFails = new Map(); // key -> [timestamps]
-const loginIp = (req) => String((req.headers && req.headers["x-forwarded-for"]) || req.ip || "?").split(",")[0].trim().slice(0, 64) || "?";
+const loginIp = (req) => req.clientIp || String((req.headers && req.headers["x-forwarded-for"]) || req.ip || "?").split(",")[0].trim().slice(0, 64) || "?";
 const recentFails = (key, now) => {
   const list = (loginFails.get(key) || []).filter((t) => now - t < LOGIN_WINDOW_MS);
   if (list.length) loginFails.set(key, list); else loginFails.delete(key);

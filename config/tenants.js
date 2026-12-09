@@ -53,7 +53,9 @@ function parseListEnv(name) {
 function parseMapEnv(name) {
   const map = {};
   for (const pair of parseListEnv(name)) {
-    const idx = pair.indexOf(":");
+    // Update 46: split on the LAST colon. Tenant keys never contain one, but origins do
+    // ("https://site.example:eregi" used to be read as key "https", so the origin map never matched).
+    const idx = pair.lastIndexOf(":");
     if (idx === -1) continue;
     const key = pair.slice(0, idx).trim();
     const value = pair.slice(idx + 1).trim();
@@ -184,6 +186,16 @@ function resolveTenantKey(req) {
   const origin = req.headers.origin;
   if (origin && ORIGIN_MAP[origin] && isKnownTenant(ORIGIN_MAP[origin])) {
     return ORIGIN_MAP[origin];
+  }
+
+  // Update 46: when a website calls the API through its own address (www.site/api -> Vercel -> here), a browser
+  // sends NO Origin header on same-site GET requests, and Host is this API's own name. Vercel tells us which site
+  // the visitor opened in X-Forwarded-Host, so a site listed in DB_TENANT_ORIGIN_MAP keeps its school database.
+  const fwdHost = String(req.headers["x-forwarded-host"] || "").split(",")[0].trim().toLowerCase();
+  if (!origin && fwdHost) {
+    const fwdOrigin = `https://${fwdHost}`;
+    if (ORIGIN_MAP[fwdOrigin] && isKnownTenant(ORIGIN_MAP[fwdOrigin])) return ORIGIN_MAP[fwdOrigin];
+    if (HOST_MAP[fwdHost] && isKnownTenant(HOST_MAP[fwdHost])) return HOST_MAP[fwdHost];
   }
 
   const host = (req.headers.host || "").toLowerCase();
