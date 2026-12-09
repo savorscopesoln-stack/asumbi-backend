@@ -187,6 +187,8 @@ require("./u45ApiSpeed.test.js");
 require("./u46ApiProxy.test.js");
 require("./u47ProfDocsRefs.test.js");
 require("./u51Festive.test.js");
+require("./u52Tenancy.test.js");
+require("./u53MiniSchools.test.js");
 
 // If any test promise never settles, Node's event loop simply empties and the
 // process exits with code 0 and NO summary — a silent false pass. Detect it.

@@ -134,6 +134,14 @@ module.exports = (poolPromise, sql) => {
         settingsRow.institutionType = normaliseType(settingsRow.institutionType);
         settingsRow.institutionOptions = parseOptions(settingsRow.institutionType, settingsRow.institutionOptions);
         settingsRow.curriculumOptions = CO.normalise(settingsRow.institutionType, settingsRow.curriculumOptions);
+        // update 53: a mini school's member (mock school) sees the mini school's name, motto and type
+        const MS = require("../utils/miniSchools");
+        if (MS.currentMini()) {
+          Object.assign(settingsRow, MS.overlaySettings(settingsRow));
+          settingsRow.institutionType = normaliseType(settingsRow.institutionType);
+          settingsRow.institutionOptions = parseOptions(settingsRow.institutionType, settingsRow.institutionOptions);
+          settingsRow.curriculumOptions = CO.normalise(settingsRow.institutionType, null);
+        }
       }
 
       // Same LEFT JOIN pattern as officials above — a class teacher

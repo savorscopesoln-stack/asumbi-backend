@@ -113,41 +113,21 @@ router.post("/login", loginGuard, async (req, res) => {
        checked and only the one whose password matches is used. */
     const wantedTenant = String(req.body?.tenant || req.body?.school || "").trim().toLowerCase();
     const t0 = Date.now();
-    const candidates = await LL.findCandidates({ username, keys: listTenantKeys(), getPool, sql, wantedTenant });
+    /* update 52: the login directory (utils/tenancy) says which school(s) have this username, so only
+       those are asked instead of every school. "assist" (default) still asks every school when the
+       directory has no answer (or a stale one); "strict" never does. Details: utils/loginLookup.js signInLookup. */
+    const REG = require("../utils/tenancy/registry").registry();
+    const allKeys = listTenantKeys();
+    const found = await LL.signInLookup({ username, password, wantedTenant, keys: allKeys, getPool, sql, directory: REG, compare: bcrypt.compare });
     const lookupMs = Date.now() - t0;
-
-    let chosen = null;
-    if (candidates.length === 1) {
-      chosen = candidates[0];
-      if (!chosen.password) {
-        return res.status(401).json({ message: "Account password missing or not set" });
-      }
-      if (!(await bcrypt.compare(password, chosen.password))) {
-        return res.status(401).json({ message: "Invalid username or password" });
-      }
-    } else if (candidates.length > 1) {
-      const checks = await Promise.all(candidates.map(async (c) => (c.password ? bcrypt.compare(password, c.password) : false)));
-      const matching = candidates.filter((c, i) => checks[i]);
-      if (matching.length > 1) {
-        return res.status(409).json({
-          message: "This username and password exist in more than one school. Please contact support so the account can be told apart.",
-        });
-      }
-      if (!matching.length) {
-        // none match — behave like any wrong password, without hinting which school has the username
-        return res.status(401).json({ message: "Invalid username or password" });
-      }
-      chosen = matching[0];
-    } else {
-      /* ================= NOT FOUND (in any tenant) ================= */
-      return res.status(401).json({ message: "Invalid username or password" });
-    }
+    if (!found.chosen) return res.status(found.status).json({ message: found.message });
+    const chosen = found.chosen;
 
     user = await LL.loadAccount({ getPool, tenant: chosen.tenant, source: chosen.source, id: chosen.id });
     if (!user) return res.status(401).json({ message: "Invalid username or password" });
     source = chosen.source;
     tenant = chosen.tenant;
-    console.log("Lookup result:", { username, found: true, source, tenant, schools: listTenantKeys().length, lookupMs, totalMs: Date.now() - t0 });
+    console.log("Lookup result:", { username, found: true, source, tenant, schools: allKeys.length, asked: found.asked, directory: REG.mode(), lookupMs, totalMs: Date.now() - t0 });
     /* ================= ROLE SYSTEM =================
        Four account tiers exist in the Users table now:
        "admin" (full access, every page), "sub_admin" and

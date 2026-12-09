@@ -54,7 +54,8 @@ test("home tenant + user shape: no Users row (id null), role finance, source Env
 
 test("wiring: login answers the finance username from env first; DB finance rows rejected; no enroll routes", () => {
   const auth = read("routes/auth.js");
-  assert.ok(auth.indexOf("FA.isFinanceUsername(username)") < auth.indexOf("LL.findCandidates("), "env check runs before any tenant lookup");
+  // update 52: the tenant lookup is LL.signInLookup (login directory first)
+  assert.ok(auth.indexOf("LL.signInLookup(") > 0 && auth.indexOf("FA.isFinanceUsername(username)") < auth.indexOf("LL.signInLookup("), "env check runs before any tenant lookup");
   assert.ok(/dbRole === "finance"\) \{\s*return res\.status\(401\)/.test(auth), "a Users row with role finance cannot sign in");
   assert.ok(!/mfaPending[\s\S]{0,40}Users WHERE id/.test(auth) && !/FROM Users WHERE id = @id`\);\s*const user = userRes.recordset\[0\];\s*if \(!user \|\| user\.role/.test(auth));
   const fin = read("routes/finance.js");

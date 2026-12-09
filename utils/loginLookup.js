@@ -51,6 +51,56 @@ async function findCandidates({ username, keys, getPool, sql, wantedTenant = "" 
 }
 
 /* The full row of the account that signed in (one query, by id). */
+/* update 52: sign-in with the login directory (utils/tenancy/registry.js).
+   The directory says which school(s) have this username, so only those are asked. In "assist" mode
+   (default) every school is still asked when the directory has no answer, or when its schools no longer
+   have the username; "strict" asks only the directory's schools. A wrong password never asks every school.
+   Schools found the old way are written back to the directory; stale entries are removed.
+   -> { chosen } or { status, message }, plus asked (how many schools were asked). */
+async function signInLookup({ username, password, wantedTenant = "", keys, getPool, sql, directory, compare }) {
+  const allKeys = keys || [];
+  const dirMode = directory ? directory.mode() : "off";
+  const dirKeys = wantedTenant || !directory ? null : await directory.lookup(username);
+  const usedDirectory = !!(dirKeys && dirKeys.length);
+  const firstKeys = usedDirectory ? dirKeys : (dirKeys && dirMode === "strict" ? [] : allKeys);
+  let candidates = await findCandidates({ username, keys: firstKeys, getPool, sql, wantedTenant });
+  if (usedDirectory) for (const k of dirKeys) if (!candidates.some((c) => c.tenant === k)) directory.forget(username, k);
+
+  /* one or more accounts with this username -> the one whose password matches */
+  const choose = async (list) => {
+    if (list.length === 1) {
+      const c = list[0];
+      if (!c.password) return { status: 401, message: "Account password missing or not set" };
+      return (await compare(password, c.password)) ? { chosen: c } : { status: 401, message: "Invalid username or password" };
+    }
+    if (list.length > 1) {
+      const checks = await Promise.all(list.map(async (c) => (c.password ? compare(password, c.password) : false)));
+      const matching = list.filter((c, i) => checks[i]);
+      if (matching.length > 1) {
+        return { status: 409, message: "This username and password exist in more than one school. Please contact support so the account can be told apart." };
+      }
+      // none match — behave like any wrong password, without hinting which school has the username
+      return matching.length ? { chosen: matching[0] } : { status: 401, message: "Invalid username or password" };
+    }
+    /* NOT FOUND (in any school) */
+    return { status: 401, message: "Invalid username or password" };
+  };
+  let picked = await choose(candidates);
+  let asked = firstKeys.filter((k) => !wantedTenant || k === wantedTenant).length;
+  let fannedOut = !usedDirectory && firstKeys === allKeys;
+  // only when the directory was wrong (none of its schools has the username): a wrong password never
+  // makes sign-in ask every school, so guessing passwords cannot slow the server down
+  if (!candidates.length && usedDirectory && dirMode === "assist") {
+    const rest = allKeys.filter((k) => !dirKeys.includes(k));
+    const more = rest.length ? await findCandidates({ username, keys: rest, getPool, sql, wantedTenant }) : [];
+    asked += rest.length;
+    if (more.length) { candidates = [...candidates, ...more]; picked = await choose(candidates); }
+    fannedOut = true;
+  }
+  if (fannedOut && directory) for (const c of candidates) directory.record(username, c.tenant, c.source); // teach the directory
+  return { ...picked, asked, usedDirectory };
+}
+
 async function loadAccount({ getPool, tenant, source, id }) {
   const table = TABLES[source];
   if (!table) return null;
@@ -59,4 +109,5 @@ async function loadAccount({ getPool, tenant, source, id }) {
   return (r.recordset && r.recordset[0]) || null;
 }
 
-module.exports = { LOOKUP_SQL, findCandidates, loadAccount, MAX_USERNAME, CS };
+module.exports = {
+  signInLookup, LOOKUP_SQL, findCandidates, loadAccount, MAX_USERNAME, CS };

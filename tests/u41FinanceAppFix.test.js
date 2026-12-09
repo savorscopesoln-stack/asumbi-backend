@@ -28,7 +28,9 @@ test("finance scope: every API the Finance desk screens call is on the allow-lis
   if (!fs.existsSync(src)) return; // backend deployed alone
   const files = ["pages/finance/FinanceDashboard.jsx", "components/aiMarking/AiFinanceWalletPanel.jsx", "components/aiMarking/AiFinanceAnalyticsPanel.jsx",
     "components/finance/TrialPanel.jsx", "components/market/MarketDesk.jsx", "components/live/LiveDesk.jsx", "components/teacherDocs/TeacherDocsDesk.jsx",
-    "components/finance/PageAccessPanel.jsx", "components/finance/ModulesPanel.jsx", "components/finance/InstitutionTypePanel.jsx", "components/finance/IssuerProfileSettings.jsx"];
+    "components/finance/PageAccessPanel.jsx", "components/finance/ModulesPanel.jsx", "components/finance/InstitutionTypePanel.jsx", "components/finance/IssuerProfileSettings.jsx",
+    // update 52 fix: the festive desk was missing here, so its 403 was not caught
+    "components/festive/FestiveDesk.jsx", "components/festive/PosterStudio.jsx", "festive/FestiveLayer.jsx", "components/schools/SchoolsDesk.jsx"];
   const blocked = [];
   for (const f of files) {
     const file = path.join(src, f);

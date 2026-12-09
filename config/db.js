@@ -110,13 +110,28 @@ const { validateMode } = require("../utils/dbTuning"); // update 45
 // stale cached Promise.
 // =========================================================
 class LazyPool {
-  constructor(cfg) {
+  constructor(cfg, meta = {}) {
     this._config = cfg;
     this._pool = null; // a connected ConnectionPool, once we have one
     this._connecting = null; // in-flight connect attempt, if any
+    this.meta = meta; // update 52: { source: "env" | "catalog", name }
+    this.lastUsed = 0; // update 52: for closing pools nobody used for a while
+  }
+
+  /* update 52: true while a live pool (open connections) exists */
+  isOpen() {
+    return !!(this._pool && this._pool.connected);
+  }
+
+  /* update 52: close the connections; the next request opens them again. */
+  async close() {
+    const p = this._pool;
+    this._pool = null;
+    if (p) await p.close().catch(() => {});
   }
 
   _connect() {
+    this.lastUsed = Date.now();
     // Already connected and healthy — reuse it.
     if (this._pool && this._pool.connected) {
       return Promise.resolve(this._pool);
@@ -219,7 +234,7 @@ for (const key of uniqueTenantKeys) {
     );
     continue;
   }
-  pools[key] = new LazyPool(cfg);
+  pools[key] = new LazyPool(cfg, { source: "env" });
 }
 
 // =========================================================
@@ -252,10 +267,93 @@ function listTenantKeys() {
   return Object.keys(pools);
 }
 
+/* =========================================================
+   UPDATE 52 — SCHOOLS ADDED WHILE THE SERVER RUNS + IDLE POOLS
+   Schools kept in the central school list (utils/tenancy) are added here
+   at boot and whenever the list changes, without a restart. With
+   thousands of schools most pools sit idle, so a pool nobody used for
+   DB_POOL_CLOSE_IDLE_MS (default 10 minutes) is closed, and no more than
+   DB_MAX_OPEN_POOLS (default 300) stay open; the next request simply
+   reconnects. The "default" pool is never closed.
+========================================================= */
+const TENANT_KEY_RE = /^[a-z][a-z0-9_]{1,39}$/;
+
+function addTenant(tenantKey, cfg, meta = {}) {
+  const key = String(tenantKey || "").toLowerCase();
+  if (!TENANT_KEY_RE.test(key)) throw new Error(`Invalid school key "${tenantKey}"`);
+  if (pools[key] && (pools[key].meta || {}).source !== "catalog") throw new Error(`School "${key}" is already set in the environment`);
+  if (!cfg || !cfg.server || !cfg.database || !cfg.user || !cfg.password) throw new Error(`School "${key}" has no complete database settings`);
+  const dbId = `${String(cfg.server).toLowerCase()}|${cfg.port || 1433}|${String(cfg.database).toLowerCase()}`;
+  const owner = claimedDatabases.get(dbId);
+  if (owner && owner !== key) throw new Error(`School "${key}" points at the same database as "${owner}" (${cfg.database}). Two schools must never share a database.`);
+  const old = pools[key];
+  if (old) {
+    const same = JSON.stringify(old._config) === JSON.stringify(cfg);
+    if (same) { old.meta = { ...old.meta, ...meta, source: "catalog" }; return old; }
+    old.close();
+    for (const [id, k] of claimedDatabases) if (k === key) claimedDatabases.delete(id);
+  }
+  claimedDatabases.set(dbId, key);
+  pools[key] = new LazyPool(cfg, { ...meta, source: "catalog" });
+  return pools[key];
+}
+
+/* Only schools from the central list can be removed (never "default" or an env school). */
+function removeTenant(tenantKey) {
+  const key = String(tenantKey || "").toLowerCase();
+  const p = pools[key];
+  if (!p || key === "default" || (p.meta || {}).source !== "catalog") return false;
+  p.close();
+  delete pools[key];
+  for (const [id, k] of claimedDatabases) if (k === key) claimedDatabases.delete(id);
+  return true;
+}
+
+function tenantMeta(tenantKey) {
+  const p = pools[String(tenantKey || "default").toLowerCase()];
+  return p ? { source: "env", ...(p.meta || {}), open: p.isOpen(), lastUsed: p.lastUsed || null } : null;
+}
+
+function openPoolCount() {
+  return Object.values(pools).filter((p) => p.isOpen()).length;
+}
+
+async function closeIdlePools({ now = Date.now(), idleMs = 600000, maxOpen = 300, minIdleForLru = 120000 } = {}) {
+  const closed = [];
+  const open = Object.entries(pools).filter(([k, p]) => k !== "default" && p.isOpen());
+  for (const [k, p] of open) if (now - (p.lastUsed || 0) > idleMs) { closed.push(k); await p.close(); }
+  let still = open.filter(([k]) => !closed.includes(k)).sort((a, b) => (a[1].lastUsed || 0) - (b[1].lastUsed || 0));
+  let count = openPoolCount();
+  for (const [k, p] of still) {
+    if (count <= maxOpen) break;
+    if (now - (p.lastUsed || 0) < minIdleForLru) break; // never cut a pool that is in use right now
+    closed.push(k); await p.close(); count--;
+  }
+  return closed;
+}
+
+const intEnv = (n, d) => (process.env[n] && !isNaN(parseInt(process.env[n], 10)) ? parseInt(process.env[n], 10) : d);
+if (process.env.NODE_ENV !== "test") {
+  setInterval(() => {
+    closeIdlePools({ idleMs: intEnv("DB_POOL_CLOSE_IDLE_MS", 600000), maxOpen: intEnv("DB_MAX_OPEN_POOLS", 300) })
+      .then((c) => { if (c.length) console.log(`[db] closed ${c.length} idle school pool(s)`); })
+      .catch(() => {});
+  }, 60000).unref();
+}
+
 module.exports = {
   sql,
   poolPromise: pools.default, // backward-compatible: existing single-tenant call sites are untouched
   getPool,
   listTenantKeys,
   hasTenant,
+  // update 52
+  buildConfig,
+  addTenant,
+  removeTenant,
+  tenantMeta,
+  openPoolCount,
+  closeIdlePools,
+  TENANT_KEY_RE,
+  LazyPool,
 };

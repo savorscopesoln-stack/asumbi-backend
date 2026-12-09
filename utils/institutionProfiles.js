@@ -103,6 +103,7 @@ function validateFinanceBody(body) {
 /* What server-made documents (PDF, Excel) need about the institution, from its SchoolSettings row:
    wording, layout, whether positions show. TTC (and anything unknown) gives exactly the old wording. */
 function profileFromSettings(row) {
+  row = require("./miniSchools").overlaySettings(row); // update 53: a mini school's member sees its type
   const key = normaliseType(row && row.institutionType);
   const t = DATA.types[key];
   const options = parseOptions(key, row && row.institutionOptions);

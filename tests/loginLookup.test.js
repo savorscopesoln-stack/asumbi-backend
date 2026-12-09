@@ -102,14 +102,17 @@ test("the full row is read once, by id, only from a known table", async () => {
 });
 
 test("wiring: /login uses the parallel lookup, keeps the two-schools 409 and the generic 401, logs the timing", () => {
+  // update 52: the lookup + password choice moved to LL.signInLookup (login directory first)
   const a = read("routes/auth.js");
-  assert.ok(/LL\.findCandidates\(/.test(a) && /LL\.loadAccount\(/.test(a));
+  const l = read("utils/loginLookup.js");
+  assert.ok(/LL\.signInLookup\(/.test(a) && /LL\.loadAccount\(/.test(a));
+  assert.ok(/await findCandidates\(/.test(l), "signInLookup still uses the parallel lookup");
   assert.ok(!/for \(const tenantKey of listTenantKeys\(\)\)/.test(a), "the old school-by-school loop is gone");
-  assert.ok(!/SELECT \* FROM (Users|Students|Teachers) WHERE username/.test(a), "no SELECT * by username");
-  assert.ok(/status\(409\)[\s\S]{0,120}more than one school/.test(a));
-  assert.ok(/Invalid username or password/.test(a));
+  assert.ok(!/SELECT \* FROM (Users|Students|Teachers) WHERE username/.test(a + l), "no SELECT * by username");
+  assert.ok(/status: 409, message: "[^"]*more than one school/.test(l));
+  assert.ok(/Invalid username or password/.test(a) && /Invalid username or password/.test(l));
   assert.ok(/lookupMs/.test(a), "timing in the log line");
-  assert.ok(/Promise\.all\(candidates\.map/.test(a), "password checks for several schools run together");
+  assert.ok(/Promise\.all\(list\.map/.test(l), "password checks for several schools run together");
 });
 
 test("index: Students.username is built at boot like Users and Teachers", () => {

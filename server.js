@@ -45,7 +45,9 @@ const { cacheResponse, invalidateOnWrite } = require("./utils/responseCache");
 // Doravo Finance account lives in the environment (utils/financeAccount.js): log what is missing, never a secret.
 require("./utils/financeAccount").financeWarnings().forEach((w) => console.warn("⚠️  " + w));
 
-const schemaReadyPromises = listTenantKeys().map((tenantKey) =>
+/* update 52: one function per school, so a school added later through the central school list
+   (utils/tenancy) gets the same tables the first time it is used, instead of at boot. */
+const prepareTenantSchema = (tenantKey) =>
   getPool(tenantKey)
     .then(async (pool) => {
       await ensureSchema(pool, sql, tenantKey);
@@ -66,8 +68,10 @@ const schemaReadyPromises = listTenantKeys().map((tenantKey) =>
     })
     .catch((err) =>
       console.error(`Schema ensure skipped (tenant "${tenantKey}"):`, err.message)
-    )
-);
+    );
+const schemaReadyPromises = listTenantKeys().map(prepareTenantSchema);
+const tenantRegistry = require("./utils/tenancy/registry").registry();
+tenantRegistry.setPreparer(prepareTenantSchema);
 
 // route modules
 const registerRoutes = require("./routes/register");
@@ -325,6 +329,7 @@ app.use(async (req, res, next) => {
   // falling back to the default (Asumbi) database. A valid token overrides this.
   let tenant = "default";
   try { tenant = resolveTenantKey(req) || "default"; } catch { tenant = "default"; }
+  let claims = null;
 
   const authHeader = req.headers.authorization;
   if (authHeader && authHeader.startsWith("Bearer ")) {
@@ -334,6 +339,7 @@ app.use(async (req, res, next) => {
         process.env.JWT_SECRET || "doravo_core_secret"
       );
       if (decoded && decoded.tenant) tenant = decoded.tenant;
+      claims = decoded; // update 53: who is signed in, for the mock school's mini schools
     } catch {
       // Invalid/expired — keep the header/origin/host guess and let `protect`
       // reject the request on the route itself.
@@ -344,15 +350,27 @@ app.use(async (req, res, next) => {
     // A token that names a tenant whose DB isn't configured used to fall back
     // to the default (Asumbi) DB — so a new school's edits were written to the
     // WRONG database. Refuse instead of guessing.
-    if (tenant !== "default" && !hasTenant(tenant)) {
+    // update 52: a school added to the central school list a moment ago is picked up here
+    if (tenant !== "default" && !hasTenant(tenant) && tenantRegistry.isSuspended(tenant)) {
+      return res.status(403).json({ message: "This school's account is suspended. Contact Doravo support." });
+    }
+    if (tenant !== "default" && !hasTenant(tenant) && !(await tenantRegistry.knows(tenant))) {
       console.error(`TENANT NOT CONFIGURED: "${tenant}" is in the login token but has no DB config (check DB_TENANTS and DB_*_${String(tenant).toUpperCase()} in .env)`);
       return res.status(503).json({ message: `This school's database ("${tenant}") is not configured on the server.` });
     }
     req.tenant = tenant;
+    await tenantRegistry.ready(tenant); // update 52: first use of a school from the list creates its tables
     req.pool = await getPool(tenant);
+    // update 53: in a MOCK school (Finance > Schools), a member of a mini school sees that mini school's
+    // name and type everywhere (utils/miniSchools.js). Everyone else, and every other school: unchanged.
+    let mini = null;
+    if (claims && claims.id != null && tenantRegistry.isMock(tenant)) {
+      mini = await require("./utils/miniSchools").membershipFor({ tenant, pool: req.pool, source: claims.source, id: claims.id });
+      if (mini) req.miniSchool = mini;
+    }
     // Everything downstream (uploads, helpers) can ask "which school is this
     // request for?" without the request object — see utils/uploadPaths.js.
-    runWithTenant(tenant, next);
+    runWithTenant(tenant, () => require("./utils/miniSchools").runWithMini(mini, next));
   } catch (err) {
     console.error("DB ERROR:", err.message);
     res.status(500).json({ message: "DB connection failed" });
@@ -362,6 +380,16 @@ app.use(async (req, res, next) => {
 /* Any write to /api drops that school's cached reads (see utils/responseCache.js). Must come after
    the DB middleware above (it needs req.tenant) and before every route. */
 app.use("/api", invalidateOnWrite);
+/* update 52: people added, renamed or removed -> that school's part of the login directory is re-read
+   a little later (debounced in utils/tenancy/registry.js). Sign-in also fixes the directory by itself. */
+const PEOPLE_WRITE_RE = /^\/api\/(register|admissions|upload|practicum|promote-years|graduation|students|teachers|users)(\/|$)/i;
+app.use((req, res, next) => {
+  if (req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS" && PEOPLE_WRITE_RE.test(req.path)) {
+    const tenant = req.tenant;
+    res.on("finish", () => { if (res.statusCode < 400) tenantRegistry.markDirty(tenant); });
+  }
+  next();
+});
 /* Update 10, offline school: a change sent again by an approved computer is not saved twice, and while the
    school is offline-ready every change notes which record it touched (clash check). Runs after the route answered. */
 app.use("/api", require("./middleware/offlineSchool").offlineWrites);
@@ -494,6 +522,7 @@ app.use("/api/live", require("./routes/live")());
 app.use("/api/doc-shop", require("./routes/docShop")());
 // Festive themes (update 51): /public (no login, every page reads it), /desk (Doravo Finance).
 app.use("/api/festive", require("./routes/festive")());
+app.use("/api/schools-registry", require("./routes/schoolsRegistry")()); // update 52: Doravo Finance › Schools (central school list + login directory)
 app.use("/api/broadcast-notifications", protect, requirePage("Notifications"), broadcastNotificationsRoutes);
 // API-credential management (SMTP/Twilio) — a level above the
 // "Notifications" broadcast page permission, so this is admin-only
@@ -2186,7 +2215,8 @@ const LISTEN_BACKLOG = process.env.LISTEN_BACKLOG
   : 1024;
 async function startServer() {
   console.log("⏳ Waiting for tenant DB schema checks before accepting traffic...");
-  await Promise.allSettled(schemaReadyPromises);
+  // update 52: schools from the central school list are added alongside (never blocks boot for long)
+  await Promise.allSettled([...schemaReadyPromises, tenantRegistry.start()]);
   console.log("✅ Schema checks settled — starting server.");
 
   server.listen(PORT, LISTEN_BACKLOG, () => {

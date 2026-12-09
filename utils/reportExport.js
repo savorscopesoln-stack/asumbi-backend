@@ -80,7 +80,7 @@ async function loadPdfImage(diskPath) {
 async function getInstitutionHeader(pool) {
   try {
     const result = await pool.request().query(`SELECT TOP 1 * FROM SchoolSettings WHERE id = 1`);
-    const settings = result.recordset[0] || {};
+    const settings = require("./miniSchools").overlaySettings(result.recordset[0] || {}); // update 53: mini school name/motto/type
     const logoDiskPath = urlToDiskPath(settings.logoUrl);
     // Government / ministry emblem — drawn top-RIGHT, opposite the school logo.
     const governmentLogoDiskPath = urlToDiskPath(settings.governmentLogoUrl);

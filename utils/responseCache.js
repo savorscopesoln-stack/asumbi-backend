@@ -93,7 +93,8 @@ function cacheResponse({ ttl = 30, shared = false } = {}) {
     const t = tenantOf(req);
     const who = shared ? "-" : String(req.user?.id ?? "anon");
     const role = String(req.user?.role ?? "anon");
-    const key = `${role}|${who}|${req.originalUrl}`;
+    const mini = req.miniSchool ? `|m${req.miniSchool.id}` : ""; // update 53: a mini school sees its own name/type
+    const key = `${role}|${who}${mini}|${req.originalUrl}`;
 
     const bucket = tenants.get(t);
     const hit = bucket && bucket.get(key);
