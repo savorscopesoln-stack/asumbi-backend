@@ -4705,7 +4705,7 @@ async function eaTablesWithColumn(pool, column) {
     SELECT t.name AS table_name
     FROM sys.tables t
     INNER JOIN sys.columns c ON c.object_id = t.object_id AND c.name = @c
-    WHERE t.name LIKE 'e[_]assessment[_]%' AND t.name <> 'e_assessments'
+    WHERE t.name LIKE 'e[_]assessment[_]%' AND t.name <> 'e_assessments' AND t.object_id = OBJECT_ID(QUOTENAME(t.name))
   `);
   return r.recordset.map((x) => x.table_name);
 }

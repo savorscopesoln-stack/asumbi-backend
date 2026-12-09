@@ -748,6 +748,22 @@ const recordTablesCache = new Map(); // pool -> { list, expires }
 const recordColumnsCache = new Map(); // "pool|table" -> { columns, expires }
 const primaryKeyCache = new Map(); // "pool|table" -> { pk, expires }
 const identityColumnCache = new Map(); // "pool|table" -> { identity, expires }
+// update 56: each school (and each mini school) has its own connection pool, so the cache key carries the pool.
+// Before, "Users" columns read from one school were reused for every school for a minute.
+const recordPoolIds = new WeakMap();
+let recordPoolSeq = 0;
+const recordCacheKey = (pool, table) => {
+  if (!pool || typeof pool !== "object") return `0|${table}`;
+  if (!recordPoolIds.has(pool)) recordPoolIds.set(pool, ++recordPoolSeq);
+  return `${recordPoolIds.get(pool)}|${table}`;
+};
+/* update 56: a mini school lives in its own schema (mini_<key>) inside the parent's database, so a parent
+   connection now sees the same table names twice. Every schema read is limited to the table the app's own SQL
+   resolves to (dbo for a school, mini_<key> for a mini school). Before, a parent read every column twice, which made
+   Password Reset fail with "Ambiguous column name 'id'". */
+// The table the app's unqualified SQL actually uses: the name resolved the way SQL Server resolves "FROM Users"
+// (the connection's default schema first, then dbo). Never another schema's table of the same name.
+const OWN_TABLE = (schemaCol, nameCol) => `OBJECT_ID(QUOTENAME(${schemaCol}) + N'.' + QUOTENAME(${nameCol})) = OBJECT_ID(QUOTENAME(${nameCol}))`;
 
 async function getAllTableNames(pool) {
   const cached = recordTablesCache.get(pool);
@@ -756,7 +772,7 @@ async function getAllTableNames(pool) {
   const result = await pool.request().query(`
     SELECT TABLE_NAME
     FROM INFORMATION_SCHEMA.TABLES
-    WHERE TABLE_TYPE = 'BASE TABLE'
+    WHERE TABLE_TYPE = 'BASE TABLE' AND ${OWN_TABLE("TABLE_SCHEMA", "TABLE_NAME")}
     ORDER BY TABLE_NAME
   `);
 
@@ -787,7 +803,7 @@ async function resolveTableName(pool, requested) {
 // column added to any table later shows up automatically. `table`
 // here is always an already-resolved, real table name.
 async function getRecordColumnInfo(pool, table) {
-  const key = `${table}`;
+  const key = recordCacheKey(pool, table);
   const cached = recordColumnsCache.get(key);
   if (cached && Date.now() < cached.expires) return cached.columns;
 
@@ -797,7 +813,7 @@ async function getRecordColumnInfo(pool, table) {
     .query(`
       SELECT COLUMN_NAME, DATA_TYPE
       FROM INFORMATION_SCHEMA.COLUMNS
-      WHERE TABLE_NAME = @table
+      WHERE TABLE_NAME = @table AND ${OWN_TABLE("TABLE_SCHEMA", "TABLE_NAME")}
       ORDER BY ORDINAL_POSITION
     `);
 
@@ -819,7 +835,7 @@ async function getRecordColumns(pool, table) {
 // convention every table in this app already follows) when a table
 // has no primary key constraint or a composite one.
 async function getPrimaryKeyColumn(pool, table) {
-  const key = `${table}`;
+  const key = recordCacheKey(pool, table);
   const cached = primaryKeyCache.get(key);
   if (cached && Date.now() < cached.expires) return cached.pk;
 
@@ -832,7 +848,8 @@ async function getPrimaryKeyColumn(pool, table) {
       JOIN INFORMATION_SCHEMA.KEY_COLUMN_USAGE AS KU
         ON TC.CONSTRAINT_NAME = KU.CONSTRAINT_NAME
         AND TC.TABLE_NAME = KU.TABLE_NAME
-      WHERE TC.CONSTRAINT_TYPE = 'PRIMARY KEY' AND TC.TABLE_NAME = @table
+        AND TC.TABLE_SCHEMA = KU.TABLE_SCHEMA AND TC.CONSTRAINT_SCHEMA = KU.CONSTRAINT_SCHEMA
+      WHERE TC.CONSTRAINT_TYPE = 'PRIMARY KEY' AND TC.TABLE_NAME = @table AND ${OWN_TABLE("TC.TABLE_SCHEMA", "TC.TABLE_NAME")}
       ORDER BY KU.ORDINAL_POSITION
     `);
 
@@ -846,7 +863,7 @@ async function getPrimaryKeyColumn(pool, table) {
 // INSERT (and out of the form itself) rather than letting the client
 // supply a value SQL Server will reject.
 async function getIdentityColumn(pool, table) {
-  const key = `${table}`;
+  const key = recordCacheKey(pool, table);
   const cached = identityColumnCache.get(key);
   if (cached && Date.now() < cached.expires) return cached.identity;
 
@@ -857,7 +874,7 @@ async function getIdentityColumn(pool, table) {
       SELECT c.name AS COLUMN_NAME
       FROM sys.identity_columns c
       JOIN sys.tables t ON c.object_id = t.object_id
-      WHERE t.name = @table
+      WHERE t.name = @table AND t.object_id = OBJECT_ID(QUOTENAME(t.name))
     `);
 
   const identity = result.recordset.length ? result.recordset[0].COLUMN_NAME : null;

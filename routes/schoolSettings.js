@@ -39,7 +39,7 @@ async function ensureSchoolSettingsStorage(pool, sql, tenant) {
   const key = tenant || "default";
   if (ensuredTenants.has(key)) return;
   await pool.request().query(`
-    IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='SchoolSettings' AND xtype='U')
+    IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='SchoolSettings' AND xtype='U')
     CREATE TABLE SchoolSettings (
       id INT PRIMARY KEY,
       schoolName NVARCHAR(200) NOT NULL DEFAULT '',

@@ -102,7 +102,7 @@ const SCHEMA = [
      beds INT NOT NULL,
      active BIT NOT NULL CONSTRAINT DF_hostel_rooms_active DEFAULT 1
    )`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_hostel_rooms_hostel' AND object_id = OBJECT_ID(N'hostel_rooms'))
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'IX_hostel_rooms_hostel' AND object_id = OBJECT_ID(N'hostel_rooms'))
    CREATE INDEX IX_hostel_rooms_hostel ON hostel_rooms (hostel_id)`,
   `IF OBJECT_ID(N'hostel_allocations', N'U') IS NULL
    CREATE TABLE hostel_allocations (
@@ -118,9 +118,9 @@ const SCHEMA = [
      vacated_at DATETIME2 NULL,
      note NVARCHAR(300) NULL
    )`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_hostel_alloc_bed' AND object_id = OBJECT_ID(N'hostel_allocations'))
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'UX_hostel_alloc_bed' AND object_id = OBJECT_ID(N'hostel_allocations'))
    EXEC(N'CREATE UNIQUE INDEX UX_hostel_alloc_bed ON hostel_allocations (room_id, bed_no) WHERE status = N''active''')`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_hostel_alloc_student' AND object_id = OBJECT_ID(N'hostel_allocations'))
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'UX_hostel_alloc_student' AND object_id = OBJECT_ID(N'hostel_allocations'))
    EXEC(N'CREATE UNIQUE INDEX UX_hostel_alloc_student ON hostel_allocations (student_id) WHERE status = N''active''')`,
   // Admission number "left for later": make Students.admissionNo NULL-able when nothing depends on it.
   // Same type and length; any failure (index / constraint on the column) is ignored and the placeholder

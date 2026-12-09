@@ -250,7 +250,7 @@ test("routes: 4 rule routes behind the lms_quizzes gate, reads = course staff, w
 
 test("schema step 028: additive and idempotent (rules table, attempt_id column, indexes incl. the unique pick index); the new table is blocked from the generic record editor; limits stay in step with lmsQuizzes", () => {
   const step = schema.STEPS.find((s) => s.id === "028_lms_quiz_rules"); assert.ok(step, "step exists"); assert.ok(schema.STEPS.findIndex((x) => x.id === "028_lms_quiz_rules") < schema.STEPS.length - 1 || schema.STEPS[schema.STEPS.length - 1].id === "028_lms_quiz_rules", "028 is not removed or reordered");
-  const text = step.sql.join("\n"); assert.ok(/IF NOT EXISTS \(SELECT \* FROM sysobjects WHERE name='lms_quiz_rules'/.test(text) && /IF COL_LENGTH\('lms_quiz_questions', 'attempt_id'\) IS NULL ALTER TABLE lms_quiz_questions ADD attempt_id INT NULL/.test(text));
+  const text = step.sql.join("\n"); assert.ok(/IF NOT EXISTS \(SELECT \* FROM sysobjects WHERE id=OBJECT_ID\(QUOTENAME\(name\)\) AND name='lms_quiz_rules'/.test(text) && /IF COL_LENGTH\('lms_quiz_questions', 'attempt_id'\) IS NULL ALTER TABLE lms_quiz_questions ADD attempt_id INT NULL/.test(text));
   assert.ok(/CREATE UNIQUE INDEX UX_lms_quiz_questions_pick ON lms_quiz_questions \(attempt_id, source_question_id\) WHERE attempt_id IS NOT NULL AND source_question_id IS NOT NULL/.test(text));
   assert.ok(!/DROP |DELETE |FOREIGN KEY|REFERENCES/i.test(text), "additive: no drops, no foreign keys (D-005)"); assert.ok(step.sql.every((s) => /^IF /.test(s)), "every statement is guarded");
   assert.ok(/"lms_quiz_questions", "lms_quiz_rules"/.test(require("fs").readFileSync(require.resolve("../server.js"), "utf8")));

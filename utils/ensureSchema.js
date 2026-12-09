@@ -48,7 +48,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
          assignment/allocation with what each item looked like BEFORE, so any
          of them can be undone from the admin screen. */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_answer_assignments' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_answer_assignments' AND xtype='U')
       CREATE TABLE e_assessment_answer_assignments (
         id INT IDENTITY(1,1) PRIMARY KEY,
         e_assessment_id INT NOT NULL,
@@ -58,13 +58,13 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       )
     `);
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_answer_assignments' AND xtype='U')
-      AND NOT EXISTS (SELECT * FROM sys.indexes WHERE name = N'UX_answer_assignments_answer' AND object_id = Object_ID(N'e_assessment_answer_assignments'))
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_answer_assignments' AND xtype='U')
+      AND NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'UX_answer_assignments_answer' AND object_id = Object_ID(N'e_assessment_answer_assignments'))
       CREATE UNIQUE INDEX UX_answer_assignments_answer ON e_assessment_answer_assignments (answer_id)
     `);
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_answer_assignments' AND xtype='U')
-      AND NOT EXISTS (SELECT * FROM sys.indexes WHERE name = N'IX_answer_assignments_teacher' AND object_id = Object_ID(N'e_assessment_answer_assignments'))
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_answer_assignments' AND xtype='U')
+      AND NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'IX_answer_assignments_teacher' AND object_id = Object_ID(N'e_assessment_answer_assignments'))
       CREATE INDEX IX_answer_assignments_teacher ON e_assessment_answer_assignments (teacher_id, e_assessment_id)
     `);
     // manual split marking: which teacher marks which question (utils/questionSplit.js)
@@ -72,7 +72,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     // per-teacher marking option 1 / 2 (controllers/markingOption.controller.js)
     await require("../controllers/markingOption.controller").ensureTable(pool);
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_assignment_batches' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_assignment_batches' AND xtype='U')
       CREATE TABLE e_assessment_assignment_batches (
         id INT IDENTITY(1,1) PRIMARY KEY,
         kind NVARCHAR(20) NOT NULL,
@@ -84,7 +84,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       )
     `);
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_assignment_changes' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_assignment_changes' AND xtype='U')
       CREATE TABLE e_assessment_assignment_changes (
         id INT IDENTITY(1,1) PRIMARY KEY,
         batch_id INT NOT NULL,
@@ -98,8 +98,8 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       )
     `);
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_assignment_changes' AND xtype='U')
-      AND NOT EXISTS (SELECT * FROM sys.indexes WHERE name = N'IX_assignment_changes_batch' AND object_id = Object_ID(N'e_assessment_assignment_changes'))
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_assignment_changes' AND xtype='U')
+      AND NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'IX_assignment_changes_batch' AND object_id = Object_ID(N'e_assessment_assignment_changes'))
       CREATE INDEX IX_assignment_changes_batch ON e_assessment_assignment_changes (batch_id)
     `);
 
@@ -113,7 +113,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        student couldn't be identified. device_key is the browser's own
        exam_device_id (falls back to a hash of its User-Agent). */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_device_access' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_device_access' AND xtype='U')
       CREATE TABLE e_assessment_device_access (
         id INT IDENTITY(1,1) PRIMARY KEY,
         e_assessment_id INT NOT NULL,
@@ -132,8 +132,8 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       )
     `);
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_device_access' AND xtype='U')
-      AND NOT EXISTS (SELECT * FROM sys.indexes WHERE name = N'UX_e_assessment_device_access' AND object_id = Object_ID(N'e_assessment_device_access'))
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_device_access' AND xtype='U')
+      AND NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'UX_e_assessment_device_access' AND object_id = Object_ID(N'e_assessment_device_access'))
       CREATE UNIQUE INDEX UX_e_assessment_device_access ON e_assessment_device_access (e_assessment_id, student_id, device_key)
     `);
 
@@ -143,7 +143,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        Append-only. details is a small sanitized JSON string — never
        passwords, tokens or students' answers. */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_activity_log' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_activity_log' AND xtype='U')
       CREATE TABLE e_assessment_activity_log (
         id BIGINT IDENTITY(1,1) PRIMARY KEY,
         created_at DATETIME NOT NULL DEFAULT GETDATE(),
@@ -163,11 +163,11 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       )
     `);
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_ea_activity_created' AND object_id=OBJECT_ID('e_assessment_activity_log'))
+      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='IX_ea_activity_created' AND object_id=OBJECT_ID('e_assessment_activity_log'))
         CREATE INDEX IX_ea_activity_created ON e_assessment_activity_log (created_at DESC);
-      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_ea_activity_assessment' AND object_id=OBJECT_ID('e_assessment_activity_log'))
+      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='IX_ea_activity_assessment' AND object_id=OBJECT_ID('e_assessment_activity_log'))
         CREATE INDEX IX_ea_activity_assessment ON e_assessment_activity_log (assessment_id, created_at DESC);
-      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_ea_activity_actor' AND object_id=OBJECT_ID('e_assessment_activity_log'))
+      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='IX_ea_activity_actor' AND object_id=OBJECT_ID('e_assessment_activity_log'))
         CREATE INDEX IX_ea_activity_actor ON e_assessment_activity_log (actor_id, actor_role, created_at DESC);
     `);
 
@@ -178,7 +178,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        the exam is running. Defaults to 0 (off) so nothing changes for
        existing assessments. */
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessments' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessments' AND xtype='U')
       AND NOT EXISTS (
         SELECT * FROM sys.columns
         WHERE Name = N'desktop_only' AND Object_ID = Object_ID(N'e_assessments')
@@ -206,7 +206,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       ["started_at", "DATETIME NULL"], // real timestamp the paper opened — the exam clock runs from here (utils/examClock.js)
     ]) {
       await pool.request().query(`
-        IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessments' AND xtype='U')
+        IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessments' AND xtype='U')
         AND NOT EXISTS (
           SELECT * FROM sys.columns
           WHERE Name = N'${col}' AND Object_ID = Object_ID(N'e_assessments')
@@ -225,13 +225,13 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       ["lms_pulled_at", "DATETIME2 NULL"],
     ]) {
       await pool.request().query(`
-        IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessments' AND xtype='U')
+        IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessments' AND xtype='U')
         AND NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'${col}' AND Object_ID = Object_ID(N'e_assessments'))
         ALTER TABLE e_assessments ADD ${col} ${ddl}
       `);
     }
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_lms_marks' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_lms_marks' AND xtype='U')
       CREATE TABLE e_assessment_lms_marks (
         id INT IDENTITY(1,1) PRIMARY KEY,
         e_assessment_id INT NOT NULL,
@@ -242,11 +242,11 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       )
     `);
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='UX_e_assessment_lms_marks' AND object_id=OBJECT_ID('e_assessment_lms_marks'))
+      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='UX_e_assessment_lms_marks' AND object_id=OBJECT_ID('e_assessment_lms_marks'))
         CREATE UNIQUE INDEX UX_e_assessment_lms_marks ON e_assessment_lms_marks (e_assessment_id, student_id);
     `);
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_allowed_students' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_allowed_students' AND xtype='U')
       CREATE TABLE e_assessment_allowed_students (
         id INT IDENTITY(1,1) PRIMARY KEY,
         e_assessment_id INT NOT NULL,
@@ -258,7 +258,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        listed here cannot see, log in to or start ANY e-assessment; their
        portal account itself is untouched. */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_blocked_students' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_blocked_students' AND xtype='U')
       CREATE TABLE e_assessment_blocked_students (
         id INT IDENTITY(1,1) PRIMARY KEY,
         student_id INT NOT NULL,
@@ -267,11 +267,11 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       )
     `);
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name = N'UX_ea_blocked_students' AND object_id = Object_ID(N'e_assessment_blocked_students'))
+      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'UX_ea_blocked_students' AND object_id = Object_ID(N'e_assessment_blocked_students'))
       CREATE UNIQUE INDEX UX_ea_blocked_students ON e_assessment_blocked_students (student_id)
     `);
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name = N'UX_ea_allowed_students' AND object_id = Object_ID(N'e_assessment_allowed_students'))
+      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'UX_ea_allowed_students' AND object_id = Object_ID(N'e_assessment_allowed_students'))
       CREATE UNIQUE INDEX UX_ea_allowed_students ON e_assessment_allowed_students (e_assessment_id, student_id)
     `);
 
@@ -282,7 +282,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        screen sharing is impractical). */
     for (const col of ["require_camera", "require_screen_share", "require_fullscreen", "lock_on_violations", "use_device_cache"]) {
       await pool.request().query(`
-        IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessments' AND xtype='U')
+        IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessments' AND xtype='U')
         AND NOT EXISTS (
           SELECT * FROM sys.columns
           WHERE Name = N'${col}' AND Object_ID = Object_ID(N'e_assessments')
@@ -296,12 +296,12 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        existing assessments) plus the allowed SEB Config Key(s) / Browser Exam
        Key(s), one per line. See utils/sebRestriction.js. */
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessments' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessments' AND xtype='U')
       AND NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'require_seb' AND Object_ID = Object_ID(N'e_assessments'))
       ALTER TABLE e_assessments ADD require_seb BIT NOT NULL CONSTRAINT DF_e_assessments_require_seb DEFAULT 0
     `);
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessments' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessments' AND xtype='U')
       AND NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'seb_keys' AND Object_ID = Object_ID(N'e_assessments'))
       ALTER TABLE e_assessments ADD seb_keys NVARCHAR(MAX) NULL
     `);
@@ -310,7 +310,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        Password that SEB asks for when a student presses Quit. Only its SHA-256
        goes into the generated .seb file; never sent to students. */
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessments' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessments' AND xtype='U')
       AND NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'seb_quit_password' AND Object_ID = Object_ID(N'e_assessments'))
       ALTER TABLE e_assessments ADD seb_quit_password NVARCHAR(100) NULL
     `);
@@ -319,7 +319,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        Optional admin-uploaded .seb file per assessment (kept out of
        e_assessments so SELECT ea.* never drags the binary into list queries). */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_seb_configs' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_seb_configs' AND xtype='U')
       CREATE TABLE e_assessment_seb_configs (
         assessment_id INT NOT NULL PRIMARY KEY,
         file_name NVARCHAR(255) NOT NULL,
@@ -337,7 +337,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        teacher/admin at any time. Defaults to 0 so nothing changes for
        existing assessments. */
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessments' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessments' AND xtype='U')
       AND NOT EXISTS (
         SELECT * FROM sys.columns
         WHERE Name = N'music_paper' AND Object_ID = Object_ID(N'e_assessments')
@@ -352,7 +352,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        creation and switchable by the teacher/admin at any time. Defaults to
        0 so nothing changes for existing assessments. */
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessments' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessments' AND xtype='U')
       AND NOT EXISTS (
         SELECT * FROM sys.columns
         WHERE Name = N'art_paper' AND Object_ID = Object_ID(N'e_assessments')
@@ -367,7 +367,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        Both default to 1 (on); the teacher/admin can switch either off per paper. */
     for (const col of ["auto_capitalize", "auto_fullstop"]) {
       await pool.request().query(`
-        IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessments' AND xtype='U')
+        IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessments' AND xtype='U')
         AND NOT EXISTS (
           SELECT * FROM sys.columns
           WHERE Name = N'${col}' AND Object_ID = Object_ID(N'e_assessments')
@@ -385,12 +385,12 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
          answer drawing (same <img data-music-sheet> format as an answer), shown
          beside the student's sheet when marking and on the marked paper. */
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_answers' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_answers' AND xtype='U')
       AND NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'music_annotations' AND Object_ID = Object_ID(N'e_assessment_answers'))
       ALTER TABLE e_assessment_answers ADD music_annotations NVARCHAR(MAX) NULL
     `);
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_questions' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_questions' AND xtype='U')
       AND NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'model_answer_sheet' AND Object_ID = Object_ID(N'e_assessment_questions'))
       ALTER TABLE e_assessment_questions ADD model_answer_sheet NVARCHAR(MAX) NULL
     `);
@@ -401,7 +401,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        their username + this per-assessment password, set by the
        admin/teacher when creating or editing the assessment. */
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessments' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessments' AND xtype='U')
       AND NOT EXISTS (
         SELECT * FROM sys.columns
         WHERE Name = N'exam_password' AND Object_ID = Object_ID(N'e_assessments')
@@ -421,7 +421,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        highlighted spans were lost for good. Both nullable: an answer
        marked via the plain "Override score" box never gets a value here. */
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_answers' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_answers' AND xtype='U')
       AND NOT EXISTS (
         SELECT * FROM sys.columns
         WHERE Name = N'highlights' AND Object_ID = Object_ID(N'e_assessment_answers')
@@ -429,7 +429,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       ALTER TABLE e_assessment_answers ADD highlights NVARCHAR(MAX) NULL
     `);
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_answers' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_answers' AND xtype='U')
       AND NOT EXISTS (
         SELECT * FROM sys.columns
         WHERE Name = N'highlighted_html' AND Object_ID = Object_ID(N'e_assessment_answers')
@@ -457,7 +457,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       ["e_assessment_submissions", "remark_requested_role", "NVARCHAR(12) NULL"],
     ]) {
       await pool.request().query(`
-        IF EXISTS (SELECT * FROM sysobjects WHERE name='${tbl}' AND xtype='U')
+        IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='${tbl}' AND xtype='U')
         AND NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'${col}' AND Object_ID = Object_ID(N'${tbl}'))
         ALTER TABLE ${tbl} ADD ${col} ${ddl}
       `);
@@ -472,8 +472,8 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     ]) {
       try {
         await pool.request().query(`
-          IF EXISTS (SELECT * FROM sysobjects WHERE name='${tbl}' AND xtype='U')
-          AND NOT EXISTS (SELECT * FROM sys.indexes WHERE name = N'${name}' AND object_id = Object_ID(N'${tbl}'))
+          IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='${tbl}' AND xtype='U')
+          AND NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'${name}' AND object_id = Object_ID(N'${tbl}'))
           CREATE NONCLUSTERED INDEX ${name} ON ${tbl} ${def}
         `);
       } catch (e) {
@@ -486,14 +486,14 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     // and only then drop the narrower one it fully replaces (same leading key, same includes + more).
     try {
       await pool.request().query(`
-        IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_answers' AND xtype='U')
+        IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_answers' AND xtype='U')
         AND COL_LENGTH(N'e_assessment_answers', N'marked_at') IS NOT NULL
         AND COL_LENGTH(N'e_assessment_answers', N'marked_by') IS NOT NULL
-        AND NOT EXISTS (SELECT * FROM sys.indexes WHERE name = N'IX_ea_answers_submission_marking' AND object_id = Object_ID(N'e_assessment_answers'))
+        AND NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'IX_ea_answers_submission_marking' AND object_id = Object_ID(N'e_assessment_answers'))
         BEGIN
           CREATE NONCLUSTERED INDEX IX_ea_answers_submission_marking ON e_assessment_answers (submission_id)
             INCLUDE (question_id, selected_answer, marks_awarded, marked_at, marked_by);
-          IF EXISTS (SELECT * FROM sys.indexes WHERE name = N'IX_ea_answers_submission_cover' AND object_id = Object_ID(N'e_assessment_answers'))
+          IF EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'IX_ea_answers_submission_cover' AND object_id = Object_ID(N'e_assessment_answers'))
             DROP INDEX IX_ea_answers_submission_cover ON e_assessment_answers;
         END
       `);
@@ -510,7 +510,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        admin can grant another attempt), and e_assessment_attempt_history
        keeps the replaced attempt(s) as JSON snapshots. */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_drafts' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_drafts' AND xtype='U')
       CREATE TABLE e_assessment_drafts (
         id INT IDENTITY(1,1) PRIMARY KEY,
         e_assessment_id INT NOT NULL,
@@ -527,7 +527,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        slow/retried request that arrives AFTER a newer one can never overwrite
        the newer answers (see autosaveExamAnswers). */
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_drafts' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_drafts' AND xtype='U')
       AND NOT EXISTS (
         SELECT * FROM sys.columns
         WHERE Name = N'client_saved_at' AND Object_ID = Object_ID(N'e_assessment_drafts')
@@ -535,7 +535,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       ALTER TABLE e_assessment_drafts ADD client_saved_at BIGINT NULL
     `);
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_attempt_history' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_attempt_history' AND xtype='U')
       CREATE TABLE e_assessment_attempt_history (
         id INT IDENTITY(1,1) PRIMARY KEY,
         e_assessment_id INT NOT NULL,
@@ -559,7 +559,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       ["resit_policy", "NVARCHAR(20) NOT NULL CONSTRAINT DF_eaes_resit_policy DEFAULT 'replace'"],
     ]) {
       await pool.request().query(`
-        IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_exam_sessions' AND xtype='U')
+        IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_exam_sessions' AND xtype='U')
         AND NOT EXISTS (
           SELECT * FROM sys.columns
           WHERE Name = N'${col}' AND Object_ID = Object_ID(N'e_assessment_exam_sessions')
@@ -577,7 +577,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        updateQuestion / deleteQuestion, and used to decide which teachers
        see the assessment on their E-Assessments page. */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_question_setters' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_question_setters' AND xtype='U')
       CREATE TABLE e_assessment_question_setters (
         id INT IDENTITY(1,1) PRIMARY KEY,
         e_assessment_id INT NOT NULL,
@@ -593,7 +593,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        addEAssessmentQuestion; the frontend also disables the "Add
        Questions" button once this has passed. */
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessments' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessments' AND xtype='U')
       AND NOT EXISTS (
         SELECT * FROM sys.columns
         WHERE Name = N'questions_deadline' AND Object_ID = Object_ID(N'e_assessments')
@@ -614,7 +614,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        than a class-name-parsing scheme, since Students.yearOfStudy is
        already the school's authoritative year field. */
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessments' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessments' AND xtype='U')
       AND NOT EXISTS (
         SELECT * FROM sys.columns
         WHERE Name = N'year_of_study' AND Object_ID = Object_ID(N'e_assessments')
@@ -624,7 +624,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
 
     /* ---------------- Notifications table ---------------- */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='Notifications' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='Notifications' AND xtype='U')
       CREATE TABLE Notifications (
         id INT IDENTITY(1,1) PRIMARY KEY,
         recipientId INT NOT NULL,
@@ -687,7 +687,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
 
     /* ---------------- leave_outs table ---------------- */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='leave_outs' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='leave_outs' AND xtype='U')
       CREATE TABLE leave_outs (
         id INT IDENTITY(1,1) PRIMARY KEY,
         student_id INT NOT NULL,
@@ -705,7 +705,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     // Add leave_type to a pre-existing leave_outs table that predates
     // the short_stay / long / emergency feature.
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='leave_outs' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='leave_outs' AND xtype='U')
       AND NOT EXISTS (
         SELECT * FROM sys.columns
         WHERE Name = N'leave_type' AND Object_ID = Object_ID(N'leave_outs')
@@ -757,7 +757,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
 
     for (const [name, type] of leaveOutColumns) {
       await pool.request().query(`
-        IF EXISTS (SELECT * FROM sysobjects WHERE name='leave_outs' AND xtype='U')
+        IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='leave_outs' AND xtype='U')
         AND NOT EXISTS (
           SELECT * FROM sys.columns
           WHERE Name = N'${name}' AND Object_ID = Object_ID(N'leave_outs')
@@ -774,7 +774,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        existing accounts keep working immediately without needing to be
        edited first. */
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='Users' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='Users' AND xtype='U')
       AND NOT EXISTS (
         SELECT * FROM sys.columns
         WHERE Name = N'name' AND Object_ID = Object_ID(N'Users')
@@ -787,7 +787,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        when clicked (e.g. the Leave-out page for a leave-related
        notification). NULL for notifications with nothing to link to. */
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='Notifications' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='Notifications' AND xtype='U')
       AND NOT EXISTS (
         SELECT * FROM sys.columns
         WHERE Name = N'link' AND Object_ID = Object_ID(N'Notifications')
@@ -805,7 +805,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        row yet is treated as enabled by default (see the route
        handler) — only explicit rows turn a page off. */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='PortalPageSettings' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='PortalPageSettings' AND xtype='U')
       CREATE TABLE PortalPageSettings (
         portal NVARCHAR(20) NOT NULL,
         page_key NVARCHAR(200) NOT NULL,
@@ -823,7 +823,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        to 0 the moment that account successfully changes its own password. */
     for (const table of ["Users", "Students", "Teachers"]) {
       await pool.request().query(`
-        IF EXISTS (SELECT * FROM sysobjects WHERE name='${table}' AND xtype='U')
+        IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='${table}' AND xtype='U')
         AND NOT EXISTS (
           SELECT * FROM sys.columns
           WHERE Name = N'mustChangePassword' AND Object_ID = Object_ID(N'${table}')
@@ -837,7 +837,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        "sub_admin" account is allowed to open. NULL/empty for a plain "admin"
        account, which always has full access regardless of this column. */
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='Users' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='Users' AND xtype='U')
       AND NOT EXISTS (
         SELECT * FROM sys.columns
         WHERE Name = N'permissions' AND Object_ID = Object_ID(N'Users')
@@ -851,7 +851,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        with no pages granted yet — an admin should open Users/Registration
        and assign the pages that account needs. */
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='Users' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='Users' AND xtype='U')
       UPDATE Users SET role = 'sub_admin' WHERE LOWER(role) = 'staff'
     `);
 
@@ -863,7 +863,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        right away or schedule it for later. A background tick in
        utils/notificationScheduler.js sweeps for due rows. */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='ScheduledNotifications' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ScheduledNotifications' AND xtype='U')
       CREATE TABLE ScheduledNotifications (
         id INT IDENTITY(1,1) PRIMARY KEY,
         title NVARCHAR(200) NULL,
@@ -889,7 +889,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     // display name so both the broadcast history and every recipient's
     // in-app notification can show who sent it).
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='ScheduledNotifications' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ScheduledNotifications' AND xtype='U')
       AND NOT EXISTS (
         SELECT * FROM sys.columns
         WHERE Name = N'createdByName' AND Object_ID = Object_ID(N'ScheduledNotifications')
@@ -903,7 +903,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        Student/Teacher/User account; DirectSmsLog records every SMS sent
        straight to a typed number or contact (one row per recipient). */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='NotificationContacts' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='NotificationContacts' AND xtype='U')
       CREATE TABLE NotificationContacts (
         id INT IDENTITY(1,1) PRIMARY KEY,
         name NVARCHAR(150) NOT NULL,
@@ -915,12 +915,12 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       )
     `);
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='NotificationContacts' AND xtype='U')
-      AND NOT EXISTS (SELECT * FROM sys.indexes WHERE name='UX_NotificationContacts_phone' AND object_id = OBJECT_ID(N'NotificationContacts'))
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='NotificationContacts' AND xtype='U')
+      AND NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='UX_NotificationContacts_phone' AND object_id = OBJECT_ID(N'NotificationContacts'))
       CREATE UNIQUE INDEX UX_NotificationContacts_phone ON NotificationContacts (phone)
     `);
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='DirectSmsLog' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='DirectSmsLog' AND xtype='U')
       CREATE TABLE DirectSmsLog (
         id INT IDENTITY(1,1) PRIMARY KEY,
         recipientName NVARCHAR(150) NULL,
@@ -946,7 +946,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        equivalent environment variable whenever a column is NULL, so
        nothing already relying on .env breaks. */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='NotificationSettings' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='NotificationSettings' AND xtype='U')
       CREATE TABLE NotificationSettings (
         id INT NOT NULL PRIMARY KEY DEFAULT 1,
         emailHost NVARCHAR(200) NULL,
@@ -980,7 +980,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       ["atSandbox", "BIT"],
     ]) {
       await pool.request().query(`
-        IF EXISTS (SELECT * FROM sysobjects WHERE name='NotificationSettings' AND xtype='U')
+        IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='NotificationSettings' AND xtype='U')
         AND NOT EXISTS (
           SELECT * FROM sys.columns
           WHERE Name = N'${col}' AND Object_ID = Object_ID(N'NotificationSettings')
@@ -996,7 +996,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        returned by the photo upload middleware (e.g. /uploads/photos/xyz.jpg),
        not the file itself. */
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='Students' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='Students' AND xtype='U')
       AND NOT EXISTS (
         SELECT * FROM sys.columns
         WHERE Name = N'photoUrl' AND Object_ID = Object_ID(N'Students')
@@ -1005,7 +1005,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     `);
 
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='Teachers' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='Teachers' AND xtype='U')
       AND NOT EXISTS (
         SELECT * FROM sys.columns
         WHERE Name = N'photoUrl' AND Object_ID = Object_ID(N'Teachers')
@@ -1031,7 +1031,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     ];
     for (const [name, type] of leaveGateColumns) {
       await pool.request().query(`
-        IF EXISTS (SELECT * FROM sysobjects WHERE name='leave_outs' AND xtype='U')
+        IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='leave_outs' AND xtype='U')
         AND NOT EXISTS (
           SELECT * FROM sys.columns
           WHERE Name = N'${name}' AND Object_ID = Object_ID(N'leave_outs')
@@ -1056,7 +1056,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     ];
     for (const [name, type] of leaveCodeGateColumns) {
       await pool.request().query(`
-        IF EXISTS (SELECT * FROM sysobjects WHERE name='leave_outs' AND xtype='U')
+        IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='leave_outs' AND xtype='U')
         AND NOT EXISTS (
           SELECT * FROM sys.columns
           WHERE Name = N'${name}' AND Object_ID = Object_ID(N'leave_outs')
@@ -1074,7 +1074,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        kitchen staff can verify by code alone without also needing to
        know whose it is. */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='meal_daily_codes' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='meal_daily_codes' AND xtype='U')
       CREATE TABLE meal_daily_codes (
         id INT IDENTITY(1,1) PRIMARY KEY,
         student_id INT NOT NULL,
@@ -1097,7 +1097,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        needed from Sub-Admin 2, Sub-Admin 1, or Admin. See
        leaveOutRoutes.js for where this is read/written. */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='leave_auto_approve' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='leave_auto_approve' AND xtype='U')
       CREATE TABLE leave_auto_approve (
         id INT IDENTITY(1,1) PRIMARY KEY,
         student_id INT NOT NULL,
@@ -1122,7 +1122,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        accounts (mustChangePassword still 1, meaning they've never
        even logged in yet) start with profileCompleted = 0. */
     const studentsTableExists = await pool.request().query(`
-      SELECT * FROM sysobjects WHERE name='Students' AND xtype='U'
+      SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='Students' AND xtype='U'
     `);
 
     if (studentsTableExists.recordset.length > 0) {
@@ -1149,7 +1149,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        backend/routes/profileChangeRequests.js and
        PUT /api/student/profile's profileCompleted check. */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='student_profile_change_requests' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='student_profile_change_requests' AND xtype='U')
       CREATE TABLE student_profile_change_requests (
         id INT IDENTITY(1,1) PRIMARY KEY,
         student_id INT NOT NULL,
@@ -1177,7 +1177,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        the same defaults the public site ships with, so the site
        renders identically before an admin ever touches this page. */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='website_content' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='website_content' AND xtype='U')
       CREATE TABLE website_content (
         id INT IDENTITY(1,1) PRIMARY KEY,
         section_key NVARCHAR(50) NOT NULL UNIQUE,
@@ -1197,7 +1197,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        pruned automatically — see the trim step in the PUT handler
        for how it's kept bounded per section instead. */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='website_content_history' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='website_content_history' AND xtype='U')
       CREATE TABLE website_content_history (
         id INT IDENTITY(1,1) PRIMARY KEY,
         section_key NVARCHAR(50) NOT NULL,
@@ -1208,7 +1208,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       )
     `);
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_website_content_history_section')
+      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='IX_website_content_history_section')
       CREATE INDEX IX_website_content_history_section ON website_content_history (section_key, updated_at DESC)
     `);
 
@@ -1660,7 +1660,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        this is where those submissions now actually land so an admin can
        read them, instead of silently vanishing on every page refresh. */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='contact_messages' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='contact_messages' AND xtype='U')
       CREATE TABLE contact_messages (
         id INT IDENTITY(1,1) PRIMARY KEY,
         name NVARCHAR(200) NOT NULL,
@@ -1679,7 +1679,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        cover page (existing behavior, unchanged). Set/cleared via
        POST and DELETE /e-assessments/:id/cover-page. */
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessments' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessments' AND xtype='U')
       AND NOT EXISTS (
         SELECT * FROM sys.columns
         WHERE Name = N'cover_page_url' AND Object_ID = Object_ID(N'e_assessments')
@@ -1698,7 +1698,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        dimension-reading ever fails — the frontend falls back to a
        standard A4-portrait ratio in that case. */
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessments' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessments' AND xtype='U')
       AND NOT EXISTS (
         SELECT * FROM sys.columns
         WHERE Name = N'cover_page_width' AND Object_ID = Object_ID(N'e_assessments')
@@ -1706,7 +1706,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       ALTER TABLE e_assessments ADD cover_page_width FLOAT NULL
     `);
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessments' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessments' AND xtype='U')
       AND NOT EXISTS (
         SELECT * FROM sys.columns
         WHERE Name = N'cover_page_height' AND Object_ID = Object_ID(N'e_assessments')
@@ -1723,7 +1723,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        No FK constraint, matching e_assessment_question_setters above —
        this codebase doesn't enforce FKs on these support tables. */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_question_images' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_question_images' AND xtype='U')
       CREATE TABLE e_assessment_question_images (
         id INT IDENTITY(1,1) PRIMARY KEY,
         question_id INT NOT NULL,
@@ -1744,7 +1744,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        will) have several. No FK constraint, same as the other
        e_assessment_* support tables in this file. */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_violation_photos' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_violation_photos' AND xtype='U')
       CREATE TABLE e_assessment_violation_photos (
         id INT IDENTITY(1,1) PRIMARY KEY,
         session_id INT NOT NULL,
@@ -1759,7 +1759,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     await pool.request().query(`
       IF NOT EXISTS (
         SELECT * FROM sys.indexes
-        WHERE name = 'IX_e_assessment_violation_photos_session'
+        WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = 'IX_e_assessment_violation_photos_session'
         AND object_id = OBJECT_ID('e_assessment_violation_photos')
       )
       CREATE INDEX IX_e_assessment_violation_photos_session
@@ -1778,7 +1778,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       ["screenshot_url", "NVARCHAR(500)"],
     ]) {
       await pool.request().query(`
-        IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_violation_photos' AND xtype='U')
+        IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_violation_photos' AND xtype='U')
         AND NOT EXISTS (
           SELECT * FROM sys.columns
           WHERE Name = N'${col}' AND Object_ID = Object_ID(N'e_assessment_violation_photos')
@@ -1792,7 +1792,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        the public website's Footer, same "used to go nowhere" gap as
        contact_messages above. */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='newsletter_subscribers' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='newsletter_subscribers' AND xtype='U')
       CREATE TABLE newsletter_subscribers (
         id INT IDENTITY(1,1) PRIMARY KEY,
         email NVARCHAR(200) NOT NULL UNIQUE,
@@ -1813,7 +1813,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        e_assessment_answers), so autosave can't accidentally finalize a
        score the teacher hasn't actually awarded yet. */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_marking_sessions' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_marking_sessions' AND xtype='U')
       CREATE TABLE e_assessment_marking_sessions (
         id INT IDENTITY(1,1) PRIMARY KEY,
         e_assessment_id INT NOT NULL,
@@ -1831,7 +1831,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        collected results back once connectivity returns. See
        routes/localSync.js + controllers/syncController.js. */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_sync_devices' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_sync_devices' AND xtype='U')
       CREATE TABLE e_assessment_sync_devices (
         id INT IDENTITY(1,1) PRIMARY KEY,
         device_name NVARCHAR(200) NOT NULL,
@@ -1845,7 +1845,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       )
     `);
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_sync_device_assessments' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_sync_device_assessments' AND xtype='U')
       CREATE TABLE e_assessment_sync_device_assessments (
         id INT IDENTITY(1,1) PRIMARY KEY,
         device_id INT NOT NULL,
@@ -1855,7 +1855,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       )
     `);
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_sync_logs' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_sync_logs' AND xtype='U')
       CREATE TABLE e_assessment_sync_logs (
         id INT IDENTITY(1,1) PRIMARY KEY,
         device_id INT NOT NULL,
@@ -1869,7 +1869,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       )
     `);
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_submissions' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_submissions' AND xtype='U')
       AND NOT EXISTS (
         SELECT * FROM sys.columns
         WHERE Name = N'sync_batch_id' AND Object_ID = Object_ID(N'e_assessment_submissions')
@@ -1933,7 +1933,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       .input("seedPhone", sql.NVarChar, isDefaultTenant ? "059-22001" : null)
       .input("seedEmail", sql.NVarChar, isDefaultTenant ? "knec@asumbi.ac.ke" : null)
       .query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='SchoolSettings' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='SchoolSettings' AND xtype='U')
       BEGIN
         CREATE TABLE SchoolSettings (
           id INT PRIMARY KEY,
@@ -1974,7 +1974,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        for a school that never opens the new "Report Theme" picker on
        the School Settings page. */
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='SchoolSettings' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='SchoolSettings' AND xtype='U')
       AND NOT EXISTS (
         SELECT * FROM sys.columns
         WHERE Name = N'reportTheme' AND Object_ID = Object_ID(N'SchoolSettings')
@@ -1993,7 +1993,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        placeholder box, the same convention StudentReport.jsx already
        uses on screen. */
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='SchoolSettings' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='SchoolSettings' AND xtype='U')
       AND NOT EXISTS (
         SELECT * FROM sys.columns
         WHERE Name = N'stampUrl' AND Object_ID = Object_ID(N'SchoolSettings')
@@ -2005,7 +2005,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        School Settings; printed top-right on downloadable documents, opposite the
        school logo (top-left). NULL = none uploaded, headers look as before. */
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='SchoolSettings' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='SchoolSettings' AND xtype='U')
       AND NOT EXISTS (
         SELECT * FROM sys.columns
         WHERE Name = N'governmentLogoUrl' AND Object_ID = Object_ID(N'SchoolSettings')
@@ -2023,7 +2023,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        read. NULL/'[]' = no restriction, i.e. show every subject, which
        is the same behaviour a school had before this column existed. */
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='SchoolSettings' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='SchoolSettings' AND xtype='U')
       AND NOT EXISTS (
         SELECT * FROM sys.columns
         WHERE Name = N'reportSubjects' AND Object_ID = Object_ID(N'SchoolSettings')
@@ -2045,7 +2045,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        instead so the report stays correct if that teacher's name is
        ever corrected. Managed from the School Settings page. */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='SchoolOfficials' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='SchoolOfficials' AND xtype='U')
       BEGIN
         CREATE TABLE SchoolOfficials (
           id INT IDENTITY(1,1) PRIMARY KEY,
@@ -2067,7 +2067,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     // Existing installs: add teacherId to link an official to a Teachers
     // record instead of (or as well as) a hand-typed name — see above.
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='SchoolOfficials' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='SchoolOfficials' AND xtype='U')
       AND NOT EXISTS (
         SELECT * FROM sys.columns
         WHERE Name = N'teacherId' AND Object_ID = Object_ID(N'SchoolOfficials')
@@ -2084,7 +2084,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        logoUrl/stampUrl. NULL = no signature uploaded yet, in which case
        the report falls back to the blank line it always used. */
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='SchoolOfficials' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='SchoolOfficials' AND xtype='U')
       AND NOT EXISTS (
         SELECT * FROM sys.columns
         WHERE Name = N'signatureUrl' AND Object_ID = Object_ID(N'SchoolOfficials')
@@ -2102,7 +2102,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        stamp uploaded yet, in which case the report shows the dashed
        placeholder box it always used for a missing stamp. */
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='SchoolOfficials' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='SchoolOfficials' AND xtype='U')
       AND NOT EXISTS (
         SELECT * FROM sys.columns
         WHERE Name = N'stampUrl' AND Object_ID = Object_ID(N'SchoolOfficials')
@@ -2125,7 +2125,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        "Lecturer", "Class Prefect-in-Charge", etc.). `name` mirrors
        SchoolOfficials' hand-typed-vs-linked-teacher pattern exactly. */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='ClassTeachers' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ClassTeachers' AND xtype='U')
       BEGIN
         CREATE TABLE ClassTeachers (
           id INT IDENTITY(1,1) PRIMARY KEY,
@@ -2147,7 +2147,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        Lecturer's Remarks" sign-off line. See POST
        /api/school-settings/class-teachers/signature. */
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='ClassTeachers' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ClassTeachers' AND xtype='U')
       AND NOT EXISTS (
         SELECT * FROM sys.columns
         WHERE Name = N'signatureUrl' AND Object_ID = Object_ID(N'ClassTeachers')
@@ -2162,7 +2162,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        Remarks" sign-off block. See POST
        /api/school-settings/class-teachers/stamp. */
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='ClassTeachers' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ClassTeachers' AND xtype='U')
       AND NOT EXISTS (
         SELECT * FROM sys.columns
         WHERE Name = N'stampUrl' AND Object_ID = Object_ID(N'ClassTeachers')
@@ -2195,7 +2195,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        getKnecGrade/getRemark/getOverallResult used, so behavior is
        byte-for-byte unchanged until an admin edits something. */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='GradingSystem' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='GradingSystem' AND xtype='U')
       BEGIN
         CREATE TABLE GradingSystem (
           id INT PRIMARY KEY,
@@ -2273,7 +2273,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        than duplicate its questions").
     ========================================================= */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='main_examinations' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='main_examinations' AND xtype='U')
       CREATE TABLE main_examinations (
         id INT IDENTITY(1,1) PRIMARY KEY,
         name NVARCHAR(200) NOT NULL,
@@ -2315,7 +2315,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     await pool.request().query(`
       IF NOT EXISTS (
         SELECT * FROM sys.indexes
-        WHERE name = N'UQ_main_examinations_exam_code' AND object_id = Object_ID(N'main_examinations')
+        WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'UQ_main_examinations_exam_code' AND object_id = Object_ID(N'main_examinations')
       )
       CREATE UNIQUE NONCLUSTERED INDEX UQ_main_examinations_exam_code
       ON main_examinations(exam_code) WHERE exam_code IS NOT NULL
@@ -2334,7 +2334,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        admin to schedule a subject slot before an assessment has been
        attached to it yet. */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='exam_subject_sessions' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='exam_subject_sessions' AND xtype='U')
       CREATE TABLE exam_subject_sessions (
         id INT IDENTITY(1,1) PRIMARY KEY,
         main_examination_id INT NOT NULL,
@@ -2437,7 +2437,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        details is a small JSON string (not parsed here) so new event
        types never need a schema change. */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='exam_audit_log' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='exam_audit_log' AND xtype='U')
       CREATE TABLE exam_audit_log (
         id INT IDENTITY(1,1) PRIMARY KEY,
         main_examination_id INT NULL,
@@ -2471,7 +2471,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     await pool.request().query(`
       IF NOT EXISTS (
         SELECT * FROM sys.indexes
-        WHERE name = N'IX_main_examinations_is_report_exam' AND object_id = Object_ID(N'main_examinations')
+        WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'IX_main_examinations_is_report_exam' AND object_id = Object_ID(N'main_examinations')
       )
       CREATE NONCLUSTERED INDEX IX_main_examinations_is_report_exam
       ON main_examinations(is_report_exam)
@@ -2548,7 +2548,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     await pool.request().query(`
       IF NOT EXISTS (
         SELECT * FROM sys.indexes
-        WHERE name = N'IX_Marks_assessmentId_subjectId_studentId' AND object_id = Object_ID(N'Marks')
+        WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'IX_Marks_assessmentId_subjectId_studentId' AND object_id = Object_ID(N'Marks')
       )
       CREATE NONCLUSTERED INDEX IX_Marks_assessmentId_subjectId_studentId
       ON Marks(assessmentId, subjectId, studentId)
@@ -2556,7 +2556,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     await pool.request().query(`
       IF NOT EXISTS (
         SELECT * FROM sys.indexes
-        WHERE name = N'IX_Marks_studentId' AND object_id = Object_ID(N'Marks')
+        WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'IX_Marks_studentId' AND object_id = Object_ID(N'Marks')
       )
       CREATE NONCLUSTERED INDEX IX_Marks_studentId
       ON Marks(studentId)
@@ -2564,7 +2564,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     await pool.request().query(`
       IF NOT EXISTS (
         SELECT * FROM sys.indexes
-        WHERE name = N'IX_Assessments_sourceSystem_sourceRefId' AND object_id = Object_ID(N'Assessments')
+        WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'IX_Assessments_sourceSystem_sourceRefId' AND object_id = Object_ID(N'Assessments')
       )
       CREATE NONCLUSTERED INDEX IX_Assessments_sourceSystem_sourceRefId
       ON Assessments(sourceSystem, sourceRefId)
@@ -2612,7 +2612,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        examinations"). CHECK constraints make a negative balance a hard
        DB-level impossibility, not just an application-level one. */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='institution_wallets' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='institution_wallets' AND xtype='U')
       BEGIN
         CREATE TABLE institution_wallets (
           id INT PRIMARY KEY,
@@ -2659,7 +2659,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        handling") — retrying the same logical operation with the same
        key is a no-op, enforced by the unique filtered index below. */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='wallet_ledger' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='wallet_ledger' AND xtype='U')
       CREATE TABLE wallet_ledger (
         id INT IDENTITY(1,1) PRIMARY KEY,
         entry_type NVARCHAR(30) NOT NULL,
@@ -2679,7 +2679,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     await pool.request().query(`
       IF NOT EXISTS (
         SELECT * FROM sys.indexes
-        WHERE name = N'UQ_wallet_ledger_idempotency_key' AND object_id = Object_ID(N'wallet_ledger')
+        WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'UQ_wallet_ledger_idempotency_key' AND object_id = Object_ID(N'wallet_ledger')
       )
       CREATE UNIQUE NONCLUSTERED INDEX UQ_wallet_ledger_idempotency_key
       ON wallet_ledger(idempotency_key) WHERE idempotency_key IS NOT NULL
@@ -2687,7 +2687,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     await pool.request().query(`
       IF NOT EXISTS (
         SELECT * FROM sys.indexes
-        WHERE name = N'IX_wallet_ledger_main_examination_id' AND object_id = Object_ID(N'wallet_ledger')
+        WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'IX_wallet_ledger_main_examination_id' AND object_id = Object_ID(N'wallet_ledger')
       )
       CREATE NONCLUSTERED INDEX IX_wallet_ledger_main_examination_id
       ON wallet_ledger(main_examination_id)
@@ -2695,7 +2695,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     await pool.request().query(`
       IF NOT EXISTS (
         SELECT * FROM sys.indexes
-        WHERE name = N'IX_wallet_ledger_student_id' AND object_id = Object_ID(N'wallet_ledger')
+        WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'IX_wallet_ledger_student_id' AND object_id = Object_ID(N'wallet_ledger')
       )
       CREATE NONCLUSTERED INDEX IX_wallet_ledger_student_id
       ON wallet_ledger(student_id)
@@ -2716,7 +2716,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        verified, since verification is the manual step finance did
        before touching this system at all). */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='institution_payments' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='institution_payments' AND xtype='U')
       CREATE TABLE institution_payments (
         id INT IDENTITY(1,1) PRIMARY KEY,
         payment_reference NVARCHAR(80) NOT NULL,
@@ -2733,7 +2733,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     await pool.request().query(`
       IF NOT EXISTS (
         SELECT * FROM sys.indexes
-        WHERE name = N'UQ_institution_payments_reference' AND object_id = Object_ID(N'institution_payments')
+        WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'UQ_institution_payments_reference' AND object_id = Object_ID(N'institution_payments')
       )
       CREATE UNIQUE NONCLUSTERED INDEX UQ_institution_payments_reference
       ON institution_payments(payment_reference)
@@ -2770,7 +2770,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        original issuance row (spec: "Never delete financial ledger
        entries; use compensating transactions for reversals"). */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='credit_issuances' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='credit_issuances' AND xtype='U')
       CREATE TABLE credit_issuances (
         id INT IDENTITY(1,1) PRIMARY KEY,
         issuance_reference NVARCHAR(40) NOT NULL,
@@ -2795,7 +2795,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     await pool.request().query(`
       IF NOT EXISTS (
         SELECT * FROM sys.indexes
-        WHERE name = N'UQ_credit_issuances_reference' AND object_id = Object_ID(N'credit_issuances')
+        WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'UQ_credit_issuances_reference' AND object_id = Object_ID(N'credit_issuances')
       )
       CREATE UNIQUE NONCLUSTERED INDEX UQ_credit_issuances_reference
       ON credit_issuances(issuance_reference)
@@ -2803,7 +2803,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     await pool.request().query(`
       IF NOT EXISTS (
         SELECT * FROM sys.indexes
-        WHERE name = N'IX_credit_issuances_payment_id' AND object_id = Object_ID(N'credit_issuances')
+        WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'IX_credit_issuances_payment_id' AND object_id = Object_ID(N'credit_issuances')
       )
       CREATE NONCLUSTERED INDEX IX_credit_issuances_payment_id
       ON credit_issuances(institution_payment_id)
@@ -2837,7 +2837,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        created after a prior one was released (e.g. re-admitted after
        being removed), since the filter excludes released rows. */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='student_exam_entitlements' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='student_exam_entitlements' AND xtype='U')
       CREATE TABLE student_exam_entitlements (
         id INT IDENTITY(1,1) PRIMARY KEY,
         student_id INT NOT NULL,
@@ -2858,7 +2858,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     await pool.request().query(`
       IF NOT EXISTS (
         SELECT * FROM sys.indexes
-        WHERE name = N'UQ_student_exam_entitlements_active' AND object_id = Object_ID(N'student_exam_entitlements')
+        WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'UQ_student_exam_entitlements_active' AND object_id = Object_ID(N'student_exam_entitlements')
       )
       CREATE UNIQUE NONCLUSTERED INDEX UQ_student_exam_entitlements_active
       ON student_exam_entitlements(student_id, main_examination_id)
@@ -2867,7 +2867,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     await pool.request().query(`
       IF NOT EXISTS (
         SELECT * FROM sys.indexes
-        WHERE name = N'IX_student_exam_entitlements_main_exam' AND object_id = Object_ID(N'student_exam_entitlements')
+        WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'IX_student_exam_entitlements_main_exam' AND object_id = Object_ID(N'student_exam_entitlements')
       )
       CREATE NONCLUSTERED INDEX IX_student_exam_entitlements_main_exam
       ON student_exam_entitlements(main_examination_id, status)
@@ -2882,7 +2882,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        one default row (main_examination_id IS NULL) and at most one
        override per exam, both enforced by filtered unique indexes. */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='institution_exam_billing_settings' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='institution_exam_billing_settings' AND xtype='U')
       CREATE TABLE institution_exam_billing_settings (
         id INT IDENTITY(1,1) PRIMARY KEY,
         main_examination_id INT NULL,
@@ -2897,7 +2897,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     await pool.request().query(`
       IF NOT EXISTS (
         SELECT * FROM sys.indexes
-        WHERE name = N'UQ_institution_billing_default' AND object_id = Object_ID(N'institution_exam_billing_settings')
+        WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'UQ_institution_billing_default' AND object_id = Object_ID(N'institution_exam_billing_settings')
       )
       CREATE UNIQUE NONCLUSTERED INDEX UQ_institution_billing_default
       ON institution_exam_billing_settings(main_examination_id)
@@ -2906,7 +2906,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     await pool.request().query(`
       IF NOT EXISTS (
         SELECT * FROM sys.indexes
-        WHERE name = N'UQ_institution_billing_per_exam' AND object_id = Object_ID(N'institution_exam_billing_settings')
+        WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'UQ_institution_billing_per_exam' AND object_id = Object_ID(N'institution_exam_billing_settings')
       )
       CREATE UNIQUE NONCLUSTERED INDEX UQ_institution_billing_per_exam
       ON institution_exam_billing_settings(main_examination_id)
@@ -2925,7 +2925,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        institution collects the fee, or 'waived' if the institution
        chooses not to charge a specific student. */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='student_exam_payments' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='student_exam_payments' AND xtype='U')
       CREATE TABLE student_exam_payments (
         id INT IDENTITY(1,1) PRIMARY KEY,
         student_id INT NOT NULL,
@@ -2946,7 +2946,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     await pool.request().query(`
       IF NOT EXISTS (
         SELECT * FROM sys.indexes
-        WHERE name = N'UQ_student_exam_payments_student_exam' AND object_id = Object_ID(N'student_exam_payments')
+        WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'UQ_student_exam_payments_student_exam' AND object_id = Object_ID(N'student_exam_payments')
       )
       CREATE UNIQUE NONCLUSTERED INDEX UQ_student_exam_payments_student_exam
       ON student_exam_payments(student_id, main_examination_id)
@@ -2961,7 +2961,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        a distinct audit domain from exam-lifecycle actions, and the
        spec calls for finance audit records explicitly. */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='finance_audit_log' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='finance_audit_log' AND xtype='U')
       CREATE TABLE finance_audit_log (
         id INT IDENTITY(1,1) PRIMARY KEY,
         action NVARCHAR(100) NOT NULL,
@@ -2987,7 +2987,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        school's profile changes. invoice_number is assigned from the
        identity id inside the creating transaction (INV-YYYY-NNNNN). */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='finance_invoices' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='finance_invoices' AND xtype='U')
       CREATE TABLE finance_invoices (
         id INT IDENTITY(1,1) PRIMARY KEY,
         invoice_number NVARCHAR(40) NULL,
@@ -3021,7 +3021,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     await pool.request().query(`
       IF NOT EXISTS (
         SELECT * FROM sys.indexes
-        WHERE name = N'UQ_finance_invoices_number' AND object_id = Object_ID(N'finance_invoices')
+        WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'UQ_finance_invoices_number' AND object_id = Object_ID(N'finance_invoices')
       )
       CREATE UNIQUE NONCLUSTERED INDEX UQ_finance_invoices_number
       ON finance_invoices(invoice_number) WHERE invoice_number IS NOT NULL
@@ -3035,12 +3035,12 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        subtotal, so every existing report/total keeps working. The old
        "quantity > 0" CHECK is replaced by one that allows 0 for custom. */
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='finance_invoices' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='finance_invoices' AND xtype='U')
       AND NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'invoice_type' AND Object_ID = Object_ID(N'finance_invoices'))
       ALTER TABLE finance_invoices ADD invoice_type NVARCHAR(20) NOT NULL CONSTRAINT DF_finance_invoices_type DEFAULT 'credits'
     `);
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='finance_invoices' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='finance_invoices' AND xtype='U')
       AND NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'items_json' AND Object_ID = Object_ID(N'finance_invoices'))
       ALTER TABLE finance_invoices ADD items_json NVARCHAR(MAX) NULL
     `);
@@ -3049,7 +3049,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       ALTER TABLE finance_invoices DROP CONSTRAINT CK_finance_invoices_quantity
     `);
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='finance_invoices' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='finance_invoices' AND xtype='U')
       AND NOT EXISTS (SELECT * FROM sys.check_constraints WHERE name = N'CK_finance_invoices_quantity_v2')
       ALTER TABLE finance_invoices ADD CONSTRAINT CK_finance_invoices_quantity_v2
         CHECK (credit_quantity > 0 OR (invoice_type = 'custom' AND credit_quantity = 0))
@@ -3063,7 +3063,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        the payment; invoice_id is set when the payment settled an
        invoice. Never edited or deleted. */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='finance_receipts' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='finance_receipts' AND xtype='U')
       CREATE TABLE finance_receipts (
         id INT IDENTITY(1,1) PRIMARY KEY,
         receipt_number NVARCHAR(40) NULL,
@@ -3086,7 +3086,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     await pool.request().query(`
       IF NOT EXISTS (
         SELECT * FROM sys.indexes
-        WHERE name = N'UQ_finance_receipts_payment' AND object_id = Object_ID(N'finance_receipts')
+        WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'UQ_finance_receipts_payment' AND object_id = Object_ID(N'finance_receipts')
       )
       CREATE UNIQUE NONCLUSTERED INDEX UQ_finance_receipts_payment
       ON finance_receipts(institution_payment_id)
@@ -3094,7 +3094,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     await pool.request().query(`
       IF NOT EXISTS (
         SELECT * FROM sys.indexes
-        WHERE name = N'UQ_finance_receipts_number' AND object_id = Object_ID(N'finance_receipts')
+        WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'UQ_finance_receipts_number' AND object_id = Object_ID(N'finance_receipts')
       )
       CREATE UNIQUE NONCLUSTERED INDEX UQ_finance_receipts_number
       ON finance_receipts(receipt_number) WHERE receipt_number IS NOT NULL
@@ -3110,7 +3110,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        logins. Enforced by middleware/authMiddleware.js's financeOnly
        (Phase 3), never by the frontend. */
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='Users' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='Users' AND xtype='U')
       AND NOT EXISTS (
         SELECT * FROM sys.columns
         WHERE Name = N'mfaSecret' AND Object_ID = Object_ID(N'Users')
@@ -3118,7 +3118,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       ALTER TABLE Users ADD mfaSecret NVARCHAR(100) NULL
     `);
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='Users' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='Users' AND xtype='U')
       AND NOT EXISTS (
         SELECT * FROM sys.columns
         WHERE Name = N'mfaEnabled' AND Object_ID = Object_ID(N'Users')
@@ -3128,7 +3128,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     /* update 32: office accounts (admin / module admin / sub-admins) can have a profile photo too; it shows
        in the sidebar avatar instead of initials. Students and Teachers already have photoUrl. */
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sysobjects WHERE name='Users' AND xtype='U')
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='Users' AND xtype='U')
       AND NOT EXISTS (
         SELECT * FROM sys.columns
         WHERE Name = N'photoUrl' AND Object_ID = Object_ID(N'Users')
@@ -3148,7 +3148,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
        database that already has some or all of them. */
 
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='ai_marking_wallets' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_wallets' AND xtype='U')
       CREATE TABLE ai_marking_wallets (
         id INT IDENTITY(1,1) PRIMARY KEY,
         owner_type NVARCHAR(20) NOT NULL,
@@ -3165,14 +3165,14 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       )
     `);
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name = 'UQ_ai_marking_wallets_institution')
-      AND EXISTS (SELECT * FROM sysobjects WHERE name='ai_marking_wallets' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = 'UQ_ai_marking_wallets_institution')
+      AND EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_wallets' AND xtype='U')
       CREATE UNIQUE NONCLUSTERED INDEX UQ_ai_marking_wallets_institution
         ON ai_marking_wallets(owner_type) WHERE owner_type = 'institution'
     `);
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name = 'UQ_ai_marking_wallets_teacher')
-      AND EXISTS (SELECT * FROM sysobjects WHERE name='ai_marking_wallets' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = 'UQ_ai_marking_wallets_teacher')
+      AND EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_wallets' AND xtype='U')
       CREATE UNIQUE NONCLUSTERED INDEX UQ_ai_marking_wallets_teacher
         ON ai_marking_wallets(owner_id) WHERE owner_type = 'teacher'
     `);
@@ -3183,7 +3183,7 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     `);
 
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='ai_marking_ledger' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_ledger' AND xtype='U')
       CREATE TABLE ai_marking_ledger (
         id INT IDENTITY(1,1) PRIMARY KEY,
         wallet_id INT NOT NULL,
@@ -3203,24 +3203,24 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       )
     `);
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name = 'UQ_ai_marking_ledger_idempotency_key')
-      AND EXISTS (SELECT * FROM sysobjects WHERE name='ai_marking_ledger' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = 'UQ_ai_marking_ledger_idempotency_key')
+      AND EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_ledger' AND xtype='U')
       CREATE UNIQUE NONCLUSTERED INDEX UQ_ai_marking_ledger_idempotency_key
         ON ai_marking_ledger(idempotency_key) WHERE idempotency_key IS NOT NULL
     `);
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name = 'IX_ai_marking_ledger_wallet_id')
-      AND EXISTS (SELECT * FROM sysobjects WHERE name='ai_marking_ledger' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = 'IX_ai_marking_ledger_wallet_id')
+      AND EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_ledger' AND xtype='U')
       CREATE NONCLUSTERED INDEX IX_ai_marking_ledger_wallet_id ON ai_marking_ledger(wallet_id)
     `);
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name = 'IX_ai_marking_ledger_job_id')
-      AND EXISTS (SELECT * FROM sysobjects WHERE name='ai_marking_ledger' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = 'IX_ai_marking_ledger_job_id')
+      AND EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_ledger' AND xtype='U')
       CREATE NONCLUSTERED INDEX IX_ai_marking_ledger_job_id ON ai_marking_ledger(ai_marking_job_id)
     `);
 
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='ai_marking_pricing' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_pricing' AND xtype='U')
       CREATE TABLE ai_marking_pricing (
         id INT IDENTITY(1,1) PRIMARY KEY,
         price_per_answer DECIMAL(18,4) NOT NULL,
@@ -3236,14 +3236,14 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       )
     `);
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name = 'IX_ai_marking_pricing_effective')
-      AND EXISTS (SELECT * FROM sysobjects WHERE name='ai_marking_pricing' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = 'IX_ai_marking_pricing_effective')
+      AND EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_pricing' AND xtype='U')
       CREATE NONCLUSTERED INDEX IX_ai_marking_pricing_effective ON ai_marking_pricing(effective_from DESC)
     `);
 
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='ai_marking_jobs' AND xtype='U')
-      AND EXISTS (SELECT * FROM sysobjects WHERE name='main_examinations' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_jobs' AND xtype='U')
+      AND EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='main_examinations' AND xtype='U')
       CREATE TABLE ai_marking_jobs (
         id INT IDENTITY(1,1) PRIMARY KEY,
         e_assessment_id INT NULL,
@@ -3275,30 +3275,30 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       )
     `);
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name = 'UQ_ai_marking_jobs_idempotency_key')
-      AND EXISTS (SELECT * FROM sysobjects WHERE name='ai_marking_jobs' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = 'UQ_ai_marking_jobs_idempotency_key')
+      AND EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_jobs' AND xtype='U')
       CREATE UNIQUE NONCLUSTERED INDEX UQ_ai_marking_jobs_idempotency_key
         ON ai_marking_jobs(idempotency_key) WHERE idempotency_key IS NOT NULL
     `);
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name = 'IX_ai_marking_jobs_status')
-      AND EXISTS (SELECT * FROM sysobjects WHERE name='ai_marking_jobs' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = 'IX_ai_marking_jobs_status')
+      AND EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_jobs' AND xtype='U')
       CREATE NONCLUSTERED INDEX IX_ai_marking_jobs_status ON ai_marking_jobs(status)
     `);
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name = 'IX_ai_marking_jobs_teacher')
-      AND EXISTS (SELECT * FROM sysobjects WHERE name='ai_marking_jobs' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = 'IX_ai_marking_jobs_teacher')
+      AND EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_jobs' AND xtype='U')
       CREATE NONCLUSTERED INDEX IX_ai_marking_jobs_teacher ON ai_marking_jobs(teacher_id)
     `);
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name = 'IX_ai_marking_jobs_assessment')
-      AND EXISTS (SELECT * FROM sysobjects WHERE name='ai_marking_jobs' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = 'IX_ai_marking_jobs_assessment')
+      AND EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_jobs' AND xtype='U')
       CREATE NONCLUSTERED INDEX IX_ai_marking_jobs_assessment ON ai_marking_jobs(e_assessment_id)
     `);
 
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='ai_marking_evaluations' AND xtype='U')
-      AND EXISTS (SELECT * FROM sysobjects WHERE name='ai_marking_jobs' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_evaluations' AND xtype='U')
+      AND EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_jobs' AND xtype='U')
       CREATE TABLE ai_marking_evaluations (
         id INT IDENTITY(1,1) PRIMARY KEY,
         ai_marking_job_id INT NOT NULL,
@@ -3326,13 +3326,13 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       )
     `);
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name = 'IX_ai_marking_evaluations_job')
-      AND EXISTS (SELECT * FROM sysobjects WHERE name='ai_marking_evaluations' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = 'IX_ai_marking_evaluations_job')
+      AND EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_evaluations' AND xtype='U')
       CREATE NONCLUSTERED INDEX IX_ai_marking_evaluations_job ON ai_marking_evaluations(ai_marking_job_id)
     `);
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name = 'UQ_ai_marking_evaluations_job_submission_question')
-      AND EXISTS (SELECT * FROM sysobjects WHERE name='ai_marking_evaluations' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = 'UQ_ai_marking_evaluations_job_submission_question')
+      AND EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_evaluations' AND xtype='U')
       CREATE UNIQUE NONCLUSTERED INDEX UQ_ai_marking_evaluations_job_submission_question
         ON ai_marking_evaluations(ai_marking_job_id, submission_id, question_id)
     `);

@@ -27,7 +27,7 @@ async function ensureElectionSchema(pool, sql) {
   try {
     /* ---------------- election_elections ---------------- */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='election_elections' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='election_elections' AND xtype='U')
       CREATE TABLE election_elections (
         id INT IDENTITY(1,1) PRIMARY KEY,
         title NVARCHAR(200) NOT NULL,
@@ -48,7 +48,7 @@ async function ensureElectionSchema(pool, sql) {
 
     /* ---------------- election_posts ---------------- */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='election_posts' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='election_posts' AND xtype='U')
       CREATE TABLE election_posts (
         id INT IDENTITY(1,1) PRIMARY KEY,
         electionId INT NOT NULL,
@@ -63,13 +63,13 @@ async function ensureElectionSchema(pool, sql) {
       )
     `);
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_election_posts_election' AND object_id = OBJECT_ID('election_posts'))
+      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='IX_election_posts_election' AND object_id = OBJECT_ID('election_posts'))
       CREATE INDEX IX_election_posts_election ON election_posts(electionId)
     `);
 
     /* ---------------- election_parties ---------------- */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='election_parties' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='election_parties' AND xtype='U')
       CREATE TABLE election_parties (
         id INT IDENTITY(1,1) PRIMARY KEY,
         electionId INT NOT NULL,
@@ -86,7 +86,7 @@ async function ensureElectionSchema(pool, sql) {
 
     /* ---------------- election_applications ---------------- */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='election_applications' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='election_applications' AND xtype='U')
       CREATE TABLE election_applications (
         id INT IDENTITY(1,1) PRIMARY KEY,
         electionId INT NOT NULL,
@@ -106,13 +106,13 @@ async function ensureElectionSchema(pool, sql) {
       )
     `);
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_election_apps_election' AND object_id = OBJECT_ID('election_applications'))
+      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='IX_election_apps_election' AND object_id = OBJECT_ID('election_applications'))
       CREATE INDEX IX_election_apps_election ON election_applications(electionId)
     `);
 
     /* ---------------- election_candidates ---------------- */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='election_candidates' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='election_candidates' AND xtype='U')
       CREATE TABLE election_candidates (
         id INT IDENTITY(1,1) PRIMARY KEY,
         electionId INT NOT NULL,
@@ -132,17 +132,17 @@ async function ensureElectionSchema(pool, sql) {
       )
     `);
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_election_cand_election' AND object_id = OBJECT_ID('election_candidates'))
+      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='IX_election_cand_election' AND object_id = OBJECT_ID('election_candidates'))
       CREATE INDEX IX_election_cand_election ON election_candidates(electionId)
     `);
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_election_cand_post' AND object_id = OBJECT_ID('election_candidates'))
+      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='IX_election_cand_post' AND object_id = OBJECT_ID('election_candidates'))
       CREATE INDEX IX_election_cand_post ON election_candidates(postId)
     `);
 
     /* ---------------- election_running_mates ---------------- */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='election_running_mates' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='election_running_mates' AND xtype='U')
       CREATE TABLE election_running_mates (
         id INT IDENTITY(1,1) PRIMARY KEY,
         candidateId INT NOT NULL,
@@ -162,7 +162,7 @@ async function ensureElectionSchema(pool, sql) {
        CANDIDATES_FINALIZED → VOTING_OPEN transition and records
        who generated them and when. */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='election_ballots' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='election_ballots' AND xtype='U')
       CREATE TABLE election_ballots (
         id INT IDENTITY(1,1) PRIMARY KEY,
         electionId INT NOT NULL,
@@ -180,7 +180,7 @@ async function ensureElectionSchema(pool, sql) {
        hard backstop against double voting, on top of the
        application-level checks. */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='election_votes' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='election_votes' AND xtype='U')
       CREATE TABLE election_votes (
         id INT IDENTITY(1,1) PRIMARY KEY,
         electionId INT NOT NULL,
@@ -194,7 +194,7 @@ async function ensureElectionSchema(pool, sql) {
 
     /* ---------------- election_vote_items ---------------- */
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='election_vote_items' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='election_vote_items' AND xtype='U')
       CREATE TABLE election_vote_items (
         id INT IDENTITY(1,1) PRIMARY KEY,
         voteId INT NOT NULL,
@@ -208,7 +208,7 @@ async function ensureElectionSchema(pool, sql) {
       )
     `);
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_election_vi_candidate' AND object_id = OBJECT_ID('election_vote_items'))
+      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='IX_election_vi_candidate' AND object_id = OBJECT_ID('election_vote_items'))
       CREATE INDEX IX_election_vi_candidate ON election_vote_items(candidateId)
     `);
 

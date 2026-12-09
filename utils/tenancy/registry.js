@@ -116,6 +116,14 @@ function createRegistry(deps = {}) {
         if (c) await c.saveMini(fixed).catch(() => {});
       }
     }
+    // update 56: empty mini schools made before admin@<key> existed get it now (skipped when "admin" is already there)
+    for (const m of state.minis.values()) {
+      if (m.status === "ready" && !m.copyData && !building.has(m.key)) {
+        Promise.resolve().then(async () => ops.starterAdmin(await db().getPool(m.key)))
+          .then((added) => { if (added) log.info?.(`[mini] "${m.key}": added admin@${m.key}`); })
+          .catch((e) => log.warn(`[mini] "${m.key}" admin account:`, e.message));
+      }
+    }
     if (!timer && !deps.noTimer) {
       timer = setInterval(() => refresh().catch(() => {}), int("CATALOG_REFRESH_MS", 60000));
       if (timer.unref) timer.unref();
@@ -178,6 +186,23 @@ function createRegistry(deps = {}) {
       } catch (e) { log.warn(`[mini] "${mi.key}" grading scale:`, e.message); }
     },
     masterAdmin: (pool, key) => require("../masterAdmin").ensureMasterAdmin(pool, require("mssql"), key),
+    /* update 56: a mini school that starts empty comes with one school admin: admin@<key>, password 123456.
+       Only added when no account called "admin" is there yet, so a retry never changes a password set since. */
+    starterAdmin: async (pool) => {
+      const sql = require("mssql");
+      const hash = await require("bcryptjs").hash(M.STARTER_ADMIN.password, 10);
+      // a blank copy can be older than the code that adds these columns lazily: add them first (own schema only)
+      await pool.request().query(`IF COL_LENGTH('Users', 'mustChangePassword') IS NULL ALTER TABLE Users ADD mustChangePassword BIT NOT NULL CONSTRAINT DF_Users_mustChangePassword_mini DEFAULT 0;
+        IF COL_LENGTH('Users', 'permissions') IS NULL ALTER TABLE Users ADD permissions NVARCHAR(MAX) NULL;`);
+      const r = await pool.request().input("u", sql.NVarChar(100), M.STARTER_ADMIN.username).input("h", sql.NVarChar(200), hash)
+        .query(`IF NOT EXISTS (SELECT 1 FROM Users WHERE username = @u)
+          BEGIN
+            INSERT INTO Users (username, role, email, password, mustChangePassword, permissions) VALUES (@u, 'admin', NULL, @h, 0, NULL);
+            SELECT 1 AS added;
+          END
+          ELSE SELECT 0 AS added;`);
+      return !!(r.recordset && r.recordset[0] && r.recordset[0].added);
+    },
     afterChange: (key) => { try { require("../responseCache").invalidateTenant(key); } catch { /* not loaded */ } },
     ...(deps.miniOps || {}),
   };
@@ -222,6 +247,7 @@ function createRegistry(deps = {}) {
       const pool = await D.getPool(key);
       await ops.customise(pool, m);
       await ops.masterAdmin(pool, key);
+      if (!m.copyData) await ops.starterAdmin(pool, key);
       readyMemo.set(key, Promise.resolve());
       Object.assign(m, { status: "ready", message: problems.length ? `Ready. ${problems.length} part(s) could not be copied: ${problems.slice(0, 3).join(" | ")}` : null });
       await saveMiniRow(m);

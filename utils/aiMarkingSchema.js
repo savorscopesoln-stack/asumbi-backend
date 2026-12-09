@@ -78,7 +78,7 @@ function triggerSql(triggerName, tableName) {
   `;
   return `
     IF NOT EXISTS (SELECT * FROM sys.triggers WHERE name = '${triggerName}')
-    AND EXISTS (SELECT * FROM sysobjects WHERE name='${tableName}' AND xtype='U')
+    AND EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='${tableName}' AND xtype='U')
     EXEC('${body.replace(/'/g, "''")}')
   `;
 }
@@ -99,7 +99,7 @@ function wrapTx(body) {
 
 function addColumnSql(table, column, definition) {
   return `
-    IF EXISTS (SELECT * FROM sysobjects WHERE name='${table}' AND xtype='U')
+    IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='${table}' AND xtype='U')
     AND NOT EXISTS (
       SELECT * FROM sys.columns WHERE Name = N'${column}' AND Object_ID = Object_ID(N'${table}')
     )
@@ -109,8 +109,8 @@ function addColumnSql(table, column, definition) {
 
 function addIndexSql(name, table, createStatement) {
   return `
-    IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name = '${name}')
-    AND EXISTS (SELECT * FROM sysobjects WHERE name='${table}' AND xtype='U')
+    IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = '${name}')
+    AND EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='${table}' AND xtype='U')
     ${createStatement}
   `;
 }
@@ -152,7 +152,7 @@ function buildStatements() {
 
   /* ---- scheme versions (before evaluations reference them) ---- */
   stmts.push(`
-    IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='ai_marking_scheme_versions' AND xtype='U')
+    IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_scheme_versions' AND xtype='U')
     CREATE TABLE ai_marking_scheme_versions (
       id INT IDENTITY(1,1) PRIMARY KEY,
       question_id INT NOT NULL,                 -- e_assessment_questions.id (no FK: table not tracked in migrations, see audit §2)
@@ -196,22 +196,22 @@ function buildStatements() {
     `NVARCHAR(20) NOT NULL CONSTRAINT DF_ai_marking_evaluations_review_state DEFAULT 'awaiting_review'`
   ));
   stmts.push(`
-    IF EXISTS (SELECT * FROM sysobjects WHERE name='ai_marking_evaluations' AND xtype='U')
+    IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_evaluations' AND xtype='U')
     AND EXISTS (SELECT * FROM sys.columns WHERE Name = N'review_state' AND Object_ID = Object_ID(N'ai_marking_evaluations'))
     AND NOT EXISTS (SELECT * FROM sys.check_constraints WHERE name = 'CK_ai_marking_evaluations_review_state')
     EXEC('ALTER TABLE ai_marking_evaluations ADD CONSTRAINT CK_ai_marking_evaluations_review_state
           CHECK (review_state IN (''awaiting_review'',''approved'',''adjusted'',''rejected'',''superseded''))')
   `);
   stmts.push(`
-    IF EXISTS (SELECT * FROM sysobjects WHERE name='ai_marking_evaluations' AND xtype='U')
+    IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_evaluations' AND xtype='U')
     AND NOT EXISTS (SELECT * FROM sys.check_constraints WHERE name = 'CK_ai_marking_evaluations_final_whole')
     EXEC('ALTER TABLE ai_marking_evaluations ADD CONSTRAINT CK_ai_marking_evaluations_final_whole
           CHECK (teacher_final_mark IS NULL OR (teacher_final_mark = ROUND(teacher_final_mark, 0)
                  AND teacher_final_mark >= 0 AND teacher_final_mark <= max_marks))')
   `);
   stmts.push(`
-    IF EXISTS (SELECT * FROM sysobjects WHERE name='ai_marking_evaluations' AND xtype='U')
-    AND EXISTS (SELECT * FROM sysobjects WHERE name='ai_marking_scheme_versions' AND xtype='U')
+    IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_evaluations' AND xtype='U')
+    AND EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_scheme_versions' AND xtype='U')
     AND EXISTS (SELECT * FROM sys.columns WHERE Name = N'scheme_version_id' AND Object_ID = Object_ID(N'ai_marking_evaluations'))
     AND NOT EXISTS (SELECT * FROM sys.foreign_keys WHERE name = 'FK_ai_marking_evaluations_scheme_version')
     EXEC('ALTER TABLE ai_marking_evaluations ADD CONSTRAINT FK_ai_marking_evaluations_scheme_version
@@ -230,8 +230,8 @@ function buildStatements() {
 
   /* ---- teacher adjustment log ---- */
   stmts.push(`
-    IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='ai_marking_adjustments' AND xtype='U')
-    AND EXISTS (SELECT * FROM sysobjects WHERE name='ai_marking_evaluations' AND xtype='U')
+    IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_adjustments' AND xtype='U')
+    AND EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_evaluations' AND xtype='U')
     CREATE TABLE ai_marking_adjustments (
       id INT IDENTITY(1,1) PRIMARY KEY,
       evaluation_id INT NOT NULL,
@@ -268,14 +268,14 @@ function buildStatements() {
     `).replace(/'/g, "''")}')
   `);
   stmts.push(`
-    IF EXISTS (SELECT * FROM sysobjects WHERE name='ai_marking_evaluations' AND xtype='U')
+    IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_evaluations' AND xtype='U')
     AND NOT EXISTS (SELECT * FROM sys.check_constraints WHERE name = 'CK_ai_marking_evaluations_marks_bounds')
     EXEC('ALTER TABLE ai_marking_evaluations ADD CONSTRAINT CK_ai_marking_evaluations_marks_bounds
           CHECK (suggested_total IS NULL OR (suggested_total >= 0 AND suggested_total <= max_marks))')
   `);
   // Status set gains 'cancelled'. Replace the CHECK only if it does not already allow it.
   stmts.push(`
-    IF EXISTS (SELECT * FROM sysobjects WHERE name='ai_marking_evaluations' AND xtype='U')
+    IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_evaluations' AND xtype='U')
     AND NOT EXISTS (SELECT * FROM sys.check_constraints WHERE name = 'CK_ai_marking_evaluations_status' AND definition LIKE '%cancelled%')
     EXEC('${wrapTx(`
       IF EXISTS (SELECT * FROM sys.check_constraints WHERE name = 'CK_ai_marking_evaluations_status')

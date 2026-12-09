@@ -13,11 +13,11 @@
 ========================================================================= */
 
 const STATEMENTS = [
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='live_settings' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='live_settings' AND xtype='U')
    CREATE TABLE live_settings (id INT NOT NULL PRIMARY KEY, settings_json NVARCHAR(MAX) NULL, updated_by NVARCHAR(120) NULL, updated_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME())`,
 
   // A classroom. scope = school (tenant + teacher_id, free, audience) | public (contributor_id, priced)
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='live_rooms' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='live_rooms' AND xtype='U')
    CREATE TABLE live_rooms (
      id INT IDENTITY(1,1) PRIMARY KEY,
      scope NVARCHAR(10) NOT NULL,
@@ -47,14 +47,14 @@ const STATEMENTS = [
      created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
      updated_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
    )`,
-  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='UX_live_rooms_code' AND object_id=OBJECT_ID('live_rooms'))
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='UX_live_rooms_code' AND object_id=OBJECT_ID('live_rooms'))
    CREATE UNIQUE INDEX UX_live_rooms_code ON live_rooms (code)`,
-  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_live_rooms_tenant' AND object_id=OBJECT_ID('live_rooms'))
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='IX_live_rooms_tenant' AND object_id=OBJECT_ID('live_rooms'))
    CREATE INDEX IX_live_rooms_tenant ON live_rooms (tenant, scope, status)`,
-  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_live_rooms_contributor' AND object_id=OBJECT_ID('live_rooms'))
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='IX_live_rooms_contributor' AND object_id=OBJECT_ID('live_rooms'))
    CREATE INDEX IX_live_rooms_contributor ON live_rooms (contributor_id, status)`,
 
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='live_sessions' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='live_sessions' AND xtype='U')
    CREATE TABLE live_sessions (
      id INT IDENTITY(1,1) PRIMARY KEY,
      room_id INT NOT NULL,
@@ -70,12 +70,12 @@ const STATEMENTS = [
      recap_json NVARCHAR(MAX) NULL,
      created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
    )`,
-  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_live_sessions_room' AND object_id=OBJECT_ID('live_sessions'))
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='IX_live_sessions_room' AND object_id=OBJECT_ID('live_sessions'))
    CREATE INDEX IX_live_sessions_room ON live_sessions (room_id, starts_at)`,
-  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_live_sessions_status' AND object_id=OBJECT_ID('live_sessions'))
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='IX_live_sessions_status' AND object_id=OBJECT_ID('live_sessions'))
    CREATE INDEX IX_live_sessions_status ON live_sessions (status, starts_at)`,
 
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='live_notes' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='live_notes' AND xtype='U')
    CREATE TABLE live_notes (
      id INT IDENTITY(1,1) PRIMARY KEY,
      room_id INT NOT NULL,
@@ -87,11 +87,11 @@ const STATEMENTS = [
      downloadable BIT NOT NULL DEFAULT 1,
      created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
    )`,
-  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_live_notes_room' AND object_id=OBJECT_ID('live_notes'))
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='IX_live_notes_room' AND object_id=OBJECT_ID('live_notes'))
    CREATE INDEX IX_live_notes_room ON live_notes (room_id)`,
 
   // Public learners (anyone: a parent or a learner) — phone + password.
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='live_learners' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='live_learners' AND xtype='U')
    CREATE TABLE live_learners (
      id INT IDENTITY(1,1) PRIMARY KEY,
      phone NVARCHAR(16) NOT NULL,
@@ -106,11 +106,11 @@ const STATEMENTS = [
      last_login_at DATETIME2 NULL,
      created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
    )`,
-  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='UX_live_learners_phone' AND object_id=OBJECT_ID('live_learners'))
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='UX_live_learners_phone' AND object_id=OBJECT_ID('live_learners'))
    CREATE UNIQUE INDEX UX_live_learners_phone ON live_learners (phone)`,
 
   // Who may enter a public class. session_id NULL = the whole class (until expires_at, if any).
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='live_access' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='live_access' AND xtype='U')
    CREATE TABLE live_access (
      id INT IDENTITY(1,1) PRIMARY KEY,
      room_id INT NOT NULL,
@@ -125,12 +125,12 @@ const STATEMENTS = [
      created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
      updated_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
    )`,
-  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_live_access_member' AND object_id=OBJECT_ID('live_access'))
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='IX_live_access_member' AND object_id=OBJECT_ID('live_access'))
    CREATE INDEX IX_live_access_member ON live_access (member_key, room_id)`,
-  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_live_access_room' AND object_id=OBJECT_ID('live_access'))
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='IX_live_access_room' AND object_id=OBJECT_ID('live_access'))
    CREATE INDEX IX_live_access_room ON live_access (room_id, status)`,
 
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='live_orders' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='live_orders' AND xtype='U')
    CREATE TABLE live_orders (
      id INT IDENTITY(1,1) PRIMARY KEY,
      room_id INT NOT NULL,
@@ -151,12 +151,12 @@ const STATEMENTS = [
      created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
      updated_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
    )`,
-  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='UX_live_orders_receipt' AND object_id=OBJECT_ID('live_orders'))
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='UX_live_orders_receipt' AND object_id=OBJECT_ID('live_orders'))
    CREATE UNIQUE INDEX UX_live_orders_receipt ON live_orders (mpesa_receipt) WHERE mpesa_receipt IS NOT NULL`,
-  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_live_orders_checkout' AND object_id=OBJECT_ID('live_orders'))
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='IX_live_orders_checkout' AND object_id=OBJECT_ID('live_orders'))
    CREATE INDEX IX_live_orders_checkout ON live_orders (checkout_request_id)`,
 
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='live_earnings' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='live_earnings' AND xtype='U')
    CREATE TABLE live_earnings (
      id INT IDENTITY(1,1) PRIMARY KEY,
      order_id INT NOT NULL,
@@ -171,10 +171,10 @@ const STATEMENTS = [
      payout_id INT NULL,
      created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
    )`,
-  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='UX_live_earnings_order' AND object_id=OBJECT_ID('live_earnings'))
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='UX_live_earnings_order' AND object_id=OBJECT_ID('live_earnings'))
    CREATE UNIQUE INDEX UX_live_earnings_order ON live_earnings (order_id)`,
 
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='live_payouts' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='live_payouts' AND xtype='U')
    CREATE TABLE live_payouts (
      id INT IDENTITY(1,1) PRIMARY KEY,
      contributor_id INT NOT NULL,
@@ -191,7 +191,7 @@ const STATEMENTS = [
      created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
    )`,
 
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='live_attendance' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='live_attendance' AND xtype='U')
    CREATE TABLE live_attendance (
      id INT IDENTITY(1,1) PRIMARY KEY,
      session_id INT NOT NULL,
@@ -204,10 +204,10 @@ const STATEMENTS = [
      seconds INT NOT NULL DEFAULT 0,
      joins INT NOT NULL DEFAULT 1
    )`,
-  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='UX_live_attendance' AND object_id=OBJECT_ID('live_attendance'))
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='UX_live_attendance' AND object_id=OBJECT_ID('live_attendance'))
    CREATE UNIQUE INDEX UX_live_attendance ON live_attendance (session_id, member_key)`,
 
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='live_ratings' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='live_ratings' AND xtype='U')
    CREATE TABLE live_ratings (
      id INT IDENTITY(1,1) PRIMARY KEY,
      room_id INT NOT NULL,
@@ -218,11 +218,11 @@ const STATEMENTS = [
      hidden BIT NOT NULL DEFAULT 0,
      created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
    )`,
-  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='UX_live_ratings' AND object_id=OBJECT_ID('live_ratings'))
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='UX_live_ratings' AND object_id=OBJECT_ID('live_ratings'))
    CREATE UNIQUE INDEX UX_live_ratings ON live_ratings (room_id, member_key)`,
 
   // In-app notices for public learners (school users get the school's own Notifications inbox).
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='live_notices' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='live_notices' AND xtype='U')
    CREATE TABLE live_notices (
      id INT IDENTITY(1,1) PRIMARY KEY,
      member_key NVARCHAR(80) NOT NULL,
@@ -231,10 +231,10 @@ const STATEMENTS = [
      read_at DATETIME2 NULL,
      created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
    )`,
-  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_live_notices_member' AND object_id=OBJECT_ID('live_notices'))
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='IX_live_notices_member' AND object_id=OBJECT_ID('live_notices'))
    CREATE INDEX IX_live_notices_member ON live_notices (member_key, id)`,
 
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='live_audit' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='live_audit' AND xtype='U')
    CREATE TABLE live_audit (
      id INT IDENTITY(1,1) PRIMARY KEY,
      actor NVARCHAR(160) NOT NULL,

@@ -20,7 +20,7 @@ const MARKABLE = `q.question_type IN ('essay', 'descriptive')`;
 
 async function ensureTable(pool) {
   await pool.request().query(`
-    IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_question_assignments' AND xtype='U')
+    IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_question_assignments' AND xtype='U')
     CREATE TABLE e_assessment_question_assignments (
       id INT IDENTITY(1,1) PRIMARY KEY,
       e_assessment_id INT NOT NULL,
@@ -30,8 +30,8 @@ async function ensureTable(pool) {
       created_at DATETIME NOT NULL DEFAULT GETDATE()
     )`);
   await pool.request().query(`
-    IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessment_question_assignments' AND xtype='U')
-    AND NOT EXISTS (SELECT * FROM sys.indexes WHERE name = N'UX_question_assignments_q' AND object_id = Object_ID(N'e_assessment_question_assignments'))
+    IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_question_assignments' AND xtype='U')
+    AND NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'UX_question_assignments_q' AND object_id = Object_ID(N'e_assessment_question_assignments'))
     CREATE UNIQUE INDEX UX_question_assignments_q ON e_assessment_question_assignments (question_id)`);
 }
 

@@ -28,7 +28,7 @@ const STATEMENTS = [
      updated_by NVARCHAR(100) NULL,
      updated_at DATETIME2 NULL
    )`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_fee_structures_share_code' AND object_id = OBJECT_ID(N'fee_structures'))
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE OBJECT_SCHEMA_NAME(object_id) = SCHEMA_NAME() AND name = N'UX_fee_structures_share_code' AND object_id = OBJECT_ID(N'fee_structures'))
    EXEC(N'CREATE UNIQUE INDEX UX_fee_structures_share_code ON fee_structures (share_code) WHERE share_code IS NOT NULL')`,
 ];
 

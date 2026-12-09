@@ -109,6 +109,7 @@ function setup({ failProvision = false } = {}) {
     copy: async ({ key, parentCfg, onProgress }) => { calls.push(["copy", key, parentCfg.database]); onProgress({ done: 1, total: 2 }); return { tables: 2, rows: 10, problems: [] }; },
     customise: async (pool, m) => calls.push(["customise", pool.key, m.type, m.name]),
     masterAdmin: async (pool, key) => calls.push(["master", pool.key, key]),
+    starterAdmin: async (pool) => { calls.push(["starter", pool.key]); return true; },
     drop: async (pool, key) => calls.push(["drop", pool.key, key]),
     afterChange: () => {},
   };
@@ -138,6 +139,8 @@ test("make a mini school: own user, all tables, copy, school type, master admin;
   calls.length = 0;
   await reg.createMini({ parent: "default", key: "demo2", name: "Empty IB", type: "ib", copyData: false, wait: true });
   assert.ok(!calls.some((c) => c[0] === "copy"));
+  assert.deepStrictEqual(calls.map((c) => c[0]).slice(-2), ["master", "starter"], "an empty mini school gets admin@key");
+  assert.deepStrictEqual(calls[calls.length - 1], ["starter", "demo2"], "made inside the mini school");
   // after a restart the list puts ready mini schools back
   delete db.pools.demo1;
   await reg.refresh();
@@ -218,6 +221,60 @@ test("school type step makes the SchoolSettings columns first (the 'Invalid colu
   const upd = seen.findIndex((t) => /UPDATE SchoolSettings SET institutionType = @t, institutionOptions = @o/.test(t));
   assert.ok(add >= 0 && upd > add, `storage first (${add}) then the update (${upd})`);
   assert.ok(reg);
+});
+
+test("empty mini school: admin@key with password 123456, added once; copied schools keep their own accounts", async () => {
+  const bcrypt = require("bcryptjs");
+  const M = require("../utils/tenancy/mini");
+  assert.deepStrictEqual({ ...M.STARTER_ADMIN }, { username: "admin", password: "123456" });
+  const seen = [];
+  const pool = { request() { const ins = {}; const r = { input(k, _t, v) { ins[k] = v; return r; }, async query(t) { seen.push({ t, ins }); return { recordset: [{ added: 1 }] }; } }; return r; } };
+  const real = createRegistry({ db: fakeDb(), catalog: C.memoryCatalog(), env: { JWT_SECRET: "s" }, log: quiet, noTimer: true });
+  assert.strictEqual(await real._miniOps.starterAdmin(pool), true);
+  assert.ok(/IF COL_LENGTH\('Users', 'mustChangePassword'\) IS NULL ALTER TABLE Users ADD mustChangePassword BIT/.test(seen[0].t) && /COL_LENGTH\('Users', 'permissions'\) IS NULL ALTER TABLE Users ADD permissions/.test(seen[0].t), "Users columns are made first");
+  const { t, ins } = seen[1];
+  assert.ok(/IF NOT EXISTS \(SELECT 1 FROM Users WHERE username = @u\)/.test(t), "never overwrites an admin that is already there");
+  assert.ok(/INSERT INTO Users \(username, role, email, password, mustChangePassword, permissions\) VALUES \(@u, 'admin', NULL, @h, 0, NULL\)/.test(t));
+  assert.ok(!/UPDATE/i.test(t), "a retry never resets a changed password");
+  assert.strictEqual(ins.u, "admin");
+  assert.ok(await bcrypt.compare("123456", ins.h), "stored hashed");
+  // copied mini school: no starter account
+  const { reg, calls } = setup();
+  await reg.start(); await reg.setMock("default", true);
+  await reg.createMini({ parent: "default", key: "demo5", name: "Copied", type: "primary", wait: true });
+  assert.ok(!calls.some((c) => c[0] === "starter"));
+  // older empty mini schools get it after a restart
+  const db = fakeDb(); const catalog = C.memoryCatalog(); const got = [];
+  await catalog.saveMini({ key: "old1", parent: "default", name: "Old", type: "ib", copyData: false, status: "ready" });
+  await catalog.saveMini({ key: "old2", parent: "default", name: "Old2", type: "ib", copyData: true, status: "ready" });
+  const reg3 = createRegistry({ db, catalog, env: { JWT_SECRET: "s" }, log: quiet, noTimer: true, miniOps: { starterAdmin: async (p) => { got.push(p.key); return true; } } });
+  await reg3.start();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepStrictEqual(got, ["old1"]);
+  // the screen tells Finance how to sign in
+  const ui = require("fs").readFileSync(require("path").join(__dirname, "../../frontend/src/components/schools/MiniSchoolsPanel.jsx"), "utf8");
+  assert.ok(/admin@\{m\.key\}<\/b>, password <b>123456/.test(ui));
+});
+
+test("Password Reset in a mini school: schema reads see only the connection's own schema ('Ambiguous column name id' report)", () => {
+  const src = require("fs").readFileSync(require("path").join(__dirname, "../server.js"), "utf8");
+  const reads = src.match(/FROM INFORMATION_SCHEMA\.[A-Z_]+[\s\S]{0,700}?`\)/g) || [];
+  assert.strictEqual(reads.length, 3);
+  for (const r of reads) assert.ok(/\$\{OWN_TABLE\("(TC\.)?TABLE_SCHEMA", "(TC\.)?TABLE_NAME"\)\}/.test(r), r);
+  // the same table "FROM Users" uses: default schema first, then dbo (a school whose login has another default schema keeps working)
+  assert.ok(src.includes("const OWN_TABLE = (schemaCol, nameCol) => `OBJECT_ID(QUOTENAME(${schemaCol}) + N'.' + QUOTENAME(${nameCol})) = OBJECT_ID(QUOTENAME(${nameCol}))`;"));
+  assert.ok(/WHERE t\.name = @table AND t\.object_id = OBJECT_ID\(QUOTENAME\(t\.name\)\)/.test(src));
+  assert.ok(!/const key = `\$\{table\}`;/.test(src), "schema caches are per connection, not shared by every school");
+  // every "does this table / index exist" check is limited to the connection's schema
+  const glob = require("child_process").execSync("grep -rl --include=*.js -e sysobjects -e sys.indexes routes utils controllers server.js", { cwd: require("path").join(__dirname, "..") }).toString().split("\n").filter(Boolean);
+  for (const f of glob) {
+    if (/tenancy\/mini\.js$/.test(f)) continue;
+    const t = require("fs").readFileSync(require("path").join(__dirname, "..", f), "utf8");
+    assert.ok(!/FROM sysobjects WHERE name=/.test(t), `${f}: sysobjects without id=OBJECT_ID(QUOTENAME(name))`);
+    assert.ok(!/FROM sys\.indexes\s+WHERE name/.test(t), `${f}: sys.indexes without the table check`);
+    for (const m of t.matchAll(/FROM sysobjects WHERE ([^'"`]*?)name=/g)) assert.strictEqual(m[1], "id=OBJECT_ID(QUOTENAME(name)) AND ", f);
+    assert.ok(!/SCHEMA_ID\(\)|SCHEMA_NAME\(\)/.test(t), `${f}: plain schema check would miss dbo tables for a login with another default schema`);
+  }
 });
 
 /* ---------------- Finance › Schools › Mini schools API ---------------- */

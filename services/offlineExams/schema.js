@@ -20,11 +20,11 @@
                                (ratio, fixed / rotation, people left out, supervisors) and the schedule
 ========================================================================= */
 const STATEMENTS = [
-  `IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessments' AND xtype='U')
+  `IF EXISTS (SELECT * FROM sysobjects WHERE uid=SCHEMA_ID() AND name='e_assessments' AND xtype='U')
    AND NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'offline_mode' AND Object_ID = Object_ID(N'e_assessments'))
      ALTER TABLE e_assessments ADD offline_mode BIT NOT NULL CONSTRAINT DF_e_assessments_offline_mode DEFAULT 0`,
 
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='offline_exam_settings' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE uid=SCHEMA_ID() AND name='offline_exam_settings' AND xtype='U')
    CREATE TABLE offline_exam_settings (
      k NVARCHAR(60) NOT NULL PRIMARY KEY,
      v NVARCHAR(400) NULL,
@@ -32,7 +32,7 @@ const STATEMENTS = [
      updated_by INT NULL
    )`,
 
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='offline_exam_ca' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE uid=SCHEMA_ID() AND name='offline_exam_ca' AND xtype='U')
    CREATE TABLE offline_exam_ca (
      id INT IDENTITY(1,1) PRIMARY KEY,
      cert_pem NVARCHAR(MAX) NOT NULL,
@@ -40,7 +40,7 @@ const STATEMENTS = [
      created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
    )`,
 
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='offline_exam_rooms' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE uid=SCHEMA_ID() AND name='offline_exam_rooms' AND xtype='U')
    CREATE TABLE offline_exam_rooms (
      id INT IDENTITY(1,1) PRIMARY KEY,
      name NVARCHAR(120) NOT NULL,
@@ -55,7 +55,7 @@ const STATEMENTS = [
      cert_issued_at DATETIME2 NULL
    )`,
 
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='offline_exam_downloads' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE uid=SCHEMA_ID() AND name='offline_exam_downloads' AND xtype='U')
    CREATE TABLE offline_exam_downloads (
      id INT IDENTITY(1,1) PRIMARY KEY,
      assessment_id INT NOT NULL,
@@ -66,7 +66,7 @@ const STATEMENTS = [
      CONSTRAINT UQ_offline_exam_download UNIQUE (assessment_id, student_id, device_id)
    )`,
 
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='offline_exam_copies' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE uid=SCHEMA_ID() AND name='offline_exam_copies' AND xtype='U')
    CREATE TABLE offline_exam_copies (
      id INT IDENTITY(1,1) PRIMARY KEY,
      assessment_id INT NOT NULL,
@@ -89,7 +89,7 @@ const STATEMENTS = [
      CONSTRAINT UQ_offline_exam_copy UNIQUE (assessment_id, student_id, source)
    )`,
 
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='offline_exam_events' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE uid=SCHEMA_ID() AND name='offline_exam_events' AND xtype='U')
    CREATE TABLE offline_exam_events (
      id INT IDENTITY(1,1) PRIMARY KEY,
      assessment_id INT NULL,
@@ -103,7 +103,7 @@ const STATEMENTS = [
      dedupe_key NVARCHAR(200) NULL
    )`,
 
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='offline_exam_groups' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE uid=SCHEMA_ID() AND name='offline_exam_groups' AND xtype='U')
    CREATE TABLE offline_exam_groups (
      id INT IDENTITY(1,1) PRIMARY KEY,
      name NVARCHAR(120) NOT NULL,
@@ -114,7 +114,7 @@ const STATEMENTS = [
      created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
    )`,
 
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='offline_exam_group_invigilators' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE uid=SCHEMA_ID() AND name='offline_exam_group_invigilators' AND xtype='U')
    CREATE TABLE offline_exam_group_invigilators (
      id INT IDENTITY(1,1) PRIMARY KEY,
      group_id INT NOT NULL,
@@ -124,7 +124,7 @@ const STATEMENTS = [
      CONSTRAINT UQ_offline_exam_group_invigilator UNIQUE (group_id, user_kind, user_id)
    )`,
 
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='offline_exam_group_students' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE uid=SCHEMA_ID() AND name='offline_exam_group_students' AND xtype='U')
    CREATE TABLE offline_exam_group_students (
      id INT IDENTITY(1,1) PRIMARY KEY,
      group_id INT NOT NULL,
@@ -138,7 +138,7 @@ const STATEMENTS = [
   `IF COL_LENGTH('offline_exam_groups', 'seats') IS NULL ALTER TABLE offline_exam_groups ADD seats INT NULL`,
   `IF COL_LENGTH('offline_exam_groups', 'block_id') IS NULL ALTER TABLE offline_exam_groups ADD block_id INT NULL`,
   `IF COL_LENGTH('offline_exam_group_students', 'seat_no') IS NULL ALTER TABLE offline_exam_group_students ADD seat_no INT NULL`,
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='offline_exam_blocks' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE uid=SCHEMA_ID() AND name='offline_exam_blocks' AND xtype='U')
    CREATE TABLE offline_exam_blocks (
      id INT IDENTITY(1,1) PRIMARY KEY,
      name NVARCHAR(120) NOT NULL,
@@ -148,7 +148,7 @@ const STATEMENTS = [
      sup_id INT NULL,
      created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
    )`,
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='offline_exam_plans' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE uid=SCHEMA_ID() AND name='offline_exam_plans' AND xtype='U')
    CREATE TABLE offline_exam_plans (
      id INT IDENTITY(1,1) PRIMARY KEY,
      scope_key NVARCHAR(20) NOT NULL,
@@ -159,14 +159,14 @@ const STATEMENTS = [
      CONSTRAINT UQ_offline_exam_plans_scope UNIQUE (scope_key)
    )`,
 
-  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_offline_exam_group_students_student' AND object_id = OBJECT_ID('offline_exam_group_students'))
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE OBJECT_SCHEMA_NAME(object_id) = SCHEMA_NAME() AND name='IX_offline_exam_group_students_student' AND object_id = OBJECT_ID('offline_exam_group_students'))
      CREATE INDEX IX_offline_exam_group_students_student ON offline_exam_group_students (student_id)`,
-  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_offline_exam_group_invigilators_user' AND object_id = OBJECT_ID('offline_exam_group_invigilators'))
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE OBJECT_SCHEMA_NAME(object_id) = SCHEMA_NAME() AND name='IX_offline_exam_group_invigilators_user' AND object_id = OBJECT_ID('offline_exam_group_invigilators'))
      CREATE INDEX IX_offline_exam_group_invigilators_user ON offline_exam_group_invigilators (user_kind, user_id)`,
 
-  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_offline_exam_events_assessment' AND object_id = OBJECT_ID('offline_exam_events'))
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE OBJECT_SCHEMA_NAME(object_id) = SCHEMA_NAME() AND name='IX_offline_exam_events_assessment' AND object_id = OBJECT_ID('offline_exam_events'))
      CREATE INDEX IX_offline_exam_events_assessment ON offline_exam_events (assessment_id, student_id)`,
-  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_offline_exam_events_dedupe' AND object_id = OBJECT_ID('offline_exam_events'))
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE OBJECT_SCHEMA_NAME(object_id) = SCHEMA_NAME() AND name='IX_offline_exam_events_dedupe' AND object_id = OBJECT_ID('offline_exam_events'))
      CREATE INDEX IX_offline_exam_events_dedupe ON offline_exam_events (dedupe_key)`,
 ];
 

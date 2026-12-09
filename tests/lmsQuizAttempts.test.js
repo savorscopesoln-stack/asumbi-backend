@@ -337,7 +337,7 @@ test("routes: 8 student routes (6 attempt routes + 2 flashcard routes), each run
 
 test("schema step 026: idempotent, additive, no foreign keys; unique indexes (one attempt number, ONE open attempt per learner/quiz, one answer row per question); blocklisted; events registered", () => {
   const fs = require("fs"); const src = fs.readFileSync(require.resolve("../utils/lmsSchema"), "utf8"); const i = src.indexOf('"026_lms_quiz_attempts"'); assert.ok(i > 0); const step = src.slice(i, src.indexOf("\n  },", i));
-  assert.ok(/IF NOT EXISTS \(SELECT \* FROM sysobjects WHERE name='lms_quiz_attempts'/.test(step) && /IF NOT EXISTS \(SELECT \* FROM sysobjects WHERE name='lms_quiz_answers'/.test(step) && !/FOREIGN KEY|REFERENCES/.test(step) && !/DROP |ALTER /.test(step));
+  assert.ok(/IF NOT EXISTS \(SELECT \* FROM sysobjects WHERE id=OBJECT_ID\(QUOTENAME\(name\)\) AND name='lms_quiz_attempts'/.test(step) && /IF NOT EXISTS \(SELECT \* FROM sysobjects WHERE id=OBJECT_ID\(QUOTENAME\(name\)\) AND name='lms_quiz_answers'/.test(step) && !/FOREIGN KEY|REFERENCES/.test(step) && !/DROP |ALTER /.test(step));
   assert.ok(/UNIQUE INDEX UX_lms_quiz_attempts_no ON lms_quiz_attempts \(quiz_id, student_id, attempt_no\)/.test(step) && /UNIQUE INDEX UX_lms_quiz_attempts_open ON lms_quiz_attempts \(quiz_id, student_id\) WHERE status = 'in_progress'/.test(step) && /UNIQUE INDEX UX_lms_quiz_answers_q ON lms_quiz_answers \(attempt_id, quiz_question_id\)/.test(step));
   assert.ok(/total_points DECIMAL\(8,2\) NULL/.test(step), "no total until graded");
   const server = fs.readFileSync(require.resolve("../server.js"), "utf8"); assert.ok(server.split("\n").find((l) => l.startsWith("const RECORD_TABLE_BLOCKLIST")).includes('"lms_quiz_attempts", "lms_quiz_answers"'));

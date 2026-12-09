@@ -141,6 +141,6 @@ test("routes: 3 staff routes, each = lms_quizzes gate FIRST, then lms.submission
 test("schema step 027: additive only (guarded ADD of nullable columns + one index), registered in the test runner", () => {
   const fs = require("fs"); const src = fs.readFileSync(require.resolve("../utils/lmsSchema"), "utf8"); const i = src.indexOf('"027_lms_quiz_marking"'); assert.ok(i > 0); const step = src.slice(i, src.indexOf("\n  },", i));
   for (const c of ["comment NVARCHAR(2000) NULL", "marked_by_source NVARCHAR(20) NULL", "marked_by INT NULL", "marked_at DATETIME2 NULL"]) assert.ok(step.includes(`IF COL_LENGTH('lms_quiz_answers', '${c.split(" ")[0]}') IS NULL ALTER TABLE lms_quiz_answers ADD ${c}`), c);
-  assert.ok(!/DROP |DELETE |TRUNCATE |FOREIGN KEY|REFERENCES/.test(step) && /IF NOT EXISTS \(SELECT \* FROM sys\.indexes WHERE name='IX_lms_quiz_attempts_quiz'/.test(step));
+  assert.ok(!/DROP |DELETE |TRUNCATE |FOREIGN KEY|REFERENCES/.test(step) && /IF NOT EXISTS \(SELECT \* FROM sys\.indexes WHERE object_id = OBJECT_ID\(QUOTENAME\(OBJECT_NAME\(object_id\)\)\) AND name='IX_lms_quiz_attempts_quiz'/.test(step));
   assert.ok(fs.readFileSync(require.resolve("./run-all.js"), "utf8").includes('lmsQuizGrading.test.js'));
 });

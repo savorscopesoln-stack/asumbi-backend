@@ -21,7 +21,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 async function ensureTenantLicenseSchema(pool) {
   try {
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='tenant_license' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='tenant_license' AND xtype='U')
       CREATE TABLE tenant_license (
         id INT NOT NULL PRIMARY KEY CONSTRAINT CK_tenant_license_singleton CHECK (id = 1),
         trial_starts_at DATETIME2 NULL,

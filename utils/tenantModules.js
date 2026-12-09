@@ -43,7 +43,7 @@ function expandFlags(moduleKey, { tier, addons, flags } = {}) {
 async function ensureTenantModulesSchema(pool) {
   try {
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='tenant_modules' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='tenant_modules' AND xtype='U')
       CREATE TABLE tenant_modules (
         module_key NVARCHAR(50) NOT NULL PRIMARY KEY,
         enabled BIT NOT NULL DEFAULT 0,

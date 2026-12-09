@@ -34,7 +34,7 @@ const isLocked = (portal, key) => LOCKED.has(`${portal}:${key}`);
 async function ensureTenantPageAccessSchema(pool) {
   try {
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='tenant_page_access' AND xtype='U')
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='tenant_page_access' AND xtype='U')
       CREATE TABLE tenant_page_access (
         portal NVARCHAR(20) NOT NULL,
         page_key NVARCHAR(200) NOT NULL,

@@ -20,7 +20,7 @@ const ready = new WeakSet();
 async function ensureTables(pool) {
   if (ready.has(pool)) return;
   await pool.request().query(`
-    IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='exam_mode_state' AND xtype='U')
+    IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='exam_mode_state' AND xtype='U')
     CREATE TABLE exam_mode_state (
       id INT NOT NULL PRIMARY KEY,
       manual_on BIT NOT NULL DEFAULT 0,
@@ -29,7 +29,7 @@ async function ensureTables(pool) {
       updated_by INT NULL,
       updated_by_name NVARCHAR(150) NULL
     );
-    IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='exam_mode_windows' AND xtype='U')
+    IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='exam_mode_windows' AND xtype='U')
     CREATE TABLE exam_mode_windows (
       id INT IDENTITY(1,1) PRIMARY KEY,
       starts_at DATETIME2 NOT NULL,

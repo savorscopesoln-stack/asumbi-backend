@@ -53,7 +53,7 @@ const SCHEMA = [
     created_by NVARCHAR(120) NULL,
     created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
     updated_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME())`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_pf_login_directory_tenant' AND object_id = OBJECT_ID(N'pf_login_directory'))
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'IX_pf_login_directory_tenant' AND object_id = OBJECT_ID(N'pf_login_directory'))
   CREATE INDEX IX_pf_login_directory_tenant ON pf_login_directory (tenant_key)`,
 ];
 const STATUSES = ["active", "suspended"];

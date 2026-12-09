@@ -74,7 +74,7 @@ test("describeOp gives the admin a readable line", () => {
 /* ---- routes ---- */
 const find = (method, path) => router.stack.find((l) => l.route && l.route.path === path && l.route.methods[method]);
 const last = (layer) => layer.route.stack[layer.route.stack.length - 1].handle;
-const okTables = ["IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='offline_school_state'", () => []];
+const okTables = ["IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='offline_school_state'", () => []];
 
 test("admin routes need sign-in + admin; computer routes need the computer key", () => {
   for (const p of ["/admin", "/admin/clashes"]) assert.ok(find("get", p).route.stack.some((s) => s.handle === protect), p);

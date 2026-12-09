@@ -32,7 +32,7 @@ const TEXT_TYPES = ["char", "varchar", "nchar", "nvarchar", "text", "ntext"];
     const cols = (await pool.request().query(`
       SELECT c.TABLE_NAME t, c.COLUMN_NAME c, c.DATA_TYPE d
       FROM INFORMATION_SCHEMA.COLUMNS c
-      JOIN INFORMATION_SCHEMA.TABLES t ON t.TABLE_NAME = c.TABLE_NAME AND t.TABLE_TYPE = 'BASE TABLE'
+      JOIN INFORMATION_SCHEMA.TABLES t ON t.TABLE_NAME = c.TABLE_NAME AND t.TABLE_SCHEMA = c.TABLE_SCHEMA AND t.TABLE_TYPE = 'BASE TABLE' AND OBJECT_ID(QUOTENAME(t.TABLE_SCHEMA) + N'.' + QUOTENAME(t.TABLE_NAME)) = OBJECT_ID(QUOTENAME(t.TABLE_NAME))
       WHERE c.DATA_TYPE IN (${TEXT_TYPES.map((x) => `'${x}'`).join(",")})`)).recordset;
 
     const found = new Map(); // legacy url -> [{t,c,d}]

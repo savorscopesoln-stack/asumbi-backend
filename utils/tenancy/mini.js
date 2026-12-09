@@ -48,6 +48,9 @@ function configFor(parentCfg, key, env = process.env) {
   return { ...parentCfg, user: userFor(key), password: passwordFor(key, env), pool: { ...(parentCfg.pool || {}), max, min: 0 } };
 }
 
+/* update 56: the school admin every EMPTY mini school starts with (sign in as admin@<key>). Demo schools only. */
+const STARTER_ADMIN = Object.freeze({ username: "admin", password: "123456" });
+
 const q = (name) => `[${String(name).replace(/]/g, "]]")}]`;
 const lit = (s) => `N'${String(s).replace(/'/g, "''")}'`;
 
@@ -273,7 +276,7 @@ function explain(err) {
 }
 
 module.exports = {
-  checkKey, schemaFor, userFor, passwordFor, configFor, provisionSql, dropSql, copyTableSql,
+  STARTER_ADMIN, checkKey, schemaFor, userFor, passwordFor, configFor, provisionSql, dropSql, copyTableSql,
   cloneStructure, createTableSql, addColumnSql, indexSql, fkSql, typeSql, PLATFORM_TABLE,
   COPY_TABLES_SQL, COPY_COLUMNS_SQL, copyFromParent, tableCount, explain, RESERVED_KEYS,
 };

@@ -134,7 +134,7 @@ test("public route: uniform {valid:false} for bad school / no licence / errors, 
 
 test("schema step 032: additive, one table, unique code, ONE ACTIVE certificate per learner per course (filtered), blocked from the generic record editor, new event registered", () => {
   const schema = require("../utils/lmsSchema"); const i = schema.STEPS.findIndex((x) => x.id === "032_lms_certificates"); assert.ok(i === schema.STEPS.length - 14 && i >= 1 && schema.STEPS[i + 1].id === "033_lms_badges" && schema.STEPS[i + 2].id === "034_lms_discussions" && schema.STEPS[i + 3].id === "035_lms_groups" && schema.STEPS[i + 4].id === "036_lms_group_forums" && schema.STEPS[i + 5].id === "037_lms_peer_review", "032 is followed only by badges 033, discussions 034 and groups 035");
-  const t = schema.STEPS[i].sql.join("\n"); assert.ok(/IF NOT EXISTS \(SELECT \* FROM sysobjects WHERE name='lms_certificates'/.test(t) && !/DROP |DELETE |ALTER TABLE [a-z_]+ DROP/i.test(t));
+  const t = schema.STEPS[i].sql.join("\n"); assert.ok(/IF NOT EXISTS \(SELECT \* FROM sysobjects WHERE id=OBJECT_ID\(QUOTENAME\(name\)\) AND name='lms_certificates'/.test(t) && !/DROP |DELETE |ALTER TABLE [a-z_]+ DROP/i.test(t));
   assert.ok(/UX_lms_certificates_code ON lms_certificates \(code\)/.test(t) && /UX_lms_certificates_active ON lms_certificates \(course_id, student_id\) WHERE revoked_at IS NULL/.test(t));
   assert.ok(/RECORD_TABLE_BLOCKLIST = new Set\([^)]*"lms_certificates"/.test(fs.readFileSync(path.join(__dirname, "../server.js"), "utf8")));
   assert.ok(events.on("lms.certificate.issued", () => {}) instanceof Function);

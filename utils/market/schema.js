@@ -13,7 +13,7 @@
 ========================================================================= */
 
 const STATEMENTS = [
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='mkt_settings' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='mkt_settings' AND xtype='U')
    CREATE TABLE mkt_settings (
      id INT NOT NULL PRIMARY KEY,
      settings_json NVARCHAR(MAX) NULL,
@@ -22,7 +22,7 @@ const STATEMENTS = [
    )`,
 
   // Sellers. kind = teacher (a Doravo school's teacher: tenant + teacher_id) | independent (own login: email + password_hash)
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='mkt_contributors' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='mkt_contributors' AND xtype='U')
    CREATE TABLE mkt_contributors (
      id INT IDENTITY(1,1) PRIMARY KEY,
      kind NVARCHAR(16) NOT NULL,
@@ -50,13 +50,13 @@ const STATEMENTS = [
      created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
      updated_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
    )`,
-  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='UX_mkt_contributors_email' AND object_id=OBJECT_ID('mkt_contributors'))
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='UX_mkt_contributors_email' AND object_id=OBJECT_ID('mkt_contributors'))
    CREATE UNIQUE INDEX UX_mkt_contributors_email ON mkt_contributors (email) WHERE email IS NOT NULL`,
-  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='UX_mkt_contributors_teacher' AND object_id=OBJECT_ID('mkt_contributors'))
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='UX_mkt_contributors_teacher' AND object_id=OBJECT_ID('mkt_contributors'))
    CREATE UNIQUE INDEX UX_mkt_contributors_teacher ON mkt_contributors (tenant, teacher_id) WHERE teacher_id IS NOT NULL`,
 
   // An item is what is sold. Its listed (live) details are copied here from the approved revision.
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='mkt_items' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='mkt_items' AND xtype='U')
    CREATE TABLE mkt_items (
      id INT IDENTITY(1,1) PRIMARY KEY,
      contributor_id INT NOT NULL,
@@ -84,13 +84,13 @@ const STATEMENTS = [
      created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
      updated_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
    )`,
-  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_mkt_items_browse' AND object_id=OBJECT_ID('mkt_items'))
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='IX_mkt_items_browse' AND object_id=OBJECT_ID('mkt_items'))
    CREATE INDEX IX_mkt_items_browse ON mkt_items (status, type, curriculum, subject)`,
-  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_mkt_items_owner' AND object_id=OBJECT_ID('mkt_items'))
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='IX_mkt_items_owner' AND object_id=OBJECT_ID('mkt_items'))
    CREATE INDEX IX_mkt_items_owner ON mkt_items (contributor_id, status)`,
 
   // Every version of an item: the contributor edits a draft revision, the moderator approves it, buyers get the approved one.
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='mkt_revisions' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='mkt_revisions' AND xtype='U')
    CREATE TABLE mkt_revisions (
      id INT IDENTITY(1,1) PRIMARY KEY,
      item_id INT NOT NULL,
@@ -105,11 +105,11 @@ const STATEMENTS = [
      created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
      updated_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
    )`,
-  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_mkt_revisions_item' AND object_id=OBJECT_ID('mkt_revisions'))
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='IX_mkt_revisions_item' AND object_id=OBJECT_ID('mkt_revisions'))
    CREATE INDEX IX_mkt_revisions_item ON mkt_revisions (item_id, status)`,
 
   // A school's purchase attempt (one M-Pesa STK push). Money is recorded ONLY from the callback or a Finance confirmation.
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='mkt_orders' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='mkt_orders' AND xtype='U')
    CREATE TABLE mkt_orders (
      id INT IDENTITY(1,1) PRIMARY KEY,
      item_id INT NOT NULL,
@@ -134,15 +134,15 @@ const STATEMENTS = [
      created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
      updated_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
    )`,
-  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='UX_mkt_orders_receipt' AND object_id=OBJECT_ID('mkt_orders'))
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='UX_mkt_orders_receipt' AND object_id=OBJECT_ID('mkt_orders'))
    CREATE UNIQUE INDEX UX_mkt_orders_receipt ON mkt_orders (mpesa_receipt) WHERE mpesa_receipt IS NOT NULL`,
-  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_mkt_orders_checkout' AND object_id=OBJECT_ID('mkt_orders'))
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='IX_mkt_orders_checkout' AND object_id=OBJECT_ID('mkt_orders'))
    CREATE INDEX IX_mkt_orders_checkout ON mkt_orders (checkout_request_id)`,
-  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_mkt_orders_tenant' AND object_id=OBJECT_ID('mkt_orders'))
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='IX_mkt_orders_tenant' AND object_id=OBJECT_ID('mkt_orders'))
    CREATE INDEX IX_mkt_orders_tenant ON mkt_orders (tenant, status)`,
 
   // What a paid order gives the school: the right to use the item (every teacher at that school).
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='mkt_licences' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='mkt_licences' AND xtype='U')
    CREATE TABLE mkt_licences (
      id INT IDENTITY(1,1) PRIMARY KEY,
      order_id INT NOT NULL,
@@ -154,13 +154,13 @@ const STATEMENTS = [
      revoked_at DATETIME2 NULL,
      created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
    )`,
-  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='UX_mkt_licences_order' AND object_id=OBJECT_ID('mkt_licences'))
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='UX_mkt_licences_order' AND object_id=OBJECT_ID('mkt_licences'))
    CREATE UNIQUE INDEX UX_mkt_licences_order ON mkt_licences (order_id)`,
-  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_mkt_licences_tenant' AND object_id=OBJECT_ID('mkt_licences'))
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='IX_mkt_licences_tenant' AND object_id=OBJECT_ID('mkt_licences'))
    CREATE INDEX IX_mkt_licences_tenant ON mkt_licences (tenant, item_id)`,
 
   // The contributor's share of each sale. held -> (payout) -> paid; reversed on refund.
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='mkt_earnings' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='mkt_earnings' AND xtype='U')
    CREATE TABLE mkt_earnings (
      id INT IDENTITY(1,1) PRIMARY KEY,
      order_id INT NOT NULL,
@@ -175,13 +175,13 @@ const STATEMENTS = [
      payout_id INT NULL,
      created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
    )`,
-  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='UX_mkt_earnings_order' AND object_id=OBJECT_ID('mkt_earnings'))
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='UX_mkt_earnings_order' AND object_id=OBJECT_ID('mkt_earnings'))
    CREATE UNIQUE INDEX UX_mkt_earnings_order ON mkt_earnings (order_id)`,
-  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_mkt_earnings_contributor' AND object_id=OBJECT_ID('mkt_earnings'))
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='IX_mkt_earnings_contributor' AND object_id=OBJECT_ID('mkt_earnings'))
    CREATE INDEX IX_mkt_earnings_contributor ON mkt_earnings (contributor_id, status)`,
 
   // Monthly payouts by Doravo Finance (M-Pesa to the contributor's payout number).
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='mkt_payouts' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='mkt_payouts' AND xtype='U')
    CREATE TABLE mkt_payouts (
      id INT IDENTITY(1,1) PRIMARY KEY,
      contributor_id INT NOT NULL,
@@ -197,10 +197,10 @@ const STATEMENTS = [
      paid_at DATETIME2 NULL,
      created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
    )`,
-  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_mkt_payouts_month' AND object_id=OBJECT_ID('mkt_payouts'))
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='IX_mkt_payouts_month' AND object_id=OBJECT_ID('mkt_payouts'))
    CREATE INDEX IX_mkt_payouts_month ON mkt_payouts (month, status)`,
 
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='mkt_ratings' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='mkt_ratings' AND xtype='U')
    CREATE TABLE mkt_ratings (
      id INT IDENTITY(1,1) PRIMARY KEY,
      item_id INT NOT NULL,
@@ -214,10 +214,10 @@ const STATEMENTS = [
      created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
      updated_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
    )`,
-  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='UX_mkt_ratings_school' AND object_id=OBJECT_ID('mkt_ratings'))
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='UX_mkt_ratings_school' AND object_id=OBJECT_ID('mkt_ratings'))
    CREATE UNIQUE INDEX UX_mkt_ratings_school ON mkt_ratings (item_id, tenant)`,
 
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='mkt_reports' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='mkt_reports' AND xtype='U')
    CREATE TABLE mkt_reports (
      id INT IDENTITY(1,1) PRIMARY KEY,
      item_id INT NOT NULL,
@@ -235,7 +235,7 @@ const STATEMENTS = [
    )`,
 
   // A teacher asks the school office to buy an item.
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='mkt_requests' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='mkt_requests' AND xtype='U')
    CREATE TABLE mkt_requests (
      id INT IDENTITY(1,1) PRIMARY KEY,
      item_id INT NOT NULL,
@@ -248,7 +248,7 @@ const STATEMENTS = [
      closed_at DATETIME2 NULL
    )`,
 
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='mkt_deliveries' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='mkt_deliveries' AND xtype='U')
    CREATE TABLE mkt_deliveries (
      id INT IDENTITY(1,1) PRIMARY KEY,
      licence_id INT NOT NULL,
@@ -260,7 +260,7 @@ const STATEMENTS = [
      created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
    )`,
 
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='mkt_notices' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='mkt_notices' AND xtype='U')
    CREATE TABLE mkt_notices (
      id INT IDENTITY(1,1) PRIMARY KEY,
      contributor_id INT NOT NULL,
@@ -269,7 +269,7 @@ const STATEMENTS = [
      created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
    )`,
 
-  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='mkt_audit' AND xtype='U')
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='mkt_audit' AND xtype='U')
    CREATE TABLE mkt_audit (
      id INT IDENTITY(1,1) PRIMARY KEY,
      actor NVARCHAR(160) NULL,

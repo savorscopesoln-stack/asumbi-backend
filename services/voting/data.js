@@ -32,7 +32,7 @@ async function ensureVotingSchema(pool) {
     `);
     await run(`
       IF OBJECT_ID(N'election_blacklist', N'U') IS NOT NULL
-      AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_election_blacklist_student' AND object_id = OBJECT_ID(N'election_blacklist'))
+      AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE OBJECT_SCHEMA_NAME(object_id) = SCHEMA_NAME() AND name = N'IX_election_blacklist_student' AND object_id = OBJECT_ID(N'election_blacklist'))
       CREATE INDEX IX_election_blacklist_student ON election_blacklist (student_id, active)
     `);
   } catch (err) {

@@ -93,7 +93,7 @@ test("schema step 031: additive, four tables, history is append-only by design, 
   const schema = require("../utils/lmsSchema"); const i = schema.STEPS.findIndex((x) => x.id === "031_lms_gradebook"); assert.ok(i === schema.STEPS.length - 15 && i >= 1 && schema.STEPS[i + 1].id === "032_lms_certificates" && schema.STEPS[i + 2].id === "033_lms_badges" && schema.STEPS[i + 3].id === "034_lms_discussions" && schema.STEPS[i + 4].id === "035_lms_groups" && schema.STEPS[i + 5].id === "036_lms_group_forums" && schema.STEPS[i + 6].id === "037_lms_peer_review", "031 is followed only by certificates 032, badges 033, discussions 034 and groups 035");
   const t = schema.STEPS[i].sql.join("\n");
   assert.ok(!/\b(DROP|DELETE|TRUNCATE)\b|ALTER\s+TABLE\s+(?!lms_)/i.test(t), "additive only");
-  for (const n of ["lms_grade_categories", "lms_grade_items", "lms_grades", "lms_grade_history"]) assert.ok(new RegExp(`IF NOT EXISTS \\(SELECT \\* FROM sysobjects WHERE name='${n}'`).test(t), n);
+  for (const n of ["lms_grade_categories", "lms_grade_items", "lms_grades", "lms_grade_history"]) assert.ok(new RegExp(`IF NOT EXISTS \\(SELECT \\* FROM sysobjects WHERE id=OBJECT_ID\\(QUOTENAME\\(name\\)\\) AND name='${n}'`).test(t), n);
   assert.ok(/CREATE UNIQUE INDEX UX_lms_grades_item_student ON lms_grades \(item_id, student_id\)/.test(t), "one grade per learner per item");
   assert.ok(/UX_lms_grade_items_source ON lms_grade_items \(course_id, source_type, source_id\) WHERE source_id IS NOT NULL AND deleted_at IS NULL/.test(t), "one item per source");
   const server = require("fs").readFileSync(require("path").join(__dirname, "../server.js"), "utf8");

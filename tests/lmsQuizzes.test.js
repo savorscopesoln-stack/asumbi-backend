@@ -120,7 +120,7 @@ test("tenant isolation: a quiz id of school A is invisible in school B's databas
 
 test("schema step 025: idempotent CREATEs, no foreign keys, indexes, controlled exam not representable by default; blocklisted from the generic record API", () => {
   const src = require("fs").readFileSync(require.resolve("../utils/lmsSchema"), "utf8"); const i = src.indexOf('"025_lms_quizzes"'); assert.ok(i > 0); const step = src.slice(i, src.indexOf("\n  },", i));
-  assert.ok(/IF NOT EXISTS \(SELECT \* FROM sysobjects WHERE name='lms_quizzes'/.test(step) && /IF NOT EXISTS \(SELECT \* FROM sysobjects WHERE name='lms_quiz_questions'/.test(step) && !/FOREIGN KEY|REFERENCES/.test(step) && /IX_lms_quiz_questions_quiz/.test(step) && /counts_to_grade BIT NOT NULL DEFAULT 0/.test(step));
+  assert.ok(/IF NOT EXISTS \(SELECT \* FROM sysobjects WHERE id=OBJECT_ID\(QUOTENAME\(name\)\) AND name='lms_quizzes'/.test(step) && /IF NOT EXISTS \(SELECT \* FROM sysobjects WHERE id=OBJECT_ID\(QUOTENAME\(name\)\) AND name='lms_quiz_questions'/.test(step) && !/FOREIGN KEY|REFERENCES/.test(step) && /IX_lms_quiz_questions_quiz/.test(step) && /counts_to_grade BIT NOT NULL DEFAULT 0/.test(step));
   assert.ok(!/DROP |ALTER /.test(step), "additive only"); assert.ok(typeof schema.ensureLmsSchema === "function");
   const server = require("fs").readFileSync(require.resolve("../server.js"), "utf8"); assert.ok(/"lms_quizzes", "lms_quiz_questions"/.test(server));
 });

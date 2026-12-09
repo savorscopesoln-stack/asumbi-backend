@@ -113,7 +113,7 @@ test("reply notices: only members of the group are told about a reply in a group
 test("schema step 036: additive (guarded ALTER + index), last step, no destructive statement; the forums table is already blocked from the record editor", () => {
   const schema = require("../utils/lmsSchema"), ids = schema.STEPS.map((s) => s.id), i = ids.indexOf("036_lms_group_forums");
   assert.ok(i === ids.length - 10 && ids[i - 1] === "035_lms_groups" && ids[i + 1] === "037_lms_peer_review"); const t = schema.STEPS[i].sql.join("\n");
-  assert.ok(/IF COL_LENGTH\('lms_forums', 'group_id'\) IS NULL ALTER TABLE lms_forums ADD group_id INT NULL/.test(t) && /IX_lms_forums_group ON lms_forums \(course_id, group_id\)/.test(t) && /IF NOT EXISTS \(SELECT \* FROM sys\.indexes WHERE name='IX_lms_forums_group'/.test(t));
+  assert.ok(/IF COL_LENGTH\('lms_forums', 'group_id'\) IS NULL ALTER TABLE lms_forums ADD group_id INT NULL/.test(t) && /IX_lms_forums_group ON lms_forums \(course_id, group_id\)/.test(t) && /IF NOT EXISTS \(SELECT \* FROM sys\.indexes WHERE object_id = OBJECT_ID\(QUOTENAME\(OBJECT_NAME\(object_id\)\)\) AND name='IX_lms_forums_group'/.test(t));
   assert.ok(!/DROP |DELETE |UPDATE |ALTER COLUMN/i.test(t), "additive only");
   const server = fs.readFileSync(path.join(__dirname, "../server.js"), "utf8"); assert.ok(/RECORD_TABLE_BLOCKLIST = new Set\([^)]*"lms_forums"/.test(server));
   assert.strictEqual(new Set(ids).size, ids.length, "step ids are unique");

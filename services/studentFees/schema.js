@@ -47,7 +47,7 @@ const STATEMENTS = [
      created_by NVARCHAR(100) NULL,
      created_at DATETIME2 NOT NULL CONSTRAINT DF_fee_charges_created DEFAULT SYSUTCDATETIME()
    )`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_fee_charges_student' AND object_id = OBJECT_ID(N'fee_charges'))
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE OBJECT_SCHEMA_NAME(object_id) = SCHEMA_NAME() AND name = N'IX_fee_charges_student' AND object_id = OBJECT_ID(N'fee_charges'))
    CREATE INDEX IX_fee_charges_student ON fee_charges (student_id, status) INCLUDE (amount, due_date)`,
 
   `IF OBJECT_ID(N'fee_payments', N'U') IS NULL
@@ -76,15 +76,15 @@ const STATEMENTS = [
      created_at DATETIME2 NOT NULL CONSTRAINT DF_fee_payments_created DEFAULT SYSUTCDATETIME(),
      CONSTRAINT UQ_fee_payments_provider_ref UNIQUE (provider, provider_ref)
    )`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_fee_payments_student' AND object_id = OBJECT_ID(N'fee_payments'))
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE OBJECT_SCHEMA_NAME(object_id) = SCHEMA_NAME() AND name = N'IX_fee_payments_student' AND object_id = OBJECT_ID(N'fee_payments'))
    CREATE INDEX IX_fee_payments_student ON fee_payments (student_id, status) INCLUDE (amount, paid_at)`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_fee_payments_status' AND object_id = OBJECT_ID(N'fee_payments'))
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE OBJECT_SCHEMA_NAME(object_id) = SCHEMA_NAME() AND name = N'IX_fee_payments_status' AND object_id = OBJECT_ID(N'fee_payments'))
    CREATE INDEX IX_fee_payments_status ON fee_payments (status, paid_at)`,
   // Round 7: per-payment receipt verification code (QR / public verify page). Filled the first
   // time a receipt is printed, so older payments get one too.
   `IF COL_LENGTH(N'fee_payments', N'verify_code') IS NULL
    ALTER TABLE fee_payments ADD verify_code NVARCHAR(16) NULL`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_fee_payments_verify_code' AND object_id = OBJECT_ID(N'fee_payments'))
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE OBJECT_SCHEMA_NAME(object_id) = SCHEMA_NAME() AND name = N'UX_fee_payments_verify_code' AND object_id = OBJECT_ID(N'fee_payments'))
    EXEC(N'CREATE UNIQUE INDEX UX_fee_payments_verify_code ON fee_payments (verify_code) WHERE verify_code IS NOT NULL')`,
 
   `IF OBJECT_ID(N'fee_payment_intents', N'U') IS NULL
@@ -102,7 +102,7 @@ const STATEMENTS = [
      created_at DATETIME2 NOT NULL CONSTRAINT DF_fee_intents_created DEFAULT SYSUTCDATETIME(),
      updated_at DATETIME2 NOT NULL CONSTRAINT DF_fee_intents_updated DEFAULT SYSUTCDATETIME()
    )`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_fee_intents_request' AND object_id = OBJECT_ID(N'fee_payment_intents'))
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE OBJECT_SCHEMA_NAME(object_id) = SCHEMA_NAME() AND name = N'IX_fee_intents_request' AND object_id = OBJECT_ID(N'fee_payment_intents'))
    CREATE INDEX IX_fee_intents_request ON fee_payment_intents (provider_request_id)`,
 
   `IF OBJECT_ID(N'fee_lock_overrides', N'U') IS NULL

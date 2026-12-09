@@ -23,7 +23,7 @@ const ensured = new WeakSet(); // one check per connection pool (= per tenant)
 async function ensureTable(pool) {
   if (ensured.has(pool)) return;
   await pool.request().query(`
-    IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='teacher_marking_options' AND xtype='U')
+    IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='teacher_marking_options' AND xtype='U')
     CREATE TABLE teacher_marking_options (
       teacher_id INT NOT NULL PRIMARY KEY,
       option_no TINYINT NOT NULL CONSTRAINT DF_teacher_marking_options_opt DEFAULT 1,

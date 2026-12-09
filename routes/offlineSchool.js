@@ -30,14 +30,14 @@ const ready = new WeakSet();
 async function ensureTables(pool) {
   if (ready.has(pool)) return;
   await pool.request().query(`
-    IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='offline_school_state' AND xtype='U')
+    IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='offline_school_state' AND xtype='U')
     CREATE TABLE offline_school_state (
       id INT NOT NULL PRIMARY KEY,
       enabled BIT NOT NULL DEFAULT 0,
       changed_at DATETIME2 NULL,
       changed_by_name NVARCHAR(150) NULL
     );
-    IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='offline_computers' AND xtype='U')
+    IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='offline_computers' AND xtype='U')
     CREATE TABLE offline_computers (
       id INT IDENTITY(1,1) PRIMARY KEY,
       name NVARCHAR(120) NOT NULL,
@@ -54,7 +54,7 @@ async function ensureTables(pool) {
       revoked_at DATETIME2 NULL,
       revoked_by_name NVARCHAR(150) NULL
     );
-    IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='offline_write_log' AND xtype='U')
+    IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='offline_write_log' AND xtype='U')
     CREATE TABLE offline_write_log (
       id BIGINT IDENTITY(1,1) PRIMARY KEY,
       path_key NVARCHAR(300) NOT NULL,
@@ -63,15 +63,15 @@ async function ensureTables(pool) {
       user_id INT NULL,
       user_name NVARCHAR(150) NULL
     );
-    IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_offline_write_log_key')
+    IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='IX_offline_write_log_key')
     CREATE INDEX IX_offline_write_log_key ON offline_write_log (path_key, at);
-    IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='offline_applied_ops' AND xtype='U')
+    IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='offline_applied_ops' AND xtype='U')
     CREATE TABLE offline_applied_ops (
       op_id NVARCHAR(64) NOT NULL PRIMARY KEY,
       at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
       status INT NULL
     );
-    IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='offline_clashes' AND xtype='U')
+    IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='offline_clashes' AND xtype='U')
     CREATE TABLE offline_clashes (
       id INT IDENTITY(1,1) PRIMARY KEY,
       computer_id INT NOT NULL,

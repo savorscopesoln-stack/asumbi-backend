@@ -29,7 +29,7 @@ const ensured = new WeakSet();
 async function ensureTable(pool) {
   if (ensured.has(pool)) return;
   await pool.request().query(`
-    IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='ReportFormSubjects' AND xtype='U')
+    IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ReportFormSubjects' AND xtype='U')
     BEGIN
       CREATE TABLE ReportFormSubjects (
         subjectId INT NOT NULL PRIMARY KEY,

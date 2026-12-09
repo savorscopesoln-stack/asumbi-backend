@@ -19,7 +19,7 @@ const ensured = new WeakSet(); // one check per connection pool (= per tenant)
 async function ensureTable(pool) {
   if (ensured.has(pool)) return;
   await pool.request().query(`
-    IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='marking_deadlines' AND xtype='U')
+    IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='marking_deadlines' AND xtype='U')
     CREATE TABLE marking_deadlines (
       assessment_id INT NOT NULL PRIMARY KEY,
       deadline_utc DATETIME2 NOT NULL,

@@ -74,7 +74,7 @@ const ensured = new WeakSet();
 async function ensureTable(pool) {
   if (ensured.has(pool)) return;
   await pool.request().query(`
-    IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='issued_documents' AND xtype='U')
+    IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='issued_documents' AND xtype='U')
     BEGIN
       CREATE TABLE issued_documents (
         id INT IDENTITY(1,1) PRIMARY KEY,

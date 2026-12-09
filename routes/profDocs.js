@@ -90,7 +90,7 @@ async function ensureProfDocsSchema(pool) {
         created_at DATETIME NOT NULL DEFAULT GETDATE(),
         updated_at DATETIME NOT NULL DEFAULT GETDATE()
       );
-      IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_prof_docs_term' AND object_id = OBJECT_ID(N'prof_docs'))
+      IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = 'IX_prof_docs_term' AND object_id = OBJECT_ID(N'prof_docs'))
       CREATE INDEX IX_prof_docs_term ON prof_docs (year, term, kind) INCLUDE (teacher_id, status);
       IF OBJECT_ID(N'prof_doc_comments', N'U') IS NULL
       CREATE TABLE prof_doc_comments (

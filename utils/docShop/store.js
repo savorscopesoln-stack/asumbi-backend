@@ -25,7 +25,7 @@ const STATEMENTS = [
      last_login_at DATETIME2 NULL,
      created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
    )`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_ds_customers_phone' AND object_id = OBJECT_ID(N'ds_customers'))
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = 'UX_ds_customers_phone' AND object_id = OBJECT_ID(N'ds_customers'))
    CREATE UNIQUE INDEX UX_ds_customers_phone ON ds_customers (phone)`,
   `IF OBJECT_ID(N'ds_docs', N'U') IS NULL
    CREATE TABLE ds_docs (
@@ -51,7 +51,7 @@ const STATEMENTS = [
      created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
      updated_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
    )`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_ds_docs_customer' AND object_id = OBJECT_ID(N'ds_docs'))
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = 'IX_ds_docs_customer' AND object_id = OBJECT_ID(N'ds_docs'))
    CREATE INDEX IX_ds_docs_customer ON ds_docs (customer_id, updated_at)`,
   `IF OBJECT_ID(N'ds_orders', N'U') IS NULL
    CREATE TABLE ds_orders (
@@ -76,9 +76,9 @@ const STATEMENTS = [
      created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
      updated_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
    )`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_ds_orders_checkout' AND object_id = OBJECT_ID(N'ds_orders'))
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = 'IX_ds_orders_checkout' AND object_id = OBJECT_ID(N'ds_orders'))
    CREATE INDEX IX_ds_orders_checkout ON ds_orders (checkout_request_id)`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_ds_orders_receipt' AND object_id = OBJECT_ID(N'ds_orders'))
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = 'UX_ds_orders_receipt' AND object_id = OBJECT_ID(N'ds_orders'))
    CREATE UNIQUE INDEX UX_ds_orders_receipt ON ds_orders (mpesa_receipt) WHERE mpesa_receipt IS NOT NULL`,
   // update 42: prepaid lesson plans (bought in a set) and orders that cover several documents
   `IF COL_LENGTH('ds_customers', 'plan_credits') IS NULL ALTER TABLE ds_customers ADD plan_credits INT NOT NULL CONSTRAINT DF_ds_customers_plan_credits DEFAULT 0`,

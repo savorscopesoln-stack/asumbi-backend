@@ -69,7 +69,7 @@ async function ensureRanksSchema(pool) {
     `);
     await run(`
       IF OBJECT_ID(N'person_ranks', N'U') IS NOT NULL
-      AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_person_ranks' AND object_id = OBJECT_ID(N'person_ranks'))
+      AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'UX_person_ranks' AND object_id = OBJECT_ID(N'person_ranks'))
       CREATE UNIQUE INDEX UX_person_ranks ON person_ranks (kind, person_id)
     `);
     // Starter titles the first time only; the admin edits them freely afterwards.

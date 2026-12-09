@@ -38,7 +38,7 @@ const ensured = new WeakSet();
 async function ensureTable(pool) {
   if (ensured.has(pool)) return;
   await pool.request().query(`
-    IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='ReportDownloadAccess' AND xtype='U')
+    IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ReportDownloadAccess' AND xtype='U')
     BEGIN
       CREATE TABLE ReportDownloadAccess (
         id INT NOT NULL PRIMARY KEY,
@@ -72,7 +72,7 @@ async function ensureTable(pool) {
   `);
   // Who downloaded what. One row per successful download.
   await pool.request().query(`
-    IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='ReportDownloadLog' AND xtype='U')
+    IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ReportDownloadLog' AND xtype='U')
     BEGIN
       CREATE TABLE ReportDownloadLog (
         id INT IDENTITY(1,1) PRIMARY KEY,

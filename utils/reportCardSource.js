@@ -20,10 +20,10 @@ const ensured = new WeakSet();
 async function ensureColumn(pool) {
   if (ensured.has(pool)) return;
   await pool.request().query(`
-    IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessments' AND xtype='U')
+    IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessments' AND xtype='U')
     AND NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'is_report_assessment' AND Object_ID = Object_ID(N'e_assessments'))
       ALTER TABLE e_assessments ADD is_report_assessment BIT NOT NULL CONSTRAINT DF_e_assessments_is_report_assessment DEFAULT 0;
-    IF EXISTS (SELECT * FROM sysobjects WHERE name='main_examinations' AND xtype='U')
+    IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='main_examinations' AND xtype='U')
     AND NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'is_report_exam' AND Object_ID = Object_ID(N'main_examinations'))
       ALTER TABLE main_examinations ADD is_report_exam BIT NOT NULL CONSTRAINT DF_main_examinations_is_report_exam DEFAULT 0;
   `);

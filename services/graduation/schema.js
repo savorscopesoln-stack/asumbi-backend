@@ -66,7 +66,7 @@ async function ensureGraduationSchema(pool) {
     `);
     await run(`
       IF OBJECT_ID(N'grad_candidates', N'U') IS NOT NULL
-      AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_grad_candidates' AND object_id = OBJECT_ID(N'grad_candidates'))
+      AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE OBJECT_SCHEMA_NAME(object_id) = SCHEMA_NAME() AND name = N'UX_grad_candidates' AND object_id = OBJECT_ID(N'grad_candidates'))
       CREATE UNIQUE INDEX UX_grad_candidates ON grad_candidates (ceremony_id, student_id)
     `);
     await run(`
@@ -83,7 +83,7 @@ async function ensureGraduationSchema(pool) {
     `);
     await run(`
       IF OBJECT_ID(N'grad_events', N'U') IS NOT NULL
-      AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_grad_events_ceremony' AND object_id = OBJECT_ID(N'grad_events'))
+      AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE OBJECT_SCHEMA_NAME(object_id) = SCHEMA_NAME() AND name = N'IX_grad_events_ceremony' AND object_id = OBJECT_ID(N'grad_events'))
       CREATE INDEX IX_grad_events_ceremony ON grad_events (ceremony_id, at)
     `);
   } catch (err) {

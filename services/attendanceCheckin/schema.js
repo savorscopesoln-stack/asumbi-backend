@@ -48,7 +48,7 @@ const STATEMENTS = [
      created_by_name NVARCHAR(150) NULL,
      created_at DATETIME2 NOT NULL CONSTRAINT DF_att_sessions_created DEFAULT SYSUTCDATETIME()
    )`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_att_sessions_date' AND object_id = OBJECT_ID(N'att_sessions'))
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE OBJECT_SCHEMA_NAME(object_id) = SCHEMA_NAME() AND name = N'IX_att_sessions_date' AND object_id = OBJECT_ID(N'att_sessions'))
    CREATE INDEX IX_att_sessions_date ON att_sessions (session_date) INCLUDE (opens_at, closes_at, closed_at)`,
 
   `IF OBJECT_ID(N'att_checkins', N'U') IS NULL
@@ -74,9 +74,9 @@ const STATEMENTS = [
      updated_at DATETIME2 NULL,
      CONSTRAINT UQ_att_checkins_session_student UNIQUE (session_id, student_id)
    )`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_att_checkins_student' AND object_id = OBJECT_ID(N'att_checkins'))
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE OBJECT_SCHEMA_NAME(object_id) = SCHEMA_NAME() AND name = N'IX_att_checkins_student' AND object_id = OBJECT_ID(N'att_checkins'))
    CREATE INDEX IX_att_checkins_student ON att_checkins (student_id, checked_at)`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_att_checkins_photo' AND object_id = OBJECT_ID(N'att_checkins'))
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE OBJECT_SCHEMA_NAME(object_id) = SCHEMA_NAME() AND name = N'IX_att_checkins_photo' AND object_id = OBJECT_ID(N'att_checkins'))
    CREATE INDEX IX_att_checkins_photo ON att_checkins (checked_at) WHERE photo_path IS NOT NULL`,
 
   `IF OBJECT_ID(N'att_cards', N'U') IS NULL
@@ -91,7 +91,7 @@ const STATEMENTS = [
      created_at DATETIME2 NOT NULL CONSTRAINT DF_att_cards_created DEFAULT SYSUTCDATETIME(),
      CONSTRAINT UQ_att_cards_uid UNIQUE (uid)
    )`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_att_cards_student' AND object_id = OBJECT_ID(N'att_cards'))
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE OBJECT_SCHEMA_NAME(object_id) = SCHEMA_NAME() AND name = N'IX_att_cards_student' AND object_id = OBJECT_ID(N'att_cards'))
    CREATE INDEX IX_att_cards_student ON att_cards (student_id)`,
 ];
 

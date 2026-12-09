@@ -172,7 +172,7 @@ function buildIndexBlock([table, name, keys, include]) {
   return `-- ${name}
 IF OBJECT_ID(N'${table}', N'U') IS NOT NULL
   AND ${colChecks}
-  AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'${name}' AND object_id = OBJECT_ID(N'${table}'))
+  AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'${name}' AND object_id = OBJECT_ID(N'${table}'))
   AND NOT EXISTS (
     SELECT 1 FROM sys.indexes ix
     WHERE ix.object_id = OBJECT_ID(N'${table}') AND ix.index_id > 0

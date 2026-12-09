@@ -51,7 +51,7 @@ async function ensureTable(pool, tenant) {
   const key = tenant || "default";
   if (ensured.has(key)) return;
   await pool.request().query(`
-    IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='UserPasskeys' AND xtype='U')
+    IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='UserPasskeys' AND xtype='U')
     CREATE TABLE UserPasskeys (
       id INT IDENTITY(1,1) PRIMARY KEY,
       source NVARCHAR(20) NOT NULL,
@@ -64,9 +64,9 @@ async function ensureTable(pool, tenant) {
       createdAt DATETIME NOT NULL DEFAULT GETDATE(),
       lastUsedAt DATETIME NULL
     );
-    IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='UX_UserPasskeys_credentialId')
+    IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='UX_UserPasskeys_credentialId')
       CREATE UNIQUE INDEX UX_UserPasskeys_credentialId ON UserPasskeys(credentialId);
-    IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_UserPasskeys_account')
+    IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='IX_UserPasskeys_account')
       CREATE INDEX IX_UserPasskeys_account ON UserPasskeys(source, accountId);
   `);
   ensured.add(key);

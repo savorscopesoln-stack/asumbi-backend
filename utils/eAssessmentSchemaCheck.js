@@ -95,7 +95,7 @@ async function loadActualColumns(pool) {
   const result = await pool.request().query(`
     SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE, IS_NULLABLE
     FROM INFORMATION_SCHEMA.COLUMNS
-    WHERE TABLE_NAME IN (${tables})
+    WHERE TABLE_NAME IN (${tables}) AND OBJECT_ID(QUOTENAME(TABLE_SCHEMA) + N'.' + QUOTENAME(TABLE_NAME)) = OBJECT_ID(QUOTENAME(TABLE_NAME))
   `);
   return result.recordset;
 }

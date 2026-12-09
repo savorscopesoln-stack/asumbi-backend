@@ -90,7 +90,7 @@ function triggerSql(tokenBuf) {
 /* Boot-time, idempotent, never throws (a problem here must not stop the server). */
 async function ensureMasterAdmin(pool, sql, tenantKey = "default", env = process.env) {
   try {
-    const usersExist = await pool.request().query(`SELECT 1 AS ok FROM sysobjects WHERE name='Users' AND xtype='U'`);
+    const usersExist = await pool.request().query(`SELECT 1 AS ok FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='Users' AND xtype='U'`);
     if (!usersExist.recordset.length) return;
 
     await pool.request().query(`
