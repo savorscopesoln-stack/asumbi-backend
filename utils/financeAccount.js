@@ -58,7 +58,9 @@ const digest = (s) => crypto.createHash("sha256").update(String(s)).digest();
 async function checkPassword(username, password, env = process.env) {
   try {
     const c = financeConfig(env);
-    const userOk = sameUsername(username, c.username);
+    // update 49: the username must match exactly, capital letters included. (isFinanceUsername stays
+    // case-insensitive so no school account can take the reserved name in another case.)
+    const userOk = String(username || "").trim() === c.username;
     let passOk = false;
     if (c.hash) passOk = await bcrypt.compare(String(password || ""), c.hash);
     else if (c.plain) passOk = crypto.timingSafeEqual(digest(password || ""), digest(c.plain));

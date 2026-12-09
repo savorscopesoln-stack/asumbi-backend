@@ -95,6 +95,8 @@ function createDocShopRouter(deps = {}) {
   router.put("/app/me", customer, json, wrap(async (req, res) => res.json({ customer: await S.updateProfile(req.store, req.customer.id, req.body || {}) })));
   router.post("/app/me/password", customer, json, wrap(async (req, res) => res.json(await S.changePassword(req.store, req.customer.id, req.body || {}))));
   router.get("/app/library", customer, wrap(async (req, res) => res.json({ designs: S.library(req.query.type || req.customer.school_type) })));
+  // update 47: KICD-approved course books for a design (names only)
+  router.get("/app/coursebooks", customer, wrap(async (req, res) => res.json({ designKey: String(req.query.designKey || ""), ...require("../utils/coursebooks").forDesign(req.query.designKey) })));
   router.get("/app/library/:key", customer, wrap(async (req, res) => {
     const d = S.builtinDesign(req.query.type || req.customer.school_type, req.params.key);
     if (!d) return res.status(404).json({ message: "Curriculum design not found." });

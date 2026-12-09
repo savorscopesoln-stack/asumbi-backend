@@ -501,13 +501,14 @@ function fromOutcomeLib(kind, outcome, opt) {
 }
 
 /** "Learner's book and teacher's guide, charts and flash cards, digital devices" for one lesson. */
-function resourcesFor(family, seed, sw, trainee) {
+function resourcesFor(family, seed, sw, trainee, opts = {}) {
   const list = sw ? RESOURCES_SW : (RESOURCES[family] || RESOURCES.generic);
-  const first = trainee ? (sw ? "Mitaala ya wanafunzi, kitabu cha kozi na mwongozo wa mkufunzi" : "Learners' curriculum designs, course book and tutor's guide") : list[0];
+  // update 47: when the row already names the KICD-approved book and guide, skip the generic "learner's book" item
+  const first = opts.namedBooks ? null : trainee ? (sw ? "Mitaala ya wanafunzi, kitabu cha kozi na mwongozo wa mkufunzi" : "Learners' curriculum designs, course book and tutor's guide") : list[0];
   const rest = list.slice(1);
   const start = hash(`${seed}|r`) % rest.length;
   const chosen = [first, rest[start % rest.length], rest[(start + 2) % rest.length], rest[(start + 4) % rest.length]];
-  const out = [...new Set(chosen)].join(", ");
+  const out = [...new Set(chosen.filter(Boolean))].join(", ");
   return cap(out);
 }
 

@@ -6,6 +6,7 @@ const { sql, poolPromise, getPool, listTenantKeys } = require("../config/db");
 const { protect, requirePage } = require("../middleware/authMiddleware");
 const { verifyToken } = require("../utils/totp");
 const FA = require("../utils/financeAccount");
+const LL = require("../utils/loginLookup");
 const { signSession, pwvOf, isLongSessionRole, LONG_TTL_S, requireRecentAuth } = require("../utils/sessionToken");
 
 // Password every admin-reset account is set back to. Kept as one named
@@ -105,90 +106,48 @@ router.post("/login", loginGuard, async (req, res) => {
     let source = null;
     let tenant = null;
 
-    // The same username (e.g. "admin") can exist in several schools' databases.
-    // The old loop stopped at the FIRST tenant that had the username, so a
-    // second school's admin was checked against the wrong school's password
-    // (or, if the passwords happened to match, signed into the wrong school).
-    // Collect every tenant that has the username, then keep only the ones
-    // whose password actually matches.
-    const candidates = [];
+    /* ================= FIND THE ACCOUNT (update 49) =================
+       utils/loginLookup.js: one query per school database, all schools at the same time, and the
+       username must match EXACTLY, capital letters included ("Jane.W" is not "jane.w").
+       The same username can exist in several schools (e.g. "admin"), so every school is still
+       checked and only the one whose password matches is used. */
     const wantedTenant = String(req.body?.tenant || req.body?.school || "").trim().toLowerCase();
+    const t0 = Date.now();
+    const candidates = await LL.findCandidates({ username, keys: listTenantKeys(), getPool, sql, wantedTenant });
+    const lookupMs = Date.now() - t0;
 
-    for (const tenantKey of listTenantKeys()) {
-      if (wantedTenant && tenantKey !== wantedTenant) continue;
-      const pool = await getPool(tenantKey);
-      let found = null;
-
-      /* ================= USERS ================= */
-      const userRes = await pool.request()
-        .input("username", sql.NVarChar, username)
-        .query("SELECT * FROM Users WHERE username = @username");
-      if (userRes.recordset.length > 0) found = { user: userRes.recordset[0], source: "Users" };
-
-      /* ================= STUDENTS ================= */
-      if (!found) {
-        const studentRes = await pool.request()
-          .input("username", sql.NVarChar, username)
-          .query("SELECT * FROM Students WHERE username = @username");
-        if (studentRes.recordset.length > 0) found = { user: studentRes.recordset[0], source: "Students" };
-      }
-
-      /* ================= TEACHERS ================= */
-      if (!found) {
-        const teacherRes = await pool.request()
-          .input("staffId", sql.NVarChar, username)
-          .query("SELECT * FROM Teachers WHERE username = @staffId");
-        if (teacherRes.recordset.length > 0) found = { user: teacherRes.recordset[0], source: "Teachers" };
-      }
-
-      if (found) candidates.push({ ...found, tenant: tenantKey });
-    }
-
-    let precomputedMatch = null;
+    let chosen = null;
     if (candidates.length === 1) {
-      ({ user, source, tenant } = candidates[0]);
-    } else if (candidates.length > 1) {
-      const matching = [];
-      for (const c of candidates) {
-        if (c.user.password && (await bcrypt.compare(password, c.user.password))) matching.push(c);
+      chosen = candidates[0];
+      if (!chosen.password) {
+        return res.status(401).json({ message: "Account password missing or not set" });
       }
+      if (!(await bcrypt.compare(password, chosen.password))) {
+        return res.status(401).json({ message: "Invalid username or password" });
+      }
+    } else if (candidates.length > 1) {
+      const checks = await Promise.all(candidates.map(async (c) => (c.password ? bcrypt.compare(password, c.password) : false)));
+      const matching = candidates.filter((c, i) => checks[i]);
       if (matching.length > 1) {
         return res.status(409).json({
           message: "This username and password exist in more than one school. Please contact support so the account can be told apart.",
         });
       }
-      if (matching.length === 1) {
-        ({ user, source, tenant } = matching[0]);
-        precomputedMatch = true;
-      } else {
+      if (!matching.length) {
         // none match — behave like any wrong password, without hinting which school has the username
         return res.status(401).json({ message: "Invalid username or password" });
       }
+      chosen = matching[0];
+    } else {
+      /* ================= NOT FOUND (in any tenant) ================= */
+      return res.status(401).json({ message: "Invalid username or password" });
     }
 
-    /* ================= NOT FOUND (in any tenant) ================= */
-    if (!user) {
-      return res.status(401).json({
-        message: "Invalid username or password"
-      });
-    }
-
-    console.log("Lookup result:", { username, found: !!user, source, tenant });
-
-    /* ================= PASSWORD CHECK ================= */
-    if (!user.password) {
-      return res.status(401).json({
-        message: "Account password missing or not set"
-      });
-    }
-
-    const isMatch = precomputedMatch === true ? true : await bcrypt.compare(password, user.password);
-
-    if (!isMatch) {
-      return res.status(401).json({
-        message: "Invalid username or password"
-      });
-    }
+    user = await LL.loadAccount({ getPool, tenant: chosen.tenant, source: chosen.source, id: chosen.id });
+    if (!user) return res.status(401).json({ message: "Invalid username or password" });
+    source = chosen.source;
+    tenant = chosen.tenant;
+    console.log("Lookup result:", { username, found: true, source, tenant, schools: listTenantKeys().length, lookupMs, totalMs: Date.now() - t0 });
     /* ================= ROLE SYSTEM =================
        Four account tiers exist in the Users table now:
        "admin" (full access, every page), "sub_admin" and

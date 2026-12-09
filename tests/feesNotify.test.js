@@ -23,7 +23,10 @@ test("inbox query and fee notice agree on the source value", () => {
   const inbox = fs.readFileSync(require.resolve("../routes/notifications.js"), "utf8");
   assert.match(inbox, /recipientSource = @source/);
   const login = fs.readFileSync(require.resolve("../routes/auth.js"), "utf8");
-  assert.match(login, /found = \{ user: studentRes\.recordset\[0\], source: "Students" \}/, "student logins carry source 'Students'");
+  // update 49: the lookup lives in utils/loginLookup.js; the table name it returns becomes the session source
+  const LL = require("../utils/loginLookup");
+  assert.match(LL.LOOKUP_SQL, /N'Students' AS src[\s\S]*FROM Students/, "student logins carry source 'Students'");
+  assert.match(login, /source = chosen\.source;/);
 });
 
 test("SMS targets: student phone and guardian phones, valid Kenyan numbers only, no duplicates", () => {

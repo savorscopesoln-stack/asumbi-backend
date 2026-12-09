@@ -83,6 +83,7 @@ require("./tenantModules.test.js");
 require("./tenantPageAccess.test.js");
 require("./componentAccess.test.js");
 require("./financeAccount.test.js");
+require("./loginLookup.test.js");
 require("./lmsSchema.test.js");
 require("./lmsPermissions.test.js");
 require("./lmsSettings.test.js");
@@ -184,6 +185,7 @@ require("./u43PaymentSafety.test.js");
 require("./u44CurriculumAsk.test.js");
 require("./u45ApiSpeed.test.js");
 require("./u46ApiProxy.test.js");
+require("./u47ProfDocsRefs.test.js");
 
 // If any test promise never settles, Node's event loop simply empties and the
 // process exits with code 0 and NO summary — a silent false pass. Detect it.

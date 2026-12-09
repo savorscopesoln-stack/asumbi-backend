@@ -699,6 +699,7 @@ function groupRow(g, invigilators = []) {
     id: g.id, name: g.name, notes: g.notes || null, is_active: !!g.is_active, created_at: g.created_at || null,
     main_exam: g.main_examination_id ? { id: g.main_examination_id, name: g.main_exam_name || null } : null,
     student_count: Number(g.student_count) || 0,
+    seats: g.seats != null ? Number(g.seats) || null : null, block_id: g.block_id || null,
     invigilator_count: g.invigilator_count != null ? Number(g.invigilator_count) || 0 : invigilators.length,
     invigilators: invigilators.map((i) => ({ kind: i.user_kind, id: i.user_id, name: i.name || i.username || `#${i.user_id}`, username: i.username || null, role: i.role || null })),
   };
@@ -715,7 +716,7 @@ async function staffGroup(pool, repo, { groupId }) {
   const [invs, students] = await Promise.all([repo.listGroupInvigilators(pool, groupId), repo.listGroupStudents(pool, groupId)]);
   return {
     group: groupRow({ ...g, student_count: students.length }, invs),
-    students: students.map((s) => ({ id: s.id, name: s.name, username: s.username, adm: s.admissionNo || "", cls: s.studentClass || "", added_at: s.added_at || null })),
+    students: students.map((s) => ({ id: s.id, name: s.name, username: s.username, adm: s.admissionNo || "", assessment: s.assessmentNumber || "", cls: s.studentClass || "", seat: s.seat_no != null ? Number(s.seat_no) : null, added_at: s.added_at || null })),
   };
 }
 
@@ -731,7 +732,9 @@ async function createGroup(pool, repo, { body, userId }) {
   const name = cleanName(body?.name);
   if (!name) throw new OfflineError(400, "NO_NAME", "Give the exam room a name, e.g. Computer Lab 1.");
   const mainExamId = await checkMainExam(pool, repo, body?.main_examination_id);
-  const g = await repo.createGroup(pool, { name, main_examination_id: mainExamId, notes: cleanName(body?.notes, 400) || null, createdBy: userId });
+  const seatsN = Number(body?.seats);
+  const seats = Number.isInteger(seatsN) && seatsN > 0 && seatsN <= 2000 ? seatsN : null;
+  const g = await repo.createGroup(pool, { name, main_examination_id: mainExamId, notes: cleanName(body?.notes, 400) || null, createdBy: userId, seats });
   return staffGroup(pool, repo, { groupId: g.id });
 }
 
@@ -743,6 +746,12 @@ async function updateGroup(pool, repo, { groupId, body }) {
   if (body?.main_examination_id !== undefined) f.main_examination_id = await checkMainExam(pool, repo, body.main_examination_id);
   if (body?.notes !== undefined) f.notes = cleanName(body.notes, 400) || null;
   if (typeof body?.is_active === "boolean") f.is_active = body.is_active;
+  if (body?.seats !== undefined) {
+    const n = body.seats === null || body.seats === "" ? 0 : Number(body.seats);
+    if (!Number.isInteger(n) || n < 0 || n > 2000) throw new OfflineError(400, "BAD_SEATS", "Seats must be a whole number from 0 to 2000.");
+    f.seats = n || null;
+  }
+  if (f.main_examination_id !== undefined && (Number(f.main_examination_id) || null) !== (Number(g.main_examination_id) || null)) f.block_id = null; // blocks belong to one exam
   await repo.updateGroup(pool, groupId, f);
   return staffGroup(pool, repo, { groupId });
 }
@@ -796,13 +805,26 @@ async function studentPicker(pool, repo, { className, q }) {
 }
 
 /* Rooms the signed-in person may open. */
-async function invigilatorRooms(pool, repo, { user }) {
+async function invigilatorRooms(pool, repo, { user, now = Date.now() }) {
   const me = invigilatorOf(user);
   if (!me) throw new OfflineError(403, "NOT_INVIGILATOR", "Only staff and teachers can open exam rooms.");
   const office = isExamOffice(user);
-  const rows = office ? (await repo.listGroups(pool)).filter((g) => g.is_active) : await repo.listGroupsForInvigilator(pool, me);
+  const PS = require("./planService");
+  const today = dayBounds(schoolNow(now)).dayStart.toISOString().slice(0, 10);
+  let rows;
+  if (office) rows = (await repo.listGroups(pool)).filter((g) => g.is_active);
+  else {
+    // update 48: plus the rooms the invigilation schedule gives this person today (rotation),
+    // and every room of a block they supervise
+    const [mine, scheduled] = await Promise.all([repo.listGroupsForInvigilator(pool, me), PS.scheduledRoomIds(pool, repo, me, today)]);
+    rows = mine.slice();
+    if (scheduled.size) {
+      for (const g of await repo.listGroups(pool)) if (g.is_active && scheduled.has(g.id) && !rows.some((x) => x.id === g.id)) rows.push(g);
+    }
+  }
   const invs = rows.length ? await repo.listGroupInvigilators(pool, null) : [];
-  return { office, enabled: await isEnabled(pool, repo), rooms: rows.map((g) => groupRow(g, invs.filter((i) => i.group_id === g.id))) };
+  const duties = await PS.myDuties(pool, repo, me, today);
+  return { office, enabled: await isEnabled(pool, repo), rooms: rows.map((g) => groupRow(g, invs.filter((i) => i.group_id === g.id))), duties };
 }
 
 const DANGER_EVENTS = new Set(["internet_on", "left_window", "started_twice", "stopped_by_invigilator", "clock_changed"]);
@@ -817,11 +839,14 @@ async function invigilatorRoom(pool, repo, { user, groupId, date, now = Date.now
   const g = await repo.getGroup(pool, groupId);
   if (!g) throw new OfflineError(404, "NOT_FOUND", "Exam room not found.");
   const office = isExamOffice(user);
-  if (!office && (!g.is_active || !(await repo.isGroupInvigilator(pool, groupId, me)))) {
-    throw new OfflineError(403, "NOT_ASSIGNED", "You are not an invigilator for this exam room.");
-  }
   const dayStart = /^\d{4}-\d{2}-\d{2}$/.test(String(date || "")) ? new Date(`${date}T00:00:00Z`) : dayBounds(schoolNow(now)).dayStart;
   const dayIso = dayStart.toISOString().slice(0, 10);
+  if (!office) {
+    // update 48: a room assigned by hand, or by the invigilation schedule for that day (as invigilator or block supervisor)
+    const ok = g.is_active && ((await repo.isGroupInvigilator(pool, groupId, me))
+      || (await require("./planService").scheduledRoomIds(pool, repo, me, dayIso)).has(Number(groupId)));
+    if (!ok) throw new OfflineError(403, "NOT_ASSIGNED", "You are not an invigilator for this exam room.");
+  }
   const [students, invs, allPapers] = await Promise.all([
     repo.listGroupStudents(pool, groupId),
     repo.listGroupInvigilators(pool, groupId),

@@ -16,6 +16,8 @@ const ASK_LABEL = /^\s*(?:knowledge|skills?|attitudes?|maarifa|ujuzi|mtazamo)\s*
 const unlabel = (x) => (typeof x === "string" ? x.replace(ASK_LABEL, "").replace(/^[a-z]/, (c) => c.toUpperCase()) : x);
 const asText = (v) => (Array.isArray(v) ? v.filter(Boolean).map((x) => `• ${unlabel(x)}`).join("\n") : v == null ? "" : String(v));
 const flat = (v) => (Array.isArray(v) ? v.filter(Boolean).map(unlabel).join("; ") : v == null ? "" : String(v));
+// update 47: outcomes under the opener are lettered "a) …", the usual KICD layout
+const lettered = (v) => { const t = F.withOpener((Array.isArray(v) ? v : v ? [v] : []).map(unlabel), "-"); return t ? t.split("\n").slice(1).join("\n") : ""; };
 const STATUS = { draft: "DRAFT", submitted: "SUBMITTED", returned: "RETURNED", approved: "APPROVED" };
 const fmtDate = (d) => {
   if (!d) return "";
@@ -49,12 +51,14 @@ function columnsFor(doc, format) {
 function tableRows(doc, format) {
   const cols = columnsFor(doc, format);
   const textKey = (cols.find((c) => !["week", "lesson", "date"].includes(c.key)) || cols[0]).key;
+  const opener = F.sloOpenerOn(doc.header) ? F.sloOpener(format) : ""; // update 47
   return (Array.isArray(doc.rows) ? doc.rows : []).map((r) => {
     if (r.break) return { week: r.week, [textKey]: String(r.break).toUpperCase() };
     const o = {};
     for (const c of cols) {
       if (c.key === "sign") o.sign = r.covered ? "✓" : "";
       else if (c.key === "subStrand" && r.part && doc.kind === "scheme") o.subStrand = `${r.subNo ? `${r.subNo} ` : ""}${r.subStrand || ""}${r.part ? ` (${r.part})` : ""}`.trim();
+      else if (c.key === "slo" && opener) o.slo = F.withOpener((Array.isArray(r.slo) ? r.slo : r.slo ? [r.slo] : []).map(unlabel), opener) ?? flat(r.slo);
       else o[c.key] = flat(r[c.key]);
     }
     return o;
@@ -88,7 +92,8 @@ function pdfSections(doc, format, ctx = {}) {
     for (const s of format.lesson.sections) {
       const v = p.sections?.[s.key];
       if (!v || (Array.isArray(v) && !v.length)) continue;
-      sections.push({ heading: s.label, text: `${s.hint && s.list ? `${s.hint}\n` : ""}${asText(v)}` });
+      const hint = s.hint && s.list && (s.key !== "slo" || F.sloOpenerOn(doc.header)) ? s.hint : ""; // update 47: the opener is a switch
+      sections.push({ heading: s.label, text: `${hint ? `${hint}\n` : ""}${s.key === "slo" && hint ? lettered(v) : asText(v)}` });
     }
     const stepCols = format.lesson.steps.columns.map((c) => ({ key: c.key, header: c.label }));
     const steps = (p.steps || []).map((s) => Object.fromEntries(stepCols.map((c) => [c.key, s[c.key] || ""])));
@@ -163,8 +168,9 @@ async function buildDocx(doc, format, ctx = {}) {
     for (const s of format.lesson.sections) {
       const v = p.sections?.[s.key];
       parts.push(para(s.label, { bold: true, size: 19, before: 120, after: 30 }));
-      if (s.hint && s.list) parts.push(para(s.hint, { size: 17, color: "57534E", after: 20 }));
-      parts.push(para(asText(v) || " ", { size: 18 }));
+      const opened = s.key === "slo" && s.hint && s.list && F.sloOpenerOn(doc.header);
+      if (s.hint && s.list && (s.key !== "slo" || opened)) parts.push(para(s.hint, { size: 17, color: "57534E", after: 20 }));
+      parts.push(para((opened ? lettered(v) : asText(v)) || " ", { size: 18 }));
     }
     parts.push(para(format.lesson.steps.label, { bold: true, size: 19, before: 120, after: 40 }));
     parts.push(table(format.lesson.steps.columns, (p.steps || []).map((s) => Object.fromEntries(format.lesson.steps.columns.map((c) => [c.key, s[c.key] || ""]))), W));
@@ -205,7 +211,7 @@ function workbookSheets(doc, format, title = "") {
   const head = headerFields(doc, format).map(([k, v]) => ({ field: k, value: v }));
   if (doc.kind === "lesson_plan") {
     const p = doc.rows && !Array.isArray(doc.rows) ? doc.rows : { fields: {}, sections: {}, steps: [] };
-    const details = [...format.lesson.fields.map((f) => ({ field: f.label, value: p.fields?.[f.key] || "" })), ...[...format.lesson.sections, ...(format.lesson.closing || [])].map((s) => ({ field: s.label, value: flat(p.sections?.[s.key]) }))];
+    const details = [...format.lesson.fields.map((f) => ({ field: f.label, value: p.fields?.[f.key] || "" })), ...[...format.lesson.sections, ...(format.lesson.closing || [])].map((s) => ({ field: s.label, value: (s.key === "slo" && F.sloOpenerOn(doc.header) && F.withOpener((p.sections?.slo || []).map ? (p.sections.slo || []).map(unlabel) : p.sections?.slo, F.sloOpener(format))) || flat(p.sections?.[s.key]) }))];
     const sc = format.lesson.steps.columns.map((c) => ({ key: c.key, header: c.label, width: Math.max(10, Math.round((c.width || 10) * 1.2)) }));
     return [
       { name: sheetName(format, "lesson_plan"), title, columns: FV, rows: [...head, ...details] },

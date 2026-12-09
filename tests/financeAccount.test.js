@@ -16,11 +16,13 @@ test("not configured: nobody can sign in, and a warning says so", async () => {
   assert.ok(FA.financeWarnings(env).some((w) => /nobody can sign in/.test(w)));
 });
 
-test("bcrypt hash: right user + right password only (username case-insensitive)", async () => {
+test("bcrypt hash: right user + right password only (username case-sensitive; the name stays reserved in any case)", async () => {
   const env = { FINANCE_USERNAME: "Fin", FINANCE_PASSWORD_HASH: await bcrypt.hash("correct-horse-battery", 4) };
   assert.ok(FA.isConfigured(env));
-  assert.ok(await FA.checkPassword("fin", "correct-horse-battery", env));
-  assert.ok(!(await FA.checkPassword("fin", "wrong", env)));
+  assert.ok(await FA.checkPassword("Fin", "correct-horse-battery", env));
+  assert.ok(await FA.checkPassword(" Fin ", "correct-horse-battery", env), "spaces around are ignored");
+  assert.ok(!(await FA.checkPassword("fin", "correct-horse-battery", env)), "wrong capital letters are refused");
+  assert.ok(!(await FA.checkPassword("Fin", "wrong", env)));
   assert.ok(!(await FA.checkPassword("other", "correct-horse-battery", env)));
   assert.ok(FA.isFinanceUsername(" FIN ", env) && !FA.isFinanceUsername("admin", env));
 });
@@ -52,7 +54,7 @@ test("home tenant + user shape: no Users row (id null), role finance, source Env
 
 test("wiring: login answers the finance username from env first; DB finance rows rejected; no enroll routes", () => {
   const auth = read("routes/auth.js");
-  assert.ok(auth.indexOf("FA.isFinanceUsername(username)") < auth.indexOf("for (const tenantKey of listTenantKeys())"), "env check runs before any tenant lookup");
+  assert.ok(auth.indexOf("FA.isFinanceUsername(username)") < auth.indexOf("LL.findCandidates("), "env check runs before any tenant lookup");
   assert.ok(/dbRole === "finance"\) \{\s*return res\.status\(401\)/.test(auth), "a Users row with role finance cannot sign in");
   assert.ok(!/mfaPending[\s\S]{0,40}Users WHERE id/.test(auth) && !/FROM Users WHERE id = @id`\);\s*const user = userRes.recordset\[0\];\s*if \(!user \|\| user\.role/.test(auth));
   const fin = read("routes/finance.js");

@@ -239,4 +239,23 @@ function defaultTerm(date = new Date()) {
   return { term: 3, year: y };
 }
 
-module.exports = { FORMATS, TYPE_FORMAT, LIBRARY_TYPES, TYPE_SYSTEM, TYPE_GRADES, KINDS, TERM_WEEKS, LESSON_FROM_ROW, formatForType, kindTitle, defaultTerm };
+/* Update 47: outcomes can start with the format's opener ("By the end of the lesson, the learner should be able to:").
+   A switch per document (header.sloOpener), ON unless set to "off". Formats without an opener (IGCSE codes, IB, ...)
+   print their outcomes as before. */
+const OPENER_OFF = /^(off|0|false|no)$/i;
+const sloOpenerOn = (header) => !OPENER_OFF.test(String((header && header.sloOpener) ?? "").trim());
+function sloOpener(format) {
+  const s = (format && format.lesson && format.lesson.sections || []).find((x) => x.key === "slo");
+  return s && s.hint ? s.hint : "";
+}
+/* "a) …\nb) …" under the opener, for a table cell. */
+function withOpener(list, opener) {
+  const items = (Array.isArray(list) ? list : list ? [list] : []).map((x) => String(x || "").trim()).filter(Boolean);
+  if (!items.length || !opener) return null;
+  const letter = (i) => (i < 26 ? String.fromCharCode(97 + i) : `${String.fromCharCode(97 + Math.floor(i / 26) - 1)}${String.fromCharCode(97 + (i % 26))}`);
+  // "…should be able to: a) identify …": a capitalised first word (not an acronym such as "ICT") becomes lower case
+  const verb = (x) => x.replace(/[.;]+$/, "").replace(/^([A-Z])(?=[a-z])/, (c) => c.toLowerCase());
+  return `${opener}\n${items.map((x, i) => `${letter(i)}) ${verb(x)}`).join("\n")}`;
+}
+
+module.exports = { FORMATS, TYPE_FORMAT, LIBRARY_TYPES, TYPE_SYSTEM, TYPE_GRADES, KINDS, TERM_WEEKS, LESSON_FROM_ROW, formatForType, kindTitle, defaultTerm, sloOpenerOn, sloOpener, withOpener };

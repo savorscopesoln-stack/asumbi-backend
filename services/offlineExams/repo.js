@@ -412,7 +412,7 @@ async function listDownloads(pool, assessmentId) {
 /* ---------------- exam rooms (groups of students + their invigilators) ---------------- */
 async function listGroups(pool) {
   const r = await pool.request().query(`
-    SELECT g.id, g.name, g.main_examination_id, g.notes, g.is_active, g.created_at,
+    SELECT g.id, g.name, g.main_examination_id, g.notes, g.is_active, g.created_at, g.seats, g.block_id,
       (SELECT TOP 1 me.name FROM main_examinations me WHERE me.id = g.main_examination_id) AS main_exam_name,
       (SELECT COUNT(*) FROM offline_exam_group_students gs WHERE gs.group_id = g.id) AS student_count,
       (SELECT COUNT(*) FROM offline_exam_group_invigilators gi WHERE gi.group_id = g.id) AS invigilator_count
@@ -422,16 +422,17 @@ async function listGroups(pool) {
 }
 async function getGroup(pool, id) {
   const r = await pool.request().input("id", sql.Int, id).query(`
-    SELECT g.id, g.name, g.main_examination_id, g.notes, g.is_active, g.created_at,
+    SELECT g.id, g.name, g.main_examination_id, g.notes, g.is_active, g.created_at, g.seats, g.block_id,
       (SELECT TOP 1 me.name FROM main_examinations me WHERE me.id = g.main_examination_id) AS main_exam_name
     FROM offline_exam_groups g WHERE g.id = @id`);
   return r.recordset[0] || null;
 }
-async function createGroup(pool, { name, main_examination_id = null, notes = null, createdBy = null }) {
+async function createGroup(pool, { name, main_examination_id = null, notes = null, createdBy = null, seats = null, block_id = null }) {
   const r = await pool.request()
     .input("name", sql.NVarChar(120), name).input("me", sql.Int, main_examination_id || null)
     .input("notes", sql.NVarChar(400), notes || null).input("by", sql.Int, createdBy || null)
-    .query(`INSERT INTO offline_exam_groups (name, main_examination_id, notes, created_by) OUTPUT INSERTED.id VALUES (@name, @me, @notes, @by)`);
+    .input("seats", sql.Int, seats || null).input("block", sql.Int, block_id || null)
+    .query(`INSERT INTO offline_exam_groups (name, main_examination_id, notes, created_by, seats, block_id) OUTPUT INSERTED.id VALUES (@name, @me, @notes, @by, @seats, @block)`);
   return getGroup(pool, r.recordset[0].id);
 }
 async function updateGroup(pool, id, fields) {
@@ -441,6 +442,8 @@ async function updateGroup(pool, id, fields) {
   if ("main_examination_id" in fields) { sets.push("main_examination_id = @me"); req.input("me", sql.Int, fields.main_examination_id || null); }
   if ("notes" in fields) { sets.push("notes = @notes"); req.input("notes", sql.NVarChar(400), fields.notes || null); }
   if ("is_active" in fields) { sets.push("is_active = @active"); req.input("active", sql.Bit, fields.is_active ? 1 : 0); }
+  if ("seats" in fields) { sets.push("seats = @seats"); req.input("seats", sql.Int, fields.seats || null); }
+  if ("block_id" in fields) { sets.push("block_id = @block"); req.input("block", sql.Int, fields.block_id || null); }
   if (!sets.length) return;
   await req.query(`UPDATE offline_exam_groups SET ${sets.join(", ")} WHERE id = @id`);
 }
@@ -476,7 +479,7 @@ async function setGroupInvigilators(pool, groupId, list) {
 }
 async function listGroupsForInvigilator(pool, { kind, id }) {
   const r = await pool.request().input("kind", sql.NVarChar(10), kind).input("uid", sql.Int, id).query(`
-    SELECT g.id, g.name, g.main_examination_id, g.notes, g.is_active, g.created_at,
+    SELECT g.id, g.name, g.main_examination_id, g.notes, g.is_active, g.created_at, g.seats, g.block_id,
       (SELECT TOP 1 me.name FROM main_examinations me WHERE me.id = g.main_examination_id) AS main_exam_name,
       (SELECT COUNT(*) FROM offline_exam_group_students gs WHERE gs.group_id = g.id) AS student_count,
       (SELECT COUNT(*) FROM offline_exam_group_invigilators gi2 WHERE gi2.group_id = g.id) AS invigilator_count
@@ -494,9 +497,9 @@ async function isGroupInvigilator(pool, groupId, { kind, id }) {
 
 async function listGroupStudents(pool, groupId) {
   const r = await pool.request().input("gid", sql.Int, groupId).query(`
-    SELECT st.id, st.name, st.username, st.admissionNo, st.studentClass, gs.added_at
+    SELECT st.id, st.name, st.username, st.admissionNo, st.assessmentNumber, st.studentClass, gs.added_at, gs.seat_no
     FROM offline_exam_group_students gs INNER JOIN Students st ON st.id = gs.student_id
-    WHERE gs.group_id = @gid ORDER BY st.studentClass, st.name`);
+    WHERE gs.group_id = @gid ORDER BY CASE WHEN gs.seat_no IS NULL THEN 1 ELSE 0 END, gs.seat_no, st.studentClass, st.name`);
   return r.recordset;
 }
 /* Put students in a group. A student sits in ONE active room per scope (the same main examination,
@@ -582,6 +585,119 @@ async function listSubmissions(pool, assessmentId) {
   return r.recordset;
 }
 
+/* ---------------- update 48: blocks, seats, invigilation plan ---------------- */
+async function listBlocks(pool) {
+  const r = await pool.request().query(`
+    SELECT b.id, b.name, b.main_examination_id, b.sort_order, b.sup_kind, b.sup_id, b.created_at
+    FROM offline_exam_blocks b ORDER BY b.sort_order, b.name, b.id`);
+  return r.recordset;
+}
+async function getBlock(pool, id) {
+  const r = await pool.request().input("id", sql.Int, id).query(`SELECT id, name, main_examination_id, sort_order, sup_kind, sup_id FROM offline_exam_blocks WHERE id = @id`);
+  return r.recordset[0] || null;
+}
+async function createBlock(pool, { name, main_examination_id = null, sort_order = 0 }) {
+  const r = await pool.request().input("name", sql.NVarChar(120), name).input("me", sql.Int, main_examination_id || null).input("so", sql.Int, sort_order || 0)
+    .query(`INSERT INTO offline_exam_blocks (name, main_examination_id, sort_order) OUTPUT INSERTED.id VALUES (@name, @me, @so)`);
+  return getBlock(pool, r.recordset[0].id);
+}
+async function updateBlock(pool, id, f) {
+  const sets = [];
+  const req = pool.request().input("id", sql.Int, id);
+  if ("name" in f) { sets.push("name = @name"); req.input("name", sql.NVarChar(120), f.name); }
+  if ("main_examination_id" in f) { sets.push("main_examination_id = @me"); req.input("me", sql.Int, f.main_examination_id || null); }
+  if ("sort_order" in f) { sets.push("sort_order = @so"); req.input("so", sql.Int, f.sort_order || 0); }
+  if ("supervisor" in f) {
+    sets.push("sup_kind = @sk", "sup_id = @sid");
+    req.input("sk", sql.NVarChar(10), f.supervisor ? f.supervisor.kind : null).input("sid", sql.Int, f.supervisor ? f.supervisor.id : null);
+  }
+  if (!sets.length) return;
+  await req.query(`UPDATE offline_exam_blocks SET ${sets.join(", ")} WHERE id = @id`);
+}
+async function deleteBlock(pool, id) {
+  await pool.request().input("id", sql.Int, id).query(`
+    UPDATE offline_exam_groups SET block_id = NULL WHERE block_id = @id;
+    DELETE FROM offline_exam_blocks WHERE id = @id;`);
+}
+/* Every student in the given rooms (with seat numbers) — for seating and the reports. */
+async function listRoomsStudents(pool, groupIds) {
+  if (!groupIds.length) return [];
+  const r = await pool.request().input("ids", sql.NVarChar(sql.MAX), JSON.stringify(groupIds)).query(`
+    SELECT gs.group_id, gs.seat_no, st.id, st.name, st.username, st.admissionNo, st.assessmentNumber, st.studentClass
+    FROM offline_exam_group_students gs INNER JOIN Students st ON st.id = gs.student_id
+    WHERE gs.group_id IN (SELECT CAST([value] AS INT) FROM OPENJSON(@ids))`);
+  return r.recordset;
+}
+/* Active students by id (seat allocation over a chosen set of classes / students). */
+async function listStudentsByIds(pool, ids) {
+  if (!ids.length) return [];
+  const r = await pool.request().input("ids", sql.NVarChar(sql.MAX), JSON.stringify(ids)).query(`
+    SELECT id, name, username, admissionNo, assessmentNumber, studentClass FROM Students
+    WHERE id IN (SELECT CAST([value] AS INT) FROM OPENJSON(@ids))`);
+  return r.recordset;
+}
+/* Active students of the given classes (seat allocation "by class list"). */
+async function listStudentsInClasses(pool, classes) {
+  if (!classes.length) return [];
+  const r = await pool.request().input("c", sql.NVarChar(sql.MAX), JSON.stringify(classes)).query(`
+    SELECT id, name, username, admissionNo, assessmentNumber, studentClass FROM Students
+    WHERE studentClass IN (SELECT CAST([value] AS NVARCHAR(120)) FROM OPENJSON(@c))
+      AND (status IS NULL OR LTRIM(RTRIM(status)) = '' OR LOWER(status) = 'active')`);
+  return r.recordset;
+}
+/* Seat allocation. mode "fill": the rooms are emptied and refilled with placements;
+   mode "keep": students stay where they are and only seat_no changes. One transaction. */
+async function applySeats(pool, groupIds, placements, { mode = "fill" } = {}) {
+  const tx = new sql.Transaction(pool);
+  await tx.begin();
+  try {
+    const ids = JSON.stringify(groupIds);
+    const rows = JSON.stringify(placements.map((p) => ({ g: p.room_id, s: p.student_id, n: p.seat })));
+    if (mode === "keep") {
+      await new sql.Request(tx).input("ids", sql.NVarChar(sql.MAX), ids).input("rows", sql.NVarChar(sql.MAX), rows).query(`
+        UPDATE offline_exam_group_students SET seat_no = NULL WHERE group_id IN (SELECT CAST([value] AS INT) FROM OPENJSON(@ids));
+        UPDATE gs SET gs.seat_no = j.n
+        FROM offline_exam_group_students gs
+        INNER JOIN OPENJSON(@rows) WITH (g INT '$.g', s INT '$.s', n INT '$.n') j ON j.g = gs.group_id AND j.s = gs.student_id;`);
+    } else {
+      await new sql.Request(tx).input("ids", sql.NVarChar(sql.MAX), ids).input("rows", sql.NVarChar(sql.MAX), rows).query(`
+        DELETE FROM offline_exam_group_students WHERE group_id IN (SELECT CAST([value] AS INT) FROM OPENJSON(@ids));
+        INSERT INTO offline_exam_group_students (group_id, student_id, seat_no)
+        SELECT j.g, j.s, j.n FROM OPENJSON(@rows) WITH (g INT '$.g', s INT '$.s', n INT '$.n') j
+        WHERE EXISTS (SELECT 1 FROM Students st WHERE st.id = j.s);`);
+    }
+    await tx.commit();
+  } catch (e) {
+    try { await tx.rollback(); } catch { /* already rolled back */ }
+    throw e;
+  }
+}
+async function getPlan(pool, scopeKey) {
+  const r = await pool.request().input("k", sql.NVarChar(20), scopeKey).query(`SELECT scope_key, settings, schedule, generated_at, updated_at FROM offline_exam_plans WHERE scope_key = @k`);
+  const row = r.recordset[0];
+  if (!row) return null;
+  const parse = (v) => { try { return v ? JSON.parse(v) : null; } catch { return null; } };
+  return { scope_key: row.scope_key, settings: parse(row.settings), schedule: parse(row.schedule), generated_at: row.generated_at, updated_at: row.updated_at };
+}
+async function listPlans(pool) {
+  const r = await pool.request().query(`SELECT scope_key, schedule FROM offline_exam_plans WHERE schedule IS NOT NULL`);
+  return r.recordset.map((row) => { try { return { scope_key: row.scope_key, schedule: JSON.parse(row.schedule) }; } catch { return null; } }).filter(Boolean);
+}
+/* fields: { settings?, schedule? (null clears it) } */
+async function savePlan(pool, scopeKey, fields) {
+  const req = pool.request().input("k", sql.NVarChar(20), scopeKey);
+  const sets = ["updated_at = SYSUTCDATETIME()"];
+  if ("settings" in fields) { sets.push("settings = @st"); req.input("st", sql.NVarChar(sql.MAX), JSON.stringify(fields.settings || {})); }
+  if ("schedule" in fields) {
+    sets.push("schedule = @sc", "generated_at = CASE WHEN @sc IS NULL THEN NULL ELSE SYSUTCDATETIME() END");
+    req.input("sc", sql.NVarChar(sql.MAX), fields.schedule ? JSON.stringify(fields.schedule) : null);
+  }
+  await req.query(`
+    IF NOT EXISTS (SELECT 1 FROM offline_exam_plans WHERE scope_key = @k) INSERT INTO offline_exam_plans (scope_key) VALUES (@k);
+    UPDATE offline_exam_plans SET ${sets.join(", ")} WHERE scope_key = @k;`);
+  return getPlan(pool, scopeKey);
+}
+
 module.exports = {
   getCa, saveCa,
   listStudentPapers, isStudentEligible, listRoomPapers, listEligibleStudents, getPaper, getQuestions,
@@ -595,4 +711,5 @@ module.exports = {
   listGroupInvigilators, setGroupInvigilators, listGroupsForInvigilator, isGroupInvigilator,
   listGroupStudents, addGroupStudents, removeGroupStudents, listStudentGroups,
   listInvigilatorCandidates, searchStudents, listStudentClasses, listSubmissions,
+  listBlocks, getBlock, createBlock, updateBlock, deleteBlock, listRoomsStudents, listStudentsByIds, listStudentsInClasses, applySeats, getPlan, listPlans, savePlan,
 };

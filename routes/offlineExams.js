@@ -35,7 +35,19 @@
      POST /admin/groups/:id/students/remove { student_ids }
      GET  /admin/invigilator-candidates    teachers + staff accounts
      GET  /admin/student-picker?class=&q=  classes + matching students
-   Invigilator (any staff or teacher account; sees only the rooms they are assigned to,
+   Invigilation plan (update 48; ?exam=<main exam id> | all)
+     GET  /admin/plan                 blocks, rooms (seats, students, invigilators needed), people, schedule
+     PUT  /admin/plan/settings        { ratio?, inv_mode?, sup_mode?: fixed|rotation, seat_order?, days?, excluded?, supervisors? }
+     POST /admin/plan/blocks          { name }
+     PUT  /admin/plan/blocks/:id      { name?, supervisor?: "teacher:12" | null, rooms?: [room ids] }
+     DELETE /admin/plan/blocks/:id
+     PUT  /admin/plan/rooms/:id       { seats?, block_id? }
+     POST /admin/plan/seats           { order: adm|assessment|class|random, source: keep|rooms|classes, classes? }
+     POST /admin/plan/schedule        make the invigilation schedule   DELETE  clear it
+     GET  /admin/plan/report/seats    seat allocation PDF (one page per room)
+     GET  /admin/plan/report/schedule invigilation schedule PDF (one page per day)
+   Invigilator (any staff or teacher account; sees only the rooms they are assigned to — by hand,
+   or by the invigilation schedule for that day, or as supervisor of the room's block —
    the exams office sees all)
      GET  /invigilate/rooms
      GET  /invigilate/rooms/:id?date=  students x offline papers: downloaded / received / flags
@@ -336,6 +348,58 @@ router.get("/admin/invigilator-candidates", ...staff, wrap(async (req, res) => {
 }));
 router.get("/admin/student-picker", ...staff, wrap(async (req, res) => {
   res.json(await S.studentPicker(req.pool, repo, { className: req.query.class, q: req.query.q }));
+}));
+
+/* ---------------- update 48: invigilation plan (blocks, seats, ratio, rotation, reports) ---------------- */
+const PS = require("../services/offlineExams/planService");
+router.get("/admin/plan", ...staff, wrap(async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json(await PS.planView(req.pool, repo, { exam: req.query.exam }));
+}));
+router.put("/admin/plan/settings", ...staff, wrap(async (req, res) => {
+  res.json(await PS.saveSettings(req.pool, repo, { exam: req.query.exam, body: req.body }));
+}));
+router.post("/admin/plan/blocks", ...staff, wrap(async (req, res) => {
+  res.json(await PS.createBlock(req.pool, repo, { exam: req.query.exam, body: req.body }));
+}));
+router.put("/admin/plan/blocks/:id", ...staff, wrap(async (req, res) => {
+  const id = toInt(req.params.id);
+  if (!id) return res.status(400).json({ message: "Invalid block" });
+  res.json(await PS.updateBlock(req.pool, repo, { blockId: id, body: req.body }));
+}));
+router.delete("/admin/plan/blocks/:id", ...staff, wrap(async (req, res) => {
+  const id = toInt(req.params.id);
+  if (!id) return res.status(400).json({ message: "Invalid block" });
+  res.json(await PS.deleteBlock(req.pool, repo, { blockId: id }));
+}));
+router.put("/admin/plan/rooms/:id", ...staff, wrap(async (req, res) => {
+  const id = toInt(req.params.id);
+  if (!id) return res.status(400).json({ message: "Invalid exam room" });
+  res.json(await PS.setRoomLayout(req.pool, repo, { groupId: id, body: req.body }));
+}));
+router.post("/admin/plan/seats", ...staff, wrap(async (req, res) => {
+  res.json(await PS.allocate(req.pool, repo, { exam: req.query.exam, body: req.body }));
+}));
+router.post("/admin/plan/schedule", ...staff, wrap(async (req, res) => {
+  res.json(await PS.generate(req.pool, repo, { exam: req.query.exam }));
+}));
+router.delete("/admin/plan/schedule", ...staff, wrap(async (req, res) => {
+  res.json(await PS.clearSchedule(req.pool, repo, { exam: req.query.exam }));
+}));
+router.get("/admin/plan/report/:kind", ...staff, wrap(async (req, res) => {
+  const kind = req.params.kind === "schedule" ? "schedule" : req.params.kind === "seats" ? "seats" : null;
+  if (!kind) return res.status(404).json({ message: "Unknown report" });
+  const rep = kind === "seats" ? await PS.seatReport(req.pool, repo, { exam: req.query.exam }) : await PS.scheduleReport(req.pool, repo, { exam: req.query.exam });
+  const { buildReportPdf, getInstitutionHeader } = require("../utils/reportExport");
+  const institution = await getInstitutionHeader(req.pool);
+  const examName = rep.view.scope.exam_name || "Offline papers";
+  const pdf = await buildReportPdf({
+    institution, reportTitle: rep.title, examinationName: examName, subtitle: rep.subtitle || null,
+    landscape: kind === "schedule", sections: rep.sections, plain: true,
+  });
+  const safe = `${rep.title}-${examName}`.replace(/[^\w.-]+/g, "_").slice(0, 80);
+  res.set({ "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${safe}.pdf"`, "Cache-Control": "private, no-store" });
+  res.send(pdf);
 }));
 
 /* ---------------- invigilator: my exam rooms ---------------- */

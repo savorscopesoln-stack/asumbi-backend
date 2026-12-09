@@ -12,13 +12,15 @@ function createMemoryRepo(seed = {}) {
     teachers: seed.teachers || [],      // { id, name, username }
     users: seed.users || [],            // { id, name, username, role, isMaster }
     groups: [], groupInvigilators: [], groupStudents: [],
+    // update 48: blocks + the invigilation plan per scope
+    blocks: [], plans: {},
     // Main examinations + their generated timetable (exam_subject_sessions).
     mainExams: seed.mainExams || [],    // { id, name, status }
     sessions: seed.sessions || [],      // { id, main_examination_id, e_assessment_id, subject, start_time, end_time, duration_minutes, status, venue, instructions, class_name }
     // School switch. The tests run with offline exams on unless a test turns it off.
     settings: seed.settings || { enabled: "1" },
   };
-  let ids = { room: 0, copy: 0, event: 0, sub: 1000, group: 0 };
+  let ids = { room: 0, copy: 0, event: 0, sub: 1000, group: 0, block: 0 };
   const now = () => new Date();
   const pw = (p) => (p.exam_password ? String(p.exam_password).trim().length : 0);
   // Same rule as PAPERS_FROM in repo.js: a paper in a main exam takes the timetable's time.
@@ -84,7 +86,7 @@ function createMemoryRepo(seed = {}) {
     async listMainExamSessions(_p, id) {
       return db.sessions.filter((x) => x.main_examination_id === id).map((x) => {
         const p = db.papers.find((y) => y.id === x.e_assessment_id);
-        return { session_id: x.id, subject: x.subject, start_time: x.start_time || null, end_time: x.end_time || null, session_duration: x.duration_minutes || null,
+        return { session_id: x.id, subject: x.subject, exam_date: x.exam_date || null, start_time: x.start_time || null, end_time: x.end_time || null, session_duration: x.duration_minutes || null,
           venue: x.venue || null, session_status: x.status, e_assessment_id: x.e_assessment_id || null, session_class: x.class_name || null,
           title: p?.title, status: p?.status, offline_mode: p?.offline_mode ? 1 : 0, require_seb: p?.require_seb ? 1 : 0, music_paper: 0, art_paper: 0,
           password_length: p ? pw(p) : 0, question_count: p ? (db.questions[p.id] || []).length : 0,
@@ -152,8 +154,8 @@ function createMemoryRepo(seed = {}) {
     /* exam rooms */
     async listGroups() { return db.groups.map(groupOut); },
     async getGroup(_p, id) { const g = db.groups.find((x) => x.id === Number(id)); return g ? groupOut(g) : null; },
-    async createGroup(_p, { name, main_examination_id = null, notes = null, createdBy = null }) {
-      const g = { id: ++ids.group, name, main_examination_id: main_examination_id || null, notes, is_active: true, created_by: createdBy, created_at: now() };
+    async createGroup(_p, { name, main_examination_id = null, notes = null, createdBy = null, seats = null, block_id = null }) {
+      const g = { id: ++ids.group, name, main_examination_id: main_examination_id || null, notes, is_active: true, created_by: createdBy, created_at: now(), seats: seats || null, block_id: block_id || null };
       db.groups.push(g); return groupOut(g);
     },
     async updateGroup(_p, id, f) { const g = db.groups.find((x) => x.id === id); if (g) Object.assign(g, f); },
@@ -177,7 +179,8 @@ function createMemoryRepo(seed = {}) {
     },
     async isGroupInvigilator(_p, gid, { kind, id }) { return db.groupInvigilators.some((x) => x.group_id === gid && x.user_kind === kind && x.user_id === id); },
     async listGroupStudents(_p, gid) {
-      return db.groupStudents.filter((x) => x.group_id === gid).map((x) => ({ ...db.students.find((s) => s.id === x.student_id), added_at: x.added_at })).filter((s) => s.id);
+      return db.groupStudents.filter((x) => x.group_id === gid).map((x) => ({ ...db.students.find((s) => s.id === x.student_id), added_at: x.added_at, seat_no: x.seat_no ?? null }))
+        .filter((s) => s.id).sort((a, b) => (a.seat_no ?? 1e9) - (b.seat_no ?? 1e9));
     },
     async addGroupStudents(_p, gid, sids, { scopeExamId = null } = {}) {
       let added = 0, moved = 0;
@@ -216,6 +219,46 @@ function createMemoryRepo(seed = {}) {
         && (!ql || [s.name, s.admissionNo, s.username].some((v) => String(v || "").toLowerCase().includes(ql))));
     },
     async listStudentClasses() { return [...new Set(db.students.map((s) => s.studentClass).filter(Boolean))].sort(); },
+    /* update 48 */
+    async listBlocks() { return db.blocks.slice().sort((a, b) => a.sort_order - b.sort_order || a.id - b.id).map((b) => ({ ...b })); },
+    async getBlock(_p, id) { const b = db.blocks.find((x) => x.id === Number(id)); return b ? { ...b } : null; },
+    async createBlock(_p, { name, main_examination_id = null, sort_order = 0 }) {
+      const b = { id: ++ids.block, name, main_examination_id: main_examination_id || null, sort_order, sup_kind: null, sup_id: null, created_at: now() };
+      db.blocks.push(b); return { ...b };
+    },
+    async updateBlock(_p, id, f) {
+      const b = db.blocks.find((x) => x.id === id); if (!b) return;
+      if ("name" in f) b.name = f.name;
+      if ("sort_order" in f) b.sort_order = f.sort_order;
+      if ("supervisor" in f) { b.sup_kind = f.supervisor ? f.supervisor.kind : null; b.sup_id = f.supervisor ? f.supervisor.id : null; }
+    },
+    async deleteBlock(_p, id) { for (const g of db.groups) if (g.block_id === id) g.block_id = null; db.blocks = db.blocks.filter((b) => b.id !== id); },
+    async listRoomsStudents(_p, gids) {
+      return db.groupStudents.filter((x) => gids.includes(x.group_id)).map((x) => {
+        const st = db.students.find((s) => s.id === x.student_id) || {};
+        return { group_id: x.group_id, seat_no: x.seat_no ?? null, id: st.id, name: st.name, username: st.username, admissionNo: st.admissionNo, assessmentNumber: st.assessmentNumber || null, studentClass: st.studentClass };
+      }).filter((x) => x.id);
+    },
+    async listStudentsByIds(_p, ids2) { return db.students.filter((s) => ids2.includes(s.id)); },
+    async listStudentsInClasses(_p, classes) { return db.students.filter((s) => classes.includes(s.studentClass) && (!s.status || s.status === "active")); },
+    async applySeats(_p, gids, placements, { mode = "fill" } = {}) {
+      if (mode === "keep") {
+        for (const x of db.groupStudents) if (gids.includes(x.group_id)) x.seat_no = null;
+        for (const p of placements) { const x = db.groupStudents.find((y) => y.group_id === p.room_id && y.student_id === p.student_id); if (x) x.seat_no = p.seat; }
+        return;
+      }
+      db.groupStudents = db.groupStudents.filter((x) => !gids.includes(x.group_id));
+      for (const p of placements) if (db.students.some((s) => s.id === p.student_id)) db.groupStudents.push({ group_id: p.room_id, student_id: p.student_id, seat_no: p.seat, added_at: now() });
+    },
+    async getPlan(_p, k) { const r = db.plans[k]; return r ? JSON.parse(JSON.stringify(r)) : null; },
+    async listPlans() { return Object.entries(db.plans).filter(([, v]) => v.schedule).map(([k, v]) => ({ scope_key: k, schedule: JSON.parse(JSON.stringify(v.schedule)) })); },
+    async savePlan(_p, k, f) {
+      const r = db.plans[k] || (db.plans[k] = { scope_key: k, settings: null, schedule: null, generated_at: null });
+      if ("settings" in f) r.settings = JSON.parse(JSON.stringify(f.settings || {}));
+      if ("schedule" in f) { r.schedule = f.schedule ? JSON.parse(JSON.stringify(f.schedule)) : null; r.generated_at = f.schedule ? now() : null; }
+      r.updated_at = now();
+      return JSON.parse(JSON.stringify(r));
+    },
     async listSubmissions(_p, aid) { return db.submissions.filter((x) => x.assessment_id === aid).map((x) => ({ id: x.id, student_id: x.student_id, submitted_at: x.submitted_at || null })); },
   };
   function groupOut(g) {

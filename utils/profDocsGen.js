@@ -50,6 +50,7 @@ function chosenSubs(design, subNos) {
  * @param {object} [p.defaults] format defaults (resources, assessment, trainer, references, ...)
  * @param {object} [p.format]   the FORMATS entry; CBE and DTE get ASK-balanced experiences (utils/askExperiences.js, utils/askLibrary.js)
  */
+const BOOKS = require("./coursebooks");
 function generateScheme(p) {
   const weeks = Math.max(1, Math.min(20, toInt(p.weeks, 13)));
   const perWeek = Math.max(1, Math.min(15, toInt(p.lessonsPerWeek, 5)));
@@ -74,6 +75,8 @@ function generateScheme(p) {
   // the queue of lessons, sub-strand by sub-strand
   const queue = [];
   for (const { strand, sub } of chosenSubs(p.design, p.subNos)) {
+    // update 47: a teacher's own resources list is kept as typed; the book is added only if they chose one
+    const bookRef = ask && p.format && p.format.key !== "dte" && (!ownResources || p.coursebook) ? BOOKS.referenceText({ design: p.design, sub, coursebook: p.coursebook, sw }) : "";
     const n = Math.max(1, Math.min(60, toInt(override[sub.no], toInt(sub.lessons, 0) || 2)));
     for (let i = 0; i < n; i++) {
       queue.push({
@@ -82,7 +85,8 @@ function generateScheme(p) {
         slo: spread(sub.slo || [], n, i),
         exp: ask ? ASK.askExperiences({ exp: spread(sub.exp || [], n, i), pool: sub.exp, slo: sub.slo, topic: sub.name, index: i, vary: true, subject, designKey, used }, p.format) : spread(sub.exp || [], n, i),
         kiq: spread(sub.kiq || [], n, i).slice(0, 2),
-        resources: clip(ownResources ? (defaults.resources || "") : LIBR.resourcesFor(family, `${designKey}|${sub.no}|${i}`, sw, p.format && p.format.key === "dte"), 400),
+        // update 47: CBE rows open the resources with the KICD-approved course book and the curriculum design (page when matched)
+        resources: clip([bookRef, ownResources ? (defaults.resources || "") : LIBR.resourcesFor(family, `${designKey}|${sub.no}|${i}`, sw, p.format && p.format.key === "dte", { namedBooks: !!bookRef })].filter(Boolean).join("; "), 600),
         assessment: clip(ownAssessment ? (defaults.assessment || "") : LIBR.assessmentFor(i, n, `${designKey}|${sub.no}`, sw), 300),
         ...(defaults.trainer ? { trainer: clip(defaults.trainer, 300) } : {}),
         ...(defaults.references ? { references: clip(defaults.references, 300) } : {}),
@@ -139,7 +143,12 @@ function lessonPlanFromRow(row, format, opts = {}) {
     const fam = LIBR.familyOf(subj, opts.designKey || "");
     const topicP = LIBR.topicPhrase(String(r.subStrand || "").replace(/[.;:,]+$/, ""), swp) || (swp ? "mada hii" : "the topic");
     const seed = `${opts.designKey || subj}|${r.subNo || r.subStrand || ""}|${r.part || ""}`;
-    if (!sections.resources) sections.resources = LIBR.resourcesFor(fam, seed, swp, trainee);
+    if (!sections.resources) {
+      // update 47: a plan made straight from the design cites the KICD-approved course book and the design
+      const sub = opts.design ? chosenSubs(opts.design, [r.subNo]).map((x) => x.sub)[0] : null;
+      const bookRef = sub && !trainee ? BOOKS.referenceText({ design: opts.design, sub, coursebook: opts.coursebook, sw: swp }) : "";
+      sections.resources = clip([bookRef, LIBR.resourcesFor(fam, seed, swp, trainee, { namedBooks: !!bookRef })].filter(Boolean).join("; "), 600);
+    }
     if (!r.organisation) sections.organisation = LIBR.organisationFor(exp, { sw: swp, pl: learners });
     if (!r.extended) sections.extended = LIBR.extendedFor(fam, { sw: swp, trainee, pl: learners, topic: topicP, seed });
   }

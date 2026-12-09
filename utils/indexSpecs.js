@@ -53,6 +53,9 @@ const INDEX_SPECS = [
   ["Students", "IX_Students_status", ["status"], []],
   ["Teachers", "IX_Teachers_staffId", ["staffId"], []],
   ["Teachers", "IX_Teachers_username", ["username"], []],
+  // Sign-in looks the username up in Users, Students and Teachers (utils/loginLookup.js). Students only had
+  // this index from the hand-run migrations/2026-09-12 file; now it is built at every boot (skipped if present).
+  ["Students", "IX_Students_username", ["username"], []],
   ["Teachers", "IX_Teachers_regionId", ["regionId"], []],
   ["Users", "IX_Users_username", ["username"], []],
   ["Users", "IX_Users_role", ["role"], []],

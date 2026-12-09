@@ -483,6 +483,28 @@ BEGIN
   END CATCH
 END
 
+-- IX_Students_username
+IF OBJECT_ID(N'Students', N'U') IS NOT NULL
+  AND COL_LENGTH(N'Students', N'username') IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Students_username' AND object_id = OBJECT_ID(N'Students'))
+  AND NOT EXISTS (
+    SELECT 1 FROM sys.indexes ix
+    WHERE ix.object_id = OBJECT_ID(N'Students') AND ix.index_id > 0
+      AND EXISTS (SELECT 1 FROM sys.index_columns ic0
+        JOIN sys.columns c0 ON c0.object_id = ic0.object_id AND c0.column_id = ic0.column_id
+        WHERE ic0.object_id = ix.object_id AND ic0.index_id = ix.index_id
+          AND ic0.key_ordinal = 1 AND c0.name = N'username')
+  )
+BEGIN
+  BEGIN TRY
+    EXEC(N'CREATE NONCLUSTERED INDEX IX_Students_username ON Students (username)');
+    PRINT N'created IX_Students_username';
+  END TRY
+  BEGIN CATCH
+    PRINT N'index skipped IX_Students_username: ' + ERROR_MESSAGE();
+  END CATCH
+END
+
 -- IX_Teachers_regionId
 IF OBJECT_ID(N'Teachers', N'U') IS NOT NULL
   AND COL_LENGTH(N'Teachers', N'regionId') IS NOT NULL

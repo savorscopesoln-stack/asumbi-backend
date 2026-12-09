@@ -14,7 +14,10 @@
                                students (optionally for one main examination)
    offline_exam_group_invigilators  staff / teacher accounts that invigilate a group;
                                they see only that group's students
-   offline_exam_group_students the students placed in a group
+   offline_exam_group_students the students placed in a group (seat_no: update 48)
+   offline_exam_blocks         update 48: rooms grouped into blocks; a block has a supervisor
+   offline_exam_plans          update 48: per scope ("exam:<id>" or "all") the invigilation rules
+                               (ratio, fixed / rotation, people left out, supervisors) and the schedule
 ========================================================================= */
 const STATEMENTS = [
   `IF EXISTS (SELECT * FROM sysobjects WHERE name='e_assessments' AND xtype='U')
@@ -128,6 +131,32 @@ const STATEMENTS = [
      student_id INT NOT NULL,
      added_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
      CONSTRAINT UQ_offline_exam_group_student UNIQUE (group_id, student_id)
+   )`,
+
+  /* update 48: seats per room, rooms grouped into blocks (each with a supervisor), seat numbers,
+     and one invigilation plan (rules + the generated schedule) per scope. */
+  `IF COL_LENGTH('offline_exam_groups', 'seats') IS NULL ALTER TABLE offline_exam_groups ADD seats INT NULL`,
+  `IF COL_LENGTH('offline_exam_groups', 'block_id') IS NULL ALTER TABLE offline_exam_groups ADD block_id INT NULL`,
+  `IF COL_LENGTH('offline_exam_group_students', 'seat_no') IS NULL ALTER TABLE offline_exam_group_students ADD seat_no INT NULL`,
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='offline_exam_blocks' AND xtype='U')
+   CREATE TABLE offline_exam_blocks (
+     id INT IDENTITY(1,1) PRIMARY KEY,
+     name NVARCHAR(120) NOT NULL,
+     main_examination_id INT NULL,
+     sort_order INT NOT NULL DEFAULT 0,
+     sup_kind NVARCHAR(10) NULL,
+     sup_id INT NULL,
+     created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+   )`,
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='offline_exam_plans' AND xtype='U')
+   CREATE TABLE offline_exam_plans (
+     id INT IDENTITY(1,1) PRIMARY KEY,
+     scope_key NVARCHAR(20) NOT NULL,
+     settings NVARCHAR(MAX) NULL,
+     schedule NVARCHAR(MAX) NULL,
+     generated_at DATETIME2 NULL,
+     updated_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+     CONSTRAINT UQ_offline_exam_plans_scope UNIQUE (scope_key)
    )`,
 
   `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name='IX_offline_exam_group_students_student' AND object_id = OBJECT_ID('offline_exam_group_students'))

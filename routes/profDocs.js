@@ -514,6 +514,14 @@ router.get("/my/assignments", async (req, res) => {
   } catch (err) { fail(res, "ASSIGNMENTS", err, "Could not load your subjects"); }
 });
 
+/* update 47: KICD-approved course books for a curriculum design (names only; never page numbers) */
+router.get("/coursebooks", async (req, res) => {
+  try {
+    await context(req);
+    res.json({ designKey: String(req.query.designKey || ""), ...require("../utils/coursebooks").forDesign(req.query.designKey) });
+  } catch (err) { fail(res, "COURSEBOOKS", err, "Could not load the course books"); }
+});
+
 router.post("/generate/scheme", async (req, res) => {
   try {
     const ctx = await context(req);
@@ -526,6 +534,7 @@ router.post("/generate/scheme", async (req, res) => {
     const out = G.generateScheme({
       design, subNos: Array.isArray(b.subNos) ? b.subNos.slice(0, 200).map(String) : null, lessonsOverride: b.lessonsOverride,
       weeks, lessonsPerWeek: toInt(b.lessonsPerWeek, design.lessonsPerWeek || 5), startWeek: toInt(b.startWeek, 1), breaks, defaults: ctx.format.defaults, format: ctx.format,
+      coursebook: String((b.header && b.header.coursebook) || b.coursebook || "").slice(0, 300), // update 47
     });
     res.json({ ...out, design: { key: design.key, subject: design.subject, grade: design.grade, edition: design.edition, lessonsPerWeek: design.lessonsPerWeek } });
   } catch (err) { fail(res, "GENERATE", err, "Could not prepare the scheme"); }
@@ -557,7 +566,7 @@ router.get("/docs/:id", async (req, res) => {
 
 function cleanBody(kind, rows) { return kind === "lesson_plan" ? G.cleanPlan(rows) : G.cleanRows(rows); }
 function cleanHeader(h, format) {
-  const allowed = new Set(["teacher", "subject", "className", "lessonsPerWeek", "weeks", "startWeek", "edition", "designKey", "date", ...(format.scheme.header || []).map((x) => x.key)]);
+  const allowed = new Set(["teacher", "subject", "className", "lessonsPerWeek", "weeks", "startWeek", "edition", "designKey", "date", "sloOpener", "coursebook", ...(format.scheme.header || []).map((x) => x.key)]);  // update 47: sloOpener on/off
   const out = {};
   for (const [k, v] of Object.entries(h && typeof h === "object" ? h : {})) if (allowed.has(k)) out[k] = clip(v, 600);
   return out;
@@ -580,18 +589,20 @@ router.post("/docs", async (req, res) => {
     if (b.kind === "lesson_plan" && !(rows.sections && Object.values(rows.sections).some((v) => (Array.isArray(v) ? v.length : String(v || "").trim())))) {
       let seed = {};
       let seedMinutes = 0;
+      let seedDesign = null; // update 47: for the course-book and design reference
       const subNo = clip(b.subNo, 16).trim();
       if (b.designKey && subNo) {
         const design = await designFor(ctx, b.designKey);
         if (!design) return res.status(404).json({ message: "Curriculum design not found." });
         seedMinutes = lessonMinutesOf(ctx, design);
+        seedDesign = design;
         for (const st of design.strands || []) {
           const sb = (st.subs || []).find((x) => String(x.no) === subNo);
           if (sb) { seed = { strand: sb.strand || st.name, subStrand: sb.name, subNo: sb.no, slo: sb.slo, exp: sb.exp, kiq: sb.kiq, competencies: sb.competencies, values: sb.values, pcis: sb.pcis, links: sb.links }; break; }
         }
         if (!seed.subStrand) return res.status(400).json({ message: "That sub strand is not in the design." });
       } else if (b.topic) seed = { subStrand: clip(b.topic, 200) };
-      rows = G.cleanPlan(G.lessonPlanFromRow(seed, ctx.format, { minutes: seedMinutes, subject, designKey: b.designKey ? String(b.designKey) : "" }));
+      rows = G.cleanPlan(G.lessonPlanFromRow(seed, ctx.format, { minutes: seedMinutes, subject, designKey: b.designKey ? String(b.designKey) : "", design: seedDesign, coursebook: clip((b.header && b.header.coursebook) || b.coursebook || "", 200) }));
       if (seed.subStrand) autoTitle = `${F.kindTitle(ctx.format, "lesson_plan")}: ${seed.subStrand} (${className})`;
     }
     const header = { ...cleanHeader(b.header, ctx.format), teacher: actor(req), subject, className };

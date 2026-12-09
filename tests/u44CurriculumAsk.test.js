@@ -122,7 +122,8 @@ test("schemes: the skill strand (Listening and Speaking, Reading ...) is printed
   const rows = out.rows.filter((r) => r.subNo);
   assert.ok(rows.some((r) => /Listening and Speaking|Reading|Writing|Grammar/i.test(r.strand)), JSON.stringify(rows.map((r) => r.strand)));
   assert.ok(new Set(rows.map((r) => r.resources)).size > 3, "resources vary");
-  assert.ok(rows.every((r) => /^Learner's book and teacher's guide/.test(r.resources)));
+  // update 47: resources now open with the KICD-approved course book and the curriculum design
+  assert.ok(rows.every((r) => /^KICD-approved Grade 7 English Learner's Book and Teacher's Guide; KICD Curriculum Design, Grade 7 English/.test(r.resources)), rows[0].resources);
   assert.ok(new Set(rows.map((r) => r.assessment)).size >= 2, "assessment varies");
   const maths = G.generateScheme({ design: LIB.builtinDesign("g7-mathematics"), weeks: 1, lessonsPerWeek: 5, format: cbe, defaults: cbe.defaults }).rows.find((r) => r.subNo);
   assert.ok(/counters|number|geometrical|graph|calculator|measuring|abacus|real objects/i.test(maths.resources), maths.resources);
@@ -135,7 +136,7 @@ test("Kiswahili designs: Kiswahili experiences and resources; DTE: professional 
   const sw = G.generateScheme({ design: LIB.builtinDesign("g7-kiswahili"), weeks: 2, lessonsPerWeek: 5, format: cbe, defaults: cbe.defaults }).rows.filter((r) => r.subNo);
   const text = sw.map((r) => r.exp.join(" ")).join(" ");
   assert.ok(!/\b(Learners|Knowledge|Skill|Attitude)\b/.test(text));
-  assert.ok(sw.every((r) => /^Kitabu cha mwanafunzi/.test(r.resources)), sw[0].resources);
+  assert.ok(sw.every((r) => /^Kitabu cha Mwanafunzi kilichoidhinishwa na KICD .*Mtaala wa KICD/.test(r.resources)), sw[0].resources); // update 47
   const d = G.generateScheme({ design: LIB.builtinDesign("dte-mathematics"), weeks: 2, lessonsPerWeek: 5, format: dte, defaults: dte.defaults }).rows.filter((r) => r.subNo);
   assert.ok(d.some((r) => /microteach|lesson plan|teaching and learning resources|assessment tool|curriculum design/i.test(r.exp.join(" "))), JSON.stringify(d[0].exp));
   assert.ok(d.every((r) => /curriculum designs/i.test(r.resources)));

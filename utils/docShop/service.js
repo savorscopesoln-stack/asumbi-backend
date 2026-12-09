@@ -214,6 +214,9 @@ function headerFor(b, format, base) {
   const allowed = new Set((format.scheme.header || []).map((x) => x.key));
   const extra = {};
   for (const [k, v] of Object.entries(b.header && typeof b.header === "object" ? b.header : {})) if (allowed.has(k)) extra[k] = R.str(v, 600);
+  const h = b.header && typeof b.header === "object" ? b.header : {};
+  if (h.sloOpener != null) extra.sloOpener = F.sloOpenerOn({ sloOpener: h.sloOpener }) ? "on" : "off"; // update 47
+  if (h.coursebook) extra.coursebook = R.str(h.coursebook, 300);
   return { ...extra, teacher: base.teacher, school: base.school, subject: base.subject, className: base.className };
 }
 function blankRows(format, { weeks, perWeek, startWeek }) {
@@ -238,6 +241,7 @@ function buildScheme(type, b) {
   const out = G.generateScheme({
     design, subNos: Array.isArray(b.subNos) && b.subNos.length ? b.subNos.slice(0, 200).map(String) : null, lessonsOverride: b.lessonsOverride && typeof b.lessonsOverride === "object" ? b.lessonsOverride : null,
     weeks, lessonsPerWeek: perWeek, startWeek, breaks, defaults: format.defaults, format,
+    coursebook: R.str((b.header && b.header.coursebook) || b.coursebook || "", 300), // update 47
   });
   return { format, design, designKey, custom, weeks, perWeek, startWeek, out };
 }
@@ -286,7 +290,7 @@ async function createLessonPlan(store, customer, body) {
     seed = { strand: hit.sb.strand || hit.st.name, subStrand: hit.sb.name, subNo: hit.sb.no, slo: hit.sb.slo, exp: hit.sb.exp, kiq: hit.sb.kiq, competencies: hit.sb.competencies, values: hit.sb.values, pcis: hit.sb.pcis, links: hit.sb.links, pool: hit.sb.exp, sloAll: hit.sb.slo };
   } else if (b.topic) seed = { subStrand: R.str(b.topic, 200) };
   else throw err(400, "Pick the topic from a curriculum design, or type the topic.");
-  const plan = G.cleanPlan(G.lessonPlanFromRow(seed, format, { minutes: R.int(b.minutes, 0) || lessonMinutes(design, format), subject: (design && design.subject) || base.subject, designKey }));
+  const plan = G.cleanPlan(G.lessonPlanFromRow(seed, format, { minutes: R.int(b.minutes, 0) || lessonMinutes(design, format), subject: (design && design.subject) || base.subject, designKey, design: seed.subNo ? design : null, coursebook: R.str((b.header && b.header.coursebook) || b.coursebook || "", 200) }));
   const id = await store.insertDoc({
     customer_id: customer.id, kind: "lesson_plan", school_type: type, format: format.key, subject: base.subject, class_name: base.className, term: base.term, year: base.year,
     title: `${F.kindTitle(format, "lesson_plan")}: ${seed.subStrand} (${base.className})`.slice(0, 200), design_key: designKey, design: custom, source_id: null, row_index: null,
@@ -405,7 +409,7 @@ async function updateDoc(store, customer, id, body) {
   if (b.year != null) { const y = R.int(b.year); if (y >= 2000 && y <= 2100) patch.year = y; }
   if (b.header && typeof b.header === "object") {
     const { format } = formatFor(d.school_type);
-    const allowed = new Set(["teacher", "school", "subject", "className", "lessonsPerWeek", "weeks", "startWeek", "edition", "date", ...(format.scheme.header || []).map((x) => x.key)]);
+    const allowed = new Set(["teacher", "school", "subject", "className", "lessonsPerWeek", "weeks", "startWeek", "edition", "date", "sloOpener", "coursebook", ...(format.scheme.header || []).map((x) => x.key)]);
     const h = { ...(d.header || {}) };
     for (const [k, v] of Object.entries(b.header)) if (allowed.has(k)) h[k] = R.str(v, 600);
     if (patch.subject) h.subject = patch.subject;
