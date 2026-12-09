@@ -43,6 +43,7 @@ function createRegistry(deps = {}) {
   const state = { loadedAt: 0, rows: [], suspended: new Set(), errors: {}, lastError: null, mock: new Map(), minis: new Map() };
   const building = new Set(); // update 53: mini schools being made or removed right now (this server)
   const progress = {}; // key -> { step, done, total, table }
+  const removedKeys = new Set(); // keys of mini schools removed since this server started (some modules remember a school's tables by key)
   let refreshing = null;
   let lastOnDemand = 0;
 
@@ -150,6 +151,7 @@ function createRegistry(deps = {}) {
     provision: async (pool, key) => { await pool.request().batch(M.provisionSql(key, M.passwordFor(key, env))); },
     drop: async (pool, key) => { await pool.request().batch(M.dropSql(key)); },
     count: (pool, key) => M.tableCount(pool, require("mssql"), key),
+    clone: (pool, key) => M.cloneStructure({ pool, sql: require("mssql"), key }),
     copy: async ({ key, parentCfg, onProgress }) => {
       const sql = require("mssql");
       const pool = new sql.ConnectionPool({ ...parentCfg, requestTimeout: int("MINI_COPY_TIMEOUT_MS", 900000), pool: { max: 1, min: 0 } });
@@ -161,6 +163,8 @@ function createRegistry(deps = {}) {
       const P = require("../institutionProfiles");
       const v = P.validateFinanceBody({ type: mi.type, applyGrading: true });
       if (!v.ok) throw new Error(v.message);
+      // the same storage step Finance > institution type runs first (adds institutionOptions etc. when missing)
+      await require("../../routes/schoolSettings").ensureSchoolSettingsStorage(pool, sql, mi.key);
       await pool.request().input("t", sql.NVarChar(30), v.value.type).input("o", sql.NVarChar(400), JSON.stringify(v.value.options))
         .input("n", sql.NVarChar(200), mi.name).input("m", sql.NVarChar(300), mi.motto || null)
         .query(`UPDATE SchoolSettings SET institutionType = @t, institutionOptions = @o, schoolName = @n, motto = COALESCE(@m, motto) WHERE id = 1;
@@ -204,18 +208,22 @@ function createRegistry(deps = {}) {
       if (preparer) await preparer(key);
       const n = await ops.count(parentPool, key);
       if (n < 5) throw new Error(`Only ${n} tables were made. The database user may lack rights: see the server log.`);
+      // the parent may have tables / columns the app only makes on first use of a page: duplicate those too
+      step("structure");
+      const cloned = await ops.clone(parentPool, key);
+      problems = [...(cloned.problems || [])];
       if (m.copyData) {
         Object.assign(m, { status: "copying" }); await saveMiniRow(m);
         step("copy", { done: 0, total: 0 });
         const out = await ops.copy({ key, parentCfg, onProgress: (p) => step("copy", p) });
-        problems = out.problems || [];
+        problems = [...problems, ...(out.problems || [])];
       }
       step("type");
       const pool = await D.getPool(key);
       await ops.customise(pool, m);
       await ops.masterAdmin(pool, key);
       readyMemo.set(key, Promise.resolve());
-      Object.assign(m, { status: "ready", message: problems.length ? `Ready. ${problems.length} table(s) could not be copied: ${problems.slice(0, 3).join(" | ")}` : null });
+      Object.assign(m, { status: "ready", message: problems.length ? `Ready. ${problems.length} part(s) could not be copied: ${problems.slice(0, 3).join(" | ")}` : null });
       await saveMiniRow(m);
       ops.afterChange(key);
       rebuildTenant(key).catch(() => {});
@@ -239,6 +247,7 @@ function createRegistry(deps = {}) {
     if (ck.error) throw Object.assign(new Error(ck.error), { status: 400 });
     const k = ck.key;
     const c = await catalog();
+    if (removedKeys.has(k)) throw Object.assign(new Error(`The key "${k}" belonged to a mini school removed since the server last started. Pick another key, or use it again after the next restart.`), { status: 409 });
     const taken = D.hasTenant(k) || isMini(k) || (await c.getTenant(k));
     if (taken) throw Object.assign(new Error(`The key "${k}" is already used by another school.`), { status: 409 });
     const m = { key: k, parent: p, name, type, motto: motto || null, copyData: copyData !== false, status: "creating", message: null, createdBy: by || null, createdAt: new Date(now()).toISOString() };
@@ -274,6 +283,7 @@ function createRegistry(deps = {}) {
       await c.deleteMini(k);
       await c.dirClear(k).catch(() => {});
       state.minis.delete(k);
+      removedKeys.add(k);
       ops.afterChange(k);
       return { removed: k };
     } catch (e) {
@@ -421,7 +431,7 @@ function createRegistry(deps = {}) {
 
   return {
     start, stop, refresh, knows, isSuspended, isMock, setMock,
-    isMini, miniOf, minisOf, createMini, retryMini, removeMini, ready, setPreparer, configFor, catalog,
+    isMini, miniOf, minisOf, createMini, retryMini, removeMini, _miniOps: ops, ready, setPreparer, configFor, catalog,
     mode, lookup, record, forget, rebuildTenant, rebuildAll, markDirty, overview, job, syncInfo, USERNAMES_SQL,
   };
 }

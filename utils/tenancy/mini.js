@@ -94,6 +94,122 @@ END
 IF DATABASE_PRINCIPAL_ID(${lit(u)}) IS NOT NULL EXEC(N'DROP USER ${q(u)}');`;
 }
 
+/* ---------------- duplicate the parent's structure ----------------
+   The app makes most tables at start, but some tables and columns are only made the first time a page
+   is used. The mock school may already have those (with data), so after the app has made its tables the
+   rest of the parent's structure is duplicated into the mini schema: missing tables (columns, identity,
+   defaults, keys, indexes, checks, then foreign keys) and missing columns. Platform tables (pf_*) are
+   never duplicated. Read from dbo, written only to mini_<key>. */
+const PLATFORM_TABLE = /^pf_/i;
+const META_COLUMNS_SQL = `SELECT t.name AS tbl, c.column_id, c.name, TYPE_NAME(c.user_type_id) AS type, c.max_length, c.precision, c.scale,
+    c.is_nullable, c.is_identity, CAST(ic.seed_value AS NVARCHAR(60)) AS seed, CAST(ic.increment_value AS NVARCHAR(60)) AS incr,
+    c.is_computed, cc.definition AS computed, cc.is_persisted, dc.definition AS def, c.collation_name,
+    CASE WHEN OBJECT_ID(QUOTENAME(@s) + N'.' + QUOTENAME(t.name), N'U') IS NULL THEN 0 ELSE 1 END AS tableInMini,
+    CASE WHEN COL_LENGTH(QUOTENAME(@s) + N'.' + QUOTENAME(t.name), c.name) IS NULL THEN 0 ELSE 1 END AS columnInMini
+  FROM sys.tables t JOIN sys.columns c ON c.object_id = t.object_id
+  LEFT JOIN sys.computed_columns cc ON cc.object_id = c.object_id AND cc.column_id = c.column_id
+  LEFT JOIN sys.identity_columns ic ON ic.object_id = c.object_id AND ic.column_id = c.column_id
+  LEFT JOIN sys.default_constraints dc ON dc.parent_object_id = c.object_id AND dc.parent_column_id = c.column_id
+  WHERE t.schema_id = SCHEMA_ID(N'dbo') AND t.is_ms_shipped = 0
+  ORDER BY t.name, c.column_id`;
+const META_INDEXES_SQL = `SELECT t.name AS tbl, i.index_id, i.name, i.is_primary_key, i.is_unique_constraint, i.is_unique, i.type_desc, i.filter_definition,
+    ic.key_ordinal, ic.is_descending_key, ic.is_included_column, c.name AS col
+  FROM sys.tables t JOIN sys.indexes i ON i.object_id = t.object_id
+  JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+  JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+  WHERE t.schema_id = SCHEMA_ID(N'dbo') AND i.type IN (1, 2) AND i.is_hypothetical = 0 AND t.name IN (SELECT value FROM OPENJSON(@tables))
+  ORDER BY t.name, i.index_id, ic.is_included_column, ic.key_ordinal, ic.index_column_id`;
+const META_CHECKS_SQL = `SELECT OBJECT_NAME(cc.parent_object_id) AS tbl, cc.name, cc.definition FROM sys.check_constraints cc
+  WHERE cc.schema_id = SCHEMA_ID(N'dbo') AND OBJECT_NAME(cc.parent_object_id) IN (SELECT value FROM OPENJSON(@tables))`;
+const META_FKS_SQL = `SELECT fk.object_id, fk.name, OBJECT_NAME(fk.parent_object_id) AS tbl, OBJECT_NAME(fk.referenced_object_id) AS ref,
+    fk.delete_referential_action_desc AS onDelete, fk.update_referential_action_desc AS onUpdate,
+    pc.name AS col, rc.name AS refCol, fkc.constraint_column_id AS ord
+  FROM sys.foreign_keys fk JOIN sys.foreign_key_columns fkc ON fkc.constraint_object_id = fk.object_id
+  JOIN sys.columns pc ON pc.object_id = fkc.parent_object_id AND pc.column_id = fkc.parent_column_id
+  JOIN sys.columns rc ON rc.object_id = fkc.referenced_object_id AND rc.column_id = fkc.referenced_column_id
+  WHERE fk.schema_id = SCHEMA_ID(N'dbo') AND OBJECT_NAME(fk.parent_object_id) IN (SELECT value FROM OPENJSON(@tables))
+  ORDER BY fk.object_id, fkc.constraint_column_id`;
+
+function typeSql(c) {
+  const t = String(c.type).toLowerCase();
+  if (["nvarchar", "nchar"].includes(t)) return `${t}(${c.max_length === -1 ? "MAX" : Math.max(1, c.max_length / 2)})`;
+  if (["varchar", "char", "varbinary", "binary"].includes(t)) return `${t}(${c.max_length === -1 ? "MAX" : Math.max(1, c.max_length)})`;
+  if (["decimal", "numeric"].includes(t)) return `${t}(${c.precision}, ${c.scale})`;
+  if (["datetime2", "time", "datetimeoffset"].includes(t)) return `${t}(${c.scale})`;
+  if (t === "timestamp") return "rowversion";
+  return t;
+}
+function columnSql(c, { forAdd = false } = {}) {
+  if (c.is_computed) return `${q(c.name)} AS ${c.computed}${c.is_persisted ? " PERSISTED" : ""}`;
+  const parts = [q(c.name), typeSql(c)];
+  if (c.collation_name && /char|text/i.test(c.type)) parts.push(`COLLATE ${c.collation_name}`);
+  if (c.is_identity && !forAdd) parts.push(`IDENTITY(${c.seed || 1}, ${c.incr || 1})`);
+  // a NOT NULL column added to a table that may already have rows needs a default; without one it is added as NULL
+  const notNull = !c.is_nullable && (!forAdd || c.def);
+  parts.push(notNull ? "NOT NULL" : "NULL");
+  if (c.def) parts.push(`DEFAULT ${c.def}${forAdd ? " WITH VALUES" : ""}`);
+  return parts.join(" ");
+}
+function createTableSql(schema, table, cols) {
+  return `CREATE TABLE ${q(schema)}.${q(table)} (\n  ${cols.map((c) => columnSql(c)).join(",\n  ")}\n);`;
+}
+function addColumnSql(schema, table, c) {
+  return `ALTER TABLE ${q(schema)}.${q(table)} ADD ${columnSql(c, { forAdd: true })};`;
+}
+function indexSql(schema, table, ix) {
+  const keys = ix.cols.filter((c) => !c.included).map((c) => `${q(c.name)}${c.desc ? " DESC" : ""}`).join(", ");
+  const inc = ix.cols.filter((c) => c.included).map((c) => q(c.name)).join(", ");
+  const kind = /^CLUSTERED/.test(ix.type) ? "CLUSTERED" : "NONCLUSTERED";
+  const target = `${q(schema)}.${q(table)}`;
+  if (ix.pk) return `ALTER TABLE ${target} ADD CONSTRAINT ${q(ix.name)} PRIMARY KEY ${kind} (${keys});`;
+  if (ix.uniqueConstraint) return `ALTER TABLE ${target} ADD CONSTRAINT ${q(ix.name)} UNIQUE ${kind} (${keys});`;
+  return `CREATE ${ix.unique ? "UNIQUE " : ""}${kind} INDEX ${q(ix.name)} ON ${target} (${keys})${inc ? ` INCLUDE (${inc})` : ""}${ix.filter ? ` WHERE ${ix.filter}` : ""};`;
+}
+function fkSql(schema, fk) {
+  const act = (a) => String(a || "NO_ACTION").replace(/_/g, " ");
+  return `ALTER TABLE ${q(schema)}.${q(fk.tbl)} WITH NOCHECK ADD CONSTRAINT ${q(fk.name)} FOREIGN KEY (${fk.cols.map(q).join(", ")}) REFERENCES ${q(schema)}.${q(fk.ref)} (${fk.refCols.map(q).join(", ")}) ON DELETE ${act(fk.onDelete)} ON UPDATE ${act(fk.onUpdate)};`;
+}
+
+/* `pool` = a parent (dbo) connection. Returns { tablesAdded, columnsAdded, problems }. */
+async function cloneStructure({ pool, sql, key }) {
+  const s = schemaFor(key);
+  const rows = (await pool.request().input("s", sql.NVarChar(128), s).query(META_COLUMNS_SQL)).recordset.filter((r) => !PLATFORM_TABLE.test(r.tbl));
+  const byTable = new Map();
+  for (const r of rows) { if (!byTable.has(r.tbl)) byTable.set(r.tbl, []); byTable.get(r.tbl).push(r); }
+  const missingTables = [...byTable.keys()].filter((t) => !byTable.get(t)[0].tableInMini);
+  const problems = [];
+  const run = async (text, what) => { try { await pool.request().batch(text); return true; } catch (e) { problems.push(`${what}: ${e.message}`); return false; } };
+  let tablesAdded = 0;
+  let columnsAdded = 0;
+  for (const t of missingTables) if (await run(createTableSql(s, t, byTable.get(t)), `table ${t}`)) tablesAdded++;
+  for (const [t, cols] of byTable) {
+    if (!cols[0].tableInMini) continue;
+    for (const c of cols) if (!c.columnInMini && await run(addColumnSql(s, t, c), `column ${t}.${c.name}`)) columnsAdded++;
+  }
+  if (missingTables.length) {
+    const tables = JSON.stringify(missingTables);
+    const idx = (await pool.request().input("tables", sql.NVarChar(sql.MAX), tables).query(META_INDEXES_SQL)).recordset;
+    const groups = new Map();
+    for (const r of idx) {
+      const k = `${r.tbl}|${r.index_id}`;
+      if (!groups.has(k)) groups.set(k, { tbl: r.tbl, name: r.name, pk: r.is_primary_key, uniqueConstraint: r.is_unique_constraint, unique: r.is_unique, type: r.type_desc, filter: r.filter_definition, cols: [] });
+      groups.get(k).cols.push({ name: r.col, desc: !!r.is_descending_key, included: !!r.is_included_column });
+    }
+    const ordered = [...groups.values()].sort((a, b) => (b.pk - a.pk) || (b.uniqueConstraint - a.uniqueConstraint));
+    for (const ix of ordered) await run(indexSql(s, ix.tbl, ix), `index ${ix.tbl}.${ix.name}`);
+    const checks = (await pool.request().input("tables", sql.NVarChar(sql.MAX), tables).query(META_CHECKS_SQL)).recordset;
+    for (const c of checks) await run(`ALTER TABLE ${q(s)}.${q(c.tbl)} WITH NOCHECK ADD CONSTRAINT ${q(c.name)} CHECK ${c.definition};`, `check ${c.tbl}.${c.name}`);
+    const fkRows = (await pool.request().input("tables", sql.NVarChar(sql.MAX), tables).query(META_FKS_SQL)).recordset;
+    const fks = new Map();
+    for (const r of fkRows) {
+      if (!fks.has(r.object_id)) fks.set(r.object_id, { name: r.name, tbl: r.tbl, ref: r.ref, onDelete: r.onDelete, onUpdate: r.onUpdate, cols: [], refCols: [] });
+      fks.get(r.object_id).cols.push(r.col); fks.get(r.object_id).refCols.push(r.refCol);
+    }
+    for (const fk of fks.values()) if (byTable.has(fk.ref)) await run(fkSql(s, fk), `foreign key ${fk.tbl}.${fk.name}`);
+  }
+  return { tablesAdded, columnsAdded, problems };
+}
+
 /* Tables made in the mini schema that also exist in the parent (dbo): those are copied. */
 const COPY_TABLES_SQL = `SELECT t.name, OBJECTPROPERTY(t.object_id, 'TableHasIdentity') AS hasIdentity
   FROM sys.tables t WHERE t.schema_id = SCHEMA_ID(@s) AND OBJECT_ID(QUOTENAME(N'dbo') + N'.' + QUOTENAME(t.name), N'U') IS NOT NULL
@@ -115,7 +231,7 @@ const wakeSql = (schema, table) => `ALTER TABLE ${q(schema)}.${q(table)} WITH NO
 /* Copy the parent's rows into the mini schema. `pool` = a parent (dbo) connection with a long timeout. */
 async function copyFromParent({ pool, sql, key, onProgress = () => {} }) {
   const s = schemaFor(key);
-  const tables = (await pool.request().input("s", sql.NVarChar(128), s).query(COPY_TABLES_SQL)).recordset;
+  const tables = (await pool.request().input("s", sql.NVarChar(128), s).query(COPY_TABLES_SQL)).recordset.filter((t) => !PLATFORM_TABLE.test(t.name));
   const problems = [];
   for (const t of tables) await pool.request().batch(quietSql(s, t.name));
   let done = 0;
@@ -158,5 +274,6 @@ function explain(err) {
 
 module.exports = {
   checkKey, schemaFor, userFor, passwordFor, configFor, provisionSql, dropSql, copyTableSql,
+  cloneStructure, createTableSql, addColumnSql, indexSql, fkSql, typeSql, PLATFORM_TABLE,
   COPY_TABLES_SQL, COPY_COLUMNS_SQL, copyFromParent, tableCount, explain, RESERVED_KEYS,
 };

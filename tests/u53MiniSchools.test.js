@@ -105,6 +105,7 @@ function setup({ failProvision = false } = {}) {
   const miniOps = {
     provision: async (pool, key) => { calls.push(["provision", pool.key, key]); if (failProvision) throw new Error("User does not have permission to perform this action. CREATE USER"); },
     count: async () => 120,
+    clone: async (pool, key) => { calls.push(["clone", pool.key, key]); return { tablesAdded: 3, columnsAdded: 2, problems: [] }; },
     copy: async ({ key, parentCfg, onProgress }) => { calls.push(["copy", key, parentCfg.database]); onProgress({ done: 1, total: 2 }); return { tables: 2, rows: 10, problems: [] }; },
     customise: async (pool, m) => calls.push(["customise", pool.key, m.type, m.name]),
     masterAdmin: async (pool, key) => calls.push(["master", pool.key, key]),
@@ -124,9 +125,10 @@ test("make a mini school: own user, all tables, copy, school type, master admin;
   await assert.rejects(reg.createMini({ parent: "default", key: "default", name: "D", type: "primary" }), /cannot be used/);
   const m = await reg.createMini({ parent: "default", key: "Demo1", name: "Demo Primary", type: "primary", by: "fin", wait: true });
   assert.strictEqual(m.status, "ready", m.message);
-  assert.deepStrictEqual(calls.map((c) => c[0]), ["provision", "tables", "copy", "customise", "master"]);
+  assert.deepStrictEqual(calls.map((c) => c[0]), ["provision", "tables", "clone", "copy", "customise", "master"]);
   assert.deepStrictEqual(calls[0], ["provision", "default", "demo1"], "made by the parent's connection");
-  assert.deepStrictEqual(calls[3], ["customise", "demo1", "primary", "Demo Primary"], "type set inside the mini school");
+  assert.deepStrictEqual(calls[2], ["clone", "default", "demo1"], "the rest of the parent's layout, by the parent's connection");
+  assert.deepStrictEqual(calls[4], ["customise", "demo1", "primary", "Demo Primary"], "type set inside the mini school");
   const p = db.pools.demo1;
   assert.strictEqual(p.cfg.user, "doravo_mini_demo1"); assert.strictEqual(p.cfg.database, "db1"); assert.strictEqual(p.cfg.pool.max, 5);
   assert.strictEqual(p.meta.schema, "mini_demo1"); assert.ok(reg.isMini("demo1") && !reg.isMini("default"));
@@ -150,7 +152,7 @@ test("a failure is shown with words to act on; Try again; a cut-off build is mar
   assert.ok(/may not create users/.test(m.message), m.message);
   assert.ok(!db.pools.demo3, "not connected");
   await catalog.saveMini({ ...m, key: "demo4", status: "copying" });
-  const reg2 = createRegistry({ db, catalog, env: { JWT_SECRET: "s" }, log: quiet, noTimer: true, miniOps: { provision: async () => {}, count: async () => 50, copy: async () => ({ problems: [] }), customise: async () => {}, masterAdmin: async () => {}, afterChange() {} } });
+  const reg2 = createRegistry({ db, catalog, env: { JWT_SECRET: "s" }, log: quiet, noTimer: true, miniOps: { provision: async () => {}, count: async () => 50, clone: async () => ({ problems: [] }), copy: async () => ({ problems: [] }), customise: async () => {}, masterAdmin: async () => {}, afterChange() {} } });
   await reg2.start();
   assert.ok(/restart/.test(reg2.miniOf("demo4").message));
   const again = await reg2.retryMini("demo4", { wait: true });
@@ -167,6 +169,55 @@ test("remove: drops only the mini school (parent's connection), disconnects it, 
   assert.ok(!db.pools.demo5 && !reg.isMini("demo5"));
   assert.strictEqual((await catalog.listMinis()).length, 0);
   assert.ok(db.pools.default, "the mock school stays");
+  await assert.rejects(reg.createMini({ parent: "default", key: "demo5", name: "Again", type: "tvet" }), /after the next restart/, "a removed key waits for a restart");
+});
+
+test("structure: the parent's extra tables and columns are duplicated into the mini schema only", async () => {
+  const cols = [
+    { tbl: "Students", column_id: 1, name: "id", type: "int", is_nullable: false, is_identity: true, seed: "1", incr: "1", tableInMini: 1, columnInMini: 1 },
+    { tbl: "Students", column_id: 9, name: "houseColour", type: "nvarchar", max_length: 60, is_nullable: false, def: "(N'red')", collation_name: "SQL_Latin1_General_CP1_CI_AS", tableInMini: 1, columnInMini: 0 },
+    { tbl: "Students", column_id: 10, name: "nickname", type: "nvarchar", max_length: -1, is_nullable: false, tableInMini: 1, columnInMini: 0 },
+    { tbl: "lazy_table", column_id: 1, name: "id", type: "int", is_nullable: false, is_identity: true, seed: "1", incr: "1", tableInMini: 0, columnInMini: 0 },
+    { tbl: "lazy_table", column_id: 2, name: "student_id", type: "int", is_nullable: false, tableInMini: 0, columnInMini: 0 },
+    { tbl: "lazy_table", column_id: 3, name: "amount", type: "decimal", precision: 12, scale: 2, is_nullable: false, def: "((0))", tableInMini: 0, columnInMini: 0 },
+    { tbl: "lazy_table", column_id: 4, name: "at", type: "datetime2", scale: 7, is_nullable: true, def: "(sysutcdatetime())", tableInMini: 0, columnInMini: 0 },
+    { tbl: "pf_tenants", column_id: 1, name: "tenant_key", type: "nvarchar", max_length: 80, is_nullable: false, tableInMini: 0, columnInMini: 0 },
+  ];
+  const batches = [];
+  const pool = { request() { const r = { input() { return r; }, async query(t) {
+    if (/sys\.computed_columns/.test(t)) return { recordset: cols };
+    if (/sys\.indexes/.test(t)) return { recordset: [
+      { tbl: "lazy_table", index_id: 1, name: "PK_lazy", is_primary_key: true, type_desc: "CLUSTERED", col: "id" },
+      { tbl: "lazy_table", index_id: 2, name: "IX_lazy_student", is_primary_key: false, is_unique: false, type_desc: "NONCLUSTERED", col: "student_id", filter_definition: "([student_id]>(0))" },
+      { tbl: "lazy_table", index_id: 2, name: "IX_lazy_student", is_primary_key: false, is_unique: false, type_desc: "NONCLUSTERED", col: "amount", is_included_column: true }] };
+    if (/sys\.check_constraints/.test(t)) return { recordset: [{ tbl: "lazy_table", name: "CK_lazy_amount", definition: "([amount]>=(0))" }] };
+    if (/sys\.foreign_keys/.test(t)) return { recordset: [{ object_id: 7, name: "FK_lazy_student", tbl: "lazy_table", ref: "Students", onDelete: "CASCADE", onUpdate: "NO_ACTION", col: "student_id", refCol: "id" }] };
+    return { recordset: [] };
+  }, async batch(t) { batches.push(t); return { rowsAffected: [0] }; } }; return r; } };
+  const out = await M.cloneStructure({ pool, sql: require("mssql"), key: "demo1" });
+  assert.deepStrictEqual([out.tablesAdded, out.columnsAdded, out.problems], [1, 2, []]);
+  const all = batches.join("\n");
+  assert.ok(/CREATE TABLE \[mini_demo1\]\.\[lazy_table\] \(\n  \[id\] int IDENTITY\(1, 1\) NOT NULL,\n  \[student_id\] int NOT NULL,\n  \[amount\] decimal\(12, 2\) NOT NULL DEFAULT \(\(0\)\),\n  \[at\] datetime2\(7\) NULL DEFAULT \(sysutcdatetime\(\)\)\n\);/.test(all), all);
+  assert.ok(/ALTER TABLE \[mini_demo1\]\.\[Students\] ADD \[houseColour\] nvarchar\(30\) COLLATE SQL_Latin1_General_CP1_CI_AS NOT NULL DEFAULT \(N'red'\) WITH VALUES;/.test(all));
+  assert.ok(/ADD \[nickname\] nvarchar\(MAX\) NULL;/.test(all), "NOT NULL without a default is added as NULL");
+  assert.ok(/ADD CONSTRAINT \[PK_lazy\] PRIMARY KEY CLUSTERED \(\[id\]\);/.test(all));
+  assert.ok(/CREATE NONCLUSTERED INDEX \[IX_lazy_student\] ON \[mini_demo1\]\.\[lazy_table\] \(\[student_id\]\) INCLUDE \(\[amount\]\) WHERE \(\[student_id\]>\(0\)\);/.test(all));
+  assert.ok(/CHECK \(\[amount\]>=\(0\)\)/.test(all));
+  assert.ok(/FOREIGN KEY \(\[student_id\]\) REFERENCES \[mini_demo1\]\.\[Students\] \(\[id\]\) ON DELETE CASCADE ON UPDATE NO ACTION;/.test(all));
+  assert.ok(!/pf_tenants/.test(all), "platform tables are never duplicated");
+  assert.ok(!/(CREATE TABLE|ALTER TABLE|INDEX \[[^\]]+\] ON)\s+\[?dbo/i.test(all), "nothing is written to the parent");
+});
+
+test("school type step makes the SchoolSettings columns first (the 'Invalid column name institutionOptions' report)", async () => {
+  const { reg } = setup();
+  const seen = [];
+  const pool = { request() { const r = { input() { return r; }, async query(t) { seen.push(t); return { recordset: [], rowsAffected: [1] }; }, async batch(t) { seen.push(t); return { recordset: [] }; } }; return r; } };
+  const real = createRegistry({ db: fakeDb(), catalog: C.memoryCatalog(), env: { JWT_SECRET: "s" }, log: quiet, noTimer: true });
+  await real._miniOps.customise(pool, { key: "zz_mini_type", type: "junior", name: "Demo Junior", motto: "Go" });
+  const add = seen.findIndex((t) => /ALTER TABLE SchoolSettings ADD institutionOptions/.test(t));
+  const upd = seen.findIndex((t) => /UPDATE SchoolSettings SET institutionType = @t, institutionOptions = @o/.test(t));
+  assert.ok(add >= 0 && upd > add, `storage first (${add}) then the update (${upd})`);
+  assert.ok(reg);
 });
 
 /* ---------------- Finance › Schools › Mini schools API ---------------- */
