@@ -283,7 +283,9 @@ function addTenant(tenantKey, cfg, meta = {}) {
   if (!TENANT_KEY_RE.test(key)) throw new Error(`Invalid school key "${tenantKey}"`);
   if (pools[key] && (pools[key].meta || {}).source !== "catalog") throw new Error(`School "${key}" is already set in the environment`);
   if (!cfg || !cfg.server || !cfg.database || !cfg.user || !cfg.password) throw new Error(`School "${key}" has no complete database settings`);
-  const dbId = `${String(cfg.server).toLowerCase()}|${cfg.port || 1433}|${String(cfg.database).toLowerCase()}`;
+  // update 53: a mini school lives in its own SQL schema of its parent's database (meta.schema),
+  // reached through its own database user, so it does not "share" the parent's tables.
+  const dbId = `${String(cfg.server).toLowerCase()}|${cfg.port || 1433}|${String(cfg.database).toLowerCase()}${meta.schema ? `|schema:${meta.schema}` : ""}`;
   const owner = claimedDatabases.get(dbId);
   if (owner && owner !== key) throw new Error(`School "${key}" points at the same database as "${owner}" (${cfg.database}). Two schools must never share a database.`);
   const old = pools[key];
@@ -307,6 +309,12 @@ function removeTenant(tenantKey) {
   delete pools[key];
   for (const [id, k] of claimedDatabases) if (k === key) claimedDatabases.delete(id);
   return true;
+}
+
+/* update 53: a copy of a school's connection settings (a mini school connects like its parent). */
+function tenantConfig(tenantKey) {
+  const p = pools[String(tenantKey || "default").toLowerCase()];
+  return p && p._config ? JSON.parse(JSON.stringify(p._config)) : null;
 }
 
 function tenantMeta(tenantKey) {
@@ -352,6 +360,7 @@ module.exports = {
   addTenant,
   removeTenant,
   tenantMeta,
+  tenantConfig, // update 53
   openPoolCount,
   closeIdlePools,
   TENANT_KEY_RE,

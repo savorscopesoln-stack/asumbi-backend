@@ -26,8 +26,8 @@ const HOSTEL_GENDERS = ["male", "female", "mixed"];
 
 /* ------------------------------------------------------------------ schema */
 const SCHEMA = [
-  `IF OBJECT_ID(N'dbo.student_admission_details', N'U') IS NULL
-   CREATE TABLE dbo.student_admission_details (
+  `IF OBJECT_ID(N'student_admission_details', N'U') IS NULL
+   CREATE TABLE student_admission_details (
      student_id INT NOT NULL CONSTRAINT PK_student_admission_details PRIMARY KEY,
      admission_date DATE NULL,
      admission_no_pending BIT NOT NULL CONSTRAINT DF_sad_pending DEFAULT 0,
@@ -65,8 +65,8 @@ const SCHEMA = [
      updated_by NVARCHAR(100) NULL,
      updated_at DATETIME2 NULL
    )`,
-  `IF OBJECT_ID(N'dbo.admission_settings', N'U') IS NULL
-   CREATE TABLE dbo.admission_settings (
+  `IF OBJECT_ID(N'admission_settings', N'U') IS NULL
+   CREATE TABLE admission_settings (
      id INT NOT NULL CONSTRAINT PK_admission_settings PRIMARY KEY CONSTRAINT CK_admission_settings_single CHECK (id = 1),
      default_mode NVARCHAR(10) NOT NULL CONSTRAINT DF_adm_settings_mode DEFAULT N'auto',
      prefix NVARCHAR(20) NULL,
@@ -77,15 +77,15 @@ const SCHEMA = [
      updated_by NVARCHAR(100) NULL,
      updated_at DATETIME2 NULL
    )`,
-  `IF NOT EXISTS (SELECT 1 FROM dbo.admission_settings WHERE id = 1)
-   INSERT INTO dbo.admission_settings (id, default_mode, prefix, separator, include_year, digits, start_number) VALUES (1, N'auto', N'ADM', N'/', 1, 4, 1)`,
-  `IF OBJECT_ID(N'dbo.admission_counters', N'U') IS NULL
-   CREATE TABLE dbo.admission_counters (
+  `IF NOT EXISTS (SELECT 1 FROM admission_settings WHERE id = 1)
+   INSERT INTO admission_settings (id, default_mode, prefix, separator, include_year, digits, start_number) VALUES (1, N'auto', N'ADM', N'/', 1, 4, 1)`,
+  `IF OBJECT_ID(N'admission_counters', N'U') IS NULL
+   CREATE TABLE admission_counters (
      scope NVARCHAR(60) NOT NULL CONSTRAINT PK_admission_counters PRIMARY KEY,
      last_number INT NOT NULL
    )`,
-  `IF OBJECT_ID(N'dbo.hostels', N'U') IS NULL
-   CREATE TABLE dbo.hostels (
+  `IF OBJECT_ID(N'hostels', N'U') IS NULL
+   CREATE TABLE hostels (
      id INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_hostels PRIMARY KEY,
      name NVARCHAR(100) NOT NULL,
      gender NVARCHAR(10) NOT NULL CONSTRAINT DF_hostels_gender DEFAULT N'mixed',
@@ -94,18 +94,18 @@ const SCHEMA = [
      active BIT NOT NULL CONSTRAINT DF_hostels_active DEFAULT 1,
      created_at DATETIME2 NOT NULL CONSTRAINT DF_hostels_created DEFAULT SYSUTCDATETIME()
    )`,
-  `IF OBJECT_ID(N'dbo.hostel_rooms', N'U') IS NULL
-   CREATE TABLE dbo.hostel_rooms (
+  `IF OBJECT_ID(N'hostel_rooms', N'U') IS NULL
+   CREATE TABLE hostel_rooms (
      id INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_hostel_rooms PRIMARY KEY,
      hostel_id INT NOT NULL,
      name NVARCHAR(60) NOT NULL,
      beds INT NOT NULL,
      active BIT NOT NULL CONSTRAINT DF_hostel_rooms_active DEFAULT 1
    )`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_hostel_rooms_hostel' AND object_id = OBJECT_ID(N'dbo.hostel_rooms'))
-   CREATE INDEX IX_hostel_rooms_hostel ON dbo.hostel_rooms (hostel_id)`,
-  `IF OBJECT_ID(N'dbo.hostel_allocations', N'U') IS NULL
-   CREATE TABLE dbo.hostel_allocations (
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_hostel_rooms_hostel' AND object_id = OBJECT_ID(N'hostel_rooms'))
+   CREATE INDEX IX_hostel_rooms_hostel ON hostel_rooms (hostel_id)`,
+  `IF OBJECT_ID(N'hostel_allocations', N'U') IS NULL
+   CREATE TABLE hostel_allocations (
      id INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_hostel_allocations PRIMARY KEY,
      student_id INT NOT NULL,
      hostel_id INT NOT NULL,
@@ -118,10 +118,10 @@ const SCHEMA = [
      vacated_at DATETIME2 NULL,
      note NVARCHAR(300) NULL
    )`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_hostel_alloc_bed' AND object_id = OBJECT_ID(N'dbo.hostel_allocations'))
-   EXEC(N'CREATE UNIQUE INDEX UX_hostel_alloc_bed ON dbo.hostel_allocations (room_id, bed_no) WHERE status = N''active''')`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_hostel_alloc_student' AND object_id = OBJECT_ID(N'dbo.hostel_allocations'))
-   EXEC(N'CREATE UNIQUE INDEX UX_hostel_alloc_student ON dbo.hostel_allocations (student_id) WHERE status = N''active''')`,
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_hostel_alloc_bed' AND object_id = OBJECT_ID(N'hostel_allocations'))
+   EXEC(N'CREATE UNIQUE INDEX UX_hostel_alloc_bed ON hostel_allocations (room_id, bed_no) WHERE status = N''active''')`,
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_hostel_alloc_student' AND object_id = OBJECT_ID(N'hostel_allocations'))
+   EXEC(N'CREATE UNIQUE INDEX UX_hostel_alloc_student ON hostel_allocations (student_id) WHERE status = N''active''')`,
   // Admission number "left for later": make Students.admissionNo NULL-able when nothing depends on it.
   // Same type and length; any failure (index / constraint on the column) is ignored and the placeholder
   // fallback is used instead (see file header).
@@ -281,7 +281,7 @@ async function withTx(pool, fn) {
 }
 
 async function getSettings(pool) {
-  const r = await pool.request().query(`SELECT TOP 1 * FROM dbo.admission_settings WHERE id = 1`);
+  const r = await pool.request().query(`SELECT TOP 1 * FROM admission_settings WHERE id = 1`);
   return settingsRow(r.recordset[0] || {});
 }
 async function saveSettings(pool, body, by) {
@@ -290,7 +290,7 @@ async function saveSettings(pool, body, by) {
     .input("m", sql.NVarChar(10), s.default_mode).input("p", sql.NVarChar(20), s.prefix || null)
     .input("sep", sql.NVarChar(3), s.separator).input("y", sql.Bit, s.include_year ? 1 : 0)
     .input("d", sql.Int, s.digits).input("st", sql.Int, s.start_number).input("by", sql.NVarChar(100), by || null)
-    .query(`UPDATE dbo.admission_settings SET default_mode = @m, prefix = @p, separator = @sep, include_year = @y, digits = @d,
+    .query(`UPDATE admission_settings SET default_mode = @m, prefix = @p, separator = @sep, include_year = @y, digits = @d,
               start_number = @st, updated_by = @by, updated_at = SYSUTCDATETIME() WHERE id = 1`);
   return s;
 }
@@ -326,7 +326,7 @@ async function previewNextNumber(pool, year = new Date().getFullYear()) {
   const req = () => pool.request();
   const [used, c] = await Promise.all([
     highestUsed(req, base),
-    pool.request().input("s", sql.NVarChar(60), base || "#plain").query(`SELECT last_number FROM dbo.admission_counters WHERE scope = @s`),
+    pool.request().input("s", sql.NVarChar(60), base || "#plain").query(`SELECT last_number FROM admission_counters WHERE scope = @s`),
   ]);
   const last = Math.max(used, Number((c.recordset[0] || {}).last_number) || 0, s.start_number - 1);
   return { next: formatAdmissionNo(s, year, last + 1), settings: s };
@@ -339,9 +339,9 @@ async function takeNextNumber(req, s, year = new Date().getFullYear()) {
   let floor = Math.max(await highestUsed(req, base), s.start_number - 1);
   for (let i = 0; i < 20; i++) {
     const r = await req().input("s", sql.NVarChar(60), scope).input("f", sql.Int, floor).query(`
-      IF NOT EXISTS (SELECT 1 FROM dbo.admission_counters WITH (UPDLOCK, HOLDLOCK) WHERE scope = @s)
-        INSERT INTO dbo.admission_counters (scope, last_number) VALUES (@s, 0);
-      UPDATE dbo.admission_counters SET last_number = CASE WHEN last_number < @f THEN @f ELSE last_number END + 1
+      IF NOT EXISTS (SELECT 1 FROM admission_counters WITH (UPDLOCK, HOLDLOCK) WHERE scope = @s)
+        INSERT INTO admission_counters (scope, last_number) VALUES (@s, 0);
+      UPDATE admission_counters SET last_number = CASE WHEN last_number < @f THEN @f ELSE last_number END + 1
       OUTPUT inserted.last_number AS n WHERE scope = @s;`);
     const n = Number((r.recordset[0] || {}).n);
     if (!n) throw httpError(500, "Could not generate an admission number.");
@@ -364,9 +364,9 @@ async function admissionNoNullable(req, pool) {
 /* ------------------------------------------------------------------ hostels */
 async function hostelsWithRooms(pool) {
   const [h, r, a] = await Promise.all([
-    pool.request().query(`SELECT id, name, gender, warden, notes, active FROM dbo.hostels ORDER BY active DESC, name`),
-    pool.request().query(`SELECT id, hostel_id, name, beds, active FROM dbo.hostel_rooms ORDER BY hostel_id, LEN(name), name`),
-    pool.request().query(`SELECT room_id, bed_no FROM dbo.hostel_allocations WHERE status = N'active'`),
+    pool.request().query(`SELECT id, name, gender, warden, notes, active FROM hostels ORDER BY active DESC, name`),
+    pool.request().query(`SELECT id, hostel_id, name, beds, active FROM hostel_rooms ORDER BY hostel_id, LEN(name), name`),
+    pool.request().query(`SELECT room_id, bed_no FROM hostel_allocations WHERE status = N'active'`),
   ]);
   const takenBy = new Map();
   for (const x of a.recordset) { if (!takenBy.has(x.room_id)) takenBy.set(x.room_id, new Set()); takenBy.get(x.room_id).add(Number(x.bed_no)); }
@@ -395,14 +395,14 @@ function genderFits(hostelGender, studentGender) {
 
 /** Picks/validates a bed and writes the active allocation (vacating any previous one). */
 async function allocateBed(req, { studentId, gender, hostelId, roomId, bedNo, by }) {
-  const h = (await req().input("h", sql.Int, hostelId).query(`SELECT id, name, gender, active FROM dbo.hostels WHERE id = @h`)).recordset[0];
+  const h = (await req().input("h", sql.Int, hostelId).query(`SELECT id, name, gender, active FROM hostels WHERE id = @h`)).recordset[0];
   if (!h || !h.active) throw httpError(400, "That hostel does not exist or is closed.");
   if (gender && !genderFits(h.gender, gender)) throw httpError(400, `${h.name} is a ${h.gender === "male" ? "boys'" : "girls'"} hostel.`);
   const rooms = (await req().input("h", sql.Int, hostelId).query(`
-    SELECT r.id, r.name, r.beds FROM dbo.hostel_rooms r WHERE r.hostel_id = @h AND r.active = 1 ORDER BY LEN(r.name), r.name`)).recordset;
+    SELECT r.id, r.name, r.beds FROM hostel_rooms r WHERE r.hostel_id = @h AND r.active = 1 ORDER BY LEN(r.name), r.name`)).recordset;
   // Locks this hostel's active allocations until the transaction ends, so two admissions can't pick the same bed.
   const occ = (await req().input("h", sql.Int, hostelId).input("s", sql.Int, studentId).query(`
-    SELECT room_id, bed_no FROM dbo.hostel_allocations WITH (UPDLOCK, HOLDLOCK)
+    SELECT room_id, bed_no FROM hostel_allocations WITH (UPDLOCK, HOLDLOCK)
     WHERE hostel_id = @h AND status = N'active' AND student_id <> @s`)).recordset;
   let room = null, bed = null;
   for (const rm of rooms) {
@@ -418,16 +418,16 @@ async function allocateBed(req, { studentId, gender, hostelId, roomId, bedNo, by
   }
   if (!room) throw httpError(409, roomId ? "That room is full or closed." : `${h.name} has no free beds.`);
   await req().input("s", sql.Int, studentId).input("by", sql.NVarChar(100), by || null).query(`
-    UPDATE dbo.hostel_allocations SET status = N'vacated', vacated_by = @by, vacated_at = SYSUTCDATETIME()
+    UPDATE hostel_allocations SET status = N'vacated', vacated_by = @by, vacated_at = SYSUTCDATETIME()
     WHERE student_id = @s AND status = N'active'`);
   await req().input("s", sql.Int, studentId).input("h", sql.Int, hostelId).input("r", sql.Int, room.id).input("b", sql.Int, bed).input("by", sql.NVarChar(100), by || null)
-    .query(`INSERT INTO dbo.hostel_allocations (student_id, hostel_id, room_id, bed_no, status, allocated_by) VALUES (@s, @h, @r, @b, N'active', @by)`);
+    .query(`INSERT INTO hostel_allocations (student_id, hostel_id, room_id, bed_no, status, allocated_by) VALUES (@s, @h, @r, @b, N'active', @by)`);
   return { hostel_id: h.id, hostel: h.name, room_id: room.id, room: room.name, bed_no: bed };
 }
 
 async function vacateBed(pool, studentId, by) {
   const r = await pool.request().input("s", sql.Int, studentId).input("by", sql.NVarChar(100), by || null).query(`
-    UPDATE dbo.hostel_allocations SET status = N'vacated', vacated_by = @by, vacated_at = SYSUTCDATETIME()
+    UPDATE hostel_allocations SET status = N'vacated', vacated_by = @by, vacated_at = SYSUTCDATETIME()
     OUTPUT inserted.id WHERE student_id = @s AND status = N'active'`);
   return r.recordset.length;
 }
@@ -478,7 +478,7 @@ async function admitStudent(pool, parsed, { photoUrl, by, hashPassword, hostelsA
 
     const r = req().input("sid", sql.Int, id).input("pend", sql.Bit, pending ? 1 : 0).input("tu", sql.NVarChar(60), tempUsername).input("by", sql.NVarChar(100), by || null);
     for (const c of DETAIL_COLS) r.input(c, DATE_COLS.has(c) ? sql.Date : sql.NVarChar(1000), details[c]);
-    await r.query(`INSERT INTO dbo.student_admission_details (student_id, admission_no_pending, temp_username, admitted_by, ${DETAIL_COLS.join(", ")})
+    await r.query(`INSERT INTO student_admission_details (student_id, admission_no_pending, temp_username, admitted_by, ${DETAIL_COLS.join(", ")})
                    VALUES (@sid, @pend, @tu, @by, ${DETAIL_COLS.map((c) => "@" + c).join(", ")})`);
 
     let allocation = null;
@@ -494,7 +494,7 @@ async function assignAdmissionNumber(pool, studentId, { mode, admissionNo, useAs
   return withTx(pool, async (req) => {
     const st = (await req().input("id", sql.Int, studentId).query(`
       SELECT s.id, s.username, s.admissionNo, d.admission_no_pending, d.temp_username
-      FROM Students s LEFT JOIN dbo.student_admission_details d ON d.student_id = s.id WHERE s.id = @id`)).recordset[0];
+      FROM Students s LEFT JOIN student_admission_details d ON d.student_id = s.id WHERE s.id = @id`)).recordset[0];
     if (!st) throw httpError(404, "Student not found.");
     const isPending = !st.admissionNo || !!st.admission_no_pending;
     if (!isPending) throw httpError(409, "This student already has an admission number.");
@@ -512,9 +512,9 @@ async function assignAdmissionNumber(pool, studentId, { mode, admissionNo, useAs
     await req().input("id", sql.Int, studentId).input("a", sql.NVarChar(40), no).input("u", sql.NVarChar(100), username)
       .query(`UPDATE Students SET admissionNo = @a, username = @u WHERE id = @id`);
     await req().input("id", sql.Int, studentId).input("by", sql.NVarChar(100), by || null).query(`
-      IF EXISTS (SELECT 1 FROM dbo.student_admission_details WHERE student_id = @id)
-        UPDATE dbo.student_admission_details SET admission_no_pending = 0, updated_by = @by, updated_at = SYSUTCDATETIME() WHERE student_id = @id
-      ELSE INSERT INTO dbo.student_admission_details (student_id, admission_no_pending, admitted_by) VALUES (@id, 0, @by)`);
+      IF EXISTS (SELECT 1 FROM student_admission_details WHERE student_id = @id)
+        UPDATE student_admission_details SET admission_no_pending = 0, updated_by = @by, updated_at = SYSUTCDATETIME() WHERE student_id = @id
+      ELSE INSERT INTO student_admission_details (student_id, admission_no_pending, admitted_by) VALUES (@id, 0, @by)`);
     return { id: studentId, admissionNo: no, username, usernameChanged: renamed };
   });
 }
@@ -525,10 +525,10 @@ const LIST_SQL = `
          d.admission_date, d.residence, d.guardian1_name, d.guardian1_phone, d.admission_no_pending,
          a.bed_no, r.name AS room_name, h.name AS hostel_name
   FROM Students s
-  LEFT JOIN dbo.student_admission_details d ON d.student_id = s.id
-  LEFT JOIN dbo.hostel_allocations a ON a.student_id = s.id AND a.status = N'active'
-  LEFT JOIN dbo.hostel_rooms r ON r.id = a.room_id
-  LEFT JOIN dbo.hostels h ON h.id = a.hostel_id`;
+  LEFT JOIN student_admission_details d ON d.student_id = s.id
+  LEFT JOIN hostel_allocations a ON a.student_id = s.id AND a.status = N'active'
+  LEFT JOIN hostel_rooms r ON r.id = a.room_id
+  LEFT JOIN hostels h ON h.id = a.hostel_id`;
 
 const pendingOf = (row) => !row.admissionNo || !!row.admission_no_pending;
 const publicRow = (x) => ({
@@ -557,10 +557,10 @@ async function getAdmission(pool, id) {
     SELECT s.id, s.name, s.admissionNo, s.studentClass, s.gender, s.yearOfStudy, s.status, s.username, s.photoUrl, s.email, s.phone, s.assessmentNumber,
            d.*, a.hostel_id, a.room_id, a.bed_no, r.name AS room_name, h.name AS hostel_name
     FROM Students s
-    LEFT JOIN dbo.student_admission_details d ON d.student_id = s.id
-    LEFT JOIN dbo.hostel_allocations a ON a.student_id = s.id AND a.status = N'active'
-    LEFT JOIN dbo.hostel_rooms r ON r.id = a.room_id
-    LEFT JOIN dbo.hostels h ON h.id = a.hostel_id
+    LEFT JOIN student_admission_details d ON d.student_id = s.id
+    LEFT JOIN hostel_allocations a ON a.student_id = s.id AND a.status = N'active'
+    LEFT JOIN hostel_rooms r ON r.id = a.room_id
+    LEFT JOIN hostels h ON h.id = a.hostel_id
     WHERE s.id = @id`);
   const x = r.recordset[0];
   if (!x) return null;
@@ -589,10 +589,10 @@ async function updateAdmission(pool, id, parsed, by) {
     const r = req().input("sid", sql.Int, id).input("by", sql.NVarChar(100), by || null);
     for (const c of DETAIL_COLS) r.input(c, DATE_COLS.has(c) ? sql.Date : sql.NVarChar(1000), details[c]);
     await r.query(`
-      IF EXISTS (SELECT 1 FROM dbo.student_admission_details WHERE student_id = @sid)
-        UPDATE dbo.student_admission_details SET ${DETAIL_COLS.map((c) => `${c} = @${c}`).join(", ")}, updated_by = @by, updated_at = SYSUTCDATETIME() WHERE student_id = @sid
+      IF EXISTS (SELECT 1 FROM student_admission_details WHERE student_id = @sid)
+        UPDATE student_admission_details SET ${DETAIL_COLS.map((c) => `${c} = @${c}`).join(", ")}, updated_by = @by, updated_at = SYSUTCDATETIME() WHERE student_id = @sid
       ELSE
-        INSERT INTO dbo.student_admission_details (student_id, admitted_by, ${DETAIL_COLS.join(", ")}) VALUES (@sid, @by, ${DETAIL_COLS.map((c) => "@" + c).join(", ")})`);
+        INSERT INTO student_admission_details (student_id, admitted_by, ${DETAIL_COLS.join(", ")}) VALUES (@sid, @by, ${DETAIL_COLS.map((c) => "@" + c).join(", ")})`);
     return { id };
   });
 }
@@ -611,11 +611,11 @@ async function saveHostel(pool, id, body) {
   const r = pool.request().input("n", sql.NVarChar(100), h.name).input("g", sql.NVarChar(10), h.gender)
     .input("w", sql.NVarChar(150), h.warden).input("no", sql.NVarChar(300), h.notes).input("a", sql.Bit, h.active ? 1 : 0);
   if (id) {
-    const out = await r.input("id", sql.Int, id).query(`UPDATE dbo.hostels SET name = @n, gender = @g, warden = @w, notes = @no, active = @a OUTPUT inserted.id WHERE id = @id`);
+    const out = await r.input("id", sql.Int, id).query(`UPDATE hostels SET name = @n, gender = @g, warden = @w, notes = @no, active = @a OUTPUT inserted.id WHERE id = @id`);
     if (!out.recordset.length) throw httpError(404, "Hostel not found.");
     return { id };
   }
-  const out = await r.query(`INSERT INTO dbo.hostels (name, gender, warden, notes, active) OUTPUT inserted.id VALUES (@n, @g, @w, @no, @a)`);
+  const out = await r.query(`INSERT INTO hostels (name, gender, warden, notes, active) OUTPUT inserted.id VALUES (@n, @g, @w, @no, @a)`);
   return { id: out.recordset[0].id };
 }
 
@@ -623,7 +623,7 @@ async function saveHostel(pool, id, body) {
 async function addRooms(pool, hostelId, body = {}) {
   const beds = parseInt(body.beds, 10);
   if (!Number.isInteger(beds) || beds < 1 || beds > 100) throw httpError(400, "Beds per room must be 1 to 100.");
-  const h = await pool.request().input("h", sql.Int, hostelId).query(`SELECT id FROM dbo.hostels WHERE id = @h`);
+  const h = await pool.request().input("h", sql.Int, hostelId).query(`SELECT id FROM hostels WHERE id = @h`);
   if (!h.recordset.length) throw httpError(404, "Hostel not found.");
   let names;
   if (body.name) names = [clean(body.name, 60)];
@@ -634,11 +634,11 @@ async function addRooms(pool, hostelId, body = {}) {
     names = [];
     for (let n = from; n <= to; n++) names.push(prefix ? `${prefix} ${n}` : String(n));
   }
-  const existing = new Set((await pool.request().input("h", sql.Int, hostelId).query(`SELECT name FROM dbo.hostel_rooms WHERE hostel_id = @h`)).recordset.map((r) => String(r.name).toLowerCase()));
+  const existing = new Set((await pool.request().input("h", sql.Int, hostelId).query(`SELECT name FROM hostel_rooms WHERE hostel_id = @h`)).recordset.map((r) => String(r.name).toLowerCase()));
   const fresh = names.filter((n) => n && !existing.has(n.toLowerCase()));
   if (!fresh.length) throw httpError(409, "Those rooms already exist.");
   const r = pool.request().input("h", sql.Int, hostelId).input("b", sql.Int, beds).input("names", sql.NVarChar(sql.MAX), JSON.stringify(fresh));
-  await r.query(`INSERT INTO dbo.hostel_rooms (hostel_id, name, beds) SELECT @h, j.[value], @b FROM OPENJSON(@names) j`);
+  await r.query(`INSERT INTO hostel_rooms (hostel_id, name, beds) SELECT @h, j.[value], @b FROM OPENJSON(@names) j`);
   return { added: fresh.length, skipped: names.length - fresh.length };
 }
 
@@ -647,31 +647,31 @@ async function updateRoom(pool, roomId, body = {}) {
   const name = clean(body.name, 60);
   if (!name) throw httpError(400, "Enter the room name.");
   if (!Number.isInteger(beds) || beds < 1 || beds > 100) throw httpError(400, "Beds per room must be 1 to 100.");
-  const top = await pool.request().input("r", sql.Int, roomId).query(`SELECT MAX(bed_no) AS m FROM dbo.hostel_allocations WHERE room_id = @r AND status = N'active'`);
+  const top = await pool.request().input("r", sql.Int, roomId).query(`SELECT MAX(bed_no) AS m FROM hostel_allocations WHERE room_id = @r AND status = N'active'`);
   const maxTaken = Number((top.recordset[0] || {}).m) || 0;
   if (beds < maxTaken) throw httpError(409, `Bed ${maxTaken} is occupied. Move that student before reducing the room to ${beds} beds.`);
   const out = await pool.request().input("r", sql.Int, roomId).input("n", sql.NVarChar(60), name).input("b", sql.Int, beds).input("a", sql.Bit, body.active === false ? 0 : 1)
-    .query(`UPDATE dbo.hostel_rooms SET name = @n, beds = @b, active = @a OUTPUT inserted.id WHERE id = @r`);
+    .query(`UPDATE hostel_rooms SET name = @n, beds = @b, active = @a OUTPUT inserted.id WHERE id = @r`);
   if (!out.recordset.length) throw httpError(404, "Room not found.");
   return { id: roomId };
 }
 
 async function deleteRoom(pool, roomId) {
-  const occ = await pool.request().input("r", sql.Int, roomId).query(`SELECT COUNT(*) AS n FROM dbo.hostel_allocations WHERE room_id = @r AND status = N'active'`);
+  const occ = await pool.request().input("r", sql.Int, roomId).query(`SELECT COUNT(*) AS n FROM hostel_allocations WHERE room_id = @r AND status = N'active'`);
   if (Number((occ.recordset[0] || {}).n) > 0) throw httpError(409, "Students are allocated to this room. Move them first.");
-  const hist = await pool.request().input("r", sql.Int, roomId).query(`SELECT COUNT(*) AS n FROM dbo.hostel_allocations WHERE room_id = @r`);
+  const hist = await pool.request().input("r", sql.Int, roomId).query(`SELECT COUNT(*) AS n FROM hostel_allocations WHERE room_id = @r`);
   if (Number((hist.recordset[0] || {}).n) > 0) {
-    await pool.request().input("r", sql.Int, roomId).query(`UPDATE dbo.hostel_rooms SET active = 0 WHERE id = @r`);
+    await pool.request().input("r", sql.Int, roomId).query(`UPDATE hostel_rooms SET active = 0 WHERE id = @r`);
     return { closed: true };
   }
-  await pool.request().input("r", sql.Int, roomId).query(`DELETE FROM dbo.hostel_rooms WHERE id = @r`);
+  await pool.request().input("r", sql.Int, roomId).query(`DELETE FROM hostel_rooms WHERE id = @r`);
   return { deleted: true };
 }
 
 async function hostelOccupants(pool, hostelId) {
   const r = await pool.request().input("h", sql.Int, hostelId).query(`
     SELECT a.student_id, a.bed_no, a.allocated_at, r.id AS room_id, r.name AS room, s.name, s.admissionNo, s.studentClass, s.gender
-    FROM dbo.hostel_allocations a JOIN dbo.hostel_rooms r ON r.id = a.room_id JOIN Students s ON s.id = a.student_id
+    FROM hostel_allocations a JOIN hostel_rooms r ON r.id = a.room_id JOIN Students s ON s.id = a.student_id
     WHERE a.hostel_id = @h AND a.status = N'active' ORDER BY LEN(r.name), r.name, a.bed_no`);
   return r.recordset.map((x) => ({ ...x, admissionNo: x.admissionNo && !String(x.admissionNo).startsWith("PENDING-") ? x.admissionNo : null }));
 }

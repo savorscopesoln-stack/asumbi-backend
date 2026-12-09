@@ -60,7 +60,8 @@ async function findCandidates({ username, keys, getPool, sql, wantedTenant = "" 
 async function signInLookup({ username, password, wantedTenant = "", keys, getPool, sql, directory, compare }) {
   const allKeys = keys || [];
   const dirMode = directory ? directory.mode() : "off";
-  const dirKeys = wantedTenant || !directory ? null : await directory.lookup(username);
+  const dirHits = wantedTenant || !directory ? null : await directory.lookup(username);
+  const dirKeys = dirHits && dirHits.filter((k) => allKeys.includes(k)); // update 53: only schools this sign-in may use
   const usedDirectory = !!(dirKeys && dirKeys.length);
   const firstKeys = usedDirectory ? dirKeys : (dirKeys && dirMode === "strict" ? [] : allKeys);
   let candidates = await findCandidates({ username, keys: firstKeys, getPool, sql, wantedTenant });

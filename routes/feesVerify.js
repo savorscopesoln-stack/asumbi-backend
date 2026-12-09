@@ -30,7 +30,7 @@ const deps = {
       if (r.recordset[0] && r.recordset[0].schoolName) return r.recordset[0].schoolName;
     } catch { /* fall through */ }
     try {
-      const r = await pool.request().query(`SELECT TOP 1 school_name FROM dbo.fee_settings WHERE id = 1`);
+      const r = await pool.request().query(`SELECT TOP 1 school_name FROM fee_settings WHERE id = 1`);
       return (r.recordset[0] && r.recordset[0].school_name) || "";
     } catch { return ""; }
   },

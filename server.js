@@ -329,7 +329,6 @@ app.use(async (req, res, next) => {
   // falling back to the default (Asumbi) database. A valid token overrides this.
   let tenant = "default";
   try { tenant = resolveTenantKey(req) || "default"; } catch { tenant = "default"; }
-  let claims = null;
 
   const authHeader = req.headers.authorization;
   if (authHeader && authHeader.startsWith("Bearer ")) {
@@ -339,7 +338,6 @@ app.use(async (req, res, next) => {
         process.env.JWT_SECRET || "doravo_core_secret"
       );
       if (decoded && decoded.tenant) tenant = decoded.tenant;
-      claims = decoded; // update 53: who is signed in, for the mock school's mini schools
     } catch {
       // Invalid/expired — keep the header/origin/host guess and let `protect`
       // reject the request on the route itself.
@@ -361,16 +359,9 @@ app.use(async (req, res, next) => {
     req.tenant = tenant;
     await tenantRegistry.ready(tenant); // update 52: first use of a school from the list creates its tables
     req.pool = await getPool(tenant);
-    // update 53: in a MOCK school (Finance > Schools), a member of a mini school sees that mini school's
-    // name and type everywhere (utils/miniSchools.js). Everyone else, and every other school: unchanged.
-    let mini = null;
-    if (claims && claims.id != null && tenantRegistry.isMock(tenant)) {
-      mini = await require("./utils/miniSchools").membershipFor({ tenant, pool: req.pool, source: claims.source, id: claims.id });
-      if (mini) req.miniSchool = mini;
-    }
     // Everything downstream (uploads, helpers) can ask "which school is this
     // request for?" without the request object — see utils/uploadPaths.js.
-    runWithTenant(tenant, () => require("./utils/miniSchools").runWithMini(mini, next));
+    runWithTenant(tenant, next);
   } catch (err) {
     console.error("DB ERROR:", err.message);
     res.status(500).json({ message: "DB connection failed" });

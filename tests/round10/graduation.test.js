@@ -112,7 +112,7 @@ test("ceremony view: pool sync, fees, marks and checks come together", async () 
       { student_id: 2, name: "Brian", admissionNo: "A2", studentClass: "F4", yearOfStudy: 3, studentStatus: "active", decision: "include", decision_reason: "Board approved", clear_library: 1, clear_property: 1, clear_deposit: 0, hold: 0 },
       { student_id: 3, name: "Cate", admissionNo: "A3", studentClass: "F4", yearOfStudy: 3, studentStatus: "active", decision: "auto", clear_library: 0, clear_property: 1, clear_deposit: 0, hold: 0, gown_issued_at: new Date() },
     ]],
-    [/OBJECT_ID\(N'dbo.fee_charges'/, () => [{ ok: 1 }]],
+    [/OBJECT_ID\(N'fee_charges'/, () => [{ ok: 1 }]],
     [/SUM\(amount\) AS charged/, () => [{ student_id: 1, charged: 1000, paid: 1000 }, { student_id: 2, charged: 5000, paid: 1000 }, { student_id: 3, charged: 0, paid: 0 }]],
     [/FROM Marks m/, () => [
       { studentId: 1, subject: "Maths", score: 70, percentage: 70, totalMarks: 100 },

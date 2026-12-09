@@ -1,142 +1,175 @@
-/* Update 53 — (1) fix: the Doravo Finance account could not open Festive themes (403 "can only open the
-   finance desk"): /api/festive and /api/schools-registry were missing from utils/financeScope.js.
-   (2) Mock school + mini schools: Finance marks one school as a mock school (type the key), creates mini
-   schools (name + type) and puts existing people in them; members see the mini school's name and type. */
+/* Update 53 — (1) fix: the Doravo Finance account could not open Festive themes (403): /api/festive and
+   /api/schools-registry were missing from utils/financeScope.js. (2) fix: "The school list could not be read:
+   Incorrect syntax near the keyword 'plan'" (PLAN is a T-SQL keyword). (3) Mock school + MINI SCHOOLS: each
+   mini school is a full school with its own key, in its own SQL schema of the mock school's database, made
+   by its own database user; removing it drops only that schema, so the mock school is exactly as before. */
 const { suite, test, assert } = require("./helpers/tinytest");
 suite("u53MiniSchools.test.js");
 const express = require("express");
 const fs = require("fs");
 const path = require("path");
 const jwt = require("jsonwebtoken");
-const MS = require("../utils/miniSchools");
-const IP = require("../utils/institutionProfiles");
 const C = require("../utils/tenancy/catalog");
+const M = require("../utils/tenancy/mini");
+const IP = require("../utils/institutionProfiles");
 const { createRegistry } = require("../utils/tenancy/registry");
 const createRouter = require("../routes/schoolsRegistry");
+const LL = require("../utils/loginLookup");
 const { allowedForFinance, financeScope } = require("../utils/financeScope");
 const read = (p) => fs.readFileSync(path.join(__dirname, "..", p), "utf8");
 const quiet = { log() {}, warn() {}, error() {} };
 
 test("fix: Finance can open Festive themes and Schools; still blocked from school data", () => {
-  for (const p of ["/api/festive/desk", "/api/festive/desk?date=2026-12-25", "/api/festive/public", "/api/schools-registry/desk", "/api/schools-registry/desk/asumbi/mini"]) assert.ok(allowedForFinance(p), p);
+  for (const p of ["/api/festive/desk", "/api/festive/desk?date=2026-12-25", "/api/schools-registry/desk", "/api/schools-registry/desk/asumbi/mini"]) assert.ok(allowedForFinance(p), p);
   for (const p of ["/api/students", "/api/festivex", "/api/schools-registryx/desk"]) assert.ok(!allowedForFinance(p), p);
   const tok = jwt.sign({ role: "finance", id: null }, process.env.JWT_SECRET || "doravo_core_secret");
   let passed = false; let code = 0;
   financeScope({ originalUrl: "/api/festive/desk", headers: { authorization: `Bearer ${tok}` } }, { status(c) { code = c; return { json() {} }; } }, () => { passed = true; });
-  assert.ok(passed && !code, "the exact request from the bug report now passes");
+  assert.ok(passed && !code);
 });
 
-const MINI = { id: 7, name: "Doravo Demo Primary", institutionType: "primary", institutionOptions: null, motto: "Learn and grow" };
-
-test("overlay: a member sees the mini school's name, motto and type; everyone else the real school", () => {
-  const row = { schoolName: "Asumbi TTC", motto: "Real", institutionType: "ttc", logoUrl: "/uploads/x.png" };
-  assert.strictEqual(MS.overlaySettings(row), row, "no mini school -> same row");
-  MS.runWithMini(MINI, () => {
-    const o = MS.overlaySettings(row);
-    assert.deepStrictEqual([o.schoolName, o.motto, o.institutionType, o.logoUrl], ["Doravo Demo Primary", "Learn and grow", "primary", "/uploads/x.png"]);
-    assert.strictEqual(IP.profileFromSettings(row).key, "primary", "server-made documents use the mini school's type");
-    assert.strictEqual(row.schoolName, "Asumbi TTC", "the real row is not changed");
-  });
-  assert.strictEqual(IP.profileFromSettings(row).key, "ttc");
-  MS.runWithMini(null, () => assert.strictEqual(MS.currentMini(), null));
+test("fix: the school list SQL never uses the keyword plan unbracketed", async () => {
+  const sqlText = C.SCHEMA.join("\n");
+  assert.ok(!/(^|[^[])\bplan\b/.test(sqlText.replace(/--[^\n]*/g, "")), "CREATE TABLE uses [plan]");
+  const seen = [];
+  const pool = { request() { const r = { input() { return r; }, async query(q) { seen.push(q); return { recordset: [] }; } }; return r; } };
+  await C.sqlCatalog(pool).saveTenant({ key: "k1", name: "K", server: "s", database: "d", plan: "basic" });
+  assert.ok(!/(^|[^[])\bplan\b/.test(seen[0]), seen[0]);
+  assert.ok(/\[plan\]=@pl/.test(seen[0]) && /status, \[plan\], notes\)/.test(seen[0]));
+  assert.ok(/pf_mini_tenants/.test(sqlText));
 });
 
-test("overlay reaches loadCurriculum, the report header and the school-settings route", async () => {
-  const pool = { request() { return { async query() { return { recordset: [{ id: 1, schoolName: "Asumbi TTC", institutionType: "ttc" }] }; } }; } };
-  const { loadCurriculum } = require("../utils/curriculumOptions");
-  assert.strictEqual((await loadCurriculum(pool)).type, "ttc");
-  await new Promise((done) => MS.runWithMini({ ...MINI, institutionType: "senior" }, async () => {
-    assert.strictEqual((await loadCurriculum(pool)).type, "senior");
-    const h = await require("../utils/reportExport").getInstitutionHeader(pool);
-    assert.strictEqual(h.schoolName, "Doravo Demo Primary"); assert.strictEqual(h.profile.key, "senior");
-    done();
-  }));
-  const s = read("routes/schoolSettings.js");
-  assert.ok(/MS\.currentMini\(\)[\s\S]{0,200}MS\.overlaySettings\(settingsRow\)/.test(s));
-  assert.ok(/overlaySettings/.test(read("routes/studentFees.js")), "receipts too");
+test("mini SQL: own user + own schema, denied the parent's tables; removal touches only the mini school", () => {
+  assert.strictEqual(M.checkKey("Demo_Primary").key, "demo_primary");
+  for (const bad of ["1abc", "a", "has-dash", "default", "dbo", "x'; DROP"]) assert.ok(M.checkKey(bad).error, bad);
+  const pw = M.passwordFor("demo1", { JWT_SECRET: "s1" });
+  assert.strictEqual(pw, M.passwordFor("demo1", { JWT_SECRET: "s1" }), "derived, never stored");
+  assert.notStrictEqual(pw, M.passwordFor("demo2", { JWT_SECRET: "s1" }));
+  assert.notStrictEqual(pw, M.passwordFor("demo1", { JWT_SECRET: "s2" }));
+  assert.ok(/^[A-Za-z0-9]{30,}$/.test(pw), "safe inside SQL text");
+  assert.throws(() => M.passwordFor("demo1", {}));
+  const p = M.provisionSql("demo1", pw);
+  assert.ok(/CREATE USER \[doravo_mini_demo1\] WITH PASSWORD = ''\w+'', DEFAULT_SCHEMA = \[mini_demo1\]/.test(p));
+  assert.ok(/CREATE SCHEMA \[mini_demo1\] AUTHORIZATION \[doravo_mini_demo1\]/.test(p));
+  assert.ok(/DENY CONTROL, SELECT, INSERT, UPDATE, DELETE[^;]*ON SCHEMA::\[dbo\] TO \[doravo_mini_demo1\]/.test(p));
+  assert.ok(!/(INSERT INTO|UPDATE|DELETE FROM|DROP TABLE)\s+\[?dbo/i.test(p));
+  const d = M.dropSql("demo1");
+  assert.ok(/@s sysname = N'mini_demo1'/.test(d) && /schema_id = @sid/.test(d) && /DROP USER \[doravo_mini_demo1\]/.test(d));
+  assert.ok(!/dbo/i.test(d), "never names the parent's schema");
+  assert.ok(d.indexOf("sys.foreign_keys") < d.indexOf("DROP TABLE"), "foreign keys first");
+  const c = M.copyTableSql("mini_demo1", "Students", ["id", "name"], true);
+  assert.ok(/SET IDENTITY_INSERT \[mini_demo1\]\.\[Students\] ON;\nINSERT INTO \[mini_demo1\]\.\[Students\] \(\[id\], \[name\]\) SELECT \[id\], \[name\] FROM \[dbo\]\.\[Students\];/.test(c), "reads dbo, writes only the mini schema");
+  assert.ok(/permission|login/i.test(M.explain(new Error("User does not have permission to perform this action. CREATE USER"))));
 });
 
-test("membership: looked up per person, cached, invalidated; never throws", async () => {
-  let queries = 0;
-  const pool = { request() { const r = { input() { return r; }, async query(q) {
-    if (/CREATE|IF OBJECT_ID|sys\.indexes/.test(q)) return { recordset: [] };
-    queries++;
-    return { recordset: [{ source: "Students", person_id: 12, id: 3, name: "Mini Senior", institution_type: "senior", institution_options: null, motto: null }] };
-  } }; return r; } };
-  MS.invalidate("mock1");
-  const a = await MS.membershipFor({ tenant: "mock1", pool, source: "Students", id: 12, now: 1000 });
-  assert.strictEqual(a.name, "Mini Senior"); assert.strictEqual(a.institutionType, "senior");
-  assert.strictEqual(await MS.membershipFor({ tenant: "mock1", pool, source: "Teachers", id: 12, now: 2000 }), null, "same id, other table");
-  assert.strictEqual(queries, 1, "cached");
-  await MS.membershipFor({ tenant: "mock1", pool, source: "Students", id: 12, now: 1000 + 31000 });
-  assert.strictEqual(queries, 2, "re-read after 30 s");
-  MS.invalidate("mock1");
-  await MS.membershipFor({ tenant: "mock1", pool, source: "Students", id: 12, now: 1000 + 32000 });
-  assert.strictEqual(queries, 3, "re-read after a change");
-  const bad = { request() { throw new Error("db down"); } };
-  MS.invalidate("mock2");
-  assert.strictEqual(await MS.membershipFor({ tenant: "mock2", pool: bad, source: "Students", id: 1 }), null);
-  assert.strictEqual(await MS.membershipFor({ tenant: "mock2", pool, source: "Finance", id: 1 }), null, "unknown source");
+test("the app never names the dbo schema, so a mini school's queries stay in its own schema", () => {
+  const dirs = ["routes", "utils", "services", "controllers", "config", "middleware", "models"];
+  const bad = [];
+  const walk = (d) => { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (f.endsWith(".js") && !p.endsWith(path.join("tenancy", "mini.js"))) { const s = fs.readFileSync(p, "utf8"); if (/\bdbo\.|\[dbo\]/.test(s)) bad.push(p); } } };
+  for (const d of dirs) if (fs.existsSync(path.join(__dirname, "..", d))) walk(path.join(__dirname, "..", d));
+  if (/\bdbo\./.test(read("server.js"))) bad.push("server.js");
+  assert.deepStrictEqual(bad, []);
 });
 
-test("SQL: own tables, one mini school per person, people never with passwords, removals kept 30 days", () => {
-  const s = MS.SCHEMA.join("\n");
-  assert.ok(/PRIMARY KEY \(source, person_id\)/.test(s));
-  assert.ok(/removed_at DATETIME2 NULL/.test(s));
-  const src = read("utils/miniSchools.js");
-  const peopleFn = src.slice(src.indexOf("async people("), src.indexOf("async classes("));
-  assert.ok(!/password/i.test(peopleFn) && !/SELECT \*/.test(peopleFn));
-  assert.ok(!/DELETE FROM (Students|Teachers|Users)\b/.test(src) && !/UPDATE (Students|Teachers|Users)\b/.test(src), "people are never changed or deleted");
-  assert.strictEqual(MS.KEEP_REMOVED_DAYS, 30);
-  assert.ok(/WHERE \(x\.s = N'Students' AND EXISTS/.test(src), "only real people can be added");
+test("db: a mini school may use its parent's database only through its own schema", () => {
+  const D = require("../config/db");
+  const base = D.buildConfig("default");
+  assert.throws(() => D.addTenant("zz_twin", { ...base, user: "u", password: "p" }, {}), /share a database/);
+  D.addTenant("zz_mini", { ...base, user: "doravo_mini_zz_mini", password: "p" }, { mini: true, schema: "mini_zz_mini" });
+  assert.ok(D.hasTenant("zz_mini") && D.tenantMeta("zz_mini").schema === "mini_zz_mini");
+  assert.strictEqual(D.tenantConfig("default").database, base.database);
+  assert.ok(D.removeTenant("zz_mini"));
 });
 
-test("response cache: a mini school member never gets the main school's cached settings", () => {
-  const { cacheResponse, clearAll } = require("../utils/responseCache");
-  clearAll();
-  const mw = cacheResponse({ ttl: 60, shared: true });
-  const run = (mini, body) => new Promise((resolve) => {
-    const req = { method: "GET", tenant: "mockc", originalUrl: "/api/school-settings", user: { role: "student", id: 1 }, miniSchool: mini };
-    const headers = {};
-    const res = { statusCode: 200, set(k, v) { headers[k] = v; return res; }, setHeader(k, v) { headers[k] = v; }, getHeader(k) { return headers[k]; },
-      status(c) { res.statusCode = c; return res; }, json(b) { resolve({ body: b, hit: headers["X-Cache"] }); return res; } };
-    mw(req, res, () => res.json(body));
-  });
-  return run(null, { schoolName: "Real" }).then(() => run(MINI, { schoolName: "Mini" })).then((r) => {
-    assert.strictEqual(r.body.schoolName, "Mini", "different cache entry for the mini school");
-    clearAll();
-  });
+/* ---------------- registry: making and removing mini schools ---------------- */
+function fakeDb() {
+  const pools = { default: { cfg: { server: "srv", database: "db1", user: "admin", password: "pw", options: {}, pool: { max: 50 } }, meta: { source: "env" } } };
+  return {
+    pools,
+    getPool: async (k) => ({ key: k }),
+    hasTenant: (k) => !!pools[k],
+    listTenantKeys: () => Object.keys(pools),
+    tenantMeta: (k) => (pools[k] ? { ...pools[k].meta, open: false } : null),
+    tenantConfig: (k) => (pools[k] ? JSON.parse(JSON.stringify(pools[k].cfg)) : null),
+    addTenant: (k, cfg, meta) => { pools[k] = { cfg, meta: { ...meta, source: "catalog" } }; },
+    removeTenant: (k) => { const had = !!pools[k] && k !== "default"; delete pools[k]; return had; },
+    buildConfig: () => pools.default.cfg,
+    openPoolCount: () => 0,
+    TENANT_KEY_RE: /^[a-z][a-z0-9_]{1,39}$/,
+  };
+}
+function setup({ failProvision = false } = {}) {
+  const db = fakeDb();
+  const calls = [];
+  const catalog = C.memoryCatalog();
+  const miniOps = {
+    provision: async (pool, key) => { calls.push(["provision", pool.key, key]); if (failProvision) throw new Error("User does not have permission to perform this action. CREATE USER"); },
+    count: async () => 120,
+    copy: async ({ key, parentCfg, onProgress }) => { calls.push(["copy", key, parentCfg.database]); onProgress({ done: 1, total: 2 }); return { tables: 2, rows: 10, problems: [] }; },
+    customise: async (pool, m) => calls.push(["customise", pool.key, m.type, m.name]),
+    masterAdmin: async (pool, key) => calls.push(["master", pool.key, key]),
+    drop: async (pool, key) => calls.push(["drop", pool.key, key]),
+    afterChange: () => {},
+  };
+  const reg = createRegistry({ db, catalog, env: { JWT_SECRET: "s" }, log: quiet, noTimer: true, miniOps, removeDelayMs: 0 });
+  reg.setPreparer(async (k) => calls.push(["tables", k]));
+  return { db, reg, calls, catalog };
+}
+
+test("make a mini school: own user, all tables, copy, school type, master admin; connects as its own user", async () => {
+  const { db, reg, calls } = setup();
+  await reg.start();
+  await assert.rejects(reg.createMini({ parent: "default", key: "demo1", name: "Demo", type: "primary" }), /mock school first/);
+  await reg.setMock("default", true, "fin");
+  await assert.rejects(reg.createMini({ parent: "default", key: "default", name: "D", type: "primary" }), /cannot be used/);
+  const m = await reg.createMini({ parent: "default", key: "Demo1", name: "Demo Primary", type: "primary", by: "fin", wait: true });
+  assert.strictEqual(m.status, "ready", m.message);
+  assert.deepStrictEqual(calls.map((c) => c[0]), ["provision", "tables", "copy", "customise", "master"]);
+  assert.deepStrictEqual(calls[0], ["provision", "default", "demo1"], "made by the parent's connection");
+  assert.deepStrictEqual(calls[3], ["customise", "demo1", "primary", "Demo Primary"], "type set inside the mini school");
+  const p = db.pools.demo1;
+  assert.strictEqual(p.cfg.user, "doravo_mini_demo1"); assert.strictEqual(p.cfg.database, "db1"); assert.strictEqual(p.cfg.pool.max, 5);
+  assert.strictEqual(p.meta.schema, "mini_demo1"); assert.ok(reg.isMini("demo1") && !reg.isMini("default"));
+  await assert.rejects(reg.createMini({ parent: "default", key: "demo1", name: "Again", type: "ttc" }), /already used/);
+  await assert.rejects(reg.createMini({ parent: "demo1", key: "demo9", name: "Nested", type: "ttc" }), /mock school first|cannot hold/);
+  // empty mini school: no copy
+  calls.length = 0;
+  await reg.createMini({ parent: "default", key: "demo2", name: "Empty IB", type: "ib", copyData: false, wait: true });
+  assert.ok(!calls.some((c) => c[0] === "copy"));
+  // after a restart the list puts ready mini schools back
+  delete db.pools.demo1;
+  await reg.refresh();
+  assert.ok(db.pools.demo1 && db.pools.demo1.cfg.user === "doravo_mini_demo1");
+});
+
+test("a failure is shown with words to act on; Try again; a cut-off build is marked after a restart", async () => {
+  const { db, reg, catalog } = setup({ failProvision: true });
+  await reg.start(); await reg.setMock("default", true);
+  const m = await reg.createMini({ parent: "default", key: "demo3", name: "D3", type: "senior", wait: true });
+  assert.strictEqual(m.status, "failed");
+  assert.ok(/may not create users/.test(m.message), m.message);
+  assert.ok(!db.pools.demo3, "not connected");
+  await catalog.saveMini({ ...m, key: "demo4", status: "copying" });
+  const reg2 = createRegistry({ db, catalog, env: { JWT_SECRET: "s" }, log: quiet, noTimer: true, miniOps: { provision: async () => {}, count: async () => 50, copy: async () => ({ problems: [] }), customise: async () => {}, masterAdmin: async () => {}, afterChange() {} } });
+  await reg2.start();
+  assert.ok(/restart/.test(reg2.miniOf("demo4").message));
+  const again = await reg2.retryMini("demo4", { wait: true });
+  assert.strictEqual(again.status, "ready");
+});
+
+test("remove: drops only the mini school (parent's connection), disconnects it, forgets it", async () => {
+  const { db, reg, calls, catalog } = setup();
+  await reg.start(); await reg.setMock("default", true);
+  await reg.createMini({ parent: "default", key: "demo5", name: "D5", type: "tvet", wait: true });
+  calls.length = 0;
+  await reg.removeMini("demo5");
+  assert.deepStrictEqual(calls, [["drop", "default", "demo5"]]);
+  assert.ok(!db.pools.demo5 && !reg.isMini("demo5"));
+  assert.strictEqual((await catalog.listMinis()).length, 0);
+  assert.ok(db.pools.default, "the mock school stays");
 });
 
 /* ---------------- Finance › Schools › Mini schools API ---------------- */
-function fakeRepo() {
-  const st = { schools: [], members: [], next: 1 };
-  return {
-    st,
-    async list() { return st.schools.map((s) => ({ ...s, members: st.members.filter((m) => m.mini === s.id).length })); },
-    async create({ name, type, motto, by }) { const s = { id: st.next++, name, institutionType: type, motto, createdBy: by, removedAt: null }; st.schools.push(s); return s; },
-    async update(id, v) { const s = st.schools.find((x) => x.id === id && !x.removedAt); if (!s) return null; Object.assign(s, { name: v.name, institutionType: v.type, motto: v.motto }); return s; },
-    async remove(id) { const s = st.schools.find((x) => x.id === id); s.removedAt = "now"; return true; },
-    async restore(id) { const s = st.schools.find((x) => x.id === id && x.removedAt); if (!s) return false; s.removedAt = null; return true; },
-    async members(id) { return st.members.filter((m) => m.mini === id); },
-    async addMembers(id, people) { for (const p of people) { st.members = st.members.filter((m) => !(m.source === p.source && m.id === p.id)); st.members.push({ ...p, mini: id }); } return { added: people.length }; },
-    async removeMembers(id, people) { const before = st.members.length; st.members = st.members.filter((m) => !(m.mini === id && people.some((p) => p.source === m.source && p.id === m.id))); return { removed: before - st.members.length }; },
-    async people() { return [{ source: "Students", id: 1, name: "Amina", username: "amina" }]; },
-    async classes() { return [{ name: "Grade 7", n: 3 }]; },
-  };
-}
-function app() {
-  const keys = new Set(["default", "asumbi"]);
-  const db = { hasTenant: (k) => keys.has(k), listTenantKeys: () => [...keys], getPool: async () => ({}), tenantMeta: () => ({ source: "env" }), TENANT_KEY_RE: /^[a-z][a-z0-9_]{1,39}$/, buildConfig: () => ({}) };
-  const reg = createRegistry({ db, catalog: C.memoryCatalog(), env: {}, log: quiet, noTimer: true });
-  const repo = fakeRepo();
-  const invalidated = [];
-  const ms = { ...MS, invalidate: (k) => invalidated.push(k), ensureSchema: async () => {} };
-  const a = express();
-  a.use("/api/schools-registry", createRouter({ db, registry: reg, env: {}, miniSchools: ms, miniRepo: () => repo,
-    protect: (req, res, next) => { req.user = { role: "finance", username: "fin" }; next(); }, financeOnly: (req, res, next) => next() }));
-  return { a, reg, repo, invalidated };
-}
 async function call(a, method, url, body) {
   const srv = a.listen(0);
   try {
@@ -144,55 +177,45 @@ async function call(a, method, url, body) {
     return { status: r.status, body: await r.json() };
   } finally { srv.close(); }
 }
-const U = "/api/schools-registry/desk/asumbi";
-
-test("mock school: needs the typed school key; mini schools only in a mock school", async () => {
-  const t = app();
-  assert.strictEqual((await call(t.a, "POST", `${U}/mini`, { name: "X", type: "primary" })).status, 409, "not a mock school yet");
-  assert.strictEqual((await call(t.a, "POST", `${U}/mock`, { on: true, confirm: "asumb" })).status, 400);
-  const ok = await call(t.a, "POST", `${U}/mock`, { on: true, confirm: "Asumbi " });
-  assert.strictEqual(ok.status, 200); assert.ok(/Nothing was deleted/.test(ok.body.message));
-  assert.ok(t.reg.isMock("asumbi") && !t.reg.isMock("default"));
-  const g = await call(t.a, "GET", `${U}/mini`);
-  assert.strictEqual(g.body.mock, true);
-  assert.deepStrictEqual(g.body.types.map((x) => x.key), IP.TYPE_KEYS, "every school type offered");
-  assert.strictEqual((await call(t.a, "GET", "/api/schools-registry/desk/nope/mini")).status, 404);
+test("API: type the key to mark; make (202); list with progress; remove needs the mini key; unmark only when empty", async () => {
+  const { db, reg } = setup();
+  await reg.start();
+  const a = express();
+  a.use("/api/schools-registry", createRouter({ db, registry: reg, env: {}, protect: (req, res, next) => { req.user = { role: "finance", username: "fin" }; next(); }, financeOnly: (q, r, n) => n() }));
+  const U = "/api/schools-registry/desk/default";
+  assert.strictEqual((await call(a, "POST", `${U}/mini`, { key: "d1", name: "X", type: "primary" })).status, 409);
+  assert.strictEqual((await call(a, "POST", `${U}/mock`, { on: true, confirm: "defaul" })).status, 400);
+  assert.strictEqual((await call(a, "POST", `${U}/mock`, { on: true, confirm: "Default" })).status, 200);
+  assert.strictEqual((await call(a, "POST", `${U}/mini`, { key: "d1", name: "X", type: "kindergarten" })).status, 400);
+  const mk = await call(a, "POST", `${U}/mini`, { key: "d1", name: "Demo One", type: "junior", motto: "Go" });
+  assert.strictEqual(mk.status, 202, JSON.stringify(mk.body));
+  await new Promise((r) => setTimeout(r, 20));
+  const g = await call(a, "GET", `${U}/mini`);
+  assert.deepStrictEqual(g.body.types.map((t) => t.key), IP.TYPE_KEYS);
+  assert.strictEqual(g.body.schools[0].status, "ready");
+  assert.strictEqual((await call(a, "GET", "/api/schools-registry/desk/d1/mini")).status, 404, "a mini school is not a parent");
+  assert.strictEqual((await call(a, "POST", `${U}/mock`, { on: false, confirm: "default" })).status, 409);
+  assert.strictEqual((await call(a, "POST", `${U}/mini/d1/remove`, { confirm: "demo one" })).status, 400);
+  const rm = await call(a, "POST", `${U}/mini/d1/remove`, { confirm: "d1" });
+  assert.strictEqual(rm.status, 200); assert.ok(/exactly as it was/.test(rm.body.message));
+  assert.strictEqual((await call(a, "POST", `${U}/mock`, { on: false, confirm: "default" })).status, 200);
 });
 
-test("mini schools: add, put people in, take out, edit, remove (type its name), restore; unmark only when none left", async () => {
-  const t = app();
-  await call(t.a, "POST", `${U}/mock`, { on: true, confirm: "asumbi" });
-  assert.strictEqual((await call(t.a, "POST", `${U}/mini`, { name: "", type: "primary" })).status, 400);
-  assert.strictEqual((await call(t.a, "POST", `${U}/mini`, { name: "X", type: "kindergarten" })).status, 400);
-  const c = await call(t.a, "POST", `${U}/mini`, { name: "Demo Primary", type: "primary", motto: "Grow" });
-  assert.strictEqual(c.status, 201); const id = c.body.school.id;
-  assert.strictEqual(c.body.school.createdBy, "fin");
-  const add = await call(t.a, "POST", `${U}/mini/${id}/members`, { add: [{ source: "Students", id: 1 }, { source: "Teachers", id: 4 }] });
-  assert.strictEqual(add.body.added, 2);
-  assert.strictEqual((await call(t.a, "GET", `${U}/mini/${id}/members`)).body.members.length, 2);
-  assert.strictEqual((await call(t.a, "POST", `${U}/mini/${id}/members`, { remove: [{ source: "Teachers", id: 4 }] })).body.removed, 1);
-  assert.strictEqual((await call(t.a, "PUT", `${U}/mini/${id}`, { name: "Demo Junior", type: "junior" })).body.school.institutionType, "junior");
-  assert.strictEqual((await call(t.a, "POST", `${U}/mock`, { on: false, confirm: "asumbi" })).status, 409, "mini schools left");
-  assert.strictEqual((await call(t.a, "POST", `${U}/mini/${id}/remove`, { confirm: "demo junior" })).status, 400, "exact name");
-  const rm = await call(t.a, "POST", `${U}/mini/${id}/remove`, { confirm: "Demo Junior" });
-  assert.strictEqual(rm.status, 200); assert.ok(/restore it for 30 days/.test(rm.body.message));
-  assert.strictEqual(t.repo.st.members.length, 1, "membership kept for Restore");
-  assert.strictEqual((await call(t.a, "POST", `${U}/mini/${id}/restore`)).status, 200);
-  await call(t.a, "POST", `${U}/mini/${id}/remove`, { confirm: "Demo Junior" });
-  assert.strictEqual((await call(t.a, "POST", `${U}/mock`, { on: false, confirm: "asumbi" })).status, 200);
-  assert.ok(!t.reg.isMock("asumbi"));
-  assert.ok(t.invalidated.filter((k) => k === "asumbi").length >= 5, "members see changes straight away");
-  assert.strictEqual((await call(t.a, "GET", `${U}/people`)).status, 409, "people search only in a mock school");
+test("sign-in: mini schools only with username@key; plain usernames never reach them", async () => {
+  const asked = [];
+  const pool = (tenant) => ({ request() { const r = { input() { return r; }, async query() { asked.push(tenant); return { recordset: [{ src: "Students", id: 1, password: "h" }] }; } }; return r; } });
+  const directory = { mode: () => "assist", lookup: async () => ["default", "demo1"], forget() {}, record() {} };
+  const out = await LL.signInLookup({ username: "amina", password: "p", keys: ["default"], getPool: async (t) => pool(t), sql: require("mssql"), directory, compare: async () => true });
+  assert.strictEqual(out.chosen.tenant, "default");
+  assert.deepStrictEqual(asked, ["default"], "the directory's mini school is not asked");
+  const s = read("routes/auth.js");
+  assert.ok(/REG\.isMini\(username\.slice\(at \+ 1\)\.toLowerCase\(\)\)/.test(s));
+  assert.ok(/listTenantKeys\(\)\.filter\(\(k\) => k === wantedTenant \|\| !REG\.isMini\(k\)\)/.test(s));
 });
 
-test("wiring: server sets the mini school per request only in mock schools; Finance desk has the Mini schools screen", () => {
-  const s = read("server.js");
-  assert.ok(/claims = decoded/.test(s));
-  assert.ok(/tenantRegistry\.isMock\(tenant\)[\s\S]{0,200}membershipFor\(/.test(s));
-  assert.ok(/runWithTenant\(tenant, \(\) => require\("\.\/utils\/miniSchools"\)\.runWithMini\(mini, next\)\)/.test(s));
-  const fe = path.join(__dirname, "..", "..", "frontend", "src", "components", "schools");
-  if (fs.existsSync(fe)) {
-    const d = fs.readFileSync(path.join(fe, "MiniSchoolsPanel.jsx"), "utf8");
-    assert.ok(/\/mock`/.test(d) && /\/mini`/.test(d) && /\/members`/.test(d) && /\/restore`/.test(d));
-  }
+test("Finance desk has the Mini schools screen", () => {
+  const fe = path.join(__dirname, "..", "..", "frontend", "src", "components", "schools", "MiniSchoolsPanel.jsx");
+  if (!fs.existsSync(fe)) return;
+  const d = fs.readFileSync(fe, "utf8");
+  assert.ok(/\/mock`/.test(d) && /\/mini`/.test(d) && /\/remove`/.test(d) && /\/retry`/.test(d) && /@\$\{/.test(d));
 });

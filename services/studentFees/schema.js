@@ -4,8 +4,8 @@
  * the other ensure*Schema calls.
  */
 const STATEMENTS = [
-  `IF OBJECT_ID(N'dbo.fee_settings', N'U') IS NULL
-   CREATE TABLE dbo.fee_settings (
+  `IF OBJECT_ID(N'fee_settings', N'U') IS NULL
+   CREATE TABLE fee_settings (
      id INT NOT NULL CONSTRAINT PK_fee_settings PRIMARY KEY CONSTRAINT CK_fee_settings_single CHECK (id = 1),
      school_name NVARCHAR(200) NULL,
      currency NVARCHAR(8) NOT NULL CONSTRAINT DF_fee_settings_currency DEFAULT N'KES',
@@ -23,14 +23,14 @@ const STATEMENTS = [
      updated_by NVARCHAR(100) NULL,
      updated_at DATETIME2 NULL
    )`,
-  `IF NOT EXISTS (SELECT 1 FROM dbo.fee_settings WHERE id = 1)
-   INSERT INTO dbo.fee_settings (id) VALUES (1)`,
+  `IF NOT EXISTS (SELECT 1 FROM fee_settings WHERE id = 1)
+   INSERT INTO fee_settings (id) VALUES (1)`,
   // Course registration fee rule (locks.js): opens once this % of all charged fees is paid. 0 = general rule.
-  `IF COL_LENGTH(N'dbo.fee_settings', N'registration_min_percent') IS NULL
-   ALTER TABLE dbo.fee_settings ADD registration_min_percent DECIMAL(5,2) NOT NULL CONSTRAINT DF_fee_settings_reg_pct DEFAULT 0`,
+  `IF COL_LENGTH(N'fee_settings', N'registration_min_percent') IS NULL
+   ALTER TABLE fee_settings ADD registration_min_percent DECIMAL(5,2) NOT NULL CONSTRAINT DF_fee_settings_reg_pct DEFAULT 0`,
 
-  `IF OBJECT_ID(N'dbo.fee_charges', N'U') IS NULL
-   CREATE TABLE dbo.fee_charges (
+  `IF OBJECT_ID(N'fee_charges', N'U') IS NULL
+   CREATE TABLE fee_charges (
      id INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_fee_charges PRIMARY KEY,
      student_id INT NOT NULL,
      description NVARCHAR(200) NOT NULL,
@@ -47,11 +47,11 @@ const STATEMENTS = [
      created_by NVARCHAR(100) NULL,
      created_at DATETIME2 NOT NULL CONSTRAINT DF_fee_charges_created DEFAULT SYSUTCDATETIME()
    )`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_fee_charges_student' AND object_id = OBJECT_ID(N'dbo.fee_charges'))
-   CREATE INDEX IX_fee_charges_student ON dbo.fee_charges (student_id, status) INCLUDE (amount, due_date)`,
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_fee_charges_student' AND object_id = OBJECT_ID(N'fee_charges'))
+   CREATE INDEX IX_fee_charges_student ON fee_charges (student_id, status) INCLUDE (amount, due_date)`,
 
-  `IF OBJECT_ID(N'dbo.fee_payments', N'U') IS NULL
-   CREATE TABLE dbo.fee_payments (
+  `IF OBJECT_ID(N'fee_payments', N'U') IS NULL
+   CREATE TABLE fee_payments (
      id INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_fee_payments PRIMARY KEY,
      student_id INT NULL,
      amount DECIMAL(18,2) NOT NULL,
@@ -76,19 +76,19 @@ const STATEMENTS = [
      created_at DATETIME2 NOT NULL CONSTRAINT DF_fee_payments_created DEFAULT SYSUTCDATETIME(),
      CONSTRAINT UQ_fee_payments_provider_ref UNIQUE (provider, provider_ref)
    )`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_fee_payments_student' AND object_id = OBJECT_ID(N'dbo.fee_payments'))
-   CREATE INDEX IX_fee_payments_student ON dbo.fee_payments (student_id, status) INCLUDE (amount, paid_at)`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_fee_payments_status' AND object_id = OBJECT_ID(N'dbo.fee_payments'))
-   CREATE INDEX IX_fee_payments_status ON dbo.fee_payments (status, paid_at)`,
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_fee_payments_student' AND object_id = OBJECT_ID(N'fee_payments'))
+   CREATE INDEX IX_fee_payments_student ON fee_payments (student_id, status) INCLUDE (amount, paid_at)`,
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_fee_payments_status' AND object_id = OBJECT_ID(N'fee_payments'))
+   CREATE INDEX IX_fee_payments_status ON fee_payments (status, paid_at)`,
   // Round 7: per-payment receipt verification code (QR / public verify page). Filled the first
   // time a receipt is printed, so older payments get one too.
-  `IF COL_LENGTH(N'dbo.fee_payments', N'verify_code') IS NULL
-   ALTER TABLE dbo.fee_payments ADD verify_code NVARCHAR(16) NULL`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_fee_payments_verify_code' AND object_id = OBJECT_ID(N'dbo.fee_payments'))
-   EXEC(N'CREATE UNIQUE INDEX UX_fee_payments_verify_code ON dbo.fee_payments (verify_code) WHERE verify_code IS NOT NULL')`,
+  `IF COL_LENGTH(N'fee_payments', N'verify_code') IS NULL
+   ALTER TABLE fee_payments ADD verify_code NVARCHAR(16) NULL`,
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_fee_payments_verify_code' AND object_id = OBJECT_ID(N'fee_payments'))
+   EXEC(N'CREATE UNIQUE INDEX UX_fee_payments_verify_code ON fee_payments (verify_code) WHERE verify_code IS NOT NULL')`,
 
-  `IF OBJECT_ID(N'dbo.fee_payment_intents', N'U') IS NULL
-   CREATE TABLE dbo.fee_payment_intents (
+  `IF OBJECT_ID(N'fee_payment_intents', N'U') IS NULL
+   CREATE TABLE fee_payment_intents (
      id INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_fee_payment_intents PRIMARY KEY,
      student_id INT NOT NULL,
      amount DECIMAL(18,2) NOT NULL,
@@ -102,11 +102,11 @@ const STATEMENTS = [
      created_at DATETIME2 NOT NULL CONSTRAINT DF_fee_intents_created DEFAULT SYSUTCDATETIME(),
      updated_at DATETIME2 NOT NULL CONSTRAINT DF_fee_intents_updated DEFAULT SYSUTCDATETIME()
    )`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_fee_intents_request' AND object_id = OBJECT_ID(N'dbo.fee_payment_intents'))
-   CREATE INDEX IX_fee_intents_request ON dbo.fee_payment_intents (provider_request_id)`,
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_fee_intents_request' AND object_id = OBJECT_ID(N'fee_payment_intents'))
+   CREATE INDEX IX_fee_intents_request ON fee_payment_intents (provider_request_id)`,
 
-  `IF OBJECT_ID(N'dbo.fee_lock_overrides', N'U') IS NULL
-   CREATE TABLE dbo.fee_lock_overrides (
+  `IF OBJECT_ID(N'fee_lock_overrides', N'U') IS NULL
+   CREATE TABLE fee_lock_overrides (
      student_id INT NOT NULL CONSTRAINT PK_fee_lock_overrides PRIMARY KEY,
      mode NVARCHAR(10) NOT NULL,
      until_date DATE NULL,
@@ -115,8 +115,8 @@ const STATEMENTS = [
      set_at DATETIME2 NOT NULL CONSTRAINT DF_fee_overrides_set DEFAULT SYSUTCDATETIME()
    )`,
 
-  `IF OBJECT_ID(N'dbo.fee_channels', N'U') IS NULL
-   CREATE TABLE dbo.fee_channels (
+  `IF OBJECT_ID(N'fee_channels', N'U') IS NULL
+   CREATE TABLE fee_channels (
      channel_key NVARCHAR(40) NOT NULL CONSTRAINT PK_fee_channels PRIMARY KEY,
      enabled BIT NOT NULL CONSTRAINT DF_fee_channels_enabled DEFAULT 0,
      account_name NVARCHAR(150) NULL,
@@ -131,8 +131,8 @@ const STATEMENTS = [
      updated_at DATETIME2 NULL
    )`,
 
-  `IF OBJECT_ID(N'dbo.fee_audit', N'U') IS NULL
-   CREATE TABLE dbo.fee_audit (
+  `IF OBJECT_ID(N'fee_audit', N'U') IS NULL
+   CREATE TABLE fee_audit (
      id INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_fee_audit PRIMARY KEY,
      actor NVARCHAR(100) NULL,
      action NVARCHAR(60) NOT NULL,
@@ -151,8 +151,8 @@ async function ensureStudentFeesSchema(pool) {
   // Only the fees notifier wrote type 'fees', so these rows are all student notices.
   try {
     await pool.request().batch(`
-      IF COL_LENGTH('dbo.Notifications', 'recipientSource') IS NOT NULL AND COL_LENGTH('dbo.Notifications', 'type') IS NOT NULL
-        UPDATE dbo.Notifications SET recipientSource = N'Students' WHERE recipientSource IS NULL AND [type] = N'fees'`);
+      IF COL_LENGTH('Notifications', 'recipientSource') IS NOT NULL AND COL_LENGTH('Notifications', 'type') IS NOT NULL
+        UPDATE Notifications SET recipientSource = N'Students' WHERE recipientSource IS NULL AND [type] = N'fees'`);
   } catch (e) {
     console.warn("[fees] fee-notice recipientSource repair skipped:", e.message);
   }

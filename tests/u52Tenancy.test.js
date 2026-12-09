@@ -118,7 +118,7 @@ test("catalog SQL: case-sensitive usernames, one row per username per school, id
   const s = C.SCHEMA.join("\n");
   assert.ok(/username NVARCHAR\(200\) COLLATE Latin1_General_100_CS_AS NOT NULL/.test(s));
   assert.ok(/PRIMARY KEY \(username, tenant_key\)/.test(s));
-  assert.strictEqual((s.match(/IF OBJECT_ID|IF NOT EXISTS/g) || []).length, 4, "update 53 adds pf_mock_schools");
+  assert.strictEqual((s.match(/IF OBJECT_ID|IF NOT EXISTS/g) || []).length, 5, "update 53 adds pf_mock_schools + pf_mini_tenants");
   assert.ok(!/db_password\b/.test(s.replace(/db_password_enc/g, "")), "only the encrypted password column");
 });
 

@@ -52,7 +52,7 @@ function createRepo(pool) {
   return {
     /* ---------------- settings ---------------- */
     async getSettings() {
-      const r = await q().query(`SELECT TOP 1 * FROM dbo.fee_settings WHERE id = 1`);
+      const r = await q().query(`SELECT TOP 1 * FROM fee_settings WHERE id = 1`);
       return settingsRow(r.recordset[0]) || settingsRow({});
     },
     async saveSettings(s, by) {
@@ -70,7 +70,7 @@ function createRepo(pool) {
         .input("reminders_enabled", sql.Bit, s.reminders_enabled ? 1 : 0)
         .input("reminder_every_days", sql.Int, s.reminder_every_days || 7)
         .input("by", sql.NVarChar(100), by || null)
-        .query(`UPDATE dbo.fee_settings SET
+        .query(`UPDATE fee_settings SET
                   school_name = @school_name, lock_enabled = @lock_enabled, lock_features = @lock_features,
                   lock_mode = @lock_mode, lock_threshold = @lock_threshold, registration_min_percent = @reg_pct, lock_grace_days = @lock_grace_days,
                   lock_message = @lock_message, notify_on_payment = @notify_on_payment, notify_sms = @notify_sms,
@@ -79,7 +79,7 @@ function createRepo(pool) {
                 WHERE id = 1`);
     },
     async markReminderSent() {
-      await q().query(`UPDATE dbo.fee_settings SET last_reminder_at = SYSUTCDATETIME() WHERE id = 1`);
+      await q().query(`UPDATE fee_settings SET last_reminder_at = SYSUTCDATETIME() WHERE id = 1`);
     },
 
     /* ---------------- students (read-only) ---------------- */
@@ -117,10 +117,10 @@ function createRepo(pool) {
         .input("id", sql.Int, studentId)
         .input("cut", sql.Date, dueCutoff)
         .query(`SELECT
-                  (SELECT ISNULL(SUM(amount), 0) FROM dbo.fee_charges WHERE student_id = @id AND status = N'active') AS charged,
+                  (SELECT ISNULL(SUM(amount), 0) FROM fee_charges WHERE student_id = @id AND status = N'active') AS charged,
                   (SELECT ISNULL(SUM(CASE WHEN due_date IS NULL OR due_date <= @cut THEN amount ELSE 0 END), 0)
-                     FROM dbo.fee_charges WHERE student_id = @id AND status = N'active') AS dueCharged,
-                  (SELECT ISNULL(SUM(amount), 0) FROM dbo.fee_payments WHERE student_id = @id AND status = N'confirmed') AS paid`);
+                     FROM fee_charges WHERE student_id = @id AND status = N'active') AS dueCharged,
+                  (SELECT ISNULL(SUM(amount), 0) FROM fee_payments WHERE student_id = @id AND status = N'confirmed') AS paid`);
       const x = r.recordset[0] || {};
       return { charged: num(x.charged), dueCharged: num(x.dueCharged), paid: num(x.paid) };
     },
@@ -138,13 +138,13 @@ function createRepo(pool) {
         LEFT JOIN (
           SELECT student_id, SUM(amount) AS charged,
                  SUM(CASE WHEN due_date IS NULL OR due_date <= @cut THEN amount ELSE 0 END) AS dueCharged
-          FROM dbo.fee_charges WHERE status = N'active' GROUP BY student_id
+          FROM fee_charges WHERE status = N'active' GROUP BY student_id
         ) c ON c.student_id = s.id
         LEFT JOIN (
           SELECT student_id, SUM(amount) AS paid, MAX(paid_at) AS lastPaidAt
-          FROM dbo.fee_payments WHERE status = N'confirmed' AND student_id IS NOT NULL GROUP BY student_id
+          FROM fee_payments WHERE status = N'confirmed' AND student_id IS NOT NULL GROUP BY student_id
         ) p ON p.student_id = s.id
-        LEFT JOIN dbo.fee_lock_overrides o ON o.student_id = s.id
+        LEFT JOIN fee_lock_overrides o ON o.student_id = s.id
         WHERE ${where}
         ORDER BY s.studentClass, s.name`);
       return r.recordset.map((x) => ({
@@ -158,16 +158,16 @@ function createRepo(pool) {
     async overview() {
       const r = await q().query(`
         SELECT
-          (SELECT ISNULL(SUM(amount), 0) FROM dbo.fee_charges WHERE status = N'active') AS charged,
-          (SELECT ISNULL(SUM(amount), 0) FROM dbo.fee_payments WHERE status = N'confirmed') AS collected,
-          (SELECT ISNULL(SUM(amount), 0) FROM dbo.fee_payments WHERE status = N'confirmed'
+          (SELECT ISNULL(SUM(amount), 0) FROM fee_charges WHERE status = N'active') AS charged,
+          (SELECT ISNULL(SUM(amount), 0) FROM fee_payments WHERE status = N'confirmed') AS collected,
+          (SELECT ISNULL(SUM(amount), 0) FROM fee_payments WHERE status = N'confirmed'
               AND paid_at >= DATEADD(HOUR, -3, CAST(CAST(DATEADD(HOUR, 3, SYSUTCDATETIME()) AS DATE) AS DATETIME2))) AS collectedToday,
-          (SELECT ISNULL(SUM(amount), 0) FROM dbo.fee_payments WHERE status = N'confirmed' AND paid_at >= DATEADD(DAY, -30, SYSUTCDATETIME())) AS collected30d,
-          (SELECT COUNT(*) FROM dbo.fee_payments WHERE status = N'unmatched') AS unmatchedCount,
-          (SELECT ISNULL(SUM(amount), 0) FROM dbo.fee_payments WHERE status = N'unmatched') AS unmatchedAmount`);
+          (SELECT ISNULL(SUM(amount), 0) FROM fee_payments WHERE status = N'confirmed' AND paid_at >= DATEADD(DAY, -30, SYSUTCDATETIME())) AS collected30d,
+          (SELECT COUNT(*) FROM fee_payments WHERE status = N'unmatched') AS unmatchedCount,
+          (SELECT ISNULL(SUM(amount), 0) FROM fee_payments WHERE status = N'unmatched') AS unmatchedAmount`);
       const byChannel = await q().query(`
         SELECT channel, COUNT(*) AS count, ISNULL(SUM(amount), 0) AS amount
-        FROM dbo.fee_payments WHERE status = N'confirmed' AND paid_at >= DATEADD(DAY, -30, SYSUTCDATETIME())
+        FROM fee_payments WHERE status = N'confirmed' AND paid_at >= DATEADD(DAY, -30, SYSUTCDATETIME())
         GROUP BY channel ORDER BY amount DESC`);
       const x = r.recordset[0] || {};
       return {
@@ -180,11 +180,11 @@ function createRepo(pool) {
     /* ---------------- charges ---------------- */
     async listCharges(studentId) {
       const r = await q().input("id", sql.Int, studentId)
-        .query(`SELECT * FROM dbo.fee_charges WHERE student_id = @id ORDER BY ISNULL(due_date, CAST(created_at AS DATE)) DESC, id DESC`);
+        .query(`SELECT * FROM fee_charges WHERE student_id = @id ORDER BY ISNULL(due_date, CAST(created_at AS DATE)) DESC, id DESC`);
       return r.recordset.map(chargeRow);
     },
     async getCharge(id) {
-      const r = await q().input("id", sql.Int, id).query(`SELECT * FROM dbo.fee_charges WHERE id = @id`);
+      const r = await q().input("id", sql.Int, id).query(`SELECT * FROM fee_charges WHERE id = @id`);
       return chargeRow(r.recordset[0]);
     },
     /** rows: [{student_id, description, category, term, academic_year, amount, due_date}] — inserted in one transaction. */
@@ -209,7 +209,7 @@ function createRepo(pool) {
             req.input(`by${k}`, sql.NVarChar(100), by || null);
             return `(@sid${k}, @d${k}, @cat${k}, @t${k}, @y${k}, @a${k}, @due${k}, @b${k}, @by${k})`;
           });
-          await req.query(`INSERT INTO dbo.fee_charges (student_id, description, category, term, academic_year, amount, due_date, batch_id, created_by)
+          await req.query(`INSERT INTO fee_charges (student_id, description, category, term, academic_year, amount, due_date, batch_id, created_by)
                            VALUES ${values.join(",")}`);
         }
         await tx.commit();
@@ -221,13 +221,13 @@ function createRepo(pool) {
     },
     async voidCharge(id, reason, by) {
       const r = await q().input("id", sql.Int, id).input("reason", sql.NVarChar(300), reason).input("by", sql.NVarChar(100), by || null)
-        .query(`UPDATE dbo.fee_charges SET status = N'void', void_reason = @reason, voided_by = @by, voided_at = SYSUTCDATETIME()
+        .query(`UPDATE fee_charges SET status = N'void', void_reason = @reason, voided_by = @by, voided_at = SYSUTCDATETIME()
                 OUTPUT INSERTED.* WHERE id = @id AND status = N'active'`);
       return chargeRow(r.recordset[0]);
     },
     async voidBatch(batchId, reason, by) {
       const r = await q().input("b", sql.NVarChar(40), batchId).input("reason", sql.NVarChar(300), reason).input("by", sql.NVarChar(100), by || null)
-        .query(`UPDATE dbo.fee_charges SET status = N'void', void_reason = @reason, voided_by = @by, voided_at = SYSUTCDATETIME()
+        .query(`UPDATE fee_charges SET status = N'void', void_reason = @reason, voided_by = @by, voided_at = SYSUTCDATETIME()
                 OUTPUT INSERTED.student_id WHERE batch_id = @b AND status = N'active'`);
       return r.recordset.map((x) => x.student_id);
     },
@@ -238,7 +238,7 @@ function createRepo(pool) {
                SUM(CASE WHEN status = N'active' THEN amount ELSE 0 END) AS total,
                SUM(CASE WHEN status = N'active' THEN 1 ELSE 0 END) AS active,
                MIN(created_by) AS created_by, MIN(created_at) AS created_at
-        FROM dbo.fee_charges WHERE batch_id IS NOT NULL
+        FROM fee_charges WHERE batch_id IS NOT NULL
         GROUP BY batch_id ORDER BY MIN(created_at) DESC`);
       return r.recordset.map((b) => ({ ...b, total: num(b.total), due_date: dateOnly(b.due_date), students: Number(b.students), items: Number(b.items), item_types: Number(b.item_types), active: Number(b.active) }));
     },
@@ -247,7 +247,7 @@ function createRepo(pool) {
     async batchItems(batchId) {
       const r = await q().input("b", sql.NVarChar(40), batchId).query(`
         SELECT description, MIN(category) AS category, MAX(amount) AS amount, MIN(term) AS term, MIN(academic_year) AS academic_year
-        FROM dbo.fee_charges WHERE batch_id = @b AND status = N'active'
+        FROM fee_charges WHERE batch_id = @b AND status = N'active'
         GROUP BY description ORDER BY MIN(id)`);
       return r.recordset.map((x) => ({ description: x.description, category: x.category || null, amount: num(x.amount), term: x.term || null, academic_year: x.academic_year || null }));
     },
@@ -269,7 +269,7 @@ function createRepo(pool) {
                p.payer_name, p.payer_phone, p.narration, p.status, p.paid_at, p.recorded_by, p.allocated_by, p.allocated_at,
                p.reversed_reason, p.reversed_by, p.reversed_at, p.created_at,
                s.name AS student_name, s.admissionNo AS admission_no, s.studentClass AS student_class
-        FROM dbo.fee_payments p LEFT JOIN Students s ON s.id = p.student_id
+        FROM fee_payments p LEFT JOIN Students s ON s.id = p.student_id
         WHERE ${where.join(" AND ")}
         ORDER BY p.paid_at DESC, p.id DESC`);
       return r.recordset.map(paymentRow);
@@ -277,14 +277,14 @@ function createRepo(pool) {
     async getPayment(id) {
       const r = await q().input("id", sql.Int, id).query(`
         SELECT p.*, s.name AS student_name, s.admissionNo AS admission_no, s.studentClass AS student_class
-        FROM dbo.fee_payments p LEFT JOIN Students s ON s.id = p.student_id WHERE p.id = @id`);
+        FROM fee_payments p LEFT JOIN Students s ON s.id = p.student_id WHERE p.id = @id`);
       return paymentRow(r.recordset[0]);
     },
     /** Sets the receipt verification code once (never overwrites) and returns the stored one. */
     async ensureVerifyCode(id, code) {
       const r = await q().input("id", sql.Int, id).input("c", sql.NVarChar(16), code).query(`
-        UPDATE dbo.fee_payments SET verify_code = @c WHERE id = @id AND verify_code IS NULL;
-        SELECT verify_code FROM dbo.fee_payments WHERE id = @id`);
+        UPDATE fee_payments SET verify_code = @c WHERE id = @id AND verify_code IS NULL;
+        SELECT verify_code FROM fee_payments WHERE id = @id`);
       return (r.recordset[0] && r.recordset[0].verify_code) || null;
     },
     /** Public receipt check: the payment + student name for a verification code (or null). */
@@ -292,13 +292,13 @@ function createRepo(pool) {
       const r = await q().input("c", sql.NVarChar(16), code).query(`
         SELECT TOP 1 p.id, p.amount, p.currency, p.channel, p.provider, p.bank_key, p.provider_ref, p.status, p.paid_at,
                p.student_id, s.name AS student_name
-        FROM dbo.fee_payments p LEFT JOIN Students s ON s.id = p.student_id
+        FROM fee_payments p LEFT JOIN Students s ON s.id = p.student_id
         WHERE p.verify_code = @c`);
       return paymentRow(r.recordset[0]) || null;
     },
     async getPaymentByRef(provider, providerRef) {
       const r = await q().input("p", sql.NVarChar(40), provider).input("r", sql.NVarChar(100), providerRef)
-        .query(`SELECT * FROM dbo.fee_payments WHERE provider = @p AND provider_ref = @r`);
+        .query(`SELECT * FROM fee_payments WHERE provider = @p AND provider_ref = @r`);
       return paymentRow(r.recordset[0]);
     },
     /** Idempotent: the same (provider, provider_ref) twice returns the first row with duplicate = true. */
@@ -320,7 +320,7 @@ function createRepo(pool) {
           .input("paid_at", sql.DateTime2, p.paid_at || new Date())
           .input("recorded_by", sql.NVarChar(100), p.recorded_by || null)
           .input("raw", sql.NVarChar(sql.MAX), p.raw ? JSON.stringify(p.raw) : null)
-          .query(`INSERT INTO dbo.fee_payments
+          .query(`INSERT INTO fee_payments
                     (student_id, amount, currency, channel, provider, bank_key, provider_ref, account_ref, payer_name, payer_phone,
                      narration, status, paid_at, recorded_by, raw)
                   OUTPUT INSERTED.*
@@ -337,13 +337,13 @@ function createRepo(pool) {
     },
     async allocatePayment(id, studentId, by) {
       const r = await q().input("id", sql.Int, id).input("sid", sql.Int, studentId).input("by", sql.NVarChar(100), by || null)
-        .query(`UPDATE dbo.fee_payments SET student_id = @sid, status = N'confirmed', allocated_by = @by, allocated_at = SYSUTCDATETIME()
+        .query(`UPDATE fee_payments SET student_id = @sid, status = N'confirmed', allocated_by = @by, allocated_at = SYSUTCDATETIME()
                 OUTPUT INSERTED.* WHERE id = @id AND status = N'unmatched'`);
       return paymentRow(r.recordset[0]);
     },
     async reversePayment(id, reason, by) {
       const r = await q().input("id", sql.Int, id).input("reason", sql.NVarChar(300), reason).input("by", sql.NVarChar(100), by || null)
-        .query(`UPDATE dbo.fee_payments SET status = N'reversed', reversed_reason = @reason, reversed_by = @by, reversed_at = SYSUTCDATETIME()
+        .query(`UPDATE fee_payments SET status = N'reversed', reversed_reason = @reason, reversed_by = @by, reversed_at = SYSUTCDATETIME()
                 OUTPUT INSERTED.* WHERE id = @id AND status <> N'reversed'`);
       return paymentRow(r.recordset[0]);
     },
@@ -356,20 +356,20 @@ function createRepo(pool) {
         .input("channel", sql.NVarChar(30), i.channel)
         .input("phone", sql.NVarChar(30), i.phone || null)
         .input("merchant_ref", sql.NVarChar(60), i.merchant_ref)
-        .query(`INSERT INTO dbo.fee_payment_intents (student_id, amount, channel, phone, merchant_ref)
+        .query(`INSERT INTO fee_payment_intents (student_id, amount, channel, phone, merchant_ref)
                 OUTPUT INSERTED.* VALUES (@student_id, @amount, @channel, @phone, @merchant_ref)`);
       return intentRow(r.recordset[0]);
     },
     async getIntent(id) {
-      const r = await q().input("id", sql.Int, id).query(`SELECT * FROM dbo.fee_payment_intents WHERE id = @id`);
+      const r = await q().input("id", sql.Int, id).query(`SELECT * FROM fee_payment_intents WHERE id = @id`);
       return intentRow(r.recordset[0]);
     },
     async getIntentByRequestId(requestId) {
-      const r = await q().input("r", sql.NVarChar(100), requestId).query(`SELECT * FROM dbo.fee_payment_intents WHERE provider_request_id = @r`);
+      const r = await q().input("r", sql.NVarChar(100), requestId).query(`SELECT * FROM fee_payment_intents WHERE provider_request_id = @r`);
       return intentRow(r.recordset[0]);
     },
     async getIntentByMerchantRef(ref) {
-      const r = await q().input("r", sql.NVarChar(60), ref).query(`SELECT * FROM dbo.fee_payment_intents WHERE merchant_ref = @r`);
+      const r = await q().input("r", sql.NVarChar(60), ref).query(`SELECT * FROM fee_payment_intents WHERE merchant_ref = @r`);
       return intentRow(r.recordset[0]);
     },
     /** Only moves a pending intent; returns null when it was already finished (so callbacks can't double-apply). */
@@ -380,19 +380,19 @@ function createRepo(pool) {
       if (patch.provider_request_id !== undefined) { req.input("prid", sql.NVarChar(100), patch.provider_request_id); sets.push("provider_request_id = @prid"); }
       if (patch.result_desc !== undefined) { req.input("rd", sql.NVarChar(300), String(patch.result_desc || "").slice(0, 300)); sets.push("result_desc = @rd"); }
       if (patch.payment_id !== undefined) { req.input("pid", sql.Int, patch.payment_id); sets.push("payment_id = @pid"); }
-      const r = await req.query(`UPDATE dbo.fee_payment_intents SET ${sets.join(", ")} OUTPUT INSERTED.*
+      const r = await req.query(`UPDATE fee_payment_intents SET ${sets.join(", ")} OUTPUT INSERTED.*
                                  WHERE id = @id${onlyIfPending ? " AND status = N'pending'" : ""}`);
       return intentRow(r.recordset[0]);
     },
     async listIntents(studentId, limit = 10) {
       const r = await q().input("id", sql.Int, studentId).input("n", sql.Int, limit)
-        .query(`SELECT TOP (@n) * FROM dbo.fee_payment_intents WHERE student_id = @id ORDER BY id DESC`);
+        .query(`SELECT TOP (@n) * FROM fee_payment_intents WHERE student_id = @id ORDER BY id DESC`);
       return r.recordset.map(intentRow);
     },
 
     /* ---------------- lock overrides ---------------- */
     async getOverride(studentId) {
-      const r = await q().input("id", sql.Int, studentId).query(`SELECT * FROM dbo.fee_lock_overrides WHERE student_id = @id`);
+      const r = await q().input("id", sql.Int, studentId).query(`SELECT * FROM fee_lock_overrides WHERE student_id = @id`);
       return overrideRow(r.recordset[0]);
     },
     async setOverride(studentId, { mode, until_date, reason }, by) {
@@ -402,22 +402,22 @@ function createRepo(pool) {
         .input("until", sql.Date, until_date || null)
         .input("reason", sql.NVarChar(300), reason || null)
         .input("by", sql.NVarChar(100), by || null)
-        .query(`MERGE dbo.fee_lock_overrides AS t
+        .query(`MERGE fee_lock_overrides AS t
                 USING (SELECT @id AS student_id) AS s ON t.student_id = s.student_id
                 WHEN MATCHED THEN UPDATE SET mode = @mode, until_date = @until, reason = @reason, set_by = @by, set_at = SYSUTCDATETIME()
                 WHEN NOT MATCHED THEN INSERT (student_id, mode, until_date, reason, set_by) VALUES (@id, @mode, @until, @reason, @by);`);
     },
     async clearOverride(studentId) {
-      await q().input("id", sql.Int, studentId).query(`DELETE FROM dbo.fee_lock_overrides WHERE student_id = @id`);
+      await q().input("id", sql.Int, studentId).query(`DELETE FROM fee_lock_overrides WHERE student_id = @id`);
     },
 
     /* ---------------- channels (bank accounts, paybills) ---------------- */
     async listChannels() {
-      const r = await q().query(`SELECT * FROM dbo.fee_channels`);
+      const r = await q().query(`SELECT * FROM fee_channels`);
       return r.recordset.map(channelRow);
     },
     async getChannel(key) {
-      const r = await q().input("k", sql.NVarChar(40), key).query(`SELECT * FROM dbo.fee_channels WHERE channel_key = @k`);
+      const r = await q().input("k", sql.NVarChar(40), key).query(`SELECT * FROM fee_channels WHERE channel_key = @k`);
       return channelRow(r.recordset[0]);
     },
     async saveChannel(key, c, by) {
@@ -433,7 +433,7 @@ function createRepo(pool) {
         .input("ipn_field_map", sql.NVarChar(sql.MAX), c.ipn_field_map ? JSON.stringify(c.ipn_field_map) : null)
         .input("notes", sql.NVarChar(300), c.notes || null)
         .input("by", sql.NVarChar(100), by || null)
-        .query(`MERGE dbo.fee_channels AS t
+        .query(`MERGE fee_channels AS t
                 USING (SELECT @k AS channel_key) AS s ON t.channel_key = s.channel_key
                 WHEN MATCHED THEN UPDATE SET enabled = @enabled, account_name = @account_name, account_number = @account_number,
                      branch = @branch, paybill = @paybill, account_format = @account_format, ipn_enabled = @ipn_enabled,
@@ -452,7 +452,7 @@ function createRepo(pool) {
           .input("action", sql.NVarChar(60), action)
           .input("sid", sql.Int, studentId || null)
           .input("detail", sql.NVarChar(sql.MAX), detail ? JSON.stringify(detail) : null)
-          .query(`INSERT INTO dbo.fee_audit (actor, action, student_id, detail) VALUES (@actor, @action, @sid, @detail)`);
+          .query(`INSERT INTO fee_audit (actor, action, student_id, detail) VALUES (@actor, @action, @sid, @detail)`);
       } catch (e) {
         console.error("fee_audit insert failed:", e.message); // never block a payment on the audit log
       }
@@ -460,7 +460,7 @@ function createRepo(pool) {
     async listAudit(limit = 200) {
       const r = await q().input("n", sql.Int, limit).query(`
         SELECT TOP (@n) a.id, a.actor, a.action, a.student_id, a.detail, a.created_at, s.name AS student_name, s.admissionNo AS admission_no
-        FROM dbo.fee_audit a LEFT JOIN Students s ON s.id = a.student_id ORDER BY a.id DESC`);
+        FROM fee_audit a LEFT JOIN Students s ON s.id = a.student_id ORDER BY a.id DESC`);
       return r.recordset.map((x) => ({ ...x, detail: parseJson(x.detail, null) }));
     },
   };

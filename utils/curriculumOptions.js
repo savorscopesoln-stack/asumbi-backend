@@ -164,7 +164,7 @@ function setupCatalog(typeKey) {
 async function loadCurriculum(pool) {
   try {
     const r = await pool.request().query(`SELECT TOP 1 * FROM SchoolSettings WHERE id = 1`);
-    const row = require("./miniSchools").overlaySettings(r.recordset[0] || {}); // update 53: mini school type
+    const row = r.recordset[0] || {};
     return { type: normaliseType(row.institutionType), options: normalise(row.institutionType, row.curriculumOptions) };
   } catch {
     return { type: normaliseType(null), options: defaultsFor(normaliseType(null)) };

@@ -100,12 +100,12 @@ function createDashboardsRouter(deps = {}) {
 
       const attendance = await safe("attendance", async () => {
         const sessions = await rows(req, `
-          SELECT id, session_date, classes, closes_at, closed_at FROM dbo.att_sessions
+          SELECT id, session_date, classes, closes_at, closed_at FROM att_sessions
           WHERE session_date >= DATEADD(day, -70, CAST(GETDATE() AS date))`);
         if (!sessions.length) return null;
         const checks = await rows(req, `
-          SELECT c.session_id, c.status FROM dbo.att_checkins c
-          JOIN dbo.att_sessions s ON s.id = c.session_id
+          SELECT c.session_id, c.status FROM att_checkins c
+          JOIN att_sessions s ON s.id = c.session_id
           WHERE c.student_id = @s AND s.session_date >= DATEADD(day, -70, CAST(GETDATE() AS date))`, { s: [sql.Int, sid] });
         const a = D.studentAttendance(sessions, checks, cls, t);
         return a.sessions ? a : null;
@@ -113,13 +113,13 @@ function createDashboardsRouter(deps = {}) {
 
       const fees = await safe("fees", async () => {
         const tot = (await rows(req, `
-          SELECT (SELECT ISNULL(SUM(amount), 0) FROM dbo.fee_charges WHERE student_id = @s AND status = N'active') AS charged,
-                 (SELECT ISNULL(SUM(amount), 0) FROM dbo.fee_payments WHERE student_id = @s AND status = N'confirmed') AS paid`, { s: [sql.Int, sid] }))[0] || {};
+          SELECT (SELECT ISNULL(SUM(amount), 0) FROM fee_charges WHERE student_id = @s AND status = N'active') AS charged,
+                 (SELECT ISNULL(SUM(amount), 0) FROM fee_payments WHERE student_id = @s AND status = N'confirmed') AS paid`, { s: [sql.Int, sid] }))[0] || {};
         const charged = D.num(tot.charged), paid = D.num(tot.paid);
         if (!charged && !paid) return null;
         const months = D.lastMonths(6, t);
         const pm = await rows(req, `
-          SELECT CONVERT(char(7), paid_at, 126) AS month, SUM(amount) AS amount FROM dbo.fee_payments
+          SELECT CONVERT(char(7), paid_at, 126) AS month, SUM(amount) AS amount FROM fee_payments
           WHERE student_id = @s AND status = N'confirmed' AND paid_at >= DATEADD(month, -6, GETDATE())
           GROUP BY CONVERT(char(7), paid_at, 126)`, { s: [sql.Int, sid] });
         return { charged, paid, balance: Math.round((charged - paid) * 100) / 100, percentPaid: charged ? Math.min(100, D.round1((paid / charged) * 100)) : null, months: D.monthlySeries(pm, months) };
@@ -217,11 +217,11 @@ function createDashboardsRouter(deps = {}) {
         const mine = new Set((classes || []).map((c) => D.normClass(c.className)));
         if (!mine.size) return null;
         const days = D.lastDays(14, t);
-        const sessions = await rows(req, `SELECT id, session_date, classes, closes_at, closed_at FROM dbo.att_sessions WHERE session_date >= DATEADD(day, -14, CAST(GETDATE() AS date))`);
+        const sessions = await rows(req, `SELECT id, session_date, classes, closes_at, closed_at FROM att_sessions WHERE session_date >= DATEADD(day, -14, CAST(GETDATE() AS date))`);
         if (!sessions.length) return null;
         const checks = await rows(req, `
-          SELECT c.session_id, c.status, st.studentClass FROM dbo.att_checkins c
-          JOIN dbo.att_sessions s ON s.id = c.session_id JOIN Students st ON st.id = c.student_id
+          SELECT c.session_id, c.status, st.studentClass FROM att_checkins c
+          JOIN att_sessions s ON s.id = c.session_id JOIN Students st ON st.id = c.student_id
           WHERE s.session_date >= DATEADD(day, -14, CAST(GETDATE() AS date))`);
         const sizes = await rows(req, `SELECT UPPER(LTRIM(RTRIM(studentClass))) AS k, COUNT(*) AS n FROM Students WHERE LOWER(ISNULL(status, 'active')) = 'active' GROUP BY UPPER(LTRIM(RTRIM(studentClass)))`);
         const daily = D.groupAttendanceByDay(sessions, checks, new Map(sizes.map((x) => [x.k, D.num(x.n)])), days, { onlyClasses: mine, now: t }).filter((d) => d.sessions);
@@ -279,16 +279,16 @@ function createDashboardsRouter(deps = {}) {
 
       const fees = can("Fees") ? await safe("fees", async () => {
         const tot = (await rows(req, `
-          SELECT (SELECT ISNULL(SUM(amount), 0) FROM dbo.fee_charges WHERE status = N'active') AS charged,
-                 (SELECT ISNULL(SUM(amount), 0) FROM dbo.fee_payments WHERE status = N'confirmed') AS paid,
-                 (SELECT COUNT(*) FROM dbo.fee_payments WHERE status = N'unmatched') AS unmatched`))[0] || {};
+          SELECT (SELECT ISNULL(SUM(amount), 0) FROM fee_charges WHERE status = N'active') AS charged,
+                 (SELECT ISNULL(SUM(amount), 0) FROM fee_payments WHERE status = N'confirmed') AS paid,
+                 (SELECT COUNT(*) FROM fee_payments WHERE status = N'unmatched') AS unmatched`))[0] || {};
         const charged = D.num(tot.charged), paid = D.num(tot.paid);
         const days = D.lastDays(30, t);
         const daily = await rows(req, `
-          SELECT CONVERT(char(10), DATEADD(hour, 3, paid_at), 126) AS day, SUM(amount) AS amount FROM dbo.fee_payments
+          SELECT CONVERT(char(10), DATEADD(hour, 3, paid_at), 126) AS day, SUM(amount) AS amount FROM fee_payments
           WHERE status = N'confirmed' AND paid_at >= DATEADD(day, -31, GETDATE())
           GROUP BY CONVERT(char(10), DATEADD(hour, 3, paid_at), 126)`);
-        const ch = await rows(req, `SELECT LOWER(channel) AS channel, SUM(amount) AS amount FROM dbo.fee_payments WHERE status = N'confirmed' AND paid_at >= DATEADD(day, -90, GETDATE()) GROUP BY LOWER(channel)`);
+        const ch = await rows(req, `SELECT LOWER(channel) AS channel, SUM(amount) AS amount FROM fee_payments WHERE status = N'confirmed' AND paid_at >= DATEADD(day, -90, GETDATE()) GROUP BY LOWER(channel)`);
         const series = D.dailySeries(daily, days);
         if (!charged && !paid) return null;
         return {
@@ -301,11 +301,11 @@ function createDashboardsRouter(deps = {}) {
 
       const attendance = can("AttendanceReport") ? await safe("attendance", async () => {
         const days = D.lastDays(7, t);
-        const sessions = await rows(req, `SELECT id, session_date, classes, closes_at, closed_at, opens_at FROM dbo.att_sessions WHERE session_date >= DATEADD(day, -7, CAST(GETDATE() AS date))`);
+        const sessions = await rows(req, `SELECT id, session_date, classes, closes_at, closed_at, opens_at FROM att_sessions WHERE session_date >= DATEADD(day, -7, CAST(GETDATE() AS date))`);
         if (!sessions.length) return null;
         const checks = await rows(req, `
-          SELECT c.session_id, c.status, st.studentClass FROM dbo.att_checkins c
-          JOIN dbo.att_sessions s ON s.id = c.session_id JOIN Students st ON st.id = c.student_id
+          SELECT c.session_id, c.status, st.studentClass FROM att_checkins c
+          JOIN att_sessions s ON s.id = c.session_id JOIN Students st ON st.id = c.student_id
           WHERE s.session_date >= DATEADD(day, -7, CAST(GETDATE() AS date))`);
         const size = new Map(sizes.map((x) => [x.k, D.num(x.n)]));
         const daily = D.groupAttendanceByDay(sessions, checks, size, days, { now: t });
@@ -328,13 +328,13 @@ function createDashboardsRouter(deps = {}) {
         await count("Professional Documents", "Documents to review", "/professional-documents", `SELECT COUNT(*) AS n FROM prof_docs WHERE status = 'submitted'`);
         await count("E-Assessments", "Assessments to approve", "/admin-e-assessments", `SELECT COUNT(*) AS n FROM e_assessments WHERE status = 'pending'`);
         await count("E-Assessments", "Scripts awaiting marking", "/admin-e-assessments", `SELECT COUNT(*) AS n FROM e_assessment_submissions WHERE status = 'submitted'`);
-        await count("Fees", "Unmatched payments", "/fees", `SELECT COUNT(*) AS n FROM dbo.fee_payments WHERE status = N'unmatched'`);
+        await count("Fees", "Unmatched payments", "/fees", `SELECT COUNT(*) AS n FROM fee_payments WHERE status = N'unmatched'`);
         return out;
       });
 
       const activity = await safe("activity", async () => {
         const lists = [];
-        if (can("Fees")) lists.push((await safe("act-fees", () => rows(req, `SELECT TOP 6 p.amount, p.paid_at AS at, p.channel, s.name FROM dbo.fee_payments p LEFT JOIN Students s ON s.id = p.student_id WHERE p.status = N'confirmed' ORDER BY p.paid_at DESC`)) || [])
+        if (can("Fees")) lists.push((await safe("act-fees", () => rows(req, `SELECT TOP 6 p.amount, p.paid_at AS at, p.channel, s.name FROM fee_payments p LEFT JOIN Students s ON s.id = p.student_id WHERE p.status = N'confirmed' ORDER BY p.paid_at DESC`)) || [])
           .map((x) => ({ kind: "payment", at: x.at, title: `KSh ${D.num(x.amount).toLocaleString("en-KE")} received`, detail: [x.name, x.channel].filter(Boolean).join(" · "), link: "/fees" })));
         if (can("Leave-out")) lists.push((await safe("act-leave", () => rows(req, `SELECT TOP 6 l.status, l.createdAt AS at, l.leave_type, s.name FROM leave_outs l LEFT JOIN Students s ON s.id = l.student_id ORDER BY l.createdAt DESC`)) || [])
           .map((x) => ({ kind: "leave", at: x.at, title: `Leave request (${String(x.leave_type || "").replace(/_/g, " ")})`, detail: `${x.name || "Student"} · ${x.status}`, link: "/leave-out" })));

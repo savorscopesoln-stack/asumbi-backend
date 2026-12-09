@@ -101,7 +101,7 @@ function createRepo(pool) {
   return {
     /* ---------------- settings ---------------- */
     async getSettings() {
-      const r = await q().query(`SELECT TOP 1 * FROM dbo.att_settings WHERE id = 1`);
+      const r = await q().query(`SELECT TOP 1 * FROM att_settings WHERE id = 1`);
       return settingsRow(r.recordset[0]);
     },
     async saveSettings(s, by) {
@@ -117,7 +117,7 @@ function createRepo(pool) {
         .input("retention", sql.Int, s.photo_retention_days)
         .input("late", sql.Int, s.default_late_minutes)
         .input("by", sql.NVarChar(100), by || null)
-        .query(`UPDATE dbo.att_settings SET school_name = @school_name, school_lat = @lat, school_lng = @lng,
+        .query(`UPDATE att_settings SET school_name = @school_name, school_lat = @lat, school_lng = @lng,
                   radius_m = @radius, max_accuracy_m = @acc, require_location = @reqloc, location_check = @locchk, qr_rotate_seconds = @rotate,
                   photo_retention_days = @retention, default_late_minutes = @late, updated_by = @by, updated_at = SYSUTCDATETIME()
                 WHERE id = 1`);
@@ -152,7 +152,7 @@ function createRepo(pool) {
       if (cls) { req.input("cls", sql.NVarChar(100), cls); parts.push(`s.studentClass = @cls`); }
       const r = await req.query(`
         SELECT TOP (@n) s.id, s.name, s.admissionNo, s.studentClass, s.photoUrl, s.status,
-               (SELECT COUNT(*) FROM dbo.att_cards c WHERE c.student_id = s.id AND c.active = 1) AS card_count
+               (SELECT COUNT(*) FROM att_cards c WHERE c.student_id = s.id AND c.active = 1) AS card_count
         FROM Students s WHERE ${parts.join(" AND ")} ORDER BY s.name`);
       return r.recordset.map((x) => ({ ...studentRow(x), cardCount: Number(x.card_count) || 0 }));
     },
@@ -172,22 +172,22 @@ function createRepo(pool) {
         .input("role", sql.NVarChar(30), s.created_by_role || null)
         .input("uid", sql.Int, s.created_by_id || null)
         .input("uname", sql.NVarChar(150), s.created_by_name || null)
-        .query(`INSERT INTO dbo.att_sessions (title, session_date, period, classes, opens_at, closes_at, late_after_minutes, require_location, secret, created_by_role, created_by_id, created_by_name)
+        .query(`INSERT INTO att_sessions (title, session_date, period, classes, opens_at, closes_at, late_after_minutes, require_location, secret, created_by_role, created_by_id, created_by_name)
                 OUTPUT INSERTED.id VALUES (@title, @date, @period, @classes, @opens, @closes, @late, @reqloc, @secret, @role, @uid, @uname)`);
       return r.recordset[0].id;
     },
     async getSession(id) {
-      const r = await q().input("id", sql.Int, id).query(`SELECT * FROM dbo.att_sessions WHERE id = @id`);
+      const r = await q().input("id", sql.Int, id).query(`SELECT * FROM att_sessions WHERE id = @id`);
       return sessionRow(r.recordset[0]);
     },
     async listSessions({ from, to }) {
       const r = await q().input("from", sql.Date, from).input("to", sql.Date, to).query(`
         SELECT s.*,
-          (SELECT COUNT(*) FROM dbo.att_checkins c WHERE c.session_id = s.id AND c.status = 'present') AS present_count,
-          (SELECT COUNT(*) FROM dbo.att_checkins c WHERE c.session_id = s.id AND c.status = 'late') AS late_count,
-          (SELECT COUNT(*) FROM dbo.att_checkins c WHERE c.session_id = s.id AND c.status = 'excused') AS excused_count,
-          (SELECT COUNT(*) FROM dbo.att_checkins c WHERE c.session_id = s.id AND c.flag IS NOT NULL) AS flagged_count
-        FROM dbo.att_sessions s WHERE s.session_date BETWEEN @from AND @to ORDER BY s.session_date DESC, s.opens_at DESC`);
+          (SELECT COUNT(*) FROM att_checkins c WHERE c.session_id = s.id AND c.status = 'present') AS present_count,
+          (SELECT COUNT(*) FROM att_checkins c WHERE c.session_id = s.id AND c.status = 'late') AS late_count,
+          (SELECT COUNT(*) FROM att_checkins c WHERE c.session_id = s.id AND c.status = 'excused') AS excused_count,
+          (SELECT COUNT(*) FROM att_checkins c WHERE c.session_id = s.id AND c.flag IS NOT NULL) AS flagged_count
+        FROM att_sessions s WHERE s.session_date BETWEEN @from AND @to ORDER BY s.session_date DESC, s.opens_at DESC`);
       return r.recordset.map(sessionRow);
     },
     async updateSessionWindow(id, { closes_at, closed_at, closed_by }) {
@@ -195,17 +195,17 @@ function createRepo(pool) {
         .input("closes", sql.DateTime2, closes_at ? new Date(closes_at) : null)
         .input("closed", sql.DateTime2, closed_at ? new Date(closed_at) : null)
         .input("by", sql.NVarChar(100), closed_by || null)
-        .query(`UPDATE dbo.att_sessions SET closes_at = ISNULL(@closes, closes_at), closed_at = @closed, closed_by = @by WHERE id = @id`);
+        .query(`UPDATE att_sessions SET closes_at = ISNULL(@closes, closes_at), closed_at = @closed, closed_by = @by WHERE id = @id`);
     },
 
     /* ---------------- check-ins ---------------- */
     async getCheckin(sessionId, studentId) {
       const r = await q().input("s", sql.Int, sessionId).input("st", sql.Int, studentId)
-        .query(`SELECT * FROM dbo.att_checkins WHERE session_id = @s AND student_id = @st`);
+        .query(`SELECT * FROM att_checkins WHERE session_id = @s AND student_id = @st`);
       return checkinRow(r.recordset[0]);
     },
     async getCheckinById(id) {
-      const r = await q().input("id", sql.Int, id).query(`SELECT * FROM dbo.att_checkins WHERE id = @id`);
+      const r = await q().input("id", sql.Int, id).query(`SELECT * FROM att_checkins WHERE id = @id`);
       return checkinRow(r.recordset[0]);
     },
     /** Throws { duplicate: true } when the student already has a row for the session. */
@@ -227,7 +227,7 @@ function createRepo(pool) {
           .input("flag", sql.NVarChar(200), c.flag || null)
           .input("note", sql.NVarChar(300), c.note || null)
           .input("by", sql.NVarChar(100), c.recorded_by || null)
-          .query(`INSERT INTO dbo.att_checkins (session_id, student_id, status, method, photo_path, had_photo, lat, lng, accuracy_m, distance_m, device_id, card_uid, flag, note, recorded_by)
+          .query(`INSERT INTO att_checkins (session_id, student_id, status, method, photo_path, had_photo, lat, lng, accuracy_m, distance_m, device_id, card_uid, flag, note, recorded_by)
                   OUTPUT INSERTED.* VALUES (@s, @st, @status, @method, @photo, @had, @lat, @lng, @acc, @dist, @dev, @card, @flag, @note, @by)`);
         return checkinRow(r.recordset[0]);
       } catch (e) {
@@ -242,18 +242,18 @@ function createRepo(pool) {
         .input("note", sql.NVarChar(300), note || null)
         .input("by", sql.NVarChar(100), recorded_by || null)
         .input("flag", sql.NVarChar(200), flag || null)
-        .query(`UPDATE dbo.att_checkins SET status = @status, method = @method, note = @note, recorded_by = @by, flag = @flag, updated_at = SYSUTCDATETIME() WHERE id = @id`);
+        .query(`UPDATE att_checkins SET status = @status, method = @method, note = @note, recorded_by = @by, flag = @flag, updated_at = SYSUTCDATETIME() WHERE id = @id`);
       return this.getCheckinById(id);
     },
     async deleteCheckin(id) {
-      await q().input("id", sql.Int, id).query(`DELETE FROM dbo.att_checkins WHERE id = @id`);
+      await q().input("id", sql.Int, id).query(`DELETE FROM att_checkins WHERE id = @id`);
     },
     async checkinsForSessions(ids) {
       if (!ids.length) return [];
       const out = [];
       for (let i = 0; i < ids.length; i += 500) {
         const req = q();
-        const r = await req.query(`SELECT * FROM dbo.att_checkins WHERE session_id IN (${inList(req, "s", ids.slice(i, i + 500), sql.Int)})`);
+        const r = await req.query(`SELECT * FROM att_checkins WHERE session_id IN (${inList(req, "s", ids.slice(i, i + 500), sql.Int)})`);
         out.push(...r.recordset.map(checkinRow));
       }
       return out;
@@ -261,14 +261,14 @@ function createRepo(pool) {
     async deviceUsedByOther(sessionId, deviceId, studentId) {
       if (!deviceId) return null;
       const r = await q().input("s", sql.Int, sessionId).input("d", sql.NVarChar(64), deviceId).input("st", sql.Int, studentId)
-        .query(`SELECT TOP 1 c.student_id, st.name FROM dbo.att_checkins c LEFT JOIN Students st ON st.id = c.student_id
+        .query(`SELECT TOP 1 c.student_id, st.name FROM att_checkins c LEFT JOIN Students st ON st.id = c.student_id
                 WHERE c.session_id = @s AND c.device_id = @d AND c.student_id <> @st`);
       return r.recordset[0] ? { studentId: r.recordset[0].student_id, name: r.recordset[0].name } : null;
     },
     async studentHistory(studentId, limit = 60) {
       const r = await q().input("st", sql.Int, studentId).input("n", sql.Int, limit).query(`
         SELECT TOP (@n) c.id, c.status, c.method, c.checked_at, c.flag, s.id AS session_id, s.title, s.period, s.session_date
-        FROM dbo.att_checkins c JOIN dbo.att_sessions s ON s.id = c.session_id
+        FROM att_checkins c JOIN att_sessions s ON s.id = c.session_id
         WHERE c.student_id = @st ORDER BY c.checked_at DESC`);
       return r.recordset.map((x) => ({
         id: x.id, status: x.status, method: x.method, checked_at: iso(x.checked_at), flag: x.flag || null,
@@ -280,7 +280,7 @@ function createRepo(pool) {
     async findCardByUids(uids) {
       if (!uids.length) return null;
       const req = q();
-      const r = await req.query(`SELECT TOP 1 * FROM dbo.att_cards WHERE uid IN (${inList(req, "u", uids, sql.NVarChar(40))}) ORDER BY active DESC, id DESC`);
+      const r = await req.query(`SELECT TOP 1 * FROM att_cards WHERE uid IN (${inList(req, "u", uids, sql.NVarChar(40))}) ORDER BY active DESC, id DESC`);
       const c = r.recordset[0];
       return c ? { id: c.id, uid: c.uid, student_id: c.student_id, label: c.label || "", active: !!c.active, last_seen_at: iso(c.last_seen_at) } : null;
     },
@@ -290,7 +290,7 @@ function createRepo(pool) {
       if (search) { req.input("s", sql.NVarChar(120), `%${search}%`); where = `(c.uid LIKE @s OR st.name LIKE @s OR st.admissionNo LIKE @s OR c.label LIKE @s)`; }
       const r = await req.query(`
         SELECT TOP (@n) c.*, st.name, st.admissionNo, st.studentClass, st.photoUrl
-        FROM dbo.att_cards c LEFT JOIN Students st ON st.id = c.student_id WHERE ${where} ORDER BY c.active DESC, c.id DESC`);
+        FROM att_cards c LEFT JOIN Students st ON st.id = c.student_id WHERE ${where} ORDER BY c.active DESC, c.id DESC`);
       return r.recordset.map((c) => ({
         id: c.id, uid: c.uid, label: c.label || "", active: !!c.active, last_seen_at: iso(c.last_seen_at), created_at: iso(c.created_at), created_by: c.created_by || null,
         student: { id: c.student_id, name: c.name || "Unknown student", admissionNo: c.admissionNo || "", studentClass: c.studentClass || "", photoUrl: c.photoUrl || null },
@@ -300,7 +300,7 @@ function createRepo(pool) {
       try {
         const r = await q().input("uid", sql.NVarChar(40), uid).input("st", sql.Int, student_id)
           .input("label", sql.NVarChar(60), label || null).input("by", sql.NVarChar(100), created_by || null)
-          .query(`INSERT INTO dbo.att_cards (uid, student_id, label, created_by) OUTPUT INSERTED.id VALUES (@uid, @st, @label, @by)`);
+          .query(`INSERT INTO att_cards (uid, student_id, label, created_by) OUTPUT INSERTED.id VALUES (@uid, @st, @label, @by)`);
         return r.recordset[0].id;
       } catch (e) {
         if (e && (e.number === 2627 || e.number === 2601)) throw Object.assign(new Error("duplicate"), { duplicate: true });
@@ -308,29 +308,29 @@ function createRepo(pool) {
       }
     },
     async getCard(id) {
-      const r = await q().input("id", sql.Int, id).query(`SELECT * FROM dbo.att_cards WHERE id = @id`);
+      const r = await q().input("id", sql.Int, id).query(`SELECT * FROM att_cards WHERE id = @id`);
       const c = r.recordset[0];
       return c ? { id: c.id, uid: c.uid, student_id: c.student_id, label: c.label || "", active: !!c.active } : null;
     },
     async setCardActive(id, active) {
-      await q().input("id", sql.Int, id).input("a", sql.Bit, active ? 1 : 0).query(`UPDATE dbo.att_cards SET active = @a WHERE id = @id`);
+      await q().input("id", sql.Int, id).input("a", sql.Bit, active ? 1 : 0).query(`UPDATE att_cards SET active = @a WHERE id = @id`);
     },
     async deleteCard(id) {
-      await q().input("id", sql.Int, id).query(`DELETE FROM dbo.att_cards WHERE id = @id`);
+      await q().input("id", sql.Int, id).query(`DELETE FROM att_cards WHERE id = @id`);
     },
     async touchCard(id) {
-      await q().input("id", sql.Int, id).query(`UPDATE dbo.att_cards SET last_seen_at = SYSUTCDATETIME() WHERE id = @id`);
+      await q().input("id", sql.Int, id).query(`UPDATE att_cards SET last_seen_at = SYSUTCDATETIME() WHERE id = @id`);
     },
 
     /* ---------------- photo retention ---------------- */
     async expiredPhotos(days, limit = 500) {
       const r = await q().input("d", sql.Int, days).input("n", sql.Int, limit).query(`
-        SELECT TOP (@n) id, photo_path FROM dbo.att_checkins
+        SELECT TOP (@n) id, photo_path FROM att_checkins
         WHERE photo_path IS NOT NULL AND checked_at < DATEADD(DAY, -@d, SYSUTCDATETIME()) ORDER BY checked_at`);
       return r.recordset;
     },
     async markPhotoDeleted(id) {
-      await q().input("id", sql.Int, id).query(`UPDATE dbo.att_checkins SET photo_path = NULL, photo_deleted_at = SYSUTCDATETIME() WHERE id = @id`);
+      await q().input("id", sql.Int, id).query(`UPDATE att_checkins SET photo_path = NULL, photo_deleted_at = SYSUTCDATETIME() WHERE id = @id`);
     },
 
     /* ---------------- class teachers ----------------
@@ -338,7 +338,7 @@ function createRepo(pool) {
        utils/ensureSchema.js. ATTENDANCE_CLASS_TEACHER_TABLE overrides the table name if ever needed. */
     async classTeacherClasses(teacherId, override) {
       if (!teacherId) return [];
-      const table = override || "[dbo].[ClassTeachers]";
+      const table = override || "[ClassTeachers]";
       if (!table) return [];
       const safe = /^\[?[A-Za-z0-9_]+\]?(\.\[?[A-Za-z0-9_]+\]?)?$/.test(table) ? table : null;
       if (!safe) return [];

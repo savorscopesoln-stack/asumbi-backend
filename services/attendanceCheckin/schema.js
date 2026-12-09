@@ -8,8 +8,8 @@
  *   att_cards     RFID card number → student
  */
 const STATEMENTS = [
-  `IF OBJECT_ID(N'dbo.att_settings', N'U') IS NULL
-   CREATE TABLE dbo.att_settings (
+  `IF OBJECT_ID(N'att_settings', N'U') IS NULL
+   CREATE TABLE att_settings (
      id INT NOT NULL CONSTRAINT PK_att_settings PRIMARY KEY CONSTRAINT CK_att_settings_single CHECK (id = 1),
      school_name NVARCHAR(200) NULL,
      school_lat FLOAT NULL,
@@ -23,14 +23,14 @@ const STATEMENTS = [
      updated_by NVARCHAR(100) NULL,
      updated_at DATETIME2 NULL
    )`,
-  `IF NOT EXISTS (SELECT 1 FROM dbo.att_settings WHERE id = 1)
-   INSERT INTO dbo.att_settings (id) VALUES (1)`,
+  `IF NOT EXISTS (SELECT 1 FROM att_settings WHERE id = 1)
+   INSERT INTO att_settings (id) VALUES (1)`,
   // Location check is opt-in. Off (default): students type the 4-digit passcode shown under the QR.
-  `IF COL_LENGTH(N'dbo.att_settings', N'location_check') IS NULL
-   ALTER TABLE dbo.att_settings ADD location_check BIT NOT NULL CONSTRAINT DF_att_settings_locchk DEFAULT 0`,
+  `IF COL_LENGTH(N'att_settings', N'location_check') IS NULL
+   ALTER TABLE att_settings ADD location_check BIT NOT NULL CONSTRAINT DF_att_settings_locchk DEFAULT 0`,
 
-  `IF OBJECT_ID(N'dbo.att_sessions', N'U') IS NULL
-   CREATE TABLE dbo.att_sessions (
+  `IF OBJECT_ID(N'att_sessions', N'U') IS NULL
+   CREATE TABLE att_sessions (
      id INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_att_sessions PRIMARY KEY,
      title NVARCHAR(150) NULL,
      session_date DATE NOT NULL,
@@ -48,11 +48,11 @@ const STATEMENTS = [
      created_by_name NVARCHAR(150) NULL,
      created_at DATETIME2 NOT NULL CONSTRAINT DF_att_sessions_created DEFAULT SYSUTCDATETIME()
    )`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_att_sessions_date' AND object_id = OBJECT_ID(N'dbo.att_sessions'))
-   CREATE INDEX IX_att_sessions_date ON dbo.att_sessions (session_date) INCLUDE (opens_at, closes_at, closed_at)`,
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_att_sessions_date' AND object_id = OBJECT_ID(N'att_sessions'))
+   CREATE INDEX IX_att_sessions_date ON att_sessions (session_date) INCLUDE (opens_at, closes_at, closed_at)`,
 
-  `IF OBJECT_ID(N'dbo.att_checkins', N'U') IS NULL
-   CREATE TABLE dbo.att_checkins (
+  `IF OBJECT_ID(N'att_checkins', N'U') IS NULL
+   CREATE TABLE att_checkins (
      id INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_att_checkins PRIMARY KEY,
      session_id INT NOT NULL,
      student_id INT NOT NULL,
@@ -74,13 +74,13 @@ const STATEMENTS = [
      updated_at DATETIME2 NULL,
      CONSTRAINT UQ_att_checkins_session_student UNIQUE (session_id, student_id)
    )`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_att_checkins_student' AND object_id = OBJECT_ID(N'dbo.att_checkins'))
-   CREATE INDEX IX_att_checkins_student ON dbo.att_checkins (student_id, checked_at)`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_att_checkins_photo' AND object_id = OBJECT_ID(N'dbo.att_checkins'))
-   CREATE INDEX IX_att_checkins_photo ON dbo.att_checkins (checked_at) WHERE photo_path IS NOT NULL`,
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_att_checkins_student' AND object_id = OBJECT_ID(N'att_checkins'))
+   CREATE INDEX IX_att_checkins_student ON att_checkins (student_id, checked_at)`,
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_att_checkins_photo' AND object_id = OBJECT_ID(N'att_checkins'))
+   CREATE INDEX IX_att_checkins_photo ON att_checkins (checked_at) WHERE photo_path IS NOT NULL`,
 
-  `IF OBJECT_ID(N'dbo.att_cards', N'U') IS NULL
-   CREATE TABLE dbo.att_cards (
+  `IF OBJECT_ID(N'att_cards', N'U') IS NULL
+   CREATE TABLE att_cards (
      id INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_att_cards PRIMARY KEY,
      uid NVARCHAR(40) NOT NULL,
      student_id INT NOT NULL,
@@ -91,8 +91,8 @@ const STATEMENTS = [
      created_at DATETIME2 NOT NULL CONSTRAINT DF_att_cards_created DEFAULT SYSUTCDATETIME(),
      CONSTRAINT UQ_att_cards_uid UNIQUE (uid)
    )`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_att_cards_student' AND object_id = OBJECT_ID(N'dbo.att_cards'))
-   CREATE INDEX IX_att_cards_student ON dbo.att_cards (student_id)`,
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_att_cards_student' AND object_id = OBJECT_ID(N'att_cards'))
+   CREATE INDEX IX_att_cards_student ON att_cards (student_id)`,
 ];
 
 async function ensureAttendanceCheckinSchema(pool) {

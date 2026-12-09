@@ -111,13 +111,21 @@ router.post("/login", loginGuard, async (req, res) => {
        username must match EXACTLY, capital letters included ("Jane.W" is not "jane.w").
        The same username can exist in several schools (e.g. "admin"), so every school is still
        checked and only the one whose password matches is used. */
-    const wantedTenant = String(req.body?.tenant || req.body?.school || "").trim().toLowerCase();
+    let wantedTenant = String(req.body?.tenant || req.body?.school || "").trim().toLowerCase();
     const t0 = Date.now();
     /* update 52: the login directory (utils/tenancy) says which school(s) have this username, so only
        those are asked instead of every school. "assist" (default) still asks every school when the
        directory has no answer (or a stale one); "strict" never does. Details: utils/loginLookup.js signInLookup. */
     const REG = require("../utils/tenancy/registry").registry();
-    const allKeys = listTenantKeys();
+    /* update 53: a MINI SCHOOL (Finance > Schools > Mini schools) is signed in to as  username@<mini key>
+       with the same password. Plain usernames never reach a mini school, so its copied accounts can
+       never clash with the mock school's own accounts. */
+    const at = username.lastIndexOf("@");
+    if (at > 0 && REG.isMini(username.slice(at + 1).toLowerCase())) {
+      wantedTenant = username.slice(at + 1).toLowerCase();
+      username = username.slice(0, at);
+    }
+    const allKeys = listTenantKeys().filter((k) => k === wantedTenant || !REG.isMini(k));
     const found = await LL.signInLookup({ username, password, wantedTenant, keys: allKeys, getPool, sql, directory: REG, compare: bcrypt.compare });
     const lookupMs = Date.now() - t0;
     if (!found.chosen) return res.status(found.status).json({ message: found.message });

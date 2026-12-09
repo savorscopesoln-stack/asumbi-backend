@@ -63,13 +63,13 @@ async function syncPool(pool, ceremony, finalYear) {
 
 async function loadBalances(pool, ceremonyId) {
   try {
-    const exists = await pool.request().query(`SELECT CASE WHEN OBJECT_ID(N'dbo.fee_charges', N'U') IS NOT NULL AND OBJECT_ID(N'dbo.fee_payments', N'U') IS NOT NULL THEN 1 ELSE 0 END AS ok`);
+    const exists = await pool.request().query(`SELECT CASE WHEN OBJECT_ID(N'fee_charges', N'U') IS NOT NULL AND OBJECT_ID(N'fee_payments', N'U') IS NOT NULL THEN 1 ELSE 0 END AS ok`);
     if (!exists.recordset?.[0]?.ok) return { known: false, map: new Map() };
     const r = await pool.request().input("c", sql.Int, ceremonyId).query(`
       SELECT g.student_id, ISNULL(c.charged, 0) AS charged, ISNULL(p.paid, 0) AS paid
       FROM grad_candidates g
-      LEFT JOIN (SELECT student_id, SUM(amount) AS charged FROM dbo.fee_charges WHERE status = N'active' GROUP BY student_id) c ON c.student_id = g.student_id
-      LEFT JOIN (SELECT student_id, SUM(amount) AS paid FROM dbo.fee_payments WHERE status = N'confirmed' AND student_id IS NOT NULL GROUP BY student_id) p ON p.student_id = g.student_id
+      LEFT JOIN (SELECT student_id, SUM(amount) AS charged FROM fee_charges WHERE status = N'active' GROUP BY student_id) c ON c.student_id = g.student_id
+      LEFT JOIN (SELECT student_id, SUM(amount) AS paid FROM fee_payments WHERE status = N'confirmed' AND student_id IS NOT NULL GROUP BY student_id) p ON p.student_id = g.student_id
       WHERE g.ceremony_id = @c
     `);
     const map = new Map();

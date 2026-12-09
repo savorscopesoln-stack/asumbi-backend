@@ -17,6 +17,7 @@
 ========================================================================= */
 const C = require("./catalog");
 const SECRET = require("./secret");
+const M = require("./mini");
 
 const SOURCES = ["Users", "Students", "Teachers"];
 const USERNAMES_SQL = SOURCES.map((t) => `SELECT username, N'${t}' AS src FROM ${t} WHERE username IS NOT NULL`).join(" UNION ALL ");
@@ -39,7 +40,9 @@ function createRegistry(deps = {}) {
   }
 
   /* ---------------- schools from the list -> pools ---------------- */
-  const state = { loadedAt: 0, rows: [], suspended: new Set(), errors: {}, lastError: null, mock: new Map() };
+  const state = { loadedAt: 0, rows: [], suspended: new Set(), errors: {}, lastError: null, mock: new Map(), minis: new Map() };
+  const building = new Set(); // update 53: mini schools being made or removed right now (this server)
+  const progress = {}; // key -> { step, done, total, table }
   let refreshing = null;
   let lastOnDemand = 0;
 
@@ -57,9 +60,9 @@ function createRegistry(deps = {}) {
     };
   }
 
-  async function apply(rows) {
+  async function apply(rows, minis = [...state.minis.values()]) {
     const D = db();
-    const want = new Set();
+    const want = new Set(building);
     const suspended = new Set();
     const errors = {};
     for (const r of rows) {
@@ -67,6 +70,13 @@ function createRegistry(deps = {}) {
       const meta = D.tenantMeta(r.key);
       if (meta && meta.source !== "catalog") { errors[r.key] = "Also set in Render's environment; the environment settings are used."; continue; }
       try { D.addTenant(r.key, configFor(r), { name: r.name }); want.add(r.key); } catch (e) { errors[r.key] = e.message; }
+    }
+    // update 53: ready mini schools connect like their parent, as their own database user
+    for (const mi of minis) {
+      if (building.has(mi.key) || mi.status !== "ready") continue;
+      const parentCfg = D.tenantConfig(mi.parent);
+      if (!parentCfg) { errors[mi.key] = `Its mock school "${mi.parent}" is not available.`; continue; }
+      try { D.addTenant(mi.key, M.configFor(parentCfg, mi.key, env), miniMeta(mi)); want.add(mi.key); } catch (e) { errors[mi.key] = e.message; }
     }
     for (const k of D.listTenantKeys()) {
       const m = D.tenantMeta(k);
@@ -81,8 +91,10 @@ function createRegistry(deps = {}) {
     refreshing = (async () => {
       try {
         const c = await catalog();
-        await apply(await c.listTenants());
         try { state.mock = new Map((await c.listMock()).map((m) => [m.key, m])); } catch (e) { log.warn("[schools] mock list:", e.message); }
+        let minis = [...state.minis.values()];
+        try { minis = await c.listMinis(); state.minis = new Map(minis.map((m) => [m.key, building.has(m.key) && state.minis.get(m.key) ? state.minis.get(m.key) : m])); } catch (e) { log.warn("[schools] mini list:", e.message); }
+        await apply(await c.listTenants(), minis);
       }
       catch (e) { state.lastError = e.message; log.warn("[schools] could not read the school list:", e.message); }
       finally { refreshing = null; }
@@ -94,6 +106,15 @@ function createRegistry(deps = {}) {
   let timer = null;
   async function start() {
     await refresh();
+    // a mini school whose making was cut off by a restart: say so (Finance presses Try again)
+    for (const m of state.minis.values()) {
+      if (["creating", "copying"].includes(m.status) && !building.has(m.key)) {
+        const c = await catalog().catch(() => null);
+        const fixed = { ...m, status: "failed", message: "Stopped by a server restart. Press Try again." };
+        state.minis.set(m.key, fixed);
+        if (c) await c.saveMini(fixed).catch(() => {});
+      }
+    }
     if (!timer && !deps.noTimer) {
       timer = setInterval(() => refresh().catch(() => {}), int("CATALOG_REFRESH_MS", 60000));
       if (timer.unref) timer.unref();
@@ -118,6 +139,147 @@ function createRegistry(deps = {}) {
     const k = String(key || "").toLowerCase();
     await (await catalog()).setMock(k, !!on, by);
     if (on) state.mock.set(k, { key: k, at: new Date(now()).toISOString(), by: by || null }); else state.mock.delete(k);
+  }
+
+  /* ---------------- update 53: mini schools (see mini.js) ---------------- */
+  const miniMeta = (mi) => ({ name: mi.name, mini: true, parent: mi.parent, schema: M.schemaFor(mi.key) });
+  const isMini = (key) => state.minis.has(String(key || "").toLowerCase());
+  const miniOf = (key) => state.minis.get(String(key || "").toLowerCase()) || null;
+  const minisOf = (parent) => [...state.minis.values()].filter((m) => m.parent === parent).map((m) => ({ ...m, building: building.has(m.key), progress: progress[m.key] || null }));
+  const ops = {
+    provision: async (pool, key) => { await pool.request().batch(M.provisionSql(key, M.passwordFor(key, env))); },
+    drop: async (pool, key) => { await pool.request().batch(M.dropSql(key)); },
+    count: (pool, key) => M.tableCount(pool, require("mssql"), key),
+    copy: async ({ key, parentCfg, onProgress }) => {
+      const sql = require("mssql");
+      const pool = new sql.ConnectionPool({ ...parentCfg, requestTimeout: int("MINI_COPY_TIMEOUT_MS", 900000), pool: { max: 1, min: 0 } });
+      await pool.connect();
+      try { return await M.copyFromParent({ pool, sql, key, onProgress }); } finally { await pool.close().catch(() => {}); }
+    },
+    customise: async (pool, mi) => {
+      const sql = require("mssql");
+      const P = require("../institutionProfiles");
+      const v = P.validateFinanceBody({ type: mi.type, applyGrading: true });
+      if (!v.ok) throw new Error(v.message);
+      await pool.request().input("t", sql.NVarChar(30), v.value.type).input("o", sql.NVarChar(400), JSON.stringify(v.value.options))
+        .input("n", sql.NVarChar(200), mi.name).input("m", sql.NVarChar(300), mi.motto || null)
+        .query(`UPDATE SchoolSettings SET institutionType = @t, institutionOptions = @o, schoolName = @n, motto = COALESCE(@m, motto) WHERE id = 1;
+          IF COL_LENGTH('SchoolSettings', 'curriculumOptions') IS NOT NULL EXEC(N'UPDATE SchoolSettings SET curriculumOptions = NULL WHERE id = 1');`);
+      try { // that type's grading scale, like Finance > institution type with "apply the grading scale"
+        const { loadCurriculum, presetWithOptions } = require("../curriculumOptions");
+        const { cleanGradingPayload, saveGradingSystem } = require("../gradingSave");
+        const { options } = await loadCurriculum(pool);
+        const g = cleanGradingPayload(presetWithOptions(v.value.preset, options));
+        if (g.ok) await saveGradingSystem(pool, g.value, null);
+      } catch (e) { log.warn(`[mini] "${mi.key}" grading scale:`, e.message); }
+    },
+    masterAdmin: (pool, key) => require("../masterAdmin").ensureMasterAdmin(pool, require("mssql"), key),
+    afterChange: (key) => { try { require("../responseCache").invalidateTenant(key); } catch { /* not loaded */ } },
+    ...(deps.miniOps || {}),
+  };
+
+  async function saveMiniRow(m) {
+    state.minis.set(m.key, { ...m });
+    await (await catalog()).saveMini(m);
+  }
+
+  async function buildMini(key) {
+    const m0 = miniOf(key);
+    if (!m0 || building.has(key)) return;
+    building.add(key);
+    const m = { ...m0 };
+    const step = (s, extra = {}) => { progress[key] = { step: s, ...extra }; };
+    const D = db();
+    let problems = [];
+    try {
+      Object.assign(m, { status: "creating", message: null }); await saveMiniRow(m);
+      step("user");
+      const parentPool = await D.getPool(m.parent);
+      await ops.provision(parentPool, key);
+      const parentCfg = D.tenantConfig(m.parent);
+      if (!parentCfg) throw new Error(`The mock school "${m.parent}" is not available.`);
+      D.addTenant(key, M.configFor(parentCfg, key, env), miniMeta(m));
+      step("tables");
+      readyMemo.delete(key);
+      if (preparer) await preparer(key);
+      const n = await ops.count(parentPool, key);
+      if (n < 5) throw new Error(`Only ${n} tables were made. The database user may lack rights: see the server log.`);
+      if (m.copyData) {
+        Object.assign(m, { status: "copying" }); await saveMiniRow(m);
+        step("copy", { done: 0, total: 0 });
+        const out = await ops.copy({ key, parentCfg, onProgress: (p) => step("copy", p) });
+        problems = out.problems || [];
+      }
+      step("type");
+      const pool = await D.getPool(key);
+      await ops.customise(pool, m);
+      await ops.masterAdmin(pool, key);
+      readyMemo.set(key, Promise.resolve());
+      Object.assign(m, { status: "ready", message: problems.length ? `Ready. ${problems.length} table(s) could not be copied: ${problems.slice(0, 3).join(" | ")}` : null });
+      await saveMiniRow(m);
+      ops.afterChange(key);
+      rebuildTenant(key).catch(() => {});
+    } catch (e) {
+      log.warn(`[mini] "${key}" could not be made:`, e.message);
+      Object.assign(m, { status: "failed", message: M.explain(e) });
+      await saveMiniRow(m).catch(() => {});
+      D.removeTenant(key); readyMemo.delete(key);
+    } finally {
+      building.delete(key); delete progress[key];
+    }
+  }
+
+  /* Finance: make a mini school. Returns at once; the work goes on in the background. */
+  async function createMini({ parent, key, name, type, motto, copyData, by, wait = false }) {
+    const D = db();
+    const p = String(parent || "").toLowerCase();
+    if (!isMock(p)) throw Object.assign(new Error("Make this a mock school first."), { status: 409 });
+    if (isMini(p)) throw Object.assign(new Error("A mini school cannot hold mini schools."), { status: 409 });
+    const ck = M.checkKey(key);
+    if (ck.error) throw Object.assign(new Error(ck.error), { status: 400 });
+    const k = ck.key;
+    const c = await catalog();
+    const taken = D.hasTenant(k) || isMini(k) || (await c.getTenant(k));
+    if (taken) throw Object.assign(new Error(`The key "${k}" is already used by another school.`), { status: 409 });
+    const m = { key: k, parent: p, name, type, motto: motto || null, copyData: copyData !== false, status: "creating", message: null, createdBy: by || null, createdAt: new Date(now()).toISOString() };
+    await saveMiniRow(m);
+    const run = buildMini(k);
+    if (wait) await run;
+    return miniOf(k);
+  }
+
+  async function retryMini(key, { wait = false } = {}) {
+    const m = miniOf(key);
+    if (!m) throw Object.assign(new Error("No such mini school."), { status: 404 });
+    if (building.has(m.key)) throw Object.assign(new Error("It is being made right now."), { status: 409 });
+    const run = buildMini(m.key);
+    if (wait) await run;
+    return miniOf(m.key);
+  }
+
+  /* Finance: remove a mini school. Drops only mini_<key> and its user; the mock school is as before. */
+  async function removeMini(key) {
+    const k = String(key || "").toLowerCase();
+    const m = miniOf(k);
+    if (!m) throw Object.assign(new Error("No such mini school."), { status: 404 });
+    if (building.has(k)) throw Object.assign(new Error("Wait until it is made, then remove it."), { status: 409 });
+    building.add(k);
+    const D = db();
+    try {
+      await saveMiniRow({ ...m, status: "removing", message: null });
+      D.removeTenant(k); readyMemo.delete(k);
+      await new Promise((r) => setTimeout(r, deps.removeDelayMs ?? 300));
+      await ops.drop(await D.getPool(m.parent), k);
+      const c = await catalog();
+      await c.deleteMini(k);
+      await c.dirClear(k).catch(() => {});
+      state.minis.delete(k);
+      ops.afterChange(k);
+      return { removed: k };
+    } catch (e) {
+      await saveMiniRow({ ...m, status: "failed", message: `Could not remove: ${M.explain(e)} Press Remove again.` }).catch(() => {});
+      throw Object.assign(new Error(`Could not remove it: ${M.explain(e)}`), { status: 500 });
+    } finally { building.delete(k); }
   }
 
   /* ---------------- first use of a new school: create its tables ---------------- */
@@ -244,6 +406,7 @@ function createRegistry(deps = {}) {
         dbUser: r ? r.dbUser : null, hasPassword: r ? r.hasPassword : false, encrypt: r ? r.encrypt : null, trustCert: r ? r.trustCert : null, port: r ? r.port : null,
         problem: state.errors[k] || null,
         mock: state.mock.has(k),
+        mini: state.minis.has(k) ? { parent: state.minis.get(k).parent, status: state.minis.get(k).status } : null,
         directory: counts[k] ? { usernames: counts[k].n, at: counts[k].at } : { usernames: 0, at: null },
         sync: syncInfo[k] || null,
       };
@@ -257,7 +420,8 @@ function createRegistry(deps = {}) {
   }
 
   return {
-    start, stop, refresh, knows, isSuspended, isMock, setMock, ready, setPreparer, configFor, catalog,
+    start, stop, refresh, knows, isSuspended, isMock, setMock,
+    isMini, miniOf, minisOf, createMini, retryMini, removeMini, ready, setPreparer, configFor, catalog,
     mode, lookup, record, forget, rebuildTenant, rebuildAll, markDirty, overview, job, syncInfo, USERNAMES_SQL,
   };
 }

@@ -16,20 +16,20 @@ const BODY = {
 function poolFor({ used = 41, counter = 42, taken = [], usernames = [], nullable = 1, hostel = null, rooms = [], occ = [] } = {}) {
   const state = { students: [], details: [], allocations: [], vacated: 0, counterFloor: null };
   const { pool, log } = makeMockPool([
-    ["SELECT TOP 1 * FROM dbo.admission_settings", () => [SETTINGS]],
+    ["SELECT TOP 1 * FROM admission_settings", () => [SETTINGS]],
     ["SELECT MAX(TRY_CAST", () => [{ n: used }]],
-    ["INSERT INTO dbo.admission_counters", (inp) => { state.counterFloor = inp.f; return [{ n: Math.max(counter, inp.f + 1) }]; }],
-    ["SELECT last_number FROM dbo.admission_counters", () => [{ last_number: counter - 1 }]],
+    ["INSERT INTO admission_counters", (inp) => { state.counterFloor = inp.f; return [{ n: Math.max(counter, inp.f + 1) }]; }],
+    ["SELECT last_number FROM admission_counters", () => [{ last_number: counter - 1 }]],
     ["SELECT TOP 1 id FROM Students WHERE admissionNo = @a", (inp) => (taken.includes(inp.a) ? [{ id: 5 }] : [])],
     ["SELECT (SELECT COUNT(*) FROM Students WHERE username = @u", (inp) => [{ n: usernames.includes(inp.u) ? 1 : 0 }]],
     ["COLUMNPROPERTY", () => [{ n: nullable }]],
     ["INSERT INTO Students", (inp) => { state.students.push({ ...inp }); return [{ id: 77 }]; }],
-    ["INSERT INTO dbo.student_admission_details", (inp) => { state.details.push({ ...inp }); return []; }],
-    ["SELECT id, name, gender, active FROM dbo.hostels WHERE id = @h", () => (hostel ? [hostel] : [])],
-    ["FROM dbo.hostel_rooms r WHERE r.hostel_id = @h AND r.active = 1", () => rooms],
-    ["FROM dbo.hostel_allocations WITH (UPDLOCK, HOLDLOCK)", () => occ],
-    ["UPDATE dbo.hostel_allocations SET status = N'vacated'", () => { state.vacated += 1; return []; }],
-    ["INSERT INTO dbo.hostel_allocations", (inp) => { state.allocations.push({ ...inp }); return []; }],
+    ["INSERT INTO student_admission_details", (inp) => { state.details.push({ ...inp }); return []; }],
+    ["SELECT id, name, gender, active FROM hostels WHERE id = @h", () => (hostel ? [hostel] : [])],
+    ["FROM hostel_rooms r WHERE r.hostel_id = @h AND r.active = 1", () => rooms],
+    ["FROM hostel_allocations WITH (UPDLOCK, HOLDLOCK)", () => occ],
+    ["UPDATE hostel_allocations SET status = N'vacated'", () => { state.vacated += 1; return []; }],
+    ["INSERT INTO hostel_allocations", (inp) => { state.allocations.push({ ...inp }); return []; }],
   ]);
   return { pool, log, state };
 }
@@ -143,10 +143,10 @@ test("admit with hostel: first free bed, chosen bed, gender rule, full hostel", 
 
 test("assign a number later: auto, switches the generated login to the admission no.", async () => {
   const { pool, log } = makeMockPool([
-    ["FROM Students s LEFT JOIN dbo.student_admission_details d ON d.student_id = s.id WHERE s.id = @id", () => [{ id: 77, username: "S26ABCDEF", admissionNo: null, admission_no_pending: 1, temp_username: "S26ABCDEF" }]],
-    ["SELECT TOP 1 * FROM dbo.admission_settings", () => [SETTINGS]],
+    ["FROM Students s LEFT JOIN student_admission_details d ON d.student_id = s.id WHERE s.id = @id", () => [{ id: 77, username: "S26ABCDEF", admissionNo: null, admission_no_pending: 1, temp_username: "S26ABCDEF" }]],
+    ["SELECT TOP 1 * FROM admission_settings", () => [SETTINGS]],
     ["SELECT MAX(TRY_CAST", () => [{ n: 9 }]],
-    ["INSERT INTO dbo.admission_counters", (inp) => [{ n: inp.f + 1 }]],
+    ["INSERT INTO admission_counters", (inp) => [{ n: inp.f + 1 }]],
     ["SELECT TOP 1 id FROM Students WHERE admissionNo = @a", () => []],
     ["SELECT (SELECT COUNT(*) FROM Students WHERE username = @u", () => [{ n: 0 }]],
     ["UPDATE Students SET admissionNo = @a, username = @u", () => []],
@@ -155,7 +155,7 @@ test("assign a number later: auto, switches the generated login to the admission
   assert.deepStrictEqual(out, { id: 77, admissionNo: "ADM/2026/0010", username: "ADM/2026/0010", usernameChanged: true });
   assert.ok(log.some((l) => l.matched === "UPDATE Students SET admissionNo = @a, username = @u" && l.inputs.u === "ADM/2026/0010"));
 
-  const done = makeMockPool([["FROM Students s LEFT JOIN dbo.student_admission_details d ON d.student_id = s.id WHERE s.id = @id", () => [{ id: 5, username: "A1", admissionNo: "A1", admission_no_pending: 0 }]]]);
+  const done = makeMockPool([["FROM Students s LEFT JOIN student_admission_details d ON d.student_id = s.id WHERE s.id = @id", () => [{ id: 5, username: "A1", admissionNo: "A1", admission_no_pending: 0 }]]]);
   await assert.rejects(adm.assignAdmissionNumber(done.pool, 5, { mode: "auto" }, "admin"), /already has an admission number/);
 });
 

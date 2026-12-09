@@ -67,8 +67,8 @@ async function voterFacts(pool, electionId, studentId) {
   if ((await tableExists(pool, "fee_charges")) && (await tableExists(pool, "fee_payments"))) {
     try {
       const f = await pool.request().input("s", sql.Int, studentId).query(`
-        SELECT (SELECT ISNULL(SUM(amount), 0) FROM dbo.fee_charges WHERE student_id = @s AND status = N'active')
-             - (SELECT ISNULL(SUM(amount), 0) FROM dbo.fee_payments WHERE student_id = @s AND status = N'confirmed') AS balance`);
+        SELECT (SELECT ISNULL(SUM(amount), 0) FROM fee_charges WHERE student_id = @s AND status = N'active')
+             - (SELECT ISNULL(SUM(amount), 0) FROM fee_payments WHERE student_id = @s AND status = N'confirmed') AS balance`);
       facts.balance = Number(f.recordset?.[0]?.balance) || 0;
       facts.feesKnown = true;
     } catch { /* fees unknown → check skipped */ }
@@ -109,8 +109,8 @@ async function barredList(pool, election) {
     try {
       const r = await pool.request().query(`
         SELECT s.id, ISNULL(c.charged, 0) - ISNULL(p.paid, 0) AS balance FROM Students s
-        LEFT JOIN (SELECT student_id, SUM(amount) AS charged FROM dbo.fee_charges WHERE status = N'active' GROUP BY student_id) c ON c.student_id = s.id
-        LEFT JOIN (SELECT student_id, SUM(amount) AS paid FROM dbo.fee_payments WHERE status = N'confirmed' AND student_id IS NOT NULL GROUP BY student_id) p ON p.student_id = s.id`);
+        LEFT JOIN (SELECT student_id, SUM(amount) AS charged FROM fee_charges WHERE status = N'active' GROUP BY student_id) c ON c.student_id = s.id
+        LEFT JOIN (SELECT student_id, SUM(amount) AS paid FROM fee_payments WHERE status = N'confirmed' AND student_id IS NOT NULL GROUP BY student_id) p ON p.student_id = s.id`);
       for (const x of r.recordset) bal.set(Number(x.id), Number(x.balance) || 0);
       feesKnown = true;
     } catch { /* */ }

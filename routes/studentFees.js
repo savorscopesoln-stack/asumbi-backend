@@ -27,7 +27,7 @@ async function loadSchoolLetterhead(pool) {
   try {
     const { urlToDiskPath, loadPdfImage } = require("../utils/reportExport");
     const r = await pool.request().query(`SELECT TOP 1 * FROM SchoolSettings WHERE id = 1`);
-    const s = require("../utils/miniSchools").overlaySettings(r.recordset[0] || {}); // update 53
+    const s = r.recordset[0] || {};
     const [logo, govLogo] = await Promise.all([loadPdfImage(urlToDiskPath(s.logoUrl)), loadPdfImage(urlToDiskPath(s.governmentLogoUrl))]);
     return { name: s.schoolName || "", motto: s.motto || "", address: s.address || "", phone: s.phone || "", email: s.email || "", website: s.website || "", logo, govLogo };
   } catch (e) {

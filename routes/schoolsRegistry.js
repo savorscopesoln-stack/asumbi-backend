@@ -4,6 +4,7 @@
    PUT  /api/schools-registry/desk/:key               add a school / change its database settings
    POST /api/schools-registry/desk/:key/status        { status: "active" | "suspended" }
    POST /api/schools-registry/desk/directory/rebuild  { key? } re-read usernames (one school, or all slowly)
+   update 53: /desk/:key/mock and /desk/:key/mini… (mock school + mini schools, see below)
    Finance accounts only. Passwords are never sent back. */
 const express = require("express");
 const C = require("../utils/tenancy/catalog");
@@ -107,6 +108,7 @@ function createSchoolsRegistryRouter(deps = {}) {
     const key = clip(req.params.key, 40).toLowerCase();
     if (!db().TENANT_KEY_RE.test(key)) return res.status(400).json({ message: "The school key must start with a letter and use only small letters, numbers and _ (2–40 characters)." });
     const meta = db().tenantMeta(key);
+    if (reg().isMini && reg().isMini(key)) return res.status(409).json({ message: `"${key}" is a mini school. Pick another key.` });
     if (key === "default" || (meta && meta.source !== "catalog")) return res.status(409).json({ message: `"${key}" is set in Render's environment. Change it there, or pick another key.` });
     const cat = await reg().catalog();
     const existing = await cat.getTenant(key);
@@ -149,115 +151,73 @@ function createSchoolsRegistryRouter(deps = {}) {
     res.json({ key, status, message: status === "suspended" ? "Suspended. Nobody from this school can sign in until you turn it back on." : "Active again." });
   }));
 
-  /* =================== update 53: mock school + mini schools =================== */
-  const MS = deps.miniSchools || require("../utils/miniSchools");
+  /* =================== update 53: mock school + mini schools ===================
+     GET  /desk/:key/mini                    the mock school's state, school types, its mini schools (with progress)
+     POST /desk/:key/mock                    { on, confirm: key }  mark / unmark (unmark only with no mini schools)
+     POST /desk/:key/mini                    { key, name, type, motto, copyData }  make a mini school (202, in the background)
+     POST /desk/:key/mini/:mini/retry        try again after a failure
+     POST /desk/:key/mini/:mini/remove       { confirm: mini key }  drop the mini school; the mock school is as before */
   const IP = require("../utils/institutionProfiles");
-  const msRepo = deps.miniRepo || ((pool) => MS.repo(pool));
   const types = () => IP.TYPE_KEYS.map((k) => ({ key: k, label: IP.DATA.types[k].label }));
   const who = (req) => clip((req.user && (req.user.username || req.user.name)) || "finance", 120);
-  const changed = (key) => { MS.invalidate(key); try { require("../utils/responseCache").invalidateTenant(key); } catch { /* not loaded */ } };
+  const afterChange = (key) => { try { require("../utils/responseCache").invalidateTenant(key); } catch { /* not loaded */ } };
   const school = (req, res) => {
     const key = clip(req.params.key, 40).toLowerCase();
-    if (!db().hasTenant(key)) { res.status(404).json({ message: "No such school." }); return null; }
+    if (!db().hasTenant(key) || reg().isMini(key)) { res.status(404).json({ message: "No such school." }); return null; }
     return key;
   };
-  const mockOnly = async (req, res) => {
-    const key = school(req, res);
-    if (!key) return null;
-    if (!reg().isMock(key)) { res.status(409).json({ message: "Make this a mock school first." }); return null; }
-    return { key, repo: msRepo(await db().getPool(key)) };
-  };
-  const miniBody = (b) => {
-    const name = clip(b.name, 160);
-    const type = clip(b.type, 30);
-    if (!name) return { error: "Type the mini school's name." };
-    if (!IP.isKnownType(type)) return { error: "Pick a school type." };
-    return { value: { name, type, motto: clip(b.motto, 200) || null } };
-  };
-  const status = (e, res) => res.status(e.status || 500).json({ message: e.status ? e.message : "Something went wrong. Try again." });
+  const fail = (e, res) => res.status(e.status || 500).json({ message: e.status ? e.message : "Something went wrong. Try again." });
 
   router.get("/desk/:key/mini", wrap(async (req, res) => {
     const key = school(req, res); if (!key) return;
     res.set("Cache-Control", "no-store");
-    const mock = reg().isMock(key);
-    const list = mock ? await msRepo(await db().getPool(key)).list() : [];
-    res.json({ key, mock, keepRemovedDays: MS.KEEP_REMOVED_DAYS, types: types(), schools: list });
+    res.json({ key, mock: reg().isMock(key), types: types(), schools: reg().minisOf(key) });
   }));
 
-  /* mark / unmark: type the school key to confirm. Unmark only with no mini schools left. */
   router.post("/desk/:key/mock", json, wrap(async (req, res) => {
     const key = school(req, res); if (!key) return;
     const b = req.body || {};
     if (String(b.confirm || "").trim().toLowerCase() !== key) return res.status(400).json({ message: `Type the school key "${key}" to confirm.` });
     if (b.on) {
-      await MS.ensureSchema(await db().getPool(key));
       await reg().setMock(key, true, who(req));
-      changed(key);
-      return res.json({ key, mock: true, message: "This is now a mock school. Nothing was deleted. Add mini schools and put people in them." });
+      return res.json({ key, mock: true, message: "This is now a mock school. Nothing in it was changed. Add mini schools." });
     }
-    const left = (await msRepo(await db().getPool(key)).list()).filter((m) => !m.removedAt);
-    if (left.length) return res.status(409).json({ message: `Remove the ${left.length} mini school(s) first.` });
+    const left = reg().minisOf(key);
+    if (left.length) return res.status(409).json({ message: `Remove its ${left.length} mini school(s) first.` });
     await reg().setMock(key, false, who(req));
-    changed(key);
     res.json({ key, mock: false, message: "It is a normal school again." });
   }));
 
   router.post("/desk/:key/mini", json, wrap(async (req, res) => {
-    const m = await mockOnly(req, res); if (!m) return;
-    const v = miniBody(req.body || {}); if (v.error) return res.status(400).json({ message: v.error });
-    try { const out = await m.repo.create({ ...v.value, by: who(req) }); changed(m.key); res.status(201).json({ school: out, message: `${out.name} added. Now put people in it.` }); }
-    catch (e) { status(e, res); }
-  }));
-
-  router.put("/desk/:key/mini/:id", json, wrap(async (req, res) => {
-    const m = await mockOnly(req, res); if (!m) return;
-    const v = miniBody(req.body || {}); if (v.error) return res.status(400).json({ message: v.error });
-    const out = await m.repo.update(parseInt(req.params.id, 10), v.value);
-    if (!out) return res.status(404).json({ message: "No such mini school." });
-    changed(m.key); res.json({ school: out, message: "Saved. Members see it within a minute." });
-  }));
-
-  router.post("/desk/:key/mini/:id/remove", json, wrap(async (req, res) => {
-    const m = await mockOnly(req, res); if (!m) return;
-    const id = parseInt(req.params.id, 10);
-    const cur = (await m.repo.list()).find((x) => x.id === id && !x.removedAt);
-    if (!cur) return res.status(404).json({ message: "No such mini school." });
-    if (String((req.body || {}).confirm || "").trim() !== cur.name) return res.status(400).json({ message: `Type the mini school's name "${cur.name}" to confirm.` });
-    await m.repo.remove(id); changed(m.key);
-    res.json({ message: `${cur.name} removed. Its people are back in the main school. You can restore it for ${MS.KEEP_REMOVED_DAYS} days.` });
-  }));
-
-  router.post("/desk/:key/mini/:id/restore", json, wrap(async (req, res) => {
-    const m = await mockOnly(req, res); if (!m) return;
-    if (!(await m.repo.restore(parseInt(req.params.id, 10)))) return res.status(404).json({ message: "It can no longer be restored." });
-    changed(m.key); res.json({ message: "Restored, with its people." });
-  }));
-
-  router.get("/desk/:key/mini/:id/members", wrap(async (req, res) => {
-    const m = await mockOnly(req, res); if (!m) return;
-    res.json({ members: await m.repo.members(parseInt(req.params.id, 10)) });
-  }));
-
-  router.post("/desk/:key/mini/:id/members", json, wrap(async (req, res) => {
-    const m = await mockOnly(req, res); if (!m) return;
-    const id = parseInt(req.params.id, 10);
+    const key = school(req, res); if (!key) return;
     const b = req.body || {};
+    const name = clip(b.name, 160);
+    const type = clip(b.type, 30);
+    if (!name) return res.status(400).json({ message: "Type the mini school's name." });
+    if (!IP.isKnownType(type)) return res.status(400).json({ message: "Pick a school type." });
     try {
-      const out = Array.isArray(b.remove) ? await m.repo.removeMembers(id, b.remove) : await m.repo.addMembers(id, b.add);
-      changed(m.key);
-      res.json({ ...out, message: out.removed !== undefined ? `${out.removed} taken out.` : `${out.added} added. They see this mini school the next time they open the app.` });
-    } catch (e) { status(e, res); }
+      const m = await reg().createMini({ parent: key, key: clip(b.key, 40), name, type, motto: clip(b.motto, 200) || null, copyData: b.copyData !== false, by: who(req) });
+      res.status(202).json({ school: m, message: `Making ${m.name}. This takes a minute or more; the list shows the progress.` });
+    } catch (e) { fail(e, res); }
   }));
 
-  router.get("/desk/:key/people", wrap(async (req, res) => {
-    const m = await mockOnly(req, res); if (!m) return;
-    const q = req.query || {};
-    res.json({ people: await m.repo.people({ q: clip(q.q, 100), source: clip(q.source, 16), className: clip(q.class, 120) }) });
+  router.post("/desk/:key/mini/:mini/retry", json, wrap(async (req, res) => {
+    const key = school(req, res); if (!key) return;
+    const m = reg().miniOf(clip(req.params.mini, 40).toLowerCase());
+    if (!m || m.parent !== key) return res.status(404).json({ message: "No such mini school." });
+    try { await reg().retryMini(m.key); res.status(202).json({ message: `Trying again to make ${m.name}.` }); } catch (e) { fail(e, res); }
   }));
 
-  router.get("/desk/:key/classes", wrap(async (req, res) => {
-    const m = await mockOnly(req, res); if (!m) return;
-    res.json({ classes: await m.repo.classes() });
+  router.post("/desk/:key/mini/:mini/remove", json, wrap(async (req, res) => {
+    const key = school(req, res); if (!key) return;
+    const m = reg().miniOf(clip(req.params.mini, 40).toLowerCase());
+    if (!m || m.parent !== key) return res.status(404).json({ message: "No such mini school." });
+    if (String((req.body || {}).confirm || "").trim().toLowerCase() !== m.key) return res.status(400).json({ message: `Type the mini school's key "${m.key}" to confirm.` });
+    try {
+      await reg().removeMini(m.key);
+      afterChange(key);
+      res.json({ message: `${m.name} removed with all its tables. ${key} is exactly as it was.` });
+    } catch (e) { fail(e, res); }
   }));
 
   return router;

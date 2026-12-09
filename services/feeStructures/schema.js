@@ -7,8 +7,8 @@
  *                    code, and which terms were already billed from it.
  */
 const STATEMENTS = [
-  `IF OBJECT_ID(N'dbo.fee_structures', N'U') IS NULL
-   CREATE TABLE dbo.fee_structures (
+  `IF OBJECT_ID(N'fee_structures', N'U') IS NULL
+   CREATE TABLE fee_structures (
      id INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_fee_structures PRIMARY KEY,
      name NVARCHAR(120) NOT NULL,
      academic_year NVARCHAR(20) NOT NULL,
@@ -28,8 +28,8 @@ const STATEMENTS = [
      updated_by NVARCHAR(100) NULL,
      updated_at DATETIME2 NULL
    )`,
-  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_fee_structures_share_code' AND object_id = OBJECT_ID(N'dbo.fee_structures'))
-   EXEC(N'CREATE UNIQUE INDEX UX_fee_structures_share_code ON dbo.fee_structures (share_code) WHERE share_code IS NOT NULL')`,
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UX_fee_structures_share_code' AND object_id = OBJECT_ID(N'fee_structures'))
+   EXEC(N'CREATE UNIQUE INDEX UX_fee_structures_share_code ON fee_structures (share_code) WHERE share_code IS NOT NULL')`,
 ];
 
 async function ensureFeeStructuresSchema(pool) {
