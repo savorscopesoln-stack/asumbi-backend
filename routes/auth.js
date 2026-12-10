@@ -212,9 +212,9 @@ router.post("/login", loginGuard, async (req, res) => {
     });
 
     /* update 58: a NEW school's admin fills in the school setup first (utils/schoolSetup.js). Only shared
-       schools can need it, so other schools pay no extra query. */
+       and trial mini schools can need it, so other schools pay no extra query. */
     let setupRequired = false;
-    if (role === "admin" && source === "Users" && REG.isShared && REG.isShared(tenant)) {
+    if (role === "admin" && source === "Users" && REG.isMini && REG.isMini(tenant)) { // update 59: trial mini schools too
       try { setupRequired = await require("../utils/schoolSetup").isRequired(await getPool(tenant)); } catch { setupRequired = false; }
     }
 

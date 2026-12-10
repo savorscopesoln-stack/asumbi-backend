@@ -74,6 +74,7 @@ test("setup: finish refuses while a step is missing", async () => {
   const pool = fakePool([
     [/IF OBJECT_ID\(N'school_setup'/, () => ({ recordset: [{ req: true }] })],
     [/FROM SchoolSettings/, () => ({ recordset: [{ schoolName: "Hill School", phone: "0712345678", address: "Kisumu" }] })],
+    [/details_saved_at AS saved/, () => ({ recordset: [{ saved: new Date() }] })],
     [/FROM Classes/, () => ({ recordset: [{ id: 1, name: "Grade 1" }] })],
     [/FROM Subjects/, () => ({ recordset: [] })],
     [/AS teachers/, () => ({ recordset: [{ teachers: 1, learners: 0 }] })],
@@ -116,10 +117,46 @@ test("registry: a school opened online uses the owner's password hash, is marked
   // a bad hash is ignored (falls back to the usual starter password)
   await reg.createMini({ parent: "default", key: "hill2", name: "Hill 2", type: "primary", kind: "shared", setup: {}, starterHash: "plain-password", wait: true });
   assert.strictEqual(calls.filter((c) => c[0] === "starter")[1][2].hash, null);
-  // trial mini schools are not marked
+  // update 59: trial mini schools are marked too, blank or copied from the host
   await reg.setMock("default", true);
   await reg.createMini({ parent: "default", key: "trial1", name: "T", type: "primary", copyData: false, wait: true });
-  assert.ok(!calls.some((c) => c[0] === "markSetup" && c[1] === "trial1"));
+  await reg.createMini({ parent: "default", key: "trial2", name: "T2", type: "primary", copyData: true, wait: true });
+  assert.ok(calls.some((c) => c[0] === "markSetup" && c[1] === "trial1"), "a blank trial does the setup");
+  assert.ok(calls.some((c) => c[0] === "markSetup" && c[1] === "trial2"), "a copied trial does the setup");
+});
+
+test("setup (update 59): copied details do not count until the admin saves them; marking starts afresh", async () => {
+  let saved = null;
+  const settings = { schoolName: "Asumbi TTC", phone: "0712345678", address: "Homa Bay" }; // copied from the host
+  const pool = fakePool([
+    [/IF OBJECT_ID\(N'school_setup', N'U'\) IS NULL SELECT/, () => ({ recordset: [{ req: true }] })],
+    [/details_saved_at AS saved/, () => ({ recordset: [{ saved }] })],
+    [/UPDATE school_setup SET details_saved_at/, () => { saved = new Date(); return { recordset: [] }; }],
+    [/FROM SchoolSettings/, () => ({ recordset: [settings] })],
+    [/FROM Classes/, () => ({ recordset: [{ id: 1, name: "Year 1" }] })],
+    [/FROM Subjects/, () => ({ recordset: [{ id: 2, name: "English" }] })],
+    [/AS teachers/, () => ({ recordset: [{ teachers: 40, learners: 900 }] })],
+  ]);
+  let st = await SS.status(pool);
+  assert.strictEqual(st.done.details, false, "the host's details are shown, but must be saved");
+  assert.deepStrictEqual({ ...st.done, details: true }, { details: true, classes: true, subjects: true, teacher: true, learner: true });
+  await assert.rejects(SS.finish(pool, require("mssql"), "admin"), /school details/);
+  await SS.saveDetails(pool, require("mssql"), "trial2", { schoolName: "Hillside Trial School", phone: "0712 000 111", address: "Kisumu" }, 1);
+  st = await SS.status(pool);
+  assert.strictEqual(st.done.details, true);
+  assert.strictEqual(st.complete, true);
+  // older setup tables get the new column; a copied (finished) row is reset when the school is made
+  assert.ok(pool.seen.some((x) => /COL_LENGTH\(N'school_setup', N'details_saved_at'\) IS NULL ALTER TABLE school_setup ADD details_saved_at/.test(x.q)));
+  const p2 = fakePool([]);
+  await SS.markRequired(p2);
+  assert.ok(p2.seen.some((x) => /UPDATE school_setup SET required = 1, completed_at = NULL, completed_by = NULL, details_saved_at = NULL/.test(x.q)));
+});
+
+test("sign-in (update 59): trial mini school admins are sent to the setup too", () => {
+  const src = require("fs").readFileSync(require("path").join(__dirname, "../routes/auth.js"), "utf8");
+  assert.ok(/REG\.isMini && REG\.isMini\(tenant\)\) \{ \/\/ update 59/.test(src));
+  const reg = require("fs").readFileSync(require("path").join(__dirname, "../utils/tenancy/registry.js"), "utf8");
+  assert.ok(!/if \(kindOf\(m\) === "shared"\) await ops\.markSetup/.test(reg), "markSetup is no longer shared-only");
 });
 
 /* ---------------- online sign-up ---------------- */
@@ -315,8 +352,8 @@ test("routes: public plans + start, the hook token, Finance-only desk; wired in 
   if (url) assert.ok(verifyHookToken("market", "signup-stk", url.split("/").pop()));
 });
 
-test("auth: only an admin of a shared school is asked for the setup (other schools: no extra query)", () => {
+test("auth: only an admin of a shared or trial mini school is asked for the setup (other schools: no extra query)", () => {
   const src = read("routes/auth.js");
-  assert.ok(/role === "admin" && source === "Users" && REG\.isShared && REG\.isShared\(tenant\)/.test(src));
+  assert.ok(/role === "admin" && source === "Users" && REG\.isMini && REG\.isMini\(tenant\)/.test(src));
   assert.ok((src.match(/setupRequired,/g) || []).length >= 2, "in the login and the password-change answers");
 });

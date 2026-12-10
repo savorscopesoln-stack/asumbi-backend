@@ -1,10 +1,12 @@
 /* =========================================================================
    SCHOOL SETUP (update 58): what a NEW school must fill in before it is used.
 
-   A new shared school (Finance > Schools > Mini schools, or opened online at /start-school) is marked
+   A new shared school (Finance > Schools > Mini schools, or opened online at /start-school) and, from
+   update 59, every new TRIAL mini school (blank or copied from its host) is marked
    "setup required" (table school_setup, one row). Its admin is then taken to /school-setup at sign-in and
    cannot use the admin pages until the five steps are done:
-     1. School details   name, phone and address (SchoolSettings)
+     1. School details   name, phone and address (SchoolSettings), saved in the setup (a copied trial
+                         starts with its host's details, so the admin must check and save them)
      2. Classes          at least one (Classes)
      3. Subjects         at least one (Subjects)
      4. A teacher        at least one (Teachers; optional teaching assignments in TeacherSubjects)
@@ -24,7 +26,10 @@ async function ensureSetupTable(pool) {
       required BIT NOT NULL DEFAULT 1,
       completed_at DATETIME2 NULL,
       completed_by NVARCHAR(120) NULL,
+      details_saved_at DATETIME2 NULL,
       created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME())`);
+  // update 59: tables made by update 58 get the column too
+  await pool.request().query("IF COL_LENGTH(N'school_setup', N'details_saved_at') IS NULL ALTER TABLE school_setup ADD details_saved_at DATETIME2 NULL");
 }
 
 /* The tables a blank school may be missing (a copy of an older parent): made in the school's own schema. */
@@ -37,7 +42,10 @@ async function ensureCoreTables(pool) {
 
 async function markRequired(pool) {
   await ensureSetupTable(pool);
-  await pool.request().query("IF NOT EXISTS (SELECT 1 FROM school_setup WHERE id = 1) INSERT INTO school_setup (id, required) VALUES (1, 1)");
+  // update 59: a trial copied from its host may bring the host's row along: start the setup afresh either way
+  await pool.request().query(`IF EXISTS (SELECT 1 FROM school_setup WHERE id = 1)
+      UPDATE school_setup SET required = 1, completed_at = NULL, completed_by = NULL, details_saved_at = NULL WHERE id = 1
+    ELSE INSERT INTO school_setup (id, required) VALUES (1, 1)`);
 }
 
 /* true while the school still has to finish its setup (no table or no row = an existing school = false) */
@@ -62,8 +70,16 @@ async function status(pool) {
     schoolName: s.schoolName || "", shortName: s.shortName || "", motto: s.motto || "", address: s.address || "",
     phone: s.phone || "", email: s.email || "", website: s.website || "", institutionType: s.institutionType || "",
   };
+  /* update 59: a trial mini school starts with its host's details (copied), so "filled in" is not enough —
+     while the setup is required, the details count only once the admin has saved them in the setup. */
+  let detailsSaved = true;
+  if (required) {
+    await ensureSetupTable(pool);
+    const [row] = await safeRows(pool, "SELECT TOP 1 details_saved_at AS saved FROM school_setup WHERE id = 1");
+    detailsSaved = !!(row && row.saved);
+  }
   const done = {
-    details: !!(str(details.schoolName, 200) && str(details.phone, 40) && str(details.address, 300)),
+    details: detailsSaved && !!(str(details.schoolName, 200) && str(details.phone, 40) && str(details.address, 300)),
     classes: classes.length > 0,
     subjects: subjects.length > 0,
     teacher: Number((counts || {}).teachers || 0) > 0,
@@ -90,6 +106,8 @@ async function saveDetails(pool, sql, tenant, body, userId) {
     .input("w", sql.NVarChar(200), v.website || null).input("u", sql.Int, Number.isInteger(userId) ? userId : null)
     .query(`UPDATE SchoolSettings SET schoolName = @n, shortName = @sn, motto = @m, address = @a, phone = @p, email = @e, website = @w,
         updatedAt = GETDATE(), updatedBy = @u WHERE id = 1`);
+  await ensureSetupTable(pool); // update 59: the setup's details step is now done
+  await pool.request().query("UPDATE school_setup SET details_saved_at = SYSUTCDATETIME() WHERE id = 1");
   return v;
 }
 

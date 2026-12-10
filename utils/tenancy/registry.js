@@ -265,7 +265,7 @@ function createRegistry(deps = {}) {
       await ops.masterAdmin(pool, key);
       if (!m.copyData) await ops.starterAdmin(pool, key, { mustChange: kindOf(m) === "shared", hash: starterHashOf(m) });
       if (kindOf(m) === "shared" && m.setup) { step("pages"); await ops.applySetup(pool, key, m.setup); }
-      if (kindOf(m) === "shared") await ops.markSetup(pool, key);
+      await ops.markSetup(pool, key); // update 58: shared schools; update 59: trial mini schools too (blank or copied)
       readyMemo.set(key, Promise.resolve());
       // the admin now exists: the online sign-up password hash is not kept any longer
       if (m.setup && m.setup.starterHash) { const { starterHash: _drop, ...rest } = m.setup; m.setup = rest; }

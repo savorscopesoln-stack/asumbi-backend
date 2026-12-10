@@ -109,7 +109,7 @@ function setup({ failProvision = false } = {}) {
     copy: async ({ key, parentCfg, onProgress }) => { calls.push(["copy", key, parentCfg.database]); onProgress({ done: 1, total: 2 }); return { tables: 2, rows: 10, problems: [] }; },
     customise: async (pool, m) => calls.push(["customise", pool.key, m.type, m.name]),
     masterAdmin: async (pool, key) => calls.push(["master", pool.key, key]),
-    starterAdmin: async (pool) => { calls.push(["starter", pool.key]); return true; },
+    starterAdmin: async (pool) => { calls.push(["starter", pool.key]); return true; }, markSetup: async () => {},
     drop: async (pool, key) => calls.push(["drop", pool.key, key]),
     afterChange: () => {},
   };
@@ -155,7 +155,7 @@ test("a failure is shown with words to act on; Try again; a cut-off build is mar
   assert.ok(/may not create users/.test(m.message), m.message);
   assert.ok(!db.pools.demo3, "not connected");
   await catalog.saveMini({ ...m, key: "demo4", status: "copying" });
-  const reg2 = createRegistry({ db, catalog, env: { JWT_SECRET: "s" }, log: quiet, noTimer: true, miniOps: { provision: async () => {}, count: async () => 50, clone: async () => ({ problems: [] }), copy: async () => ({ problems: [] }), customise: async () => {}, masterAdmin: async () => {}, afterChange() {} } });
+  const reg2 = createRegistry({ db, catalog, env: { JWT_SECRET: "s" }, log: quiet, noTimer: true, miniOps: { provision: async () => {}, count: async () => 50, clone: async () => ({ problems: [] }), copy: async () => ({ problems: [] }), customise: async () => {}, masterAdmin: async () => {}, markSetup: async () => {}, afterChange() {} } });
   await reg2.start();
   assert.ok(/restart/.test(reg2.miniOf("demo4").message));
   const again = await reg2.retryMini("demo4", { wait: true });
@@ -247,7 +247,7 @@ test("empty mini school: admin@key with password 123456, added once; copied scho
   const db = fakeDb(); const catalog = C.memoryCatalog(); const got = [];
   await catalog.saveMini({ key: "old1", parent: "default", name: "Old", type: "ib", copyData: false, status: "ready" });
   await catalog.saveMini({ key: "old2", parent: "default", name: "Old2", type: "ib", copyData: true, status: "ready" });
-  const reg3 = createRegistry({ db, catalog, env: { JWT_SECRET: "s" }, log: quiet, noTimer: true, miniOps: { starterAdmin: async (p) => { got.push(p.key); return true; } } });
+  const reg3 = createRegistry({ db, catalog, env: { JWT_SECRET: "s" }, log: quiet, noTimer: true, miniOps: { starterAdmin: async (p) => { got.push(p.key); return true; }, markSetup: async () => {} } });
   await reg3.start();
   await new Promise((r) => setTimeout(r, 20));
   assert.deepStrictEqual(got, ["old1"]);
