@@ -9,14 +9,24 @@
      SCHOOL ADMIN (protect, role admin)
        GET  /requests/mine            this school's feature requests
        GET  /demo/mine                update 60: { demo, endsAt, supportPhone } for a demo school
+                                      update 62: + ended, price, paid, balance, refund, convert
+       POST /demo/convert             update 62: { phone }  pay the balance with M-Pesa: a real school
+       POST /demo/delete              update 62: { confirm: <school key> }  delete the demo school (paid: half back)
+                                      (these work while the demo is locked: server.js lets /api/signup/demo through)
        POST /requests                 { module, flag, portal, page, note }
      DORAVO FINANCE (protect + financeOnly; listed in utils/financeScope.js)
        GET  /desk                     settings, host room, sign-ups, counts
+       GET  /desk/alerts              update 62: { approvals, decisions, refunds, openRequests, total }  the badge
        PUT  /desk/settings            { enabled, prices: { type: KSh }, setup, hosts: [key], supportPhone, manualPay, welcome,
                                         demo: { enabled, fee, days } }
        POST /desk/signups/:id/confirm { receipt }   a payment made by hand
        POST /desk/signups/:id/retry   make the school again (after adding a host)
        POST /desk/signups/:id/demo    update 60: { action: keep|extend, days }  a demo school
+       POST /desk/signups/:id/approve update 62: a free demo request -> made now, SMS to the requester
+       POST /desk/signups/:id/decline update 62: { note }
+       POST /desk/signups/:id/convert update 62: { receipt, amount, note }  bank payment / agreed price
+       POST /desk/signups/:id/delete  update 62: { reason }  delete a demo school (paid: half back)
+       POST /desk/signups/:id/refund  update 62: { receipt }  the refund was sent (M-Pesa code)
        GET  /desk/requests?status=    feature requests from schools
        POST /desk/requests/:id        { decision: approve|done|decline, note }
    Payments: Doravo's paybill (MPESA_*_MARKET), callback in routes/signupHooks.js. Data: platform database
@@ -46,6 +56,8 @@ function registryCtx(reg, db) {
     },
     perHost: () => reg().perHost(),
     setMiniStatus: (k, status, opts) => reg().setMiniStatus(k, status, opts), // update 60: demo schools end / come back
+    removeMini: (k, opts) => reg().removeMini(k, opts), // update 62: a demo school deleted by its admin or Finance
+    sms: require("../utils/signup/sms").platformSms(), // update 62: Doravo's own SMS
     candidates: () => db().listTenantKeys().filter((k) => !reg().isMini(k) && !(reg().isSuspended && reg().isSuspended(k))).sort(),
   };
 }
@@ -113,8 +125,23 @@ function createSignupRouter(deps = {}) {
     res.json({ requests: list.map(S.requestView) });
   }));
   // update 60: a demo school's admin sees when the demo ends
+  const stkQueryFn = () => { const c = mpesa.isConfigured ? mpesa.isConfigured("market") : true; return c && mpesa.stkQuery ? (t, id) => mpesa.stkQuery(t, id) : null; };
+  const tenantOf = (req) => String(req.tenant || (req.user || {}).tenant || "default").toLowerCase();
   router.get("/demo/mine", protect, schoolAdmin, wrap(async (req, res) => {
-    res.json(await S.demoInfo(await getStore(), req.tenant || (req.user || {}).tenant || "default"));
+    res.json(await S.demoInfo(await getStore(), tenantOf(req), { stkQuery: stkQueryFn(), ctx }));
+  }));
+  // update 62: the admin makes the demo a real school (M-Pesa for the balance) or deletes it
+  router.post("/demo/convert", protect, schoolAdmin, limiter(6, 60000), wrap(async (req, res) => {
+    let cb; try { cb = callbackUrl(); } catch { cb = ""; }
+    const configured = mpesa.isConfigured ? mpesa.isConfigured("market") : true;
+    res.json(await S.startConvert(await getStore(), tenantOf(req), { phone: (req.body || {}).phone }, ctx, { stkPush: configured ? (t, p) => mpesa.stkPush(t, p) : null, callbackUrl: cb }));
+  }));
+  router.post("/demo/delete", protect, schoolAdmin, limiter(6, 60000), wrap(async (req, res) => {
+    const t = tenantOf(req);
+    if (String((req.body || {}).confirm || "").trim().toLowerCase() !== t) return res.status(400).json({ message: `Type ${t} to confirm.` });
+    const store = await getStore();
+    const out = await S.deleteDemo(store, await store.signupByTenant(t), { by: `admin:${who(req)}`, reason: "Deleted by the school admin" }, ctx);
+    res.json({ ...out, message: `${out.schoolName} was deleted.${out.refund ? ` Doravo will send KSh ${out.refund} back to your phone.` : ""}` });
   }));
   router.post("/requests", protect, schoolAdmin, limiter(20, 60000), wrap(async (req, res) => {
     const t = req.tenant || (req.user || {}).tenant || "default";
@@ -127,6 +154,7 @@ function createSignupRouter(deps = {}) {
   /* ---------- Doravo Finance ---------- */
   const desk = [protect, financeOnly];
   router.get("/desk", ...desk, wrap(async (req, res) => res.json(await S.deskOverview(await getStore(), ctx))));
+  router.get("/desk/alerts", ...desk, wrap(async (req, res) => res.json(await S.deskAlerts(await getStore())))); // update 62: the Finance badge
   router.put("/desk/settings", ...desk, wrap(async (req, res) => {
     const store = await getStore();
     const v = S.cleanSettings(req.body, await store.getSettings());
@@ -149,6 +177,30 @@ function createSignupRouter(deps = {}) {
     const b = req.body || {};
     const out = await S.demoAction(await getStore(), parseInt(req.params.id, 10) || 0, { action: b.action, days: b.days }, ctx);
     res.json({ signup: out, message: b.action === "keep" ? `${out.schoolName} is kept. It is a regular school now.` : `${out.schoolName} now ends on ${new Date(out.expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "Africa/Nairobi" })}.` });
+  }));
+  // update 62: approve / decline free demo requests; make a demo a real school, delete it, record refunds
+  const sid = (req) => parseInt(req.params.id, 10) || 0;
+  router.post("/desk/signups/:id/approve", ...desk, wrap(async (req, res) => {
+    const out = await S.approveDemo(await getStore(), sid(req), { by: who(req) }, ctx);
+    res.json({ ...out, message: `Approved. ${out.signup.schoolName} is being made.${out.sms ? " The requester got an SMS." : ""}` });
+  }));
+  router.post("/desk/signups/:id/decline", ...desk, wrap(async (req, res) => {
+    const out = await S.declineDemo(await getStore(), sid(req), { note: (req.body || {}).note, by: who(req) }, ctx);
+    res.json({ ...out, message: `Declined.${out.sms ? " The requester got an SMS." : ""}` });
+  }));
+  router.post("/desk/signups/:id/convert", ...desk, wrap(async (req, res) => {
+    const b = req.body || {};
+    const out = await S.financeConvert(await getStore(), sid(req), { receipt: b.receipt, amount: b.amount, note: b.note, by: who(req) }, ctx);
+    res.json({ signup: out, message: `${out.schoolName} is now a real school.` });
+  }));
+  router.post("/desk/signups/:id/delete", ...desk, wrap(async (req, res) => {
+    const store = await getStore();
+    const out = await S.deleteDemo(store, await store.getSignup(sid(req)), { by: who(req), reason: (req.body || {}).reason }, ctx);
+    res.json({ ...out, message: `${out.schoolName} was deleted.${out.refund ? ` KSh ${out.refund} is now under Refunds due.` : ""}` });
+  }));
+  router.post("/desk/signups/:id/refund", ...desk, wrap(async (req, res) => {
+    const out = await S.markRefundPaid(await getStore(), sid(req), { receipt: (req.body || {}).receipt, by: who(req) }, ctx);
+    res.json({ signup: out, message: `Refund recorded for ${out.schoolName}.` });
   }));
   router.get("/desk/requests", ...desk, wrap(async (req, res) => {
     const status = ["open", "done", "declined"].includes(req.query.status) ? req.query.status : undefined;

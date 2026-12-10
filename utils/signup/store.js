@@ -5,6 +5,10 @@
      pf_signups           one row per school opened online (paid with M-Pesa to Doravo's paybill)
                           update 60: demo = a 7-day demo school (landing page "Create a demo school"); expires_at /
                           ended_at: the reconcile job suspends it when the days are over
+                          update 62: a FREE demo waits for Finance (status approval -> paid / declined); when its days
+                          are over the school is locked until its admin or Finance decides: outcome converted (the admin
+                          pays the balance with M-Pesa, convert_*) or deleted (status removed; a paid demo gets 50% back:
+                          refund_*)
      pf_feature_requests  a school's request for more modules; Finance approves (switches them on) or declines
    memoryStore() is the same thing in memory, for tests.
 ========================================================================= */
@@ -53,6 +57,16 @@ const SCHEMA = [
   `IF COL_LENGTH(N'pf_signups', N'demo') IS NULL ALTER TABLE pf_signups ADD demo BIT NOT NULL CONSTRAINT DF_pf_signups_demo DEFAULT 0`,
   `IF COL_LENGTH(N'pf_signups', N'expires_at') IS NULL ALTER TABLE pf_signups ADD expires_at DATETIME2 NULL`,
   `IF COL_LENGTH(N'pf_signups', N'ended_at') IS NULL ALTER TABLE pf_signups ADD ended_at DATETIME2 NULL`,
+  // update 62: approval of free demos, the decision when a demo ends (convert / delete), refunds, SMS results
+  ...[["approved_by", "NVARCHAR(120)"], ["approved_at", "DATETIME2"], ["outcome", "NVARCHAR(16)"], ["outcome_at", "DATETIME2"], ["outcome_by", "NVARCHAR(120)"],
+    ["convert_amount", "DECIMAL(12,2)"], ["convert_status", "NVARCHAR(16)"], ["convert_checkout_id", "NVARCHAR(80)"], ["convert_receipt", "NVARCHAR(40)"],
+    ["convert_started_at", "DATETIME2"], ["convert_note", "NVARCHAR(300)"], ["refund_amount", "DECIMAL(12,2)"], ["refund_status", "NVARCHAR(16)"],
+    ["refund_receipt", "NVARCHAR(40)"], ["refunded_at", "DATETIME2"], ["refund_by", "NVARCHAR(120)"], ["sms_note", "NVARCHAR(300)"]]
+    .map(([c, t]) => `IF COL_LENGTH(N'pf_signups', N'${c}') IS NULL ALTER TABLE pf_signups ADD ${c} ${t} NULL`),
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'pf_signups') AND name = N'IX_pf_signups_convert')
+    CREATE INDEX IX_pf_signups_convert ON pf_signups (convert_checkout_id)`,
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'pf_signups') AND name = N'UX_pf_signups_convert_receipt')
+    CREATE UNIQUE INDEX UX_pf_signups_convert_receipt ON pf_signups (convert_receipt) WHERE convert_receipt IS NOT NULL`,
   `IF OBJECT_ID(N'pf_feature_requests', N'U') IS NULL
   CREATE TABLE pf_feature_requests (
     id INT IDENTITY(1,1) PRIMARY KEY,
@@ -79,12 +93,17 @@ const SIGNUP_FIELDS = {
   paid_amount: sql.Decimal(12, 2), paid_at: sql.DateTime2, confirmed_by: sql.NVarChar(120), failure_reason: sql.NVarChar(400),
   host_key: sql.NVarChar(40), admin_hash: sql.NVarChar(100), ready_at: sql.DateTime2,
   demo: sql.Bit, expires_at: sql.DateTime2, ended_at: sql.DateTime2,
+  approved_by: sql.NVarChar(120), approved_at: sql.DateTime2, outcome: sql.NVarChar(16), outcome_at: sql.DateTime2, outcome_by: sql.NVarChar(120),
+  convert_amount: sql.Decimal(12, 2), convert_status: sql.NVarChar(16), convert_checkout_id: sql.NVarChar(80), convert_receipt: sql.NVarChar(40),
+  convert_started_at: sql.DateTime2, convert_note: sql.NVarChar(300), refund_amount: sql.Decimal(12, 2), refund_status: sql.NVarChar(16),
+  refund_receipt: sql.NVarChar(40), refunded_at: sql.DateTime2, refund_by: sql.NVarChar(120), sms_note: sql.NVarChar(300),
 };
 const REQUEST_FIELDS = {
   tenant_key: sql.NVarChar(40), school_name: sql.NVarChar(160), modules_json: sql.NVarChar(1000), note: sql.NVarChar(1000),
   requested_by: sql.NVarChar(120), status: sql.NVarChar(16), finance_note: sql.NVarChar(600), decided_by: sql.NVarChar(120),
 };
-const signupOut = (r) => r && ({ ...r, amount: r.amount == null ? null : Number(r.amount), paid_amount: r.paid_amount == null ? null : Number(r.paid_amount), manual: !!r.manual, demo: !!r.demo });
+const num = (v) => (v == null ? null : Number(v));
+const signupOut = (r) => r && ({ ...r, amount: num(r.amount), paid_amount: num(r.paid_amount), convert_amount: num(r.convert_amount), refund_amount: num(r.refund_amount), manual: !!r.manual, demo: !!r.demo });
 const requestOut = (r) => r && ({ ...r, modules: (() => { try { const v = JSON.parse(r.modules_json || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } })() });
 const pick = (obj, fields) => Object.keys(obj).filter((k) => Object.prototype.hasOwnProperty.call(fields, k));
 
@@ -117,13 +136,20 @@ function sqlStore(pool) {
           WHERE id=@id${from.length ? ` AND status IN (${from.join(", ")})` : ""}`);
         return (r.rowsAffected || [0])[0] > 0;
       } catch (e) {
-        if (/UX_pf_signups_receipt|duplicate key/i.test(String(e.message))) throw Object.assign(new Error("receipt already used"), { code: "DUP" });
+        if (/UX_pf_signups_receipt|UX_pf_signups_convert_receipt|duplicate key/i.test(String(e.message))) throw Object.assign(new Error("receipt already used"), { code: "DUP" });
         throw e;
       }
     },
     async getSignup(id) { return signupOut((await pool.request().input("id", sql.Int, id).query("SELECT * FROM pf_signups WHERE id=@id")).recordset[0]); },
     async signupByToken(t) { return signupOut((await pool.request().input("t", sql.NVarChar(64), t).query("SELECT * FROM pf_signups WHERE token=@t")).recordset[0]); },
     async signupByCheckout(c) { return signupOut((await pool.request().input("c", sql.NVarChar(80), c).query("SELECT TOP 1 * FROM pf_signups WHERE checkout_request_id=@c")).recordset[0]); },
+    // update 62: the M-Pesa prompt for turning a demo into a real school
+    async signupByConvertCheckout(c) { return signupOut((await pool.request().input("c", sql.NVarChar(80), c).query("SELECT TOP 1 * FROM pf_signups WHERE convert_checkout_id=@c")).recordset[0]); },
+    async convertPrompts(newest, oldest) {
+      const r = await pool.request().input("a", sql.DateTime2, newest).input("b", sql.DateTime2, oldest)
+        .query("SELECT * FROM pf_signups WHERE convert_status = N'pending' AND convert_checkout_id IS NOT NULL AND convert_started_at <= @a AND convert_started_at >= @b");
+      return r.recordset.map(signupOut);
+    },
     async listSignups({ status, limit = 300 } = {}) {
       const req = pool.request().input("n", sql.Int, Math.min(1000, limit));
       if (status) req.input("s", sql.NVarChar(16), status);
@@ -133,7 +159,7 @@ function sqlStore(pool) {
     /* keys and hosts held by sign-ups still going on (paid or waiting for payment in the last 30 minutes) */
     async activeSignups(since) {
       const r = await pool.request().input("d", sql.DateTime2, since)
-        .query("SELECT id, tenant_key, host_key, status FROM pf_signups WHERE status IN (N'paid', N'creating') OR (status = N'pending' AND (manual = 1 OR created_at >= @d))");
+        .query("SELECT id, tenant_key, host_key, status FROM pf_signups WHERE status IN (N'paid', N'creating', N'approval') OR (status = N'pending' AND (manual = 1 OR created_at >= @d))");
       return r.recordset;
     },
     async pendingPrompts(newest, oldest) {
@@ -150,7 +176,7 @@ function sqlStore(pool) {
     /* update 60: one demo school per phone number (a demo that did not go through does not count) */
     async demoByPhone(phone, since) {
       const r = await pool.request().input("p", sql.NVarChar(20), phone).input("d", sql.DateTime2, since)
-        .query("SELECT TOP 1 * FROM pf_signups WHERE demo = 1 AND phone = @p AND status NOT IN (N'failed', N'cancelled') AND created_at >= @d ORDER BY id DESC");
+        .query("SELECT TOP 1 * FROM pf_signups WHERE demo = 1 AND phone = @p AND status NOT IN (N'failed', N'cancelled', N'declined') AND created_at >= @d ORDER BY id DESC");
       return signupOut(r.recordset[0]);
     },
     async signupByTenant(key) {
@@ -188,7 +214,8 @@ function memoryStore() {
   const requests = [];
   let sid = 0; let rid = 0;
   const copy = (x) => (x ? JSON.parse(JSON.stringify(x)) : x);
-  const out = (r) => (r ? { ...copy(r), paid_at: r.paid_at, created_at: r.created_at, ready_at: r.ready_at, expires_at: r.expires_at || null, ended_at: r.ended_at || null, demo: !!r.demo } : r);
+  const DATES = ["paid_at", "created_at", "ready_at", "expires_at", "ended_at", "approved_at", "outcome_at", "convert_started_at", "refunded_at"];
+  const out = (r) => { if (!r) return r; const o = { ...copy(r), demo: !!r.demo }; for (const d of DATES) o[d] = r[d] || null; return o; };
   return {
     async getSettings() { return copy(settings); },
     async saveSettings(v) { settings = copy(v); },
@@ -197,22 +224,27 @@ function memoryStore() {
       const r = signups.find((x) => x.id === id);
       if (!r || (onlyFrom && !onlyFrom.includes(r.status))) return false;
       if (patch.mpesa_receipt && signups.some((x) => x.id !== id && x.mpesa_receipt === patch.mpesa_receipt)) throw Object.assign(new Error("receipt already used"), { code: "DUP" });
+      if (patch.convert_receipt && signups.some((x) => x.id !== id && x.convert_receipt === patch.convert_receipt)) throw Object.assign(new Error("receipt already used"), { code: "DUP" });
       Object.assign(r, patch, { updated_at: new Date() });
       return true;
     },
     async getSignup(id) { return out(signups.find((x) => x.id === id)); },
     async signupByToken(t) { return out(signups.find((x) => x.token === t)); },
     async signupByCheckout(c) { return out(signups.find((x) => x.checkout_request_id === c)); },
+    async signupByConvertCheckout(c) { return out(signups.find((x) => x.convert_checkout_id === c)); },
+    async convertPrompts(newest, oldest) {
+      return signups.filter((x) => x.convert_status === "pending" && x.convert_checkout_id && new Date(x.convert_started_at) <= newest && new Date(x.convert_started_at) >= oldest).map(out);
+    },
     async listSignups({ status } = {}) { return signups.filter((x) => !status || x.status === status).slice().reverse().map(out); },
     async activeSignups(since) {
-      return signups.filter((x) => ["paid", "creating"].includes(x.status) || (x.status === "pending" && (x.manual || new Date(x.created_at) >= since)))
+      return signups.filter((x) => ["paid", "creating", "approval"].includes(x.status) || (x.status === "pending" && (x.manual || new Date(x.created_at) >= since)))
         .map((x) => ({ id: x.id, tenant_key: x.tenant_key, host_key: x.host_key, status: x.status }));
     },
     async pendingPrompts(newest, oldest) {
       return signups.filter((x) => x.status === "pending" && !x.manual && x.checkout_request_id && new Date(x.created_at) <= newest && new Date(x.created_at) >= oldest).map(out);
     },
     async demosDue(at) { return signups.filter((x) => x.demo && x.status === "ready" && !x.ended_at && x.expires_at && new Date(x.expires_at) <= at).map(out); },
-    async demoByPhone(phone, since) { return out(signups.slice().reverse().find((x) => x.demo && x.phone === phone && !["failed", "cancelled"].includes(x.status) && new Date(x.created_at) >= since)); },
+    async demoByPhone(phone, since) { return out(signups.slice().reverse().find((x) => x.demo && x.phone === phone && !["failed", "cancelled", "declined"].includes(x.status) && new Date(x.created_at) >= since)); },
     async signupByTenant(key) { return out(signups.slice().reverse().find((x) => x.tenant_key === key && ["creating", "ready"].includes(x.status))); },
     async insertRequest(row) { rid += 1; requests.push({ id: rid, status: "open", created_at: new Date(), ...row }); return rid; },
     async updateRequest(id, patch) { const r = requests.find((x) => x.id === id); if (r) Object.assign(r, patch, { updated_at: new Date() }); },

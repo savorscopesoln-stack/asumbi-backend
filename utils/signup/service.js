@@ -17,6 +17,18 @@
    DEMO SCHOOLS (update 60): the landing page's "Create a demo school" opens /start-school?demo=1. Same flow, but
      any school type, the demo fee Finance set (0 = free, no M-Pesa), one demo per phone number in 90 days, and
      the school is suspended (nothing deleted) when its days are over (default 7). Finance can keep it or add days.
+   APPROVAL, DECISION, REFUND (update 62):
+     - a FREE demo waits for Doravo Finance: status approval -> (approveDemo) paid -> creating -> ready, or
+       (declineDemo) declined. Doravo gets an SMS (settings.supportPhone), the requester gets the answer by SMS,
+       and the order page offers WhatsApp. A paid demo is made at once after M-Pesa, as before.
+     - when the days are over the school is LOCKED (registry status "locked"): only its admin can sign in, to
+       a page where they make it a real school or delete it. Finance sees it under Decisions until then; nothing
+       is deleted by itself.
+     - make it a real school (convert): the admin pays the balance with M-Pesa (fee for the school type minus
+       what the demo cost), or Finance records a bank payment / agreed price. The school is permanent at once.
+     - delete: the school and its data go; a PAID demo gets half its fee back (Finance > Refunds due, paid by
+       hand, M-Pesa code recorded).
+     Doravo's SMS: utils/signup/sms.js (ctx.sms; skipped when not set up).
    Feature requests: a school admin asks for a module or page from the "Not included in your plan" page;
    Finance switches it on (deps.enable) or declines.
 ========================================================================= */
@@ -33,6 +45,21 @@ const iso = (d) => (d ? new Date(d).toISOString() : null);
 const HOLD_MS = 30 * 60000; // a pending sign-up holds its key for 30 minutes
 const DAY_MS = 86400000;
 const DEMO_PHONE_DAYS = 90; // one demo school per phone number in this many days
+const CONVERT_WAIT_MS = 3 * 60000; // an M-Pesa prompt for converting a demo is "in progress" this long
+const phone0 = (p) => (p ? `0${String(p).slice(-9)}` : "");
+const siteUrl = () => String(process.env.PUBLIC_SITE_URL || "www.doravocore.co.ke").replace(/^https?:\/\//, "").replace(/\/+$/, "");
+const half = (n) => Math.round((Number(n) || 0) * 50) / 100;
+const typeLabel = (t) => (P.isKnownType(t) ? P.getType(t).short || P.getType(t).label : t);
+const ksh = (n) => `KSh ${Number(n || 0).toLocaleString("en-KE", { maximumFractionDigits: 2 })}`;
+
+/* update 62: Doravo's own SMS. Never throws, never waits more than 8 s: -> { ok, reason } */
+async function notify(ctx, to, message) {
+  if (!ctx || !ctx.sms || !to) return { ok: false, reason: !to ? "no phone number" : "SMS not set up" };
+  try {
+    return await Promise.race([ctx.sms.send(to, message), new Promise((r) => setTimeout(() => r({ ok: false, reason: "SMS timed out" }), 8000).unref?.())]);
+  } catch (e) { return { ok: false, reason: e.message }; }
+}
+const smsNote = (who, r) => (r && r.ok ? null : `SMS to ${who} not sent: ${(r && r.reason) || "unknown"}`.slice(0, 300));
 
 const DEMO_DEFAULTS = Object.freeze({ enabled: false, fee: 0, days: 7 });
 const DEFAULTS = Object.freeze({ enabled: false, prices: {}, setup: null, hosts: [], supportPhone: "", manualPay: "", welcome: "", demo: DEMO_DEFAULTS });
@@ -182,19 +209,22 @@ async function startSignup(store, body, ctx, deps = {}, now = Date.now()) {
   if (k.error) throw err(409, k.error);
   if (demo) {
     const had = await store.demoByPhone(v.phone, new Date(now - DEMO_PHONE_DAYS * DAY_MS));
+    if (had && had.status === "approval") throw err(409, `${phone0(v.phone)} already asked for a demo school (${had.school_name}). Doravo will answer by SMS soon${s.supportPhone ? `, or call ${s.supportPhone}` : ""}.`); // update 62
     if (had) throw err(409, `0${v.phone.slice(-9)} already opened a demo school (${had.school_name}, sign in as admin@${had.tenant_key}). To keep it or get more days, contact Doravo${s.supportPhone ? ` on ${s.supportPhone}` : ""}.`);
   }
   const hash = await (deps.hash || ((pw) => require("bcryptjs").hash(pw, 10)))(v.password);
   const token = crypto.randomBytes(18).toString("base64url");
   const id = await store.insertSignup({
     token, school_name: v.schoolName, school_type: v.type, tenant_key: k.key, motto: v.motto || null, contact_name: v.contactName,
-    phone: v.phone, email: v.email || null, amount: plan.price, status: free ? "paid" : "pending", admin_hash: hash, demo,
-    ...(free ? { paid_amount: 0, paid_at: new Date(now), confirmed_by: "free demo" } : {}),
+    phone: v.phone, email: v.email || null, amount: plan.price, status: free ? "approval" : "pending", admin_hash: hash, demo,
+    ...(free ? { paid_amount: 0 } : {}),
   });
   const base = { token, amount: plan.price, key: k.key, login: `admin@${k.key}`, accountRef: accountRef(id), demo, days: demo ? p.demo.days : null };
-  if (free) { // no M-Pesa: make it now (the order page follows it)
-    await provision(store, id, ctx, now);
-    return { ...base, status: "paid", message: "Making your demo school." };
+  if (free) { // update 62: no M-Pesa; Doravo Finance approves it first (approveDemo), Doravo gets an SMS
+    const sms = await notify(ctx, s.supportPhone, `Doravo: new demo school request ${accountRef(id)}: ${v.schoolName} (${plan.short || plan.label}), ${v.contactName} ${phone0(v.phone)}. Approve or decline it in Finance > Online sign-up > Approvals.`);
+    if (!sms.ok) await store.updateSignup(id, { sms_note: smsNote("Doravo", sms) });
+    return { ...base, status: "approval", supportPhone: s.supportPhone,
+      message: `Request sent. Doravo will approve your demo school soon. You will get an SMS on ${phone0(v.phone)}.` };
   }
   try {
     if (!deps.stkPush) throw Object.assign(new Error("M-Pesa is not set up"), { status: 503 });
@@ -265,7 +295,15 @@ async function completePayment(store, id, { receipt, amount, confirmedBy } = {},
 async function handleStkCallback(store, parsed, ctx) {
   if (!parsed || !parsed.checkoutRequestId) return { ok: false, reason: "not an STK callback" };
   const r = await store.signupByCheckout(parsed.checkoutRequestId);
-  if (!r) return { ok: false, reason: "unknown checkout id" };
+  if (!r) { // update 62: the prompt for turning a demo into a real school
+    const c = store.signupByConvertCheckout ? await store.signupByConvertCheckout(parsed.checkoutRequestId) : null;
+    if (!c) return { ok: false, reason: "unknown checkout id" };
+    if (parsed.state !== "success") {
+      if (c.convert_status === "pending") await store.updateSignup(c.id, { convert_status: parsed.state === "cancelled" ? "cancelled" : "failed", convert_note: String(parsed.resultDesc || "").slice(0, 300) });
+      return { ok: true, state: parsed.state, id: c.id };
+    }
+    return finishConvert(store, c.id, { receipt: parsed.receipt, amount: parsed.amount, by: "mpesa" }, ctx);
+  }
   if (parsed.state !== "success") {
     await store.updateSignup(r.id, { status: parsed.state === "cancelled" ? "cancelled" : "failed", failure_reason: String(parsed.resultDesc || "").slice(0, 300) }, ["pending"]);
     return { ok: true, state: parsed.state, id: r.id };
@@ -296,7 +334,8 @@ async function followSchool(store, r, ctx, now = Date.now()) {
 }
 
 const freeDemoText = { paid: "Getting your demo school ready", creating: "Making your demo school", ready: "Your demo school is ready" }; // update 60: nothing was paid
-const stepText = { pending: "Waiting for your M-Pesa payment", paid: "Payment received. Getting your school ready", creating: "Payment received. Making your school", ready: "Your school is ready", failed: "Payment not completed", cancelled: "Payment cancelled" };
+const stepText = { approval: "Waiting for Doravo to approve your demo school", declined: "Your demo request was not approved", removed: "This demo school was deleted", // update 62
+  pending: "Waiting for your M-Pesa payment", paid: "Payment received. Getting your school ready", creating: "Payment received. Making your school", ready: "Your school is ready", failed: "Payment not completed", cancelled: "Payment cancelled" };
 
 /* PUBLIC: the order page polls this */
 async function orderStatus(store, token, ctx, deps = {}, now = Date.now()) {
@@ -318,6 +357,7 @@ async function orderStatus(store, token, ctx, deps = {}, now = Date.now()) {
     amount: r.amount, manual: !!r.manual, accountRef: accountRef(r.id), receipt: r.mpesa_receipt || "", note: r.failure_reason || "",
     progress: m && m.progress ? m.progress.step : null,
     demo: !!r.demo, expiresAt: iso(r.expires_at), ended: !!r.ended_at,
+    ...(["approval", "declined"].includes(r.status) ? { supportPhone: mergeSettings(await store.getSettings()).supportPhone, contactName: r.contact_name, phone: phone0(r.phone) } : {}),
   };
 }
 
@@ -333,23 +373,47 @@ async function reconcile(store, ctx, stkQuery, now = Date.now()) {
   let made = 0;
   for (const r of await store.listSignups({ status: "paid", limit: 50 })) if ((await provision(store, r.id, ctx, now)).ok) made += 1;
   for (const r of await store.listSignups({ status: "creating", limit: 50 })) await followSchool(store, r, ctx, now);
+  if (stkQuery && store.convertPrompts) { // update 62: lost callbacks of "make it a real school"
+    for (const r of await store.convertPrompts(new Date(now - 20000), new Date(now - 30 * 60000))) {
+      const q = await askConvert(store, r, stkQuery, ctx, now);
+      if (q && q.ok && !q.already) paid += 1;
+    }
+  }
+  if (!ctx._relocked) { ctx._relocked = true; await relockOldDemos(store, ctx).catch(() => {}); }
   const ended = await endDemos(store, ctx, now);
   return { paid, made, ended };
 }
 
-/* update 60: a demo school whose days are over is suspended (nothing is deleted; Finance can keep it) */
-const endNote = (r, s) => `This demo school ended on ${new Date(r.expires_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Nairobi" })}. To keep it, contact Doravo${s.supportPhone ? ` on ${s.supportPhone}` : ""}.`;
+/* update 60: a demo school whose days are over stops (nothing is deleted).
+   update 62: it is LOCKED, not suspended: its admin can still sign in to make it a real school or delete it. */
+const endDate = (r) => new Date(r.expires_at || Date.now()).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Nairobi" });
+const endNote = (r, s) => `The free days of this demo school ended on ${endDate(r)}. The school admin can sign in to make it a real school or delete it.${s.supportPhone ? ` Help: Doravo on ${s.supportPhone}.` : ""}`;
+/* demos paused before update 62 (suspended) are locked once, so their admin can decide too */
+async function relockOldDemos(store, ctx) {
+  if (!ctx.setMiniStatus || !ctx.miniOf) return 0;
+  const s = mergeSettings(await store.getSettings());
+  let n = 0;
+  for (const r of await store.listSignups({ status: "ready", limit: 300 })) {
+    if (!r.demo || !r.ended_at || r.outcome) continue;
+    const m = ctx.miniOf(r.tenant_key);
+    if (!m || m.status !== "suspended") continue;
+    try { await ctx.setMiniStatus(r.tenant_key, "locked", { note: endNote(r, s) }); n += 1; } catch { /* next restart */ }
+  }
+  return n;
+}
 async function endDemos(store, ctx, now = Date.now()) {
   if (!store.demosDue || !ctx.setMiniStatus) return 0;
   const s = mergeSettings(await store.getSettings());
   let n = 0;
   for (const r of await store.demosDue(new Date(now))) {
     try {
-      await ctx.setMiniStatus(r.tenant_key, "suspended", { note: endNote(r, s) });
+      await ctx.setMiniStatus(r.tenant_key, "locked", { note: endNote(r, s) });
     } catch (e) {
       if (!/not.*suspend|Only a ready/i.test(String(e.message))) continue; // try again next minute
     }
     await store.updateSignup(r.id, { ended_at: new Date(now) });
+    const sms = await notify(ctx, r.phone, `Doravo: the free days of your demo school ${r.school_name} are over. Sign in as admin@${r.tenant_key} at ${siteUrl()} to make it a real school or delete it.`);
+    if (!sms.ok) await store.updateSignup(r.id, { sms_note: smsNote("the school", sms) });
     n += 1;
   }
   return n;
@@ -362,12 +426,14 @@ async function demoAction(store, id, { action, days } = {}, ctx, now = Date.now(
   if (!r.demo) throw err(409, "This is not a demo school.");
   if (r.status !== "ready") throw err(409, "The demo school is not ready yet.");
   if (!["keep", "extend"].includes(action)) throw err(400, "Pick keep or extend.");
+  if (r.outcome) throw err(409, "A decision was made for this school already.");
   const s = mergeSettings(await store.getSettings());
   if (r.ended_at && ctx.setMiniStatus) {
-    try { await ctx.setMiniStatus(r.tenant_key, "active"); } catch (e) { if (!/not suspended/i.test(String(e.message))) throw e; }
+    try { await ctx.setMiniStatus(r.tenant_key, "active"); } catch (e) { if (!/not suspended/i.test(String(e.message))) throw e; } // update 62: also unlocks
   }
   if (action === "keep") {
-    await store.updateSignup(id, { demo: false, expires_at: null, ended_at: null });
+    if (r.outcome) throw err(409, r.outcome === "converted" ? "This school is a real school already." : "This demo school was deleted.");
+    await store.updateSignup(id, { demo: false, expires_at: null, ended_at: null, outcome: "converted", outcome_at: new Date(now), outcome_by: "finance", convert_note: "Kept by Finance" });
   } else {
     const add = Number.isInteger(Number(days)) && Number(days) >= 1 && Number(days) <= 60 ? Number(days) : s.demo.days;
     const from = Math.max(now, r.expires_at ? new Date(r.expires_at).getTime() : now);
@@ -376,26 +442,208 @@ async function demoAction(store, id, { action, days } = {}, ctx, now = Date.now(
   return signupView(await store.getSignup(id), ctx);
 }
 
-/* update 60: the school's own admin sees when its demo ends */
-async function demoInfo(store, tenant) {
-  const r = store.signupByTenant ? await store.signupByTenant(String(tenant || "").toLowerCase()) : null;
-  if (!r || !r.demo || r.status !== "ready") return { demo: false };
+/* update 60: the school's own admin sees when its demo ends.
+   update 62: and what making it a real school costs (balance) or what deleting it gives back (refund). */
+const demoMoney = (s, r) => {
+  const price = Number(s.prices[r.school_type] || 0);
+  const paid = Number(r.paid_amount || 0);
+  return { price, paid, balance: price > 0 ? Math.max(0, Math.ceil(price - paid)) : null, refund: paid > 0 ? half(paid) : 0 };
+};
+async function demoInfo(store, tenant, deps = {}, now = Date.now()) {
+  let r = store.signupByTenant ? await store.signupByTenant(String(tenant || "").toLowerCase()) : null;
+  if (!r || !r.demo || r.status !== "ready" || r.outcome) return { demo: false };
+  if (r.convert_status === "pending" && deps.stkQuery && r.convert_checkout_id && now - new Date(r.convert_started_at).getTime() > 15000) {
+    await askConvert(store, r, deps.stkQuery, deps.ctx || {}, now);
+    r = await store.getSignup(r.id);
+    if (!r.demo || r.outcome) return { demo: false, converted: r.outcome === "converted" };
+  }
   const s = mergeSettings(await store.getSettings());
-  return { demo: true, endsAt: iso(r.expires_at), supportPhone: s.supportPhone };
+  const money = demoMoney(s, r);
+  return {
+    demo: true, endsAt: iso(r.expires_at), ended: !!r.ended_at, supportPhone: s.supportPhone, manualPay: s.manualPay,
+    schoolName: r.school_name, key: r.tenant_key, typeLabel: typeLabel(r.school_type), phone: phone0(r.phone), accountRef: accountRef(r.id),
+    ...money, priceSet: money.price > 0,
+    convert: r.convert_status ? { status: r.convert_status, amount: r.convert_amount, note: r.convert_note || "", inProgress: r.convert_status === "pending" && now - new Date(r.convert_started_at).getTime() < CONVERT_WAIT_MS } : null,
+  };
+}
+
+/* ---------------- update 62: approve / decline a free demo ---------------- */
+async function approveDemo(store, id, { by } = {}, ctx, now = Date.now()) {
+  const r = await store.getSignup(id);
+  if (!r) throw err(404, "Sign-up not found.");
+  if (!r.demo || r.status !== "approval") throw err(409, "This request was answered already.");
+  const moved = await store.updateSignup(id, { status: "paid", paid_amount: 0, paid_at: new Date(now), confirmed_by: "free demo",
+    approved_by: str(by, 120) || "finance", approved_at: new Date(now), failure_reason: null }, ["approval"]);
+  if (!moved) throw err(409, "This request was answered already.");
+  const out = await provision(store, id, ctx, now);
+  const s = mergeSettings(await store.getSettings());
+  const sms = await notify(ctx, r.phone, `Doravo: your demo school ${r.school_name} is approved. Sign in at ${siteUrl()} as admin@${r.tenant_key} with the password you chose. It is free for ${s.demo.days} days.`);
+  await store.updateSignup(id, { sms_note: smsNote("the requester", sms) });
+  return { signup: signupView(await store.getSignup(id), ctx, s), made: out.ok, sms: sms.ok };
+}
+
+async function declineDemo(store, id, { note, by } = {}, ctx) {
+  const r = await store.getSignup(id);
+  if (!r) throw err(404, "Sign-up not found.");
+  if (!r.demo || r.status !== "approval") throw err(409, "This request was answered already.");
+  const why = str(note, 300);
+  if (!(await store.updateSignup(id, { status: "declined", failure_reason: why || "Not approved.", outcome_by: str(by, 120) || "finance" }, ["approval"]))) throw err(409, "This request was answered already.");
+  const s = mergeSettings(await store.getSettings());
+  const sms = await notify(ctx, r.phone, `Doravo: your demo school request for ${r.school_name} was not approved.${why ? ` ${why}` : ""}${s.supportPhone ? ` Questions: ${s.supportPhone}.` : ""}`);
+  await store.updateSignup(id, { sms_note: smsNote("the requester", sms) });
+  return { signup: signupView(await store.getSignup(id), ctx, s), sms: sms.ok };
+}
+
+/* ---------------- update 62: make a demo a real school, or delete it ---------------- */
+const decidable = (r) => {
+  if (!r) throw err(404, "This is not a demo school.");
+  if (r.outcome === "converted" || (!r.demo && r.status === "ready")) throw err(409, "This school is a real school already.");
+  if (r.outcome === "deleted" || r.status === "removed") throw err(409, "This demo school was deleted.");
+  if (!r.demo || r.status !== "ready") throw err(409, "The demo school is not ready yet.");
+};
+
+/* the school admin pays the balance with M-Pesa. deps: { stkPush, callbackUrl } */
+async function startConvert(store, tenant, { phone } = {}, ctx, deps = {}, now = Date.now()) {
+  const r = store.signupByTenant ? await store.signupByTenant(String(tenant || "").toLowerCase()) : null;
+  decidable(r);
+  const s = mergeSettings(await store.getSettings());
+  const money = demoMoney(s, r);
+  const help = s.supportPhone ? ` Contact Doravo on ${s.supportPhone}.` : " Contact Doravo.";
+  if (!money.price) throw err(409, `Doravo has not set the price for ${typeLabel(r.school_type)} schools yet.${help}`);
+  if (r.convert_status === "pending" && now - new Date(r.convert_started_at).getTime() < CONVERT_WAIT_MS) {
+    throw err(409, `We already sent an M-Pesa prompt for ${ksh(r.convert_amount)}. Enter your PIN on your phone, or try again in 3 minutes.`);
+  }
+  if (money.balance <= 0) {
+    await finishConvert(store, r.id, { amount: 0, by: "admin", note: "The demo fee covered the price", agreed: true }, ctx, now);
+    return { status: "converted", amount: 0, message: `${r.school_name} is now a real school.` };
+  }
+  const payer = msisdn(phone) || r.phone;
+  try {
+    if (!deps.stkPush) throw Object.assign(new Error("M-Pesa is not set up"), { status: 503 });
+    if (deps.callbackUrl !== undefined && !/^https:\/\/[^/\s]+\//i.test(String(deps.callbackUrl || ""))) throw Object.assign(new Error("M-Pesa callback URL is not set"), { status: 503 });
+    const out = await deps.stkPush("market", { phone: payer, amount: money.balance, accountRef: accountRef(r.id), description: "Doravo school", callbackUrl: deps.callbackUrl });
+    await store.updateSignup(r.id, { convert_checkout_id: out.checkoutRequestId || null, convert_amount: money.balance, convert_status: "pending", convert_started_at: new Date(now), convert_note: null });
+    return { status: "pending", amount: money.balance, message: out.customerMessage || `Check ${phone0(payer)} and enter your M-Pesa PIN to pay ${ksh(money.balance)}.` };
+  } catch (e) {
+    if (e.status === 503) {
+      await store.updateSignup(r.id, { convert_amount: money.balance, convert_status: "manual", convert_started_at: new Date(now), convert_note: null });
+      return { status: "manual", amount: money.balance,
+        message: s.manualPay ? `${s.manualPay} Use account ${accountRef(r.id)} and ${ksh(money.balance)}. Doravo makes it a real school when the payment arrives.`
+          : `The M-Pesa prompt is not available right now.${help} Say "${accountRef(r.id)}".` };
+    }
+    throw err(502, `M-Pesa could not send the prompt (${String(e.message || "error").slice(0, 120)}). No money was taken. Try again in a minute.`);
+  }
+}
+
+async function askConvert(store, r, stkQuery, ctx, now = Date.now()) {
+  try {
+    const q = await stkQuery("market", r.convert_checkout_id);
+    if (!q) return null;
+    if (q.state === "success") return finishConvert(store, r.id, { amount: r.convert_amount, by: "mpesa-status" }, ctx, now);
+    if ((q.state === "failed" || q.state === "cancelled") && r.convert_status === "pending") await store.updateSignup(r.id, { convert_status: q.state, convert_note: String(q.resultDesc || "").slice(0, 300) });
+    return q;
+  } catch { return null; }
+}
+
+/* the money arrived (M-Pesa callback / status answer) or Finance recorded it: the school is permanent */
+async function finishConvert(store, id, { receipt, amount, by, note, agreed } = {}, ctx = {}, now = Date.now()) {
+  const r = await store.getSignup(id);
+  if (!r) return { ok: false, reason: "sign-up not found" };
+  if (r.outcome === "converted") return { ok: true, already: true, id };
+  if (r.outcome === "deleted") return { ok: false, reason: "the demo school was deleted before the payment arrived; refund it by hand" };
+  const paid = amount == null ? Number(r.convert_amount || 0) : Number(amount);
+  if (!agreed && r.convert_amount != null && paid + 0.001 < Number(r.convert_amount)) {
+    await store.updateSignup(id, { convert_status: "failed", convert_note: `Paid ${ksh(paid)}, the balance is ${ksh(r.convert_amount)}. Doravo Finance will contact you.` });
+    return { ok: false, reason: "underpaid" };
+  }
+  try {
+    await store.updateSignup(id, { convert_status: "paid", convert_receipt: receipt ? String(receipt).slice(0, 40) : null, convert_amount: paid,
+      convert_note: note ? str(note, 300) : null, outcome: "converted", outcome_at: new Date(now), outcome_by: str(by, 120) || null, demo: false, expires_at: null, ended_at: null });
+  } catch (e) {
+    if (e.code === "DUP") return { ok: false, reason: "that M-Pesa receipt was used for another payment" };
+    throw e;
+  }
+  if (ctx.setMiniStatus && ctx.miniOf) {
+    const m = ctx.miniOf(r.tenant_key);
+    if (m && ["locked", "suspended"].includes(m.status)) await ctx.setMiniStatus(r.tenant_key, "active").catch(() => {});
+  }
+  const sms = await notify(ctx, r.phone, `Doravo: ${r.school_name} is now a full Doravo school.${receipt ? ` Payment ${receipt} received.` : ""} Thank you.`);
+  if (!sms.ok) await store.updateSignup(id, { sms_note: smsNote("the school", sms) });
+  return { ok: true, id };
+}
+
+/* Finance: a bank payment, cash, or an agreed price */
+async function financeConvert(store, id, { receipt, amount, note, by } = {}, ctx, now = Date.now()) {
+  const r = await store.getSignup(id);
+  decidable(r);
+  const code = String(receipt || "").trim().toUpperCase().replace(/\s+/g, "");
+  const why = str(note, 300);
+  if (code && !/^[A-Z0-9-]{4,40}$/.test(code)) throw err(400, "The payment reference has letters and numbers only.");
+  if (!code && why.length < 3) throw err(400, "Type the M-Pesa or bank reference, or a note such as \"agreed price\".");
+  let paid = null;
+  if (amount !== undefined && amount !== null && amount !== "") {
+    paid = Number(amount);
+    if (!Number.isFinite(paid) || paid < 0 || paid > 10000000) throw err(400, "The amount must be a number (0 or more).");
+  }
+  const s = mergeSettings(await store.getSettings());
+  if (paid == null) paid = demoMoney(s, r).balance || 0;
+  const out = await finishConvert(store, id, { receipt: code || null, amount: paid, by: str(by, 120) || "finance", note: why || null, agreed: true }, ctx, now);
+  if (!out.ok) throw err(409, `Could not do it: ${out.reason}.`);
+  return signupView(await store.getSignup(id), ctx, s);
+}
+
+/* the school admin (key typed to confirm) or Finance deletes a demo school. A paid demo: half back. */
+async function deleteDemo(store, r, { by, reason } = {}, ctx, now = Date.now()) {
+  decidable(r);
+  if (r.convert_status === "pending" && now - new Date(r.convert_started_at).getTime() < CONVERT_WAIT_MS) throw err(409, "An M-Pesa payment for this school is in progress. Try again in 3 minutes.");
+  if (!ctx.removeMini) throw err(503, "Cannot delete schools from here right now.");
+  try { await ctx.removeMini(r.tenant_key, { demo: true }); } catch (e) { if (e.status !== 404) throw err(e.status || 500, e.message); }
+  const refund = Number(r.paid_amount) > 0 ? half(r.paid_amount) : 0;
+  await store.updateSignup(r.id, { status: "removed", outcome: "deleted", outcome_at: new Date(now), outcome_by: str(by, 120) || null,
+    refund_amount: refund || null, refund_status: refund ? "due" : null, failure_reason: str(reason, 300) || null });
+  const sms = await notify(ctx, r.phone, `Doravo: the demo school ${r.school_name} was deleted.${refund ? ` Doravo will send ${ksh(refund)} (half the demo fee) to ${phone0(r.phone)}.` : ""}`);
+  if (!sms.ok) await store.updateSignup(r.id, { sms_note: smsNote("the school", sms) });
+  return { refund, schoolName: r.school_name };
+}
+
+/* Finance sent the refund by hand */
+async function markRefundPaid(store, id, { receipt, by } = {}, ctx, now = Date.now()) {
+  const code = String(receipt || "").trim().toUpperCase().replace(/\s+/g, "");
+  if (!RECEIPT_RE.test(code)) throw err(400, "Type the M-Pesa code of the refund, e.g. TKA1B2C3D4.");
+  const r = await store.getSignup(id);
+  if (!r) throw err(404, "Sign-up not found.");
+  if (r.refund_status !== "due") throw err(409, r.refund_status === "paid" ? "This refund was recorded already." : "No refund is due for this school.");
+  await store.updateSignup(id, { refund_status: "paid", refund_receipt: code, refunded_at: new Date(now), refund_by: str(by, 120) || "finance" });
+  const sms = await notify(ctx, r.phone, `Doravo: we sent you ${ksh(r.refund_amount)}, half the demo fee for ${r.school_name}. M-Pesa ${code}.`);
+  if (!sms.ok) await store.updateSignup(id, { sms_note: smsNote("the school", sms) });
+  return signupView(await store.getSignup(id), ctx);
 }
 
 /* ---------------- Finance desk ---------------- */
-const signupView = (r, ctx) => ({
+const signupView = (r, ctx, s) => ({
   id: r.id, ref: accountRef(r.id), schoolName: r.school_name, type: r.school_type, typeLabel: (P.isKnownType(r.school_type) ? P.getType(r.school_type).label : r.school_type),
   key: r.tenant_key, login: `admin@${r.tenant_key}`, contactName: r.contact_name, phone: r.phone, email: r.email || "", amount: r.amount, paidAmount: r.paid_amount,
   status: r.status, manual: !!r.manual, receipt: r.mpesa_receipt || "", host: r.host_key || "", note: r.failure_reason || "", confirmedBy: r.confirmed_by || "",
   at: iso(r.created_at), paidAt: iso(r.paid_at), readyAt: iso(r.ready_at), demo: !!r.demo, expiresAt: iso(r.expires_at), endedAt: iso(r.ended_at),
   school: ctx && ["creating", "ready"].includes(r.status) ? (() => { const m = ctx.miniOf(r.tenant_key); return m ? { status: m.status, message: m.message || "" } : null; })() : null,
+  // update 62
+  approvedBy: r.approved_by || "", approvedAt: iso(r.approved_at), outcome: r.outcome || "", outcomeAt: iso(r.outcome_at), outcomeBy: r.outcome_by || "",
+  convertStatus: r.convert_status || "", convertAmount: r.convert_amount, convertReceipt: r.convert_receipt || "", convertNote: r.convert_note || "",
+  refundAmount: r.refund_amount, refundStatus: r.refund_status || "", refundReceipt: r.refund_receipt || "", refundedAt: iso(r.refunded_at), refundBy: r.refund_by || "",
+  smsNote: r.sms_note || "", decide: !!(r.demo && r.status === "ready" && r.ended_at && !r.outcome),
+  ...(s && r.demo && r.status === "ready" ? (() => { const m = demoMoney(s, r); return { price: m.price, balance: m.balance, refundIfDeleted: m.refund }; })() : {}),
 });
 
 async function deskOverview(store, ctx) {
   const s = mergeSettings(await store.getSettings());
   const list = await store.listSignups({ limit: 300 });
+  { // update 62: what Finance must act on is always listed, however old
+    const have = new Set(list.map((r) => r.id));
+    const more = [...await store.listSignups({ status: "approval", limit: 300 }),
+      ...(await store.listSignups({ status: "ready", limit: 1000 })).filter((r) => r.demo && r.ended_at && !r.outcome),
+      ...(await store.listSignups({ status: "removed", limit: 1000 })).filter((r) => r.refund_status === "due")];
+    for (const r of more) if (!have.has(r.id)) { have.add(r.id); list.push(r); }
+  }
   const rooms = await hostRooms(store, s, ctx);
   const sum = (st) => list.filter((r) => st.includes(r.status));
   return {
@@ -403,11 +651,26 @@ async function deskOverview(store, ctx) {
     types: P.TYPE_KEYS.map((t) => ({ type: t, label: P.getType(t).label })),
     hosts: rooms, perHost: ctx.perHost(),
     candidates: (ctx.candidates ? ctx.candidates() : []).map((k) => ({ key: k, room: ctx.hostRoom(k) || 0 })),
-    signups: list.map((r) => signupView(r, ctx)),
-    counts: { demos: list.filter((r) => r.demo && r.status === "ready" && !r.ended_at).length, ready: sum(["ready"]).length, waiting: sum(["paid", "creating"]).length, pending: sum(["pending"]).length,
-      revenue: sum(["paid", "creating", "ready"]).reduce((a, r) => a + Number(r.paid_amount || r.amount || 0), 0) },
+    signups: list.map((r) => signupView(r, ctx, s)),
+    counts: { demos: list.filter((r) => r.demo && r.status === "ready" && !r.ended_at).length,
+      // update 62: what Finance must act on
+      approvals: sum(["approval"]).length, decisions: list.filter((r) => r.demo && r.status === "ready" && r.ended_at && !r.outcome).length,
+      refunds: list.filter((r) => r.refund_status === "due").length, refundsDue: list.filter((r) => r.refund_status === "due").reduce((a, r) => a + Number(r.refund_amount || 0), 0), ready: sum(["ready"]).length, waiting: sum(["paid", "creating"]).length, pending: sum(["pending"]).length,
+      revenue: sum(["paid", "creating", "ready", "removed"]).reduce((a, r) => a + Number(r.paid_amount || r.amount || 0), 0)
+        + list.reduce((a, r) => a + (r.convert_status === "paid" ? Number(r.convert_amount || 0) : 0), 0) // update 62: + conversions
+        - list.reduce((a, r) => a + (r.refund_status === "paid" ? Number(r.refund_amount || 0) : 0), 0) }, // and less refunds sent
     openRequests: (await store.listRequests({ status: "open", limit: 300 })).length,
+    smsReady: !!(ctx.sms && ctx.sms.configured),
   };
+}
+
+/* update 62: the badge on Finance > Online sign-up (asked every few minutes; small) */
+async function deskAlerts(store) {
+  const approvals = (await store.listSignups({ status: "approval", limit: 300 })).length;
+  const decisions = (await store.listSignups({ status: "ready", limit: 300 })).filter((r) => r.demo && r.ended_at && !r.outcome).length;
+  const refunds = (await store.listSignups({ status: "removed", limit: 300 })).filter((r) => r.refund_status === "due").length;
+  const openRequests = (await store.listRequests({ status: "open", limit: 300 })).length;
+  return { approvals, decisions, refunds, openRequests, total: approvals + decisions + refunds + openRequests };
 }
 
 /* Finance types the M-Pesa receipt of a payment made by hand (or a lost callback) */
@@ -476,5 +739,6 @@ async function decideRequest(store, id, { decision, note, by }, deps = {}) {
 
 module.exports = {
   DEFAULTS, RECEIPT_RE, accountRef, mergeSettings, cleanSettings, plans, suggestKey, checkKey, keyProblem, startSignup, provision, completePayment,
-  handleStkCallback, orderStatus, reconcile, endDemos, demoAction, demoInfo, DEMO_DEFAULTS, signupView, deskOverview, confirmSignup, retrySignup, requestFeature, requestView, decideRequest, MODULE_KEYS,
+  handleStkCallback, orderStatus, reconcile, endDemos, demoAction, demoInfo, approveDemo, declineDemo, startConvert, finishConvert, financeConvert, deleteDemo,
+  markRefundPaid, relockOldDemos, demoMoney, notify, deskAlerts, DEMO_DEFAULTS, signupView, deskOverview, confirmSignup, retrySignup, requestFeature, requestView, decideRequest, MODULE_KEYS,
 };

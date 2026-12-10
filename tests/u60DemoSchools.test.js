@@ -26,7 +26,8 @@ function demoCtx() {
     setMiniStatus: async (k, st, opts) => {
       status.push([k, st, opts ? opts.note : undefined]);
       if (st === "suspended") { if (minis[k].status !== "ready") throw new Error("Only a ready school can be suspended."); minis[k].status = "suspended"; }
-      else { if (minis[k].status !== "suspended") throw new Error("It is not suspended."); minis[k].status = "ready"; }
+      else if (st === "locked") { if (!["ready", "suspended"].includes(minis[k].status)) throw new Error("Only a ready school can be locked."); minis[k].status = "locked"; } // update 62
+      else { if (!["suspended", "locked"].includes(minis[k].status)) throw new Error("It is not suspended."); minis[k].status = "ready"; }
     },
   };
 }
@@ -40,6 +41,14 @@ async function store(over = {}) {
 }
 const FORM = { schoolName: "Lakeview Junior School", type: "ttc", contactName: "Mary Atieno", phone: "0712345678", password: "Lake2026x", demo: true };
 const fastHash = async (p) => `H:${p.length}`;
+/* update 62: a free demo waits for Finance's approval first */
+async function startFree(st, form, ctx, deps, now) {
+  const a = await SV.startSignup(st, form, ctx, deps, now);
+  assert.strictEqual(a.status, "approval");
+  const id = st._signups.find((r) => r.token === a.token).id;
+  await SV.approveDemo(st, id, { by: "fin" }, ctx, now);
+  return a;
+}
 
 test("settings: demo schools are off by default; fee 0-100,000 and 1-60 days; they need the package and a host", async () => {
   const m = SV.mergeSettings({});
@@ -71,13 +80,16 @@ test("plans: demo is open on its own (paid sign-up can stay closed) and offers e
   await assert.rejects(SV.startSignup(off, FORM, ctx, { hash: fastHash }), /Demo schools are not open/);
 });
 
-test("free demo: no M-Pesa, made at once as a shared school, ends after the days set; one demo per phone", async () => {
+test("free demo: no M-Pesa, made once Finance approves it, ends after the days set; one demo per phone", async () => {
   const st = await store();
   const ctx = demoCtx();
   const now = Date.UTC(2026, 11, 1, 9, 0, 0);
   let pushed = 0;
   const deps = { hash: fastHash, stkPush: async () => { pushed += 1; return {}; }, callbackUrl: "https://x.co/cb" };
-  const a = await SV.startSignup(st, { ...FORM, key: "lakeview" }, ctx, deps, now);
+  const a = await SV.startSignup(st, { ...FORM, key: "lakeview" }, ctx, deps, now - 3600000);
+  assert.strictEqual(a.status, "approval", "update 62: waits for Finance");
+  assert.strictEqual(ctx.made.length, 0, "not made before approval");
+  await SV.approveDemo(st, 1, { by: "fin" }, ctx, now);
   assert.strictEqual(pushed, 0, "no M-Pesa prompt for a free demo");
   assert.strictEqual(a.demo, true);
   assert.strictEqual(a.days, 7);
@@ -87,15 +99,15 @@ test("free demo: no M-Pesa, made at once as a shared school, ends after the days
   assert.deepStrictEqual([m.parent, m.key, m.kind, m.type, m.starterHash], ["host1", "lakeview", "shared", "ttc", "H:9"]);
   assert.strictEqual(m.setup.modules.exams.on, true, "the default package");
   const row = st._signups[0];
-  assert.ok(row.demo && row.amount === 0 && row.confirmed_by === "free demo");
-  assert.strictEqual(new Date(row.expires_at).getTime(), now + 7 * DAY);
+  assert.ok(row.demo && row.amount === 0 && row.confirmed_by === "free demo" && row.approved_by === "fin");
+  assert.strictEqual(new Date(row.expires_at).getTime(), now + 7 * DAY, "the days start at approval");
   ctx.minis.lakeview.status = "ready";
   const o = await SV.orderStatus(st, a.token, ctx, {}, now + 1000);
   assert.strictEqual(o.status, "ready");
   assert.ok(o.demo && o.expiresAt === new Date(now + 7 * DAY).toISOString() && !o.ended);
   await assert.rejects(SV.startSignup(st, { ...FORM, schoolName: "Another Demo School", key: "another" }, ctx, deps, now + 5000), /already opened a demo school \(Lakeview Junior School, sign in as admin@lakeview\)/);
   const other = await SV.startSignup(st, { ...FORM, schoolName: "Another Demo School", key: "another", phone: "0722000111" }, ctx, deps, now + 6000);
-  assert.strictEqual(other.status, "paid", "a different phone can open one");
+  assert.strictEqual(other.status, "approval", "a different phone can ask for one");
 });
 
 test("paid demo: the demo fee is asked with M-Pesa (Doravo demo), then made like any sign-up", async () => {
@@ -111,21 +123,21 @@ test("paid demo: the demo fee is asked with M-Pesa (Doravo demo), then made like
   assert.ok(st._signups[0].expires_at, "the days start when it is made");
 });
 
-test("ending: the reconcile job suspends a demo whose days are over, with a note; once", async () => {
+test("ending: the reconcile job locks a demo whose days are over, with a note; once", async () => {
   const st = await store();
   const ctx = demoCtx();
   const now = Date.UTC(2026, 11, 1, 9, 0, 0);
-  await SV.startSignup(st, { ...FORM, key: "lakeview" }, ctx, { hash: fastHash }, now);
+  await startFree(st, { ...FORM, key: "lakeview" }, ctx, { hash: fastHash }, now);
   await SV.reconcile(st, ctx, null, now + 2000); // creating -> ready (follows the registry)
   ctx.minis.lakeview.status = "ready";
   let r = await SV.reconcile(st, ctx, null, now + 3000);
   assert.strictEqual(r.ended, 0, "not before the days are over");
   r = await SV.reconcile(st, ctx, null, now + 7 * DAY + 60000);
   assert.strictEqual(r.ended, 1);
-  assert.strictEqual(ctx.minis.lakeview.status, "suspended");
+  assert.strictEqual(ctx.minis.lakeview.status, "locked", "update 62: locked, its admin can still decide");
   const [k, s, note] = ctx.status[0];
-  assert.deepStrictEqual([k, s], ["lakeview", "suspended"]);
-  assert.ok(/This demo school ended on 8 December 2026\. To keep it, contact Doravo on 0700111222\./.test(note), note);
+  assert.deepStrictEqual([k, s], ["lakeview", "locked"]);
+  assert.ok(/ended on 8 December 2026\. The school admin can sign in to make it a real school or delete it\. Help: Doravo on 0700111222\./.test(note), note);
   r = await SV.reconcile(st, ctx, null, now + 8 * DAY);
   assert.strictEqual(r.ended, 0, "only once");
   const view = (await SV.deskOverview(st, ctx)).signups[0];
@@ -137,11 +149,11 @@ test("Finance: add days (turns it back on), keep it (a regular school from now);
   const st = await store();
   const ctx = demoCtx();
   const now = Date.UTC(2026, 11, 1, 9, 0, 0);
-  await SV.startSignup(st, { ...FORM, key: "lakeview" }, ctx, { hash: fastHash }, now);
+  await startFree(st, { ...FORM, key: "lakeview" }, ctx, { hash: fastHash }, now);
   ctx.minis.lakeview.status = "ready";
   await SV.reconcile(st, ctx, null, now + 1000);
   await SV.reconcile(st, ctx, null, now + 7 * DAY + 1000);
-  assert.strictEqual(ctx.minis.lakeview.status, "suspended");
+  assert.strictEqual(ctx.minis.lakeview.status, "locked");
   await assert.rejects(SV.demoAction(st, 1, { action: "x" }, ctx), /keep or extend/);
   const later = now + 9 * DAY;
   const ext = await SV.demoAction(st, 1, { action: "extend", days: 5 }, ctx, later);
@@ -154,17 +166,19 @@ test("Finance: add days (turns it back on), keep it (a regular school from now);
   assert.ok(!kept.demo && !kept.expiresAt);
   assert.strictEqual((await SV.reconcile(st, ctx, null, later + 60 * DAY)).ended, 0, "a kept school never ends");
   await assert.rejects(SV.demoAction(st, 1, { action: "keep" }, ctx), /not a demo/);
+  assert.strictEqual(st._signups[0].outcome, "converted", "update 62: kept = converted");
 });
 
 test("the demo school's admin sees when it ends; other schools see nothing", async () => {
   const st = await store();
   const ctx = demoCtx();
   const now = Date.UTC(2026, 11, 1, 9, 0, 0);
-  await SV.startSignup(st, { ...FORM, key: "lakeview" }, ctx, { hash: fastHash }, now);
+  await startFree(st, { ...FORM, key: "lakeview" }, ctx, { hash: fastHash }, now);
   assert.deepStrictEqual(await SV.demoInfo(st, "lakeview"), { demo: false }, "not ready yet");
   ctx.minis.lakeview.status = "ready";
   await SV.reconcile(st, ctx, null, now + 1000);
-  assert.deepStrictEqual(await SV.demoInfo(st, "LakeView"), { demo: true, endsAt: new Date(now + 7 * DAY).toISOString(), supportPhone: "0700111222" });
+  const info = await SV.demoInfo(st, "LakeView");
+  assert.deepStrictEqual([info.demo, info.endsAt, info.supportPhone, info.ended], [true, new Date(now + 7 * DAY).toISOString(), "0700111222", false]);
   assert.deepStrictEqual(await SV.demoInfo(st, "asumbi"), { demo: false });
 });
 
@@ -185,6 +199,8 @@ test("routes: demo start is public; /demo/mine for the school admin; Finance-onl
     assert.ok(p.body.demo.open && p.body.demo.days === 7);
     const s = await j("POST", "/start", { ...FORM, key: "lakeview" });
     assert.strictEqual(s.status, 201, JSON.stringify(s.body));
+    assert.strictEqual((await j("POST", "/desk/signups/1/approve", {}, "admin")).status, 403, "update 62: only Finance approves");
+    assert.strictEqual((await j("POST", "/desk/signups/1/approve", {}, "finance")).status, 200);
     ctx.minis.lakeview.status = "ready";
     assert.strictEqual((await j("GET", `/order/${s.body.token}`)).body.status, "ready");
     assert.strictEqual((await j("GET", "/demo/mine")).status, 401);

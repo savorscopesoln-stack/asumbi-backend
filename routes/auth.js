@@ -217,6 +217,13 @@ router.post("/login", loginGuard, async (req, res) => {
 
     /* update 58: a NEW school's admin fills in the school setup first (utils/schoolSetup.js). Only shared
        and trial mini schools can need it, so other schools pay no extra query. */
+    /* update 62: a demo school whose days are over: only its admin signs in, to the page where they make it a real
+       school or delete it (pages/DemoSchool.jsx); teachers, students and other staff are told it has ended. */
+    const demoEnded = !!(REG.isLocked && REG.isLocked(tenant));
+    if (demoEnded && !(role === "admin" && source === "Users")) {
+      return res.status(403).json({ code: "DEMO_ENDED", message: `${(REG.lockNote && REG.lockNote(tenant)) || "This demo school has ended."} Ask your school admin.` });
+    }
+
     let setupRequired = false;
     if (role === "admin" && source === "Users" && REG.isMini && REG.isMini(tenant)) { // update 59: trial mini schools too
       try { setupRequired = await require("../utils/schoolSetup").isRequired(await getPool(tenant)); } catch { setupRequired = false; }
@@ -238,7 +245,8 @@ router.post("/login", loginGuard, async (req, res) => {
         mustChangePassword,
         profileIncomplete,
         isMaster: !!user.isMaster,
-        setupRequired,
+        setupRequired: demoEnded ? false : setupRequired,
+        demoEnded,
       }
     });
 
@@ -550,6 +558,7 @@ router.put("/change-password", protect, async (req, res) => {
         mustChangePassword: false,
         profileIncomplete,
         setupRequired,
+        demoEnded: (() => { try { const R = require("../utils/tenancy/registry").registry(); return !!(R.isLocked && R.isLocked(req.user.tenant)); } catch { return false; } })(), // update 62
       },
     });
 

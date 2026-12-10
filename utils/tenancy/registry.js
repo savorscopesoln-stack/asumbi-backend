@@ -40,7 +40,7 @@ function createRegistry(deps = {}) {
   }
 
   /* ---------------- schools from the list -> pools ---------------- */
-  const state = { loadedAt: 0, rows: [], suspended: new Set(), errors: {}, lastError: null, mock: new Map(), minis: new Map() };
+  const state = { loadedAt: 0, rows: [], suspended: new Set(), locked: new Set(), errors: {}, lastError: null, mock: new Map(), minis: new Map() };
   const building = new Set(); // update 53: mini schools being made or removed right now (this server)
   const progress = {}; // key -> { step, done, total, table }
   const removedKeys = new Set(); // keys of mini schools removed since this server started (some modules remember a school's tables by key)
@@ -65,6 +65,7 @@ function createRegistry(deps = {}) {
     const D = db();
     const want = new Set(building);
     const suspended = new Set();
+    const locked = new Set(); // update 62: demo schools whose days are over (only the admin's decision page works)
     const errors = {};
     const cfgOf = {}; // update 57: a shared school keeps working while its host school is suspended
     for (const r of rows) {
@@ -77,7 +78,8 @@ function createRegistry(deps = {}) {
     // update 53: ready mini schools connect like their parent, as their own database user
     for (const mi of minis) {
       if (mi.status === "suspended") { suspended.add(mi.key); continue; }
-      if (building.has(mi.key) || mi.status !== "ready") continue;
+      if (mi.status === "locked") locked.add(mi.key);
+      if (building.has(mi.key) || !["ready", "locked"].includes(mi.status)) continue;
       const parentCfg = D.tenantConfig(mi.parent) || cfgOf[mi.parent] || null;
       if (!parentCfg) { errors[mi.key] = `Its mock school "${mi.parent}" is not available.`; continue; }
       try { D.addTenant(mi.key, cfgFor(parentCfg, mi), miniMeta(mi)); want.add(mi.key); } catch (e) { errors[mi.key] = e.message; }
@@ -86,7 +88,7 @@ function createRegistry(deps = {}) {
       const m = D.tenantMeta(k);
       if (m && m.source === "catalog" && !want.has(k)) { D.removeTenant(k); readyMemo.delete(k); }
     }
-    Object.assign(state, { rows, suspended, errors, loadedAt: now(), lastError: null });
+    Object.assign(state, { rows, suspended, locked, errors, loadedAt: now(), lastError: null });
     for (const [k, msg] of Object.entries(errors)) log.warn(`[schools] "${k}": ${msg}`);
   }
 
@@ -147,6 +149,10 @@ function createRegistry(deps = {}) {
   const isSuspended = (key) => state.suspended.has(String(key || "").toLowerCase());
   /* update 60: the reason saved when a shared school was suspended (e.g. "This demo school ended on ...") */
   const suspendNote = (key) => { const m = state.minis.get(String(key || "").toLowerCase()); return m && m.status === "suspended" && m.message ? m.message : ""; };
+  /* update 62: a demo school whose days are over is LOCKED: it stays connected so its admin can sign in and choose
+     (make it a real school or delete it); every other page and person is refused with lockNote. */
+  const isLocked = (key) => state.locked.has(String(key || "").toLowerCase());
+  const lockNote = (key) => { const m = state.minis.get(String(key || "").toLowerCase()); return m && m.status === "locked" && m.message ? m.message : ""; };
   /* update 53: a mock school (Finance > Schools) has mini schools inside; cheap check on every request */
   const isMock = (key) => state.mock.has(String(key || "").toLowerCase());
   async function setMock(key, on, by) {
@@ -327,13 +333,14 @@ function createRegistry(deps = {}) {
   }
 
   /* Finance: remove a mini school. Drops only mini_<key> and its user; the mock school is as before. */
-  async function removeMini(key) {
+  async function removeMini(key, opts = {}) {
     const k = String(key || "").toLowerCase();
     const m = miniOf(k);
     if (!m) throw Object.assign(new Error("No such mini school."), { status: 404 });
     if (building.has(k)) throw Object.assign(new Error("Wait until it is made, then remove it."), { status: 409 });
     // update 57: a shared school is a real school: only one that never got ready (failed while being made) can go
-    if (kindOf(m) === "shared" && m.status !== "failed") throw Object.assign(new Error("A shared school is permanent and cannot be removed. Suspend it instead."), { status: 409 });
+    // update 62: ...except a DEMO school that its admin or Finance chose to delete (utils/signup/service.js deleteDemo)
+    if (kindOf(m) === "shared" && m.status !== "failed" && !opts.demo) throw Object.assign(new Error("A shared school is permanent and cannot be removed. Suspend it instead."), { status: 409 });
     building.add(k);
     const D = db();
     try {
@@ -361,18 +368,22 @@ function createRegistry(deps = {}) {
     const m = miniOf(k);
     if (!m || kindOf(m) !== "shared") throw Object.assign(new Error("No such shared school."), { status: 404 });
     if (building.has(k)) throw Object.assign(new Error("It is being made right now."), { status: 409 });
-    if (!["active", "suspended"].includes(status)) throw Object.assign(new Error("Status must be active or suspended."), { status: 400 });
-    if (status === "suspended") {
+    if (!["active", "suspended", "locked"].includes(status)) throw Object.assign(new Error("Status must be active or suspended."), { status: 400 });
+    if (status === "locked") { // update 62: a demo whose days are over: connection kept, only the admin's decision page works
+      // (a demo paused by update 60/61 can be locked too: its connection comes back, see below)
+      if (!["ready", "suspended"].includes(m.status)) throw Object.assign(new Error("Only a ready school can be locked."), { status: 409 });
+      await saveMiniRow({ ...m, status: "locked", message: opts.note ? String(opts.note).slice(0, 400) : null });
+    } else if (status === "suspended") {
       if (m.status !== "ready") throw Object.assign(new Error("Only a ready school can be suspended."), { status: 409 });
       await saveMiniRow({ ...m, status: "suspended", message: opts.note ? String(opts.note).slice(0, 400) : null }); // update 60: why (e.g. a demo ended)
       db().removeTenant(k); readyMemo.delete(k); // close its connection now
       await (await catalog()).dirClear(k).catch(() => {});
     } else {
-      if (m.status !== "suspended") throw Object.assign(new Error("It is not suspended."), { status: 409 });
+      if (!["suspended", "locked"].includes(m.status)) throw Object.assign(new Error("It is not suspended."), { status: 409 });
       await saveMiniRow({ ...m, status: "ready", message: null });
     }
     await refresh();
-    if (status === "active") rebuildTenant(k).catch(() => {});
+    if (status !== "suspended" && m.status === "suspended") rebuildTenant(k).catch(() => {}); // a locked school kept its directory
     ops.afterChange(k);
     return miniOf(k);
   }
@@ -515,7 +526,7 @@ function createRegistry(deps = {}) {
   }
 
   return {
-    start, stop, refresh, knows, isSuspended, suspendNote, isMock, setMock,
+    start, stop, refresh, knows, isSuspended, suspendNote, isLocked, lockNote, isMock, setMock,
     isMini, isShared, miniOf, minisOf, createMini, retryMini, removeMini, setMiniStatus, perHost, _miniOps: ops, ready, setPreparer, configFor, catalog,
     mode, lookup, record, forget, rebuildTenant, rebuildAll, markDirty, overview, job, syncInfo, USERNAMES_SQL,
   };

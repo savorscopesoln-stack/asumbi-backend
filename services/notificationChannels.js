@@ -264,4 +264,5 @@ module.exports = {
   atConfigured,
   pickSmsProvider,
   normalizePhone,
+  atSendRaw, // update 62: Doravo's own SMS (utils/signup/sms.js) sends with its own account, not a school's
 };

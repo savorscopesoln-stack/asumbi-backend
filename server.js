@@ -354,6 +354,11 @@ app.use(async (req, res, next) => {
     if (tenant !== "default" && !hasTenant(tenant) && tenantRegistry.isSuspended(tenant)) {
       return res.status(403).json({ message: (tenantRegistry.suspendNote && tenantRegistry.suspendNote(tenant)) || "This school's account is suspended. Contact Doravo support." });
     }
+    // update 62: a demo school whose days are over: only sign-in and the admin's decision page (make it a real
+    // school or delete it, /api/signup/demo/*) still work; everything else gets the note
+    if (tenantRegistry.isLocked && tenantRegistry.isLocked(tenant) && /^\/api\//.test(req.path) && !/^\/api\/(auth|signup\/demo)(\/|$)/.test(req.path)) {
+      return res.status(403).json({ code: "DEMO_ENDED", message: (tenantRegistry.lockNote && tenantRegistry.lockNote(tenant)) || "This demo school has ended." });
+    }
     if (tenant !== "default" && !hasTenant(tenant) && !(await tenantRegistry.knows(tenant))) {
       console.error(`TENANT NOT CONFIGURED: "${tenant}" is in the login token but has no DB config (check DB_TENANTS and DB_*_${String(tenant).toUpperCase()} in .env)`);
       return res.status(503).json({ message: `This school's database ("${tenant}") is not configured on the server.` });
