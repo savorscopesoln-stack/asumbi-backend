@@ -125,7 +125,9 @@ router.post("/login", loginGuard, async (req, res) => {
       wantedTenant = username.slice(at + 1).toLowerCase();
       username = username.slice(0, at);
     }
-    const allKeys = listTenantKeys().filter((k) => k === wantedTenant || !REG.isMini(k));
+    // update 57: a SHARED school (a real school inside a host school's database) is signed in to like any other
+    // school, with the plain username; username@<key> works too. Trial mini schools still need @key.
+    const allKeys = listTenantKeys().filter((k) => k === wantedTenant || !REG.isMini(k) || (REG.isShared && REG.isShared(k)));
     const found = await LL.signInLookup({ username, password, wantedTenant, keys: allKeys, getPool, sql, directory: REG, compare: bcrypt.compare });
     const lookupMs = Date.now() - t0;
     if (!found.chosen) return res.status(found.status).json({ message: found.message });
@@ -209,6 +211,13 @@ router.post("/login", loginGuard, async (req, res) => {
       pwv: pwvOf(user.password),
     });
 
+    /* update 58: a NEW school's admin fills in the school setup first (utils/schoolSetup.js). Only shared
+       schools can need it, so other schools pay no extra query. */
+    let setupRequired = false;
+    if (role === "admin" && source === "Users" && REG.isShared && REG.isShared(tenant)) {
+      try { setupRequired = await require("../utils/schoolSetup").isRequired(await getPool(tenant)); } catch { setupRequired = false; }
+    }
+
     /* ================= RESPONSE ================= */
     return res.json({
       token,
@@ -225,6 +234,7 @@ router.post("/login", loginGuard, async (req, res) => {
         mustChangePassword,
         profileIncomplete,
         isMaster: !!user.isMaster,
+        setupRequired,
       }
     });
 
@@ -515,6 +525,11 @@ router.put("/change-password", protect, async (req, res) => {
       pwv: pwvOf(hashed), // this phone keeps its sign-in; every other device ends at its next refresh
     });
 
+    let setupRequired = false; // update 58: see the login answer
+    if (req.user.role === "admin" && req.user.source === "Users") {
+      try { setupRequired = await require("../utils/schoolSetup").isRequired(req.pool); } catch { setupRequired = false; }
+    }
+
     return res.json({
       message: "Password updated successfully",
       token: newToken,
@@ -530,6 +545,7 @@ router.put("/change-password", protect, async (req, res) => {
         photoUrl: account.photoUrl || null,
         mustChangePassword: false,
         profileIncomplete,
+        setupRequired,
       },
     });
 

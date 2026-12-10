@@ -53,6 +53,10 @@ const SCHEMA = [
     created_by NVARCHAR(120) NULL,
     created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
     updated_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME())`,
+  /* update 57: kind = trial (a demo, can be removed) | shared (a real school sharing the host's database, permanent);
+     setup_json = the modules and pages picked when a shared school was made (applied again on Try again) */
+  `IF COL_LENGTH(N'pf_mini_tenants', N'kind') IS NULL ALTER TABLE pf_mini_tenants ADD kind NVARCHAR(10) NOT NULL CONSTRAINT DF_pf_mini_tenants_kind DEFAULT N'trial'`,
+  `IF COL_LENGTH(N'pf_mini_tenants', N'setup_json') IS NULL ALTER TABLE pf_mini_tenants ADD setup_json NVARCHAR(MAX) NULL`,
   `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'IX_pf_login_directory_tenant' AND object_id = OBJECT_ID(N'pf_login_directory'))
   CREATE INDEX IX_pf_login_directory_tenant ON pf_login_directory (tenant_key)`,
 ];
@@ -76,7 +80,9 @@ const miniOut = (r) => r && ({
   key: r.tenant_key, parent: r.parent_key, name: r.name, type: r.institution_type, motto: r.motto || null,
   copyData: !!r.copy_data, status: r.status, message: r.message || null, createdBy: r.created_by || null,
   createdAt: r.created_at, updatedAt: r.updated_at,
+  kind: r.kind === "shared" ? "shared" : "trial", setup: parseSetup(r.setup_json),
 });
+function parseSetup(t) { if (!t) return null; try { const v = JSON.parse(t); return v && typeof v === "object" ? v : null; } catch { return null; } }
 
 /* entries: [{ u, s }] for ONE school, already de-duplicated by username */
 function sqlCatalog(pool) {
@@ -153,10 +159,11 @@ function sqlCatalog(pool) {
         .input("t", sql.NVarChar(30), m.type).input("mo", sql.NVarChar(200), m.motto || null).input("c", sql.Bit, m.copyData ? 1 : 0)
         .input("st", sql.NVarChar(16), m.status || "creating").input("msg", sql.NVarChar(800), m.message ? String(m.message).slice(0, 800) : null)
         .input("b", sql.NVarChar(120), m.createdBy || null)
+        .input("kd", sql.NVarChar(10), m.kind === "shared" ? "shared" : "trial").input("su", sql.NVarChar(sql.MAX), m.setup ? JSON.stringify(m.setup) : null)
         .query(`IF EXISTS (SELECT 1 FROM pf_mini_tenants WHERE tenant_key = @k)
-          UPDATE pf_mini_tenants SET name=@n, institution_type=@t, motto=@mo, copy_data=@c, status=@st, message=@msg, updated_at=SYSUTCDATETIME() WHERE tenant_key=@k
-        ELSE INSERT INTO pf_mini_tenants (tenant_key, parent_key, name, institution_type, motto, copy_data, status, message, created_by)
-          VALUES (@k, @p, @n, @t, @mo, @c, @st, @msg, @b)`);
+          UPDATE pf_mini_tenants SET name=@n, institution_type=@t, motto=@mo, copy_data=@c, status=@st, message=@msg, kind=@kd, setup_json=@su, updated_at=SYSUTCDATETIME() WHERE tenant_key=@k
+        ELSE INSERT INTO pf_mini_tenants (tenant_key, parent_key, name, institution_type, motto, copy_data, status, message, created_by, kind, setup_json)
+          VALUES (@k, @p, @n, @t, @mo, @c, @st, @msg, @b, @kd, @su)`);
     },
     async deleteMini(key) {
       await pool.request().input("k", sql.NVarChar(40), key).query("DELETE FROM pf_mini_tenants WHERE tenant_key=@k");

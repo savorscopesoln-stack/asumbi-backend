@@ -318,7 +318,7 @@ test("sign-in: mini schools only with username@key; plain usernames never reach 
   assert.deepStrictEqual(asked, ["default"], "the directory's mini school is not asked");
   const s = read("routes/auth.js");
   assert.ok(/REG\.isMini\(username\.slice\(at \+ 1\)\.toLowerCase\(\)\)/.test(s));
-  assert.ok(/listTenantKeys\(\)\.filter\(\(k\) => k === wantedTenant \|\| !REG\.isMini\(k\)\)/.test(s));
+  assert.ok(/listTenantKeys\(\)\.filter\(\(k\) => k === wantedTenant \|\| !REG\.isMini\(k\) \|\| \(REG\.isShared && REG\.isShared\(k\)\)\)/.test(s), "trial mini schools still need @key (update 57: shared schools do not)");
 });
 
 test("Finance desk has the Mini schools screen", () => {

@@ -88,7 +88,10 @@ async function loadAll(pool, tenantKey, now = Date.now()) {
   cache.set(tenantKey, { at: now, rows });
   return rows;
 }
-const invalidateModuleCache = (tenantKey) => { if (tenantKey) cache.delete(tenantKey); else cache.clear(); };
+const invalidateModuleCache = (tenantKey) => {
+  if (tenantKey) cache.delete(tenantKey); else cache.clear();
+  try { require("./jobScope").changed(tenantKey); } catch { /* jobs not started */ } // update 57: jobs re-read it
+};
 
 /* Pure: a module's status once the registry defaults are applied (see utils/moduleRegistry.js).
    core: always on. defaultOn modules: no row (or an unreadable table) = ON with every flag (M5).

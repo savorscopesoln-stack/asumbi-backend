@@ -55,6 +55,13 @@ async function loadInstitutionProfile(pool) {
    piece of tenant-aware code in this app already reads, and enriches
    each with its own wallet snapshot + institution display name so
    Finance has a single "pick an institution" screen. */
+/* update 57: a shared school (or trial mini school) lives inside another school's database */
+const hostOf = (tenantKey) => {
+  try {
+    const m = require("../config/db").tenantMeta(tenantKey);
+    return m && m.mini ? { parent: m.parent, kind: m.kind === "shared" ? "shared" : "trial" } : null;
+  } catch { return null; }
+};
 const listInstitutions = async (req, res) => {
   try {
     const tenants = listTenantKeys();
@@ -75,6 +82,7 @@ const listInstitutions = async (req, res) => {
             totalPurchased: wallet?.total_purchased ?? 0,
             totalAllocated: wallet?.total_allocated ?? 0,
             trial: await getTrialStatus(pool).catch(() => null),
+            host: hostOf(tenantKey),
           };
         } catch (err) {
           // One tenant's DB being unreachable must never hide every

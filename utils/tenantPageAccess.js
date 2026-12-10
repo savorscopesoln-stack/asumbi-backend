@@ -79,7 +79,10 @@ async function getDisabledPages(pool, tenantKey, now = Date.now()) {
     return { admin: [], student: [], teacher: [] };
   }
 }
-const invalidatePageAccessCache = (tenantKey) => { if (tenantKey) cache.delete(tenantKey); else cache.clear(); };
+const invalidatePageAccessCache = (tenantKey) => {
+  if (tenantKey) cache.delete(tenantKey); else cache.clear();
+  try { require("./jobScope").changed(tenantKey); } catch { /* jobs not started */ } // update 57: jobs re-read it
+};
 
 /* What every portal should actually hide for this school:
      unlicensed = pages whose module (or add-on) the school has not licensed (utils/moduleRegistry.js)

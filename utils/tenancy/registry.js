@@ -66,7 +66,9 @@ function createRegistry(deps = {}) {
     const want = new Set(building);
     const suspended = new Set();
     const errors = {};
+    const cfgOf = {}; // update 57: a shared school keeps working while its host school is suspended
     for (const r of rows) {
+      try { cfgOf[r.key] = configFor(r); } catch { /* reported below when active */ }
       if (r.status !== "active") { suspended.add(r.key); continue; }
       const meta = D.tenantMeta(r.key);
       if (meta && meta.source !== "catalog") { errors[r.key] = "Also set in Render's environment; the environment settings are used."; continue; }
@@ -74,10 +76,11 @@ function createRegistry(deps = {}) {
     }
     // update 53: ready mini schools connect like their parent, as their own database user
     for (const mi of minis) {
+      if (mi.status === "suspended") { suspended.add(mi.key); continue; }
       if (building.has(mi.key) || mi.status !== "ready") continue;
-      const parentCfg = D.tenantConfig(mi.parent);
+      const parentCfg = D.tenantConfig(mi.parent) || cfgOf[mi.parent] || null;
       if (!parentCfg) { errors[mi.key] = `Its mock school "${mi.parent}" is not available.`; continue; }
-      try { D.addTenant(mi.key, M.configFor(parentCfg, mi.key, env), miniMeta(mi)); want.add(mi.key); } catch (e) { errors[mi.key] = e.message; }
+      try { D.addTenant(mi.key, cfgFor(parentCfg, mi), miniMeta(mi)); want.add(mi.key); } catch (e) { errors[mi.key] = e.message; }
     }
     for (const k of D.listTenantKeys()) {
       const m = D.tenantMeta(k);
@@ -119,7 +122,7 @@ function createRegistry(deps = {}) {
     // update 56: empty mini schools made before admin@<key> existed get it now (skipped when "admin" is already there)
     for (const m of state.minis.values()) {
       if (m.status === "ready" && !m.copyData && !building.has(m.key)) {
-        Promise.resolve().then(async () => ops.starterAdmin(await db().getPool(m.key)))
+        Promise.resolve().then(async () => ops.starterAdmin(await db().getPool(m.key), m.key, { mustChange: kindOf(m) === "shared", hash: starterHashOf(m) }))
           .then((added) => { if (added) log.info?.(`[mini] "${m.key}": added admin@${m.key}`); })
           .catch((e) => log.warn(`[mini] "${m.key}" admin account:`, e.message));
       }
@@ -151,8 +154,17 @@ function createRegistry(deps = {}) {
   }
 
   /* ---------------- update 53: mini schools (see mini.js) ---------------- */
-  const miniMeta = (mi) => ({ name: mi.name, mini: true, parent: mi.parent, schema: M.schemaFor(mi.key) });
+  const miniMeta = (mi) => ({ name: mi.name, mini: true, parent: mi.parent, schema: M.schemaFor(mi.key), kind: kindOf(mi) });
+  const kindOf = (mi) => (mi && mi.kind === "shared" ? "shared" : "trial");
+  const BCRYPT_RE = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
+  const starterHashOf = (mi) => (mi && mi.setup && BCRYPT_RE.test(String(mi.setup.starterHash || "")) ? mi.setup.starterHash : null);
   const isMini = (key) => state.minis.has(String(key || "").toLowerCase());
+  /* update 57: a SHARED school is a real school inside a host school's database: permanent, signed in to like
+     any other school (plain username), with the modules and pages Finance picked when making it. */
+  const isShared = (key) => kindOf(state.minis.get(String(key || "").toLowerCase())) === "shared";
+  const perHost = () => int("MINI_PER_HOST", 50);
+  const poolMax = (mi) => (kindOf(mi) === "shared" ? int("SHARED_POOL_MAX", 3) : null);
+  const cfgFor = (parentCfg, mi) => { const c = M.configFor(parentCfg, mi.key, env); const mx = poolMax(mi); if (mx) c.pool = { ...c.pool, max: mx }; return c; };
   const miniOf = (key) => state.minis.get(String(key || "").toLowerCase()) || null;
   const minisOf = (parent) => [...state.minis.values()].filter((m) => m.parent === parent).map((m) => ({ ...m, building: building.has(m.key), progress: progress[m.key] || null }));
   const ops = {
@@ -188,21 +200,25 @@ function createRegistry(deps = {}) {
     masterAdmin: (pool, key) => require("../masterAdmin").ensureMasterAdmin(pool, require("mssql"), key),
     /* update 56: a mini school that starts empty comes with one school admin: admin@<key>, password 123456.
        Only added when no account called "admin" is there yet, so a retry never changes a password set since. */
-    starterAdmin: async (pool) => {
+    starterAdmin: async (pool, _key, { mustChange = false, hash: given = null } = {}) => {
       const sql = require("mssql");
-      const hash = await require("bcryptjs").hash(M.STARTER_ADMIN.password, 10);
+      // update 58: a school opened online gets the password shown to its owner (only its hash is kept)
+      const hash = given || await require("bcryptjs").hash(M.STARTER_ADMIN.password, 10);
       // a blank copy can be older than the code that adds these columns lazily: add them first (own schema only)
       await pool.request().query(`IF COL_LENGTH('Users', 'mustChangePassword') IS NULL ALTER TABLE Users ADD mustChangePassword BIT NOT NULL CONSTRAINT DF_Users_mustChangePassword_mini DEFAULT 0;
         IF COL_LENGTH('Users', 'permissions') IS NULL ALTER TABLE Users ADD permissions NVARCHAR(MAX) NULL;`);
       const r = await pool.request().input("u", sql.NVarChar(100), M.STARTER_ADMIN.username).input("h", sql.NVarChar(200), hash)
         .query(`IF NOT EXISTS (SELECT 1 FROM Users WHERE username = @u)
           BEGIN
-            INSERT INTO Users (username, role, email, password, mustChangePassword, permissions) VALUES (@u, 'admin', NULL, @h, 0, NULL);
+            INSERT INTO Users (username, role, email, password, mustChangePassword, permissions) VALUES (@u, 'admin', NULL, @h, ${mustChange ? 1 : 0}, NULL);
             SELECT 1 AS added;
           END
           ELSE SELECT 0 AS added;`);
       return !!(r.recordset && r.recordset[0] && r.recordset[0].added);
     },
+    applySetup: (pool, key, setup) => require("./sharedSetup").applySetup(pool, key, setup),
+    /* update 58: a new shared school's admin must fill in the school setup at the first sign-in */
+    markSetup: (pool) => require("../schoolSetup").markRequired(pool),
     afterChange: (key) => { try { require("../responseCache").invalidateTenant(key); } catch { /* not loaded */ } },
     ...(deps.miniOps || {}),
   };
@@ -226,8 +242,8 @@ function createRegistry(deps = {}) {
       const parentPool = await D.getPool(m.parent);
       await ops.provision(parentPool, key);
       const parentCfg = D.tenantConfig(m.parent);
-      if (!parentCfg) throw new Error(`The mock school "${m.parent}" is not available.`);
-      D.addTenant(key, M.configFor(parentCfg, key, env), miniMeta(m));
+      if (!parentCfg) throw new Error(`The host school "${m.parent}" is not available.`);
+      D.addTenant(key, cfgFor(parentCfg, m), miniMeta(m));
       step("tables");
       readyMemo.delete(key);
       if (preparer) await preparer(key);
@@ -247,8 +263,12 @@ function createRegistry(deps = {}) {
       const pool = await D.getPool(key);
       await ops.customise(pool, m);
       await ops.masterAdmin(pool, key);
-      if (!m.copyData) await ops.starterAdmin(pool, key);
+      if (!m.copyData) await ops.starterAdmin(pool, key, { mustChange: kindOf(m) === "shared", hash: starterHashOf(m) });
+      if (kindOf(m) === "shared" && m.setup) { step("pages"); await ops.applySetup(pool, key, m.setup); }
+      if (kindOf(m) === "shared") await ops.markSetup(pool, key);
       readyMemo.set(key, Promise.resolve());
+      // the admin now exists: the online sign-up password hash is not kept any longer
+      if (m.setup && m.setup.starterHash) { const { starterHash: _drop, ...rest } = m.setup; m.setup = rest; }
       Object.assign(m, { status: "ready", message: problems.length ? `Ready. ${problems.length} part(s) could not be copied: ${problems.slice(0, 3).join(" | ")}` : null });
       await saveMiniRow(m);
       ops.afterChange(key);
@@ -264,11 +284,20 @@ function createRegistry(deps = {}) {
   }
 
   /* Finance: make a mini school. Returns at once; the work goes on in the background. */
-  async function createMini({ parent, key, name, type, motto, copyData, by, wait = false }) {
+  async function createMini({ parent, key, name, type, motto, copyData, by, kind = "trial", setup = null, starterHash = null, wait = false }) {
     const D = db();
     const p = String(parent || "").toLowerCase();
-    if (!isMock(p)) throw Object.assign(new Error("Make this a mock school first."), { status: 409 });
-    if (isMini(p)) throw Object.assign(new Error("A mini school cannot hold mini schools."), { status: 409 });
+    const shared = kind === "shared";
+    if (isMini(p)) throw Object.assign(new Error("A mini or shared school cannot hold other schools."), { status: 409 });
+    if (!shared && !isMock(p)) throw Object.assign(new Error("Make this a mock school first."), { status: 409 });
+    let clean = null;
+    if (shared) {
+      const v = require("./sharedSetup").cleanSetup(setup);
+      if (!v.ok) throw Object.assign(new Error(v.error), { status: 400 });
+      clean = v.value;
+      if (starterHash && BCRYPT_RE.test(String(starterHash))) clean.starterHash = String(starterHash); // update 58
+    }
+    if (minisOf(p).length >= perHost()) throw Object.assign(new Error(`${p} already holds ${perHost()} schools, the most one database should carry. Pick another host school.`), { status: 409 });
     const ck = M.checkKey(key);
     if (ck.error) throw Object.assign(new Error(ck.error), { status: 400 });
     const k = ck.key;
@@ -276,7 +305,9 @@ function createRegistry(deps = {}) {
     if (removedKeys.has(k)) throw Object.assign(new Error(`The key "${k}" belonged to a mini school removed since the server last started. Pick another key, or use it again after the next restart.`), { status: 409 });
     const taken = D.hasTenant(k) || isMini(k) || (await c.getTenant(k));
     if (taken) throw Object.assign(new Error(`The key "${k}" is already used by another school.`), { status: 409 });
-    const m = { key: k, parent: p, name, type, motto: motto || null, copyData: copyData !== false, status: "creating", message: null, createdBy: by || null, createdAt: new Date(now()).toISOString() };
+    // a shared school is a new, real school: it always starts empty (never a copy of the host's people)
+    const m = { key: k, parent: p, name, type, motto: motto || null, copyData: shared ? false : copyData !== false, kind: shared ? "shared" : "trial", setup: clean,
+      status: "creating", message: null, createdBy: by || null, createdAt: new Date(now()).toISOString() };
     await saveMiniRow(m);
     const run = buildMini(k);
     if (wait) await run;
@@ -287,6 +318,7 @@ function createRegistry(deps = {}) {
     const m = miniOf(key);
     if (!m) throw Object.assign(new Error("No such mini school."), { status: 404 });
     if (building.has(m.key)) throw Object.assign(new Error("It is being made right now."), { status: 409 });
+    if (kindOf(m) === "shared" && m.status !== "failed") throw Object.assign(new Error("This shared school is in use. Change its pages in Finance > Page access instead."), { status: 409 });
     const run = buildMini(m.key);
     if (wait) await run;
     return miniOf(m.key);
@@ -298,6 +330,8 @@ function createRegistry(deps = {}) {
     const m = miniOf(k);
     if (!m) throw Object.assign(new Error("No such mini school."), { status: 404 });
     if (building.has(k)) throw Object.assign(new Error("Wait until it is made, then remove it."), { status: 409 });
+    // update 57: a shared school is a real school: only one that never got ready (failed while being made) can go
+    if (kindOf(m) === "shared" && m.status !== "failed") throw Object.assign(new Error("A shared school is permanent and cannot be removed. Suspend it instead."), { status: 409 });
     building.add(k);
     const D = db();
     try {
@@ -316,6 +350,29 @@ function createRegistry(deps = {}) {
       await saveMiniRow({ ...m, status: "failed", message: `Could not remove: ${M.explain(e)} Press Remove again.` }).catch(() => {});
       throw Object.assign(new Error(`Could not remove it: ${M.explain(e)}`), { status: 500 });
     } finally { building.delete(k); }
+  }
+
+  /* update 57: Finance suspends / turns back on a shared school (a real, paying school). Suspended: nobody can
+     sign in and its connection is closed; nothing is deleted. */
+  async function setMiniStatus(key, status) {
+    const k = String(key || "").toLowerCase();
+    const m = miniOf(k);
+    if (!m || kindOf(m) !== "shared") throw Object.assign(new Error("No such shared school."), { status: 404 });
+    if (building.has(k)) throw Object.assign(new Error("It is being made right now."), { status: 409 });
+    if (!["active", "suspended"].includes(status)) throw Object.assign(new Error("Status must be active or suspended."), { status: 400 });
+    if (status === "suspended") {
+      if (m.status !== "ready") throw Object.assign(new Error("Only a ready school can be suspended."), { status: 409 });
+      await saveMiniRow({ ...m, status: "suspended", message: null });
+      db().removeTenant(k); readyMemo.delete(k); // close its connection now
+      await (await catalog()).dirClear(k).catch(() => {});
+    } else {
+      if (m.status !== "suspended") throw Object.assign(new Error("It is not suspended."), { status: 409 });
+      await saveMiniRow({ ...m, status: "ready", message: null });
+    }
+    await refresh();
+    if (status === "active") rebuildTenant(k).catch(() => {});
+    ops.afterChange(k);
+    return miniOf(k);
   }
 
   /* ---------------- first use of a new school: create its tables ---------------- */
@@ -457,7 +514,7 @@ function createRegistry(deps = {}) {
 
   return {
     start, stop, refresh, knows, isSuspended, isMock, setMock,
-    isMini, miniOf, minisOf, createMini, retryMini, removeMini, _miniOps: ops, ready, setPreparer, configFor, catalog,
+    isMini, isShared, miniOf, minisOf, createMini, retryMini, removeMini, setMiniStatus, perHost, _miniOps: ops, ready, setPreparer, configFor, catalog,
     mode, lookup, record, forget, rebuildTenant, rebuildAll, markDirty, overview, job, syncInfo, USERNAMES_SQL,
   };
 }

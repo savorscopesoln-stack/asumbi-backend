@@ -254,6 +254,8 @@ app.use("/api/market/hooks", require("./routes/marketHooks")());
 app.use("/api/live/hooks", require("./routes/liveHooks")());
 // Doravo Teacher Docs (update 40): M-Pesa callback for documents bought by independent teachers (Doravo's paybill). Same rule: before the body parser.
 app.use("/api/doc-shop/hooks", require("./routes/docShopHooks")());
+// Online sign-up (update 58): M-Pesa callback for schools opened from the landing page (Doravo's paybill). Same rule: before the body parser.
+app.use("/api/signup/hooks", require("./routes/signupHooks")());
 // Body limits. The old default (100 KB) rejected larger requests with
 // "PayloadTooLargeError". Answers (autosave + submit) can carry rich text and
 // music-paper drawings (small PNGs), so they get a big limit; everything else
@@ -511,6 +513,8 @@ app.use("/api/market", require("./routes/market")());
 app.use("/api/live", require("./routes/live")());
 // Doravo Teacher Docs (update 40): /public (no login), /app (independent teachers, own login), /desk (Doravo Finance). Each part checks its own login.
 app.use("/api/doc-shop", require("./routes/docShop")());
+app.use("/api/signup", require("./routes/signup")()); // update 58: open a school online (public), feature requests (school admin), Finance > Online sign-up (desk)
+app.use("/api/school-setup", require("./routes/schoolSetup")()); // update 58: a new school's first-sign-in setup (protect + admin inside)
 // Festive themes (update 51): /public (no login, every page reads it), /desk (Doravo Finance).
 app.use("/api/festive", require("./routes/festive")());
 app.use("/api/schools-registry", require("./routes/schoolsRegistry")()); // update 52: Doravo Finance › Schools (central school list + login directory)
@@ -547,28 +551,31 @@ app.use("/api/meta", protect, metaRoutes);
 
 // Sweeps ScheduledNotifications once a minute for anything due and sends
 // it out over its configured channels (in-app / email / SMS / WhatsApp).
-startNotificationScheduler(getPool, listTenantKeys, io, dispatchBroadcast);
+// update 57: each background job visits only the schools that use it (utils/jobScope.js)
+const jobScope = require("./utils/jobScope").startJobScope({ getPool, listTenantKeys });
+startNotificationScheduler(getPool, jobScope.keysFor("notifications"), io, dispatchBroadcast);
 
 // Sweeps exam_subject_sessions once a minute, auto-activating/ending Main
 // Examination subjects on schedule (§7-§9) — same polling pattern as the
 // notification scheduler above, just a second independent tick function
 // rather than a second scheduling mechanism.
-startExamScheduler(getPool, listTenantKeys, io);
+startExamScheduler(getPool, jobScope.keysFor("exams"), io);
 
 // Automatic fee reminders (hourly check; sends only for schools that switched reminders on).
-require("./services/studentFees/scheduler").startFeeReminderScheduler(getPool, listTenantKeys, io);
+require("./services/studentFees/scheduler").startFeeReminderScheduler(getPool, jobScope.keysFor("feeReminders"), io);
 // Deletes check-in face photos after the retention period (default 7 days); attendance rows stay.
 require("./services/attendanceCheckin/scheduler").startAttendancePhotoCleaner(getPool, listTenantKeys);
 // Offline exams: room copies no student upload claimed within 48 h become the submission.
+const offlineExamKeys = jobScope.keysFor("offlineExams");
 setInterval(() => {
-  for (const tenantKey of listTenantKeys()) {
+  for (const tenantKey of offlineExamKeys()) {
     getPool(tenantKey).then((pool) => require("./routes/offlineExams").sweepRoomCopies(pool)).catch(() => {});
   }
 }, 30 * 60 * 1000).unref();
 
 // AI marking background worker — a no-op unless AI_MARKING_WORKER_ENABLED=true.
 const { startAiMarkingWorker } = require("./services/aiMarkingWorker.runner");
-const aiMarkingWorker = startAiMarkingWorker(getPool, listTenantKeys);
+const aiMarkingWorker = startAiMarkingWorker(getPool, jobScope.keysFor("aiMarking"));
 
 /* People lists: never send secrets; a student reads only their own row (utils/peopleLists.js). */
 const { stripSecrets, studentsSelfOnly, ownStudentIdForStudents, marksScopeForStudents, denyStudents } = require("./utils/peopleLists");

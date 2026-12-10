@@ -148,7 +148,9 @@ function createSchoolsRegistryRouter(deps = {}) {
     await reg().refresh();
     if (status === "suspended") await cat.dirClear(key).catch(() => {});
     else reg().ready(key).then(() => reg().rebuildTenant(key)).catch(() => {});
-    res.json({ key, status, message: status === "suspended" ? "Suspended. Nobody from this school can sign in until you turn it back on." : "Active again." });
+    const hosted = reg().minisOf ? reg().minisOf(key).filter((m) => m.kind === "shared").length : 0;
+    const also = status === "suspended" && hosted ? ` Its ${hosted} shared school(s) keep working.` : "";
+    res.json({ key, status, message: (status === "suspended" ? "Suspended. Nobody from this school can sign in until you turn it back on." : "Active again.") + also });
   }));
 
   /* =================== update 53: mock school + mini schools ===================
@@ -156,7 +158,10 @@ function createSchoolsRegistryRouter(deps = {}) {
      POST /desk/:key/mock                    { on, confirm: key }  mark / unmark (unmark only with no mini schools)
      POST /desk/:key/mini                    { key, name, type, motto, copyData }  make a mini school (202, in the background)
      POST /desk/:key/mini/:mini/retry        try again after a failure
-     POST /desk/:key/mini/:mini/remove       { confirm: mini key }  drop the mini school; the mock school is as before */
+     POST /desk/:key/mini/:mini/remove       { confirm: mini key }  drop the mini school; the mock school is as before
+     update 57, SHARED schools (real, permanent; the host does not need to be a mock school):
+     POST /desk/:key/mini                    { kind: "shared", key, name, type, motto, setup: { modules, pagesOff } }
+     POST /desk/:key/mini/:mini/status       { status: active|suspended, confirm: shared school key } */
   const IP = require("../utils/institutionProfiles");
   const types = () => IP.TYPE_KEYS.map((k) => ({ key: k, label: IP.DATA.types[k].label }));
   const who = (req) => clip((req.user && (req.user.username || req.user.name)) || "finance", 120);
@@ -171,7 +176,9 @@ function createSchoolsRegistryRouter(deps = {}) {
   router.get("/desk/:key/mini", wrap(async (req, res) => {
     const key = school(req, res); if (!key) return;
     res.set("Cache-Control", "no-store");
-    res.json({ key, mock: reg().isMock(key), types: types(), schools: reg().minisOf(key) });
+    const S = require("../utils/tenancy/sharedSetup");
+    const schools = reg().minisOf(key).map((m) => ({ ...m, kind: m.kind === "shared" ? "shared" : "trial", setup: undefined, picked: S.summary(m.setup) }));
+    res.json({ key, mock: reg().isMock(key), types: types(), schools, perHost: reg().perHost ? reg().perHost() : 50 });
   }));
 
   router.post("/desk/:key/mock", json, wrap(async (req, res) => {
@@ -182,7 +189,7 @@ function createSchoolsRegistryRouter(deps = {}) {
       await reg().setMock(key, true, who(req));
       return res.json({ key, mock: true, message: "This is now a mock school. Nothing in it was changed. Add mini schools." });
     }
-    const left = reg().minisOf(key);
+    const left = reg().minisOf(key).filter((m) => m.kind !== "shared"); // shared schools stay; they never needed the mock mark
     if (left.length) return res.status(409).json({ message: `Remove its ${left.length} mini school(s) first.` });
     await reg().setMock(key, false, who(req));
     res.json({ key, mock: false, message: "It is a normal school again." });
@@ -193,11 +200,13 @@ function createSchoolsRegistryRouter(deps = {}) {
     const b = req.body || {};
     const name = clip(b.name, 160);
     const type = clip(b.type, 30);
-    if (!name) return res.status(400).json({ message: "Type the mini school's name." });
+    const kind = b.kind === "shared" ? "shared" : "trial";
+    if (!name) return res.status(400).json({ message: kind === "shared" ? "Type the school's name." : "Type the mini school's name." });
     if (!IP.isKnownType(type)) return res.status(400).json({ message: "Pick a school type." });
     try {
-      const m = await reg().createMini({ parent: key, key: clip(b.key, 40), name, type, motto: clip(b.motto, 200) || null, copyData: b.copyData !== false, by: who(req) });
-      res.status(202).json({ school: m, message: `Making ${m.name}. This takes a minute or more; the list shows the progress.` });
+      const m = await reg().createMini({ parent: key, key: clip(b.key, 40), name, type, motto: clip(b.motto, 200) || null, copyData: b.copyData !== false, by: who(req),
+        kind, setup: kind === "shared" ? b.setup : null });
+      res.status(202).json({ school: { ...m, setup: undefined }, message: `Making ${m.name}. This takes a minute or more; the list shows the progress.` });
     } catch (e) { fail(e, res); }
   }));
 
@@ -206,6 +215,19 @@ function createSchoolsRegistryRouter(deps = {}) {
     const m = reg().miniOf(clip(req.params.mini, 40).toLowerCase());
     if (!m || m.parent !== key) return res.status(404).json({ message: "No such mini school." });
     try { await reg().retryMini(m.key); res.status(202).json({ message: `Trying again to make ${m.name}.` }); } catch (e) { fail(e, res); }
+  }));
+
+  router.post("/desk/:key/mini/:mini/status", json, wrap(async (req, res) => {
+    const key = school(req, res); if (!key) return;
+    const m = reg().miniOf(clip(req.params.mini, 40).toLowerCase());
+    if (!m || m.parent !== key || m.kind !== "shared") return res.status(404).json({ message: "No such shared school." });
+    const b = req.body || {};
+    if (String(b.confirm || "").trim().toLowerCase() !== m.key) return res.status(400).json({ message: `Type the school key "${m.key}" to confirm.` });
+    try {
+      await reg().setMiniStatus(m.key, b.status);
+      afterChange(m.key);
+      res.json({ key: m.key, status: b.status, message: b.status === "suspended" ? `${m.name} is suspended. Nobody from it can sign in until you turn it back on. Nothing was deleted.` : `${m.name} is active again.` });
+    } catch (e) { fail(e, res); }
   }));
 
   router.post("/desk/:key/mini/:mini/remove", json, wrap(async (req, res) => {
