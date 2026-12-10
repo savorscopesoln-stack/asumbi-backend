@@ -124,6 +124,10 @@ router.post("/login", loginGuard, async (req, res) => {
     if (at > 0 && REG.isMini(username.slice(at + 1).toLowerCase())) {
       wantedTenant = username.slice(at + 1).toLowerCase();
       username = username.slice(0, at);
+      // update 60: a suspended school (e.g. a demo school whose days are over) says why
+      if (REG.isSuspended && REG.isSuspended(wantedTenant)) {
+        return res.status(403).json({ message: (REG.suspendNote && REG.suspendNote(wantedTenant)) || "This school's account is suspended. Contact Doravo support." });
+      }
     }
     // update 57: a SHARED school (a real school inside a host school's database) is signed in to like any other
     // school, with the plain username; username@<key> works too. Trial mini schools still need @key.

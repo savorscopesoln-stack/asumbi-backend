@@ -3,6 +3,8 @@
    "default"), next to the school list:
      pf_signup_settings   one row: prices per school type, the default package, host schools, contact text
      pf_signups           one row per school opened online (paid with M-Pesa to Doravo's paybill)
+                          update 60: demo = a 7-day demo school (landing page "Create a demo school"); expires_at /
+                          ended_at: the reconcile job suspends it when the days are over
      pf_feature_requests  a school's request for more modules; Finance approves (switches them on) or declines
    memoryStore() is the same thing in memory, for tests.
 ========================================================================= */
@@ -47,6 +49,10 @@ const SCHEMA = [
     CREATE UNIQUE INDEX UX_pf_signups_receipt ON pf_signups (mpesa_receipt) WHERE mpesa_receipt IS NOT NULL`,
   `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'pf_signups') AND name = N'IX_pf_signups_checkout')
     CREATE INDEX IX_pf_signups_checkout ON pf_signups (checkout_request_id)`,
+  // update 60: demo schools (older tables get the columns here)
+  `IF COL_LENGTH(N'pf_signups', N'demo') IS NULL ALTER TABLE pf_signups ADD demo BIT NOT NULL CONSTRAINT DF_pf_signups_demo DEFAULT 0`,
+  `IF COL_LENGTH(N'pf_signups', N'expires_at') IS NULL ALTER TABLE pf_signups ADD expires_at DATETIME2 NULL`,
+  `IF COL_LENGTH(N'pf_signups', N'ended_at') IS NULL ALTER TABLE pf_signups ADD ended_at DATETIME2 NULL`,
   `IF OBJECT_ID(N'pf_feature_requests', N'U') IS NULL
   CREATE TABLE pf_feature_requests (
     id INT IDENTITY(1,1) PRIMARY KEY,
@@ -72,12 +78,13 @@ const SIGNUP_FIELDS = {
   manual: sql.Bit, checkout_request_id: sql.NVarChar(80), merchant_request_id: sql.NVarChar(80), mpesa_receipt: sql.NVarChar(40),
   paid_amount: sql.Decimal(12, 2), paid_at: sql.DateTime2, confirmed_by: sql.NVarChar(120), failure_reason: sql.NVarChar(400),
   host_key: sql.NVarChar(40), admin_hash: sql.NVarChar(100), ready_at: sql.DateTime2,
+  demo: sql.Bit, expires_at: sql.DateTime2, ended_at: sql.DateTime2,
 };
 const REQUEST_FIELDS = {
   tenant_key: sql.NVarChar(40), school_name: sql.NVarChar(160), modules_json: sql.NVarChar(1000), note: sql.NVarChar(1000),
   requested_by: sql.NVarChar(120), status: sql.NVarChar(16), finance_note: sql.NVarChar(600), decided_by: sql.NVarChar(120),
 };
-const signupOut = (r) => r && ({ ...r, amount: r.amount == null ? null : Number(r.amount), paid_amount: r.paid_amount == null ? null : Number(r.paid_amount), manual: !!r.manual });
+const signupOut = (r) => r && ({ ...r, amount: r.amount == null ? null : Number(r.amount), paid_amount: r.paid_amount == null ? null : Number(r.paid_amount), manual: !!r.manual, demo: !!r.demo });
 const requestOut = (r) => r && ({ ...r, modules: (() => { try { const v = JSON.parse(r.modules_json || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } })() });
 const pick = (obj, fields) => Object.keys(obj).filter((k) => Object.prototype.hasOwnProperty.call(fields, k));
 
@@ -134,6 +141,23 @@ function sqlStore(pool) {
         .query("SELECT * FROM pf_signups WHERE status = N'pending' AND manual = 0 AND checkout_request_id IS NOT NULL AND created_at <= @a AND created_at >= @b");
       return r.recordset.map(signupOut);
     },
+    /* update 60: demo schools whose days are over and that are not suspended yet */
+    async demosDue(at) {
+      const r = await pool.request().input("a", sql.DateTime2, at)
+        .query("SELECT * FROM pf_signups WHERE demo = 1 AND status = N'ready' AND ended_at IS NULL AND expires_at IS NOT NULL AND expires_at <= @a");
+      return r.recordset.map(signupOut);
+    },
+    /* update 60: one demo school per phone number (a demo that did not go through does not count) */
+    async demoByPhone(phone, since) {
+      const r = await pool.request().input("p", sql.NVarChar(20), phone).input("d", sql.DateTime2, since)
+        .query("SELECT TOP 1 * FROM pf_signups WHERE demo = 1 AND phone = @p AND status NOT IN (N'failed', N'cancelled') AND created_at >= @d ORDER BY id DESC");
+      return signupOut(r.recordset[0]);
+    },
+    async signupByTenant(key) {
+      const r = await pool.request().input("k", sql.NVarChar(40), key)
+        .query("SELECT TOP 1 * FROM pf_signups WHERE tenant_key = @k AND status IN (N'creating', N'ready') ORDER BY id DESC");
+      return signupOut(r.recordset[0]);
+    },
     async insertRequest(row) {
       const keys = pick(row, REQUEST_FIELDS);
       const r = await bind(pool.request(), row, REQUEST_FIELDS)
@@ -164,7 +188,7 @@ function memoryStore() {
   const requests = [];
   let sid = 0; let rid = 0;
   const copy = (x) => (x ? JSON.parse(JSON.stringify(x)) : x);
-  const out = (r) => (r ? { ...copy(r), paid_at: r.paid_at, created_at: r.created_at, ready_at: r.ready_at } : r);
+  const out = (r) => (r ? { ...copy(r), paid_at: r.paid_at, created_at: r.created_at, ready_at: r.ready_at, expires_at: r.expires_at || null, ended_at: r.ended_at || null, demo: !!r.demo } : r);
   return {
     async getSettings() { return copy(settings); },
     async saveSettings(v) { settings = copy(v); },
@@ -187,6 +211,9 @@ function memoryStore() {
     async pendingPrompts(newest, oldest) {
       return signups.filter((x) => x.status === "pending" && !x.manual && x.checkout_request_id && new Date(x.created_at) <= newest && new Date(x.created_at) >= oldest).map(out);
     },
+    async demosDue(at) { return signups.filter((x) => x.demo && x.status === "ready" && !x.ended_at && x.expires_at && new Date(x.expires_at) <= at).map(out); },
+    async demoByPhone(phone, since) { return out(signups.slice().reverse().find((x) => x.demo && x.phone === phone && !["failed", "cancelled"].includes(x.status) && new Date(x.created_at) >= since)); },
+    async signupByTenant(key) { return out(signups.slice().reverse().find((x) => x.tenant_key === key && ["creating", "ready"].includes(x.status))); },
     async insertRequest(row) { rid += 1; requests.push({ id: rid, status: "open", created_at: new Date(), ...row }); return rid; },
     async updateRequest(id, patch) { const r = requests.find((x) => x.id === id); if (r) Object.assign(r, patch, { updated_at: new Date() }); },
     async getRequest(id) { return requestOut(copy(requests.find((x) => x.id === id))); },

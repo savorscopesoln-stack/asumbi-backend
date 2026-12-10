@@ -352,7 +352,7 @@ app.use(async (req, res, next) => {
     // WRONG database. Refuse instead of guessing.
     // update 52: a school added to the central school list a moment ago is picked up here
     if (tenant !== "default" && !hasTenant(tenant) && tenantRegistry.isSuspended(tenant)) {
-      return res.status(403).json({ message: "This school's account is suspended. Contact Doravo support." });
+      return res.status(403).json({ message: (tenantRegistry.suspendNote && tenantRegistry.suspendNote(tenant)) || "This school's account is suspended. Contact Doravo support." });
     }
     if (tenant !== "default" && !hasTenant(tenant) && !(await tenantRegistry.knows(tenant))) {
       console.error(`TENANT NOT CONFIGURED: "${tenant}" is in the login token but has no DB config (check DB_TENANTS and DB_*_${String(tenant).toUpperCase()} in .env)`);

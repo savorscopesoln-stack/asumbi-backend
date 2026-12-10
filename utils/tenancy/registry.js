@@ -145,6 +145,8 @@ function createRegistry(deps = {}) {
     return db().hasTenant(k);
   }
   const isSuspended = (key) => state.suspended.has(String(key || "").toLowerCase());
+  /* update 60: the reason saved when a shared school was suspended (e.g. "This demo school ended on ...") */
+  const suspendNote = (key) => { const m = state.minis.get(String(key || "").toLowerCase()); return m && m.status === "suspended" && m.message ? m.message : ""; };
   /* update 53: a mock school (Finance > Schools) has mini schools inside; cheap check on every request */
   const isMock = (key) => state.mock.has(String(key || "").toLowerCase());
   async function setMock(key, on, by) {
@@ -354,7 +356,7 @@ function createRegistry(deps = {}) {
 
   /* update 57: Finance suspends / turns back on a shared school (a real, paying school). Suspended: nobody can
      sign in and its connection is closed; nothing is deleted. */
-  async function setMiniStatus(key, status) {
+  async function setMiniStatus(key, status, opts = {}) {
     const k = String(key || "").toLowerCase();
     const m = miniOf(k);
     if (!m || kindOf(m) !== "shared") throw Object.assign(new Error("No such shared school."), { status: 404 });
@@ -362,7 +364,7 @@ function createRegistry(deps = {}) {
     if (!["active", "suspended"].includes(status)) throw Object.assign(new Error("Status must be active or suspended."), { status: 400 });
     if (status === "suspended") {
       if (m.status !== "ready") throw Object.assign(new Error("Only a ready school can be suspended."), { status: 409 });
-      await saveMiniRow({ ...m, status: "suspended", message: null });
+      await saveMiniRow({ ...m, status: "suspended", message: opts.note ? String(opts.note).slice(0, 400) : null }); // update 60: why (e.g. a demo ended)
       db().removeTenant(k); readyMemo.delete(k); // close its connection now
       await (await catalog()).dirClear(k).catch(() => {});
     } else {
@@ -513,7 +515,7 @@ function createRegistry(deps = {}) {
   }
 
   return {
-    start, stop, refresh, knows, isSuspended, isMock, setMock,
+    start, stop, refresh, knows, isSuspended, suspendNote, isMock, setMock,
     isMini, isShared, miniOf, minisOf, createMini, retryMini, removeMini, setMiniStatus, perHost, _miniOps: ops, ready, setPreparer, configFor, catalog,
     mode, lookup, record, forget, rebuildTenant, rebuildAll, markDirty, overview, job, syncInfo, USERNAMES_SQL,
   };

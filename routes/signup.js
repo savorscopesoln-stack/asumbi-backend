@@ -3,16 +3,20 @@
      PUBLIC (rate limited)
        GET  /plans                    { open, types: [{ type, label, price, levels }], included, supportPhone, reason }
        GET  /key?name=..|key=..       { key, free, message }   a free school key for the name
-       POST /start                    { schoolName, type, key, motto, contactName, phone, email, password } -> { token, status, ... }
+       POST /start                    { schoolName, type, key, motto, contactName, phone, email, password, demo } -> { token, status, ... }
+                                      update 60: demo=true makes a demo school (any type, demo fee, 0 = free)
        GET  /order/:token             { status, step, schoolName, key, login, note, ... }  (the order page polls it)
      SCHOOL ADMIN (protect, role admin)
        GET  /requests/mine            this school's feature requests
+       GET  /demo/mine                update 60: { demo, endsAt, supportPhone } for a demo school
        POST /requests                 { module, flag, portal, page, note }
      DORAVO FINANCE (protect + financeOnly; listed in utils/financeScope.js)
        GET  /desk                     settings, host room, sign-ups, counts
-       PUT  /desk/settings            { enabled, prices: { type: KSh }, setup, hosts: [key], supportPhone, manualPay, welcome }
+       PUT  /desk/settings            { enabled, prices: { type: KSh }, setup, hosts: [key], supportPhone, manualPay, welcome,
+                                        demo: { enabled, fee, days } }
        POST /desk/signups/:id/confirm { receipt }   a payment made by hand
        POST /desk/signups/:id/retry   make the school again (after adding a host)
+       POST /desk/signups/:id/demo    update 60: { action: keep|extend, days }  a demo school
        GET  /desk/requests?status=    feature requests from schools
        POST /desk/requests/:id        { decision: approve|done|decline, note }
    Payments: Doravo's paybill (MPESA_*_MARKET), callback in routes/signupHooks.js. Data: platform database
@@ -41,6 +45,7 @@ function registryCtx(reg, db) {
       return { status: live.status, message: live.message || null, progress: live.progress || null };
     },
     perHost: () => reg().perHost(),
+    setMiniStatus: (k, status, opts) => reg().setMiniStatus(k, status, opts), // update 60: demo schools end / come back
     candidates: () => db().listTenantKeys().filter((k) => !reg().isMini(k) && !(reg().isSuspended && reg().isSuspended(k))).sort(),
   };
 }
@@ -107,6 +112,10 @@ function createSignupRouter(deps = {}) {
     const list = await (await getStore()).listRequests({ tenant: req.tenant || (req.user || {}).tenant || "default", limit: 50 });
     res.json({ requests: list.map(S.requestView) });
   }));
+  // update 60: a demo school's admin sees when the demo ends
+  router.get("/demo/mine", protect, schoolAdmin, wrap(async (req, res) => {
+    res.json(await S.demoInfo(await getStore(), req.tenant || (req.user || {}).tenant || "default"));
+  }));
   router.post("/requests", protect, schoolAdmin, limiter(20, 60000), wrap(async (req, res) => {
     const t = req.tenant || (req.user || {}).tenant || "default";
     let schoolName = "";
@@ -136,6 +145,11 @@ function createSignupRouter(deps = {}) {
     const out = await S.retrySignup(await getStore(), parseInt(req.params.id, 10) || 0, ctx);
     res.json({ signup: out, message: `Making ${out.schoolName} again.` });
   }));
+  router.post("/desk/signups/:id/demo", ...desk, wrap(async (req, res) => {
+    const b = req.body || {};
+    const out = await S.demoAction(await getStore(), parseInt(req.params.id, 10) || 0, { action: b.action, days: b.days }, ctx);
+    res.json({ signup: out, message: b.action === "keep" ? `${out.schoolName} is kept. It is a regular school now.` : `${out.schoolName} now ends on ${new Date(out.expiresAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "Africa/Nairobi" })}.` });
+  }));
   router.get("/desk/requests", ...desk, wrap(async (req, res) => {
     const status = ["open", "done", "declined"].includes(req.query.status) ? req.query.status : undefined;
     res.json({ requests: (await (await getStore()).listRequests({ status, limit: 300 })).map(S.requestView) });
@@ -158,7 +172,7 @@ function createSignupRouter(deps = {}) {
       try {
         const configured = mpesa.isConfigured ? mpesa.isConfigured("market") : false;
         const r = await S.reconcile(await getStore(), ctx, configured ? (t, id) => mpesa.stkQuery(t, id) : null);
-        if (r.paid || r.made) console.log(`[signup] ${r.paid} payment(s) found, ${r.made} school(s) started`);
+        if (r.paid || r.made || r.ended) console.log(`[signup] ${r.paid} payment(s) found, ${r.made} school(s) started, ${r.ended || 0} demo(s) ended`);
       } catch (e) { if (!/not configured|ECONNREFUSED/i.test(String(e.message))) console.warn("[signup] reconcile:", e.message); }
       busy = false;
     }, 60000);

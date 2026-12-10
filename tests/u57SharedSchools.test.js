@@ -113,8 +113,15 @@ test("registry: shared schools are permanent (no remove), can be suspended, and 
   await reg.setMiniStatus("s1", "suspended");
   assert.strictEqual(reg.miniOf("s1").status, "suspended");
   assert.ok(!db.hasTenant("s1") && reg.isSuspended("s1"), "suspended: closed, and never falls back to the default database");
+  assert.strictEqual(reg.suspendNote("s1"), "", "no note when Finance suspends by hand");
   await reg.setMiniStatus("s1", "active");
   assert.ok(db.hasTenant("s1") && reg.miniOf("s1").status === "ready");
+  // update 60: a demo school that ended says why when someone signs in
+  await reg.setMiniStatus("s1", "suspended", { note: "This demo school ended on 7 December 2026." });
+  assert.strictEqual(reg.suspendNote("s1"), "This demo school ended on 7 December 2026.");
+  await reg.setMiniStatus("s1", "active");
+  assert.strictEqual(reg.suspendNote("s1"), "", "the note goes when it is turned back on");
+  assert.strictEqual(reg.miniOf("s1").message, null);
   await reg.createMini({ parent: "default", key: "s2", name: "S2", type: "primary", kind: "shared", setup: {}, wait: true });
   await reg.createMini({ parent: "default", key: "s3", name: "S3", type: "primary", kind: "shared", setup: {}, wait: true });
   await assert.rejects(reg.createMini({ parent: "default", key: "s4", name: "S4", type: "primary", kind: "shared", setup: {} }), /already holds 3/);
