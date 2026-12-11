@@ -9,6 +9,9 @@
      POST /subjects               { names: [..] }        DELETE /subjects/:id
      POST /teacher                { name, staffId, phone, email, subject, teaches: [{ subjectId, classId }] }
      POST /learner                { name, admissionNo, classId, gender, yearOfStudy }
+     POST /import                 { classes, subjects, teachers: [{ row, name, staffId, phone, email, subject, classes }],
+                                    learners: [{ row, name, admissionNo, className, gender, yearOfStudy }] }  (update 64,
+                                    the Excel template; at most 50 people per call) -> per-row results with one-time passwords
      POST /finish                 marks the setup done (only when all five steps are done)
    Teacher and learner passwords are shown once and must be changed at their first sign-in.
 ========================================================================= */
@@ -62,6 +65,12 @@ function createSchoolSetupRouter(deps = {}) {
     const r = await S.addLearner(req.pool, sql, req.body);
     changed(req);
     res.status(201).json({ ...r, message: `${r.name} added to ${r.className}. Give them the username and password below.` });
+  }));
+  router.post("/import", wrap(async (req, res) => {
+    const r = await S.importBatch(req.pool, sql, req.body);
+    changed(req);
+    const ok = (list) => list.filter((x) => x.ok).length;
+    res.json({ ...r, message: `Added ${ok(r.teachers)} teacher(s) and ${ok(r.learners)} learner(s).` });
   }));
   router.post("/finish", wrap(async (req, res) => {
     const st = await S.finish(req.pool, sql, req.user.username);

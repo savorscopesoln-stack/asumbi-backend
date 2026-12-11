@@ -111,11 +111,11 @@ async function saveDetails(pool, sql, tenant, body, userId) {
   return v;
 }
 
-const cleanNames = (list, max) => [...new Set((Array.isArray(list) ? list : [list]).map((x) => str(x, max)).filter((x) => x.length >= 1))].slice(0, 60);
+const cleanNames = (list, max, limit = 60) => [...new Set((Array.isArray(list) ? list : [list]).map((x) => str(x, max)).filter((x) => x.length >= 1))].slice(0, limit);
 
-async function addNames(pool, sql, table, names, max) {
+async function addNames(pool, sql, table, names, max, limit = 60) {
   await ensureCoreTables(pool);
-  const list = cleanNames(names, max);
+  const list = cleanNames(names, max, limit);
   if (!list.length) throw err(400, table === "Classes" ? "Type at least one class name." : "Type at least one subject.");
   let added = 0;
   for (const n of list) {
@@ -223,6 +223,79 @@ async function addLearner(pool, sql, body, deps = {}) {
   return { id: ins.recordset[0].id, name: v.name, className, credentials: { username: v.admissionNo, password } };
 }
 
+/* ---------------------------------------------------------------------------------------------
+   Update 64: the Excel template in the setup. The browser reads the filled template and sends it
+   here in batches (at most IMPORT_MAX_PEOPLE teachers + learners per call, so no call runs long).
+   Classes and subjects named anywhere in the batch are added first (a learner's class, a teacher's
+   subject and classes), then every person goes through addTeacher / addLearner, the same checks as
+   the form. One bad row never stops the others: each row comes back ok (with the one-time password)
+   or with the reason it was not added.
+--------------------------------------------------------------------------------------------- */
+const IMPORT_MAX_PEOPLE = 50;
+const IMPORT_MAX_NAMES = 300;
+const nameKey = (v) => str(v, 200).toLowerCase();
+const uniqueNames = (list, max) => {
+  const seen = new Set();
+  const out = [];
+  for (const x of list) {
+    const n = str(x, max);
+    if (!n || seen.has(n.toLowerCase())) continue;
+    seen.add(n.toLowerCase());
+    out.push(n);
+  }
+  return out.slice(0, IMPORT_MAX_NAMES);
+};
+async function nameMap(pool, table) {
+  const m = new Map();
+  for (const r of await safeRows(pool, `SELECT id, name FROM ${table}`)) if (r && r.name) m.set(nameKey(r.name), { id: r.id, name: r.name });
+  return m;
+}
+const rowError = (e) => (e && e.status ? e.message : "Could not save this row. Try again.");
+
+async function importBatch(pool, sql, body, deps = {}) {
+  const b = body || {};
+  const teachers = (Array.isArray(b.teachers) ? b.teachers : []).filter((x) => x && typeof x === "object");
+  const learners = (Array.isArray(b.learners) ? b.learners : []).filter((x) => x && typeof x === "object");
+  if (teachers.length + learners.length > IMPORT_MAX_PEOPLE) throw err(400, `Send at most ${IMPORT_MAX_PEOPLE} teachers and learners at a time.`);
+  const list = (v) => (Array.isArray(v) ? v : []);
+  const classNames = uniqueNames([...list(b.classes), ...learners.map((l) => l.className), ...teachers.flatMap((t) => list(t.classes))], 100);
+  const subjectNames = uniqueNames([...list(b.subjects), ...teachers.map((t) => t.subject)], 150);
+  if (!classNames.length && !subjectNames.length && !teachers.length && !learners.length) throw err(400, "The file has nothing to add.");
+  await ensureCoreTables(pool);
+  const classesAdded = classNames.length ? (await addNames(pool, sql, "Classes", classNames, 100, IMPORT_MAX_NAMES)).added : 0;
+  const subjectsAdded = subjectNames.length ? (await addNames(pool, sql, "Subjects", subjectNames, 150, IMPORT_MAX_NAMES)).added : 0;
+  const classes = await nameMap(pool, "Classes");
+  const subjects = await nameMap(pool, "Subjects");
+
+  const teacherRows = [];
+  for (const t of teachers) {
+    const row = parseInt(t.row, 10) || null;
+    try {
+      const subj = subjects.get(nameKey(t.subject));
+      const teaches = subj ? list(t.classes).map((c) => classes.get(nameKey(c))).filter(Boolean).map((c) => ({ subjectId: subj.id, classId: c.id })) : [];
+      const r = await addTeacher(pool, sql, { name: t.name, staffId: t.staffId, phone: t.phone, email: t.email, subject: subj ? subj.name : t.subject, teaches }, deps);
+      teacherRows.push({ row, ok: true, name: r.name, username: r.credentials.username, password: r.credentials.password, assigned: r.assigned });
+    } catch (e) {
+      if (!e.status) console.error("[school-setup import] teacher row", row, e.message);
+      teacherRows.push({ row, ok: false, name: str(t.name, 150), error: rowError(e) });
+    }
+  }
+  const learnerRows = [];
+  for (const l of learners) {
+    const row = parseInt(l.row, 10) || null;
+    try {
+      const c = classes.get(nameKey(l.className));
+      if (!c) throw err(400, "Type the learner's class.");
+      const r = await addLearner(pool, sql, { name: l.name, admissionNo: l.admissionNo, classId: c.id, gender: l.gender, yearOfStudy: l.yearOfStudy }, deps);
+      learnerRows.push({ row, ok: true, name: r.name, className: r.className, username: r.credentials.username, password: r.credentials.password });
+    } catch (e) {
+      if (!e.status) console.error("[school-setup import] learner row", row, e.message);
+      learnerRows.push({ row, ok: false, name: str(l.name, 150), error: rowError(e) });
+    }
+  }
+  return { classesAdded, subjectsAdded, teachers: teacherRows, learners: learnerRows };
+}
+
 async function finish(pool, sql, by) {
   const st = await status(pool);
   const missing = Object.entries(st.done).filter(([, ok]) => !ok).map(([k]) => ({ details: "school details", classes: "a class", subjects: "a subject", teacher: "a teacher", learner: "a learner" })[k]);
@@ -235,5 +308,5 @@ async function finish(pool, sql, by) {
 
 module.exports = {
   ensureSetupTable, ensureCoreTables, markRequired, isRequired, status, saveDetails, addClasses, addSubjects,
-  removeClass, removeSubject, addTeacher, addLearner, finish, oneTimePassword,
+  removeClass, removeSubject, addTeacher, addLearner, finish, oneTimePassword, importBatch, IMPORT_MAX_PEOPLE,
 };
