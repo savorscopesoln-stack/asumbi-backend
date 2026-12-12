@@ -549,6 +549,7 @@ app.use("/api/cbet-marks", require("./routes/cbetMarks"));
 app.use("/api/prof-docs", protect, require("./routes/profDocs"));
 app.use("/api/dashboard", require("./routes/dashboards")()); // update 34: Student / Teacher / Admin dashboard charts (protects internally)
 app.use("/api/teacher", require("./routes/teacherMyStudents")()); // update 79: a teacher's own students + the subjects they teach them (protects internally)
+app.use("/api/teaching", require("./routes/teaching")()); // update 80: who teaches what + one class teacher per class (Teachers page; protects internally)
 {
   const progress = require("./controllers/progressReport.controller");
   app.get("/api/progress-reports", protect, requirePage("Reports"), progress.getProgress);

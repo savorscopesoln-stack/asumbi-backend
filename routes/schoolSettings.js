@@ -577,6 +577,27 @@ module.exports = (poolPromise, sql) => {
         return res.status(400).json({ message: "Pick a teacher or type a name" });
       }
 
+      // update 80: one class teacher per class: adding one for a class that has one replaces it
+      const existing = (await pool.request().input("n", sql.NVarChar(200), String(className).trim().toUpperCase())
+        .query(`SELECT id, sortOrder FROM ClassTeachers WHERE UPPER(LTRIM(RTRIM(className))) = @n ORDER BY sortOrder ASC, id ASC`)).recordset || [];
+      if (existing.length) {
+        for (const extra of existing.slice(1)) await pool.request().input("id", sql.Int, extra.id).query(`DELETE FROM ClassTeachers WHERE id = @id`);
+        const upd = await pool.request()
+          .input("id", sql.Int, existing[0].id)
+          .input("title", sql.NVarChar, title && String(title).trim() ? title : "Class Teacher / Lecturer")
+          .input("name", sql.NVarChar, teacherId ? null : name)
+          .input("teacherId", sql.Int, teacherId ? parseInt(teacherId, 10) : null)
+          .input("signatureUrl", sql.NVarChar, signatureUrl || null)
+          .input("stampUrl", sql.NVarChar, stampUrl || null)
+          .query(`
+            UPDATE ClassTeachers SET title = @title, name = @name, teacherId = @teacherId, sortOrder = 0,
+              signatureUrl = @signatureUrl, stampUrl = COALESCE(@stampUrl, stampUrl), updatedAt = GETDATE()
+            OUTPUT INSERTED.*
+            WHERE id = @id
+          `);
+        return res.json({ success: true, replaced: true, classTeacher: upd.recordset[0] });
+      }
+
       const result = await pool.request()
         .input("className", sql.NVarChar, className)
         .input("title", sql.NVarChar, title && String(title).trim() ? title : "Class Teacher / Lecturer")
