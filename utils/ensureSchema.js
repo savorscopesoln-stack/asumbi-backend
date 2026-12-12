@@ -245,6 +245,41 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='UX_e_assessment_lms_marks' AND object_id=OBJECT_ID('e_assessment_lms_marks'))
         CREATE UNIQUE INDEX UX_e_assessment_lms_marks ON e_assessment_lms_marks (e_assessment_id, student_id);
     `);
+    /* ---------------- e_assessments: counts towards a Main Examination (update 79) ----------------
+       counts_to_exam_id: the main_examinations.id this assessment counts in (empty = it does not count).
+       counts_to_weight: N, the marks out of 100 it is worth in that exam's paper(s) of the same subject.
+       e_assessment_exam_cat_marks: the copied assessment % per paper and student it was set for.
+       Rules: utils/catExamShare.js. Nothing changes for existing assessments (all NULL = does not count). */
+    for (const [col, ddl] of [
+      ["counts_to_exam_id", "INT NULL"],
+      ["counts_to_weight", "DECIMAL(5,2) NULL"],
+    ]) {
+      await pool.request().query(`
+        IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessments' AND xtype='U')
+        AND NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'${col}' AND Object_ID = Object_ID(N'e_assessments'))
+        ALTER TABLE e_assessments ADD ${col} ${ddl}
+      `);
+    }
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_exam_cat_marks' AND xtype='U')
+      CREATE TABLE e_assessment_exam_cat_marks (
+        id INT IDENTITY(1,1) PRIMARY KEY,
+        cat_id INT NOT NULL,
+        paper_id INT NOT NULL,
+        student_id INT NOT NULL,
+        cat_percent DECIMAL(6,2) NULL,
+        weight DECIMAL(5,2) NOT NULL,
+        pulled_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+      )
+    `);
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='IX_e_assessment_exam_cat_marks_paper' AND object_id=OBJECT_ID('e_assessment_exam_cat_marks'))
+        CREATE INDEX IX_e_assessment_exam_cat_marks_paper ON e_assessment_exam_cat_marks (paper_id, student_id) INCLUDE (weight, cat_percent);
+    `);
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='IX_e_assessment_exam_cat_marks_cat' AND object_id=OBJECT_ID('e_assessment_exam_cat_marks'))
+        CREATE INDEX IX_e_assessment_exam_cat_marks_cat ON e_assessment_exam_cat_marks (cat_id);
+    `);
     await pool.request().query(`
       IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_allowed_students' AND xtype='U')
       CREATE TABLE e_assessment_allowed_students (

@@ -48,11 +48,20 @@ const norm = (v) => String(v || "").replace(/\s+/g, " ").trim().toLowerCase();
    score (out of the paper's total_marks), so every existing `score / total_marks * 100` formula
    gives the final percentage. `s` = e_assessment_submissions alias, `ea` = e_assessments alias. */
 function effScoreSql(s = "s", ea = "ea") {
-  return `(CASE WHEN ${s}.score IS NOT NULL AND ISNULL(${ea}.lms_weight, 0) > 0 AND ${ea}.total_marks > 0
-    THEN ROUND(CAST(${s}.score AS FLOAT) * (100.0 - ${ea}.lms_weight) / 100.0
+  // update 79: also a teacher's assessment that counts towards this Main Examination paper (utils/catExamShare.js):
+  // its share N per student comes from e_assessment_exam_cat_marks; no row for the student = the paper counts in full.
+  const catW = `ISNULL((SELECT SUM(CAST(cw.weight AS FLOAT)) FROM e_assessment_exam_cat_marks cw
+                WHERE cw.paper_id = ${ea}.id AND cw.student_id = ${s}.student_id), 0)`;
+  const catPts = `ISNULL((SELECT SUM(CAST(ISNULL(cp.cat_percent, 0) AS FLOAT) * CAST(cp.weight AS FLOAT)) FROM e_assessment_exam_cat_marks cp
+                WHERE cp.paper_id = ${ea}.id AND cp.student_id = ${s}.student_id), 0)`;
+  return `(CASE WHEN ${s}.score IS NOT NULL AND ${ea}.total_marks > 0 AND (ISNULL(${ea}.lms_weight, 0) > 0
+        OR EXISTS (SELECT 1 FROM e_assessment_exam_cat_marks cx WHERE cx.paper_id = ${ea}.id AND cx.student_id = ${s}.student_id))
+    THEN ROUND(CAST(${s}.score AS FLOAT) * (CASE WHEN 100.0 - ISNULL(${ea}.lms_weight, 0) - ${catW} > 0
+                                             THEN 100.0 - ISNULL(${ea}.lms_weight, 0) - ${catW} ELSE 0 END) / 100.0
       + ISNULL((SELECT TOP 1 CAST(lmx.lms_percent AS FLOAT) FROM e_assessment_lms_marks lmx
                 WHERE lmx.e_assessment_id = ${ea}.id AND lmx.student_id = ${s}.student_id), 0)
-        * ${ea}.total_marks * ${ea}.lms_weight / 10000.0, 2)
+        * ${ea}.total_marks * ISNULL(${ea}.lms_weight, 0) / 10000.0
+      + ${catPts} * ${ea}.total_marks / 10000.0, 2)
     ELSE ${s}.score END)`;
 }
 
@@ -279,6 +288,16 @@ async function saveShare(pool, user, eid, body) {
     const out = await getShare(pool, user, id);
     return { status: 200, body: { ...out.body, message: "LMS share switched off.", released_marks_updated: updated } };
   }
+
+  // update 79: together with teachers' assessments counting in this paper (utils/catExamShare.js) it must stay under 100
+  try {
+    const cw = await pool.request().input("e", sql.Int, id).query(`
+      SELECT ISNULL(MAX(t.w), 0) AS w FROM (SELECT student_id, SUM(CAST(weight AS FLOAT)) AS w FROM e_assessment_exam_cat_marks WHERE paper_id = @e GROUP BY student_id) t`);
+    const catW = Number(cw.recordset && cw.recordset[0] && cw.recordset[0].w) || 0;
+    if (catW > 0 && weight + catW >= 100) {
+      return { status: 400, body: { success: false, message: `Teachers' assessments already count for ${round2(catW)} marks of this paper, so the LMS share must be less than ${round2(100 - catW)}%.` } };
+    }
+  } catch (e) { console.error("LMS SHARE CAT CHECK FAILED:", e.message); }
 
   const courses = await listCourses(pool, a);
   const allowed = new Set(courses.map((c) => c.id));

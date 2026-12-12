@@ -70,6 +70,7 @@ require("./studentStrict.test.js");
 require("./modules.test.js");
 require("./combinedResults.test.js");
 require("./lmsExamShare.test.js");
+require("./catExamShare.test.js"); // update 79
 require("./sqlAggregateSubquery.test.js");
 require("./admissions.test.js");
 // Were outside this list (they passed standalone but never ran with npm test).

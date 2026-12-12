@@ -1,6 +1,7 @@
 const sql = require("mssql");
 const { logExamAudit } = require("../utils/examAuditLog");
 const paperExam = require("../utils/paperExam");
+const catShare = require("../utils/catExamShare"); // update 79: teachers' assessments counting towards this exam
 
 /* =========================================================================
    SUBJECT / LEARNING AREA SCHEDULING (§4-§6 of the spec)
@@ -307,6 +308,9 @@ const addSubjectSession = async (req, res) => {
       actorRole: req.user?.role,
       details: { subject, status: target },
     });
+
+    // update 79: a new paper of a subject takes the teachers' assessments that count towards this exam in that subject
+    try { await catShare.refreshForExam(pool, mainExamId); } catch (e) { console.error("EXAM SHARE REFRESH (ADD PAPER) FAILED:", e.message); }
 
     res.status(201).json({ success: true, id, status: target === "done" ? "ended" : target });
   } catch (err) {
@@ -653,6 +657,7 @@ const attachAssessment = async (req, res) => {
       actorRole: req.user?.role,
       details: { e_assessment_id: eAssessmentId },
     });
+    try { await catShare.refreshForExam(pool, mainExamId); } catch (e) { console.error("EXAM SHARE REFRESH (ATTACH) FAILED:", e.message); } // update 79
 
     res.json({ success: true });
   } catch (err) {
@@ -686,6 +691,7 @@ const usePaperForSubject = async (req, res) => {
     await pool.request().input("aid", sql.Int, st.e_assessment_id)
       .query(`UPDATE e_assessments SET active_status = 'Inactive' WHERE id = @aid`); // the online assessment is kept, just not opened for this paper
     await paperExam.ensurePaperAssessmentsForExam(pool, mainExamId, req.user?.id);
+    try { await catShare.refreshForExam(pool, mainExamId); } catch (e) { console.error("EXAM SHARE REFRESH (BACK TO PAPER) FAILED:", e.message); } // update 79
     await logExamAudit(pool, {
       mainExaminationId: mainExamId, examSubjectSessionId: id, action: "subject_back_to_paper",
       actorId: req.user?.id, actorRole: req.user?.role, details: { removed_e_assessment_id: st.e_assessment_id },
@@ -743,6 +749,8 @@ const deleteSubjectSession = async (req, res) => {
       actorRole: req.user?.role,
       details: { subject: current.subject },
     });
+    // update 79: an assessment counted towards this exam's papers follows the paper list
+    try { await catShare.refreshForExam(pool, mainExamId); } catch (e) { console.error("EXAM SHARE REFRESH (REMOVE PAPER) FAILED:", e.message); }
 
     res.json({ success: true });
   } catch (err) {

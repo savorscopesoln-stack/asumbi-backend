@@ -548,6 +548,7 @@ app.use("/api/cbet-marks", require("./routes/cbetMarks"));
 // Update 27: professional documents (schemes of work, lesson plans, records of work) with HoD / Deputy approval. Core: no module gate.
 app.use("/api/prof-docs", protect, require("./routes/profDocs"));
 app.use("/api/dashboard", require("./routes/dashboards")()); // update 34: Student / Teacher / Admin dashboard charts (protects internally)
+app.use("/api/teacher", require("./routes/teacherMyStudents")()); // update 79: a teacher's own students + the subjects they teach them (protects internally)
 {
   const progress = require("./controllers/progressReport.controller");
   app.get("/api/progress-reports", protect, requirePage("Reports"), progress.getProgress);

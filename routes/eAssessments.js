@@ -12,6 +12,8 @@ const { getReportFormSubjectsAdmin, putReportFormSubjectsAdmin } = require("../u
 const router = express.Router();
 
 const {
+  // update 79: teacher-set assessments (subjects they teach, picked students, counting towards a main exam)
+  getTeacherSetup, getTeacherClassStudents, getTeacherAssessmentStudents, setTeacherAssessmentStudents, getCountsOptions, setCountsToExam,
   // core
   createEAssessment, updateEAssessment, getEAssessments, getEAssessmentById,
   addEAssessmentQuestion, getAssessmentQuestions, updateQuestion, deleteQuestion,
@@ -134,6 +136,7 @@ router.post("/admin/assign-teachers-bulk", protect, requirePage("E-Assessments")
 router.get("/admin/assigned-teachers", protect, requirePage("E-Assessments"), getAssignedTeachers);
 router.get("/admin/pending", protect, requirePage("E-Assessments"), getPendingAssessments);
 router.put("/admin/:id/review", protect, requirePage("E-Assessments"), reviewAssessment);
+router.put("/admin/:id/counts-to-exam", protect, requirePage("E-Assessments"), setCountsToExam); // update 79
 router.put("/admin/:id/toggle-active", protect, requirePage("E-Assessments"), toggleEAssessmentActive);
 router.get("/admin/activity-log", protect, requirePage("E-Assessments"), getActivityLog);
 router.put("/admin/:id/desktop-only", protect, requirePage("E-Assessments"), setDesktopOnly);
@@ -327,6 +330,13 @@ router.post("/public/offline-launch", identifyLimiter, offlineLaunch);
 router.get("/public/:id/seb-info", getSebInfo);
 router.get("/public/:id/seb-config", downloadSebConfig);
 
+/* update 79: teacher-set assessments — keep above /:id */
+router.get("/teacher/setup", protect, authorize("teacher"), getTeacherSetup);
+router.get("/teacher/class-students", protect, authorize("teacher", "admin", "sub_admin", "sub_admin_2", "module_admin"), getTeacherClassStudents);
+router.get("/teacher/:id/students", protect, authorize("teacher", "admin", "sub_admin", "sub_admin_2", "module_admin"), getTeacherAssessmentStudents);
+router.put("/teacher/:id/students", protect, authorize("teacher", "admin", "sub_admin", "sub_admin_2", "module_admin"), setTeacherAssessmentStudents);
+router.get("/counts-options", protect, authorize("teacher", "admin", "sub_admin", "sub_admin_2", "module_admin"), getCountsOptions);
+router.put("/:id/counts-to-exam", protect, authorize("teacher", "admin", "sub_admin", "sub_admin_2", "module_admin"), setCountsToExam);
 router.get("/", protect, getEAssessments);
 router.post("/", protect, authorize("teacher"), createEAssessment);
 router.put("/:id", protect, authorize("teacher"), updateEAssessment);

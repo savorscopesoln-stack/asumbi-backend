@@ -20,6 +20,7 @@ const { queryActivityLog, logActivity } = require("../utils/eAssessmentActivityL
 const { generateAttendancePdf } = require("../utils/eAssessmentAttendance");
 const assignmentEngine = require("../utils/assignmentEngine");
 const lmsShare = require("../utils/lmsExamShare"); // LMS coursework share (final mark = paper % + LMS %), applied when marks are released
+const catShare = require("../utils/catExamShare"); // update 79: a teacher's assessment that counts towards a Main Examination
 const { notArchived } = require("../utils/archivedExams");
 
 /* A teacher may open a submission when it was assigned to them as a whole OR
@@ -121,6 +122,48 @@ const generateToken = () => {
 };
 
 /* =========================================================================
+   UPDATE 79: TEACHERS SET ASSESSMENTS ONLY FOR WHAT THEY TEACH
+   TeacherSubjects (teacher_id, subject_id, class_id) is filled by the admin ("Assign teacher").
+   -> { none: true } no subject or class assigned at all | { ok: true|false }.
+========================================================================= */
+const NO_SUBJECTS_MESSAGE = "Ask the admin to assign you your subjects and classes.";
+const teacherTeaches = async (pool, teacherId, subject, classId) => {
+  const r = await pool.request().input("t", sql.Int, toInt(teacherId)).input("subj", sql.NVarChar, String(subject || "").trim()).input("c", sql.Int, toInt(classId) || 0).query(`
+    SELECT COUNT(*) AS n,
+           SUM(CASE WHEN ts.class_id = @c AND UPPER(LTRIM(RTRIM(s.name))) = UPPER(LTRIM(RTRIM(@subj))) THEN 1 ELSE 0 END) AS hit
+    FROM TeacherSubjects ts JOIN Subjects s ON s.id = ts.subject_id
+    WHERE ts.teacher_id = @t`);
+  const row = (r.recordset && r.recordset[0]) || {};
+  if (!Number(row.n)) return { none: true, ok: false };
+  return { none: false, ok: Number(row.hit) > 0 };
+};
+const teacherScopeError = (t, subject, className) => (t.none
+  ? NO_SUBJECTS_MESSAGE
+  : `You can only set assessments for the subjects and classes you teach, and ${subject}${className ? ` in ${className}` : ""} is not one of them. ${NO_SUBJECTS_MESSAGE}`);
+
+/* Active students of a class (by its name, the way Students.studentClass stores it). */
+const classStudentIds = async (pool, classId) => {
+  const r = await pool.request().input("c", sql.Int, toInt(classId) || 0).query(`
+    SELECT st.id FROM Students st JOIN Classes c ON UPPER(LTRIM(RTRIM(st.studentClass))) = UPPER(LTRIM(RTRIM(c.name)))
+    WHERE c.id = @c AND (st.status IS NULL OR LTRIM(RTRIM(st.status)) = '' OR LOWER(st.status) = 'active')`);
+  return new Set((r.recordset || []).map((x) => x.id));
+};
+
+/* The picked students of a teacher's assessment (only students of its class are kept). */
+const savePickedStudents = async (pool, id, classId, studentIds) => {
+  const inClass = await classStudentIds(pool, classId);
+  const ids = [...new Set((studentIds || []).map(toInt).filter((x) => x && inClass.has(x)))];
+  await pool.request().input("id", sql.Int, id).query(`DELETE FROM e_assessment_allowed_students WHERE e_assessment_id = @id`);
+  for (let i = 0; i < ids.length; i += 500) {
+    await pool.request().input("id", sql.Int, id).input("ids", sql.NVarChar(sql.MAX), JSON.stringify(ids.slice(i, i + 500))).query(`
+      INSERT INTO e_assessment_allowed_students (e_assessment_id, student_id)
+      SELECT @id, CAST(value AS INT) FROM OPENJSON(@ids)`);
+  }
+  await pool.request().input("id", sql.Int, id).query(`UPDATE e_assessments SET restrict_students = 1 WHERE id = @id`);
+  return ids.length;
+};
+
+/* =========================================================================
    CORE ASSESSMENT CRUD
 ========================================================================= */
 const createEAssessment = async (req, res) => {
@@ -137,6 +180,19 @@ const createEAssessment = async (req, res) => {
     if (!title || !subject || !class_id) {
       return res.status(400).json({ message: "Missing required fields" });
     }
+
+    // update 79: a teacher sets assessments only for a subject + class they teach, for the students they pick,
+    // and may make it count towards a Main Examination (utils/catExamShare.js). It waits for the admin's approval.
+    const isTeacherRole = String(req.user?.role || "").toLowerCase() === "teacher";
+    if (isTeacherRole) {
+      const t = await teacherTeaches(pool, teacher_id, subject, class_id);
+      if (!t.ok) return res.status(403).json({ message: teacherScopeError(t, subject), code: t.none ? "NO_SUBJECTS" : "NOT_YOUR_SUBJECT" });
+      if (Array.isArray(req.body.student_ids) && !req.body.student_ids.map(toInt).filter(Boolean).length) {
+        return res.status(400).json({ message: "Pick at least one student who sits this assessment." });
+      }
+    }
+    const counts = await catShare.validate(pool, { subject, examId: req.body.counts_to_exam_id, weight: req.body.counts_to_weight });
+    if (!counts.ok) return res.status(counts.status).json({ message: counts.message });
 
     const yearOfStudyVal = toInt(year_of_study) || null;
 
@@ -169,6 +225,17 @@ const createEAssessment = async (req, res) => {
 
     const assessmentId = result.recordset[0].id;
 
+    // update 79: who sits it, and whether it counts towards a Main Examination
+    let pickedCount = null;
+    if (Array.isArray(req.body.student_ids)) {
+      pickedCount = await savePickedStudents(pool, assessmentId, class_id, req.body.student_ids);
+      if (isTeacherRole && !pickedCount) {
+        await pool.request().input("id", sql.Int, assessmentId).query(`DELETE FROM e_assessments WHERE id = @id`);
+        return res.status(400).json({ message: "None of the picked students is in that class. Pick the students again." });
+      }
+    }
+    if (counts.examId) await catShare.save(pool, assessmentId, counts);
+
     if (Array.isArray(question_setter_teacher_ids)) {
       for (const tId of question_setter_teacher_ids) {
         const tid = toInt(tId);
@@ -183,7 +250,19 @@ const createEAssessment = async (req, res) => {
       }
     }
 
-    res.status(201).json({ success: true, assessment_id: assessmentId });
+    if (isTeacherRole) {
+      try {
+        const who = await pool.request().input("id", sql.Int, toInt(teacher_id)).query(`SELECT name FROM Teachers WHERE id = @id`);
+        const tName = (who.recordset[0] && who.recordset[0].name) || "A teacher";
+        await require("../utils/notify").notifyOffice(pool, "/e-assessments", {
+          title: "Assessment waiting for approval",
+          message: `${tName} set "${title}" (${subject}) for ${pickedCount != null ? `${pickedCount} student${pickedCount === 1 ? "" : "s"}` : "a class"}${counts.examId ? `. It counts for ${counts.weight} marks of ${subject} in "${counts.exam_name}"` : ""}. Approve it under E-assessments.`,
+          type: "exam", link: "/e-assessments",
+        });
+      } catch (e) { console.error("NOTIFY ADMIN (NEW ASSESSMENT) FAILED:", e.message); }
+    }
+
+    res.status(201).json({ success: true, assessment_id: assessmentId, picked_count: pickedCount, counts_to_exam_id: counts.examId, counts_to_weight: counts.weight });
   } catch (err) {
     console.error("CREATE E-ASSESSMENT ERROR:", err);
     res.status(500).json({ message: "Create assessment failed" });
@@ -203,9 +282,32 @@ const updateEAssessment = async (req, res) => {
     const yearOfStudyVal = toInt(year_of_study) || null;
 
     const existing = await pool.request().input("id", sql.Int, id)
-      .query(`SELECT id FROM e_assessments WHERE id = @id`);
+      .query(`SELECT id, teacher_id, status, subject, class_id, counts_to_exam_id, counts_to_weight FROM e_assessments WHERE id = @id`);
     if (!existing.recordset.length) {
       return res.status(404).json({ message: "Assessment not found" });
+    }
+    // update 79: a teacher edits only their own assessment, for a subject + class they teach
+    const cur = existing.recordset[0];
+    const isTeacherRole = String(req.user?.role || "").toLowerCase() === "teacher";
+    if (isTeacherRole) {
+      if (Number(cur.teacher_id) !== Number(req.user?.id)) return res.status(403).json({ message: "Only the teacher who set this assessment can change it." });
+      const t = await teacherTeaches(pool, req.user.id, subject, class_id);
+      if (!t.ok) return res.status(403).json({ message: teacherScopeError(t, subject), code: t.none ? "NO_SUBJECTS" : "NOT_YOUR_SUBJECT" });
+    }
+    const countsSent = "counts_to_exam_id" in (req.body || {}) || "counts_to_weight" in (req.body || {});
+    let counts = null;
+    if (countsSent) {
+      const sameAsBefore = (toInt(req.body.counts_to_exam_id) || null) === (toInt(cur.counts_to_exam_id) || null)
+        && (catShare.parseWeight(req.body.counts_to_weight) || 0) === (Number(cur.counts_to_weight) || 0);
+      if (!sameAsBefore) {
+        const perm = catShare.canChange(req.user, cur);
+        if (!perm.ok) return res.status(403).json({ message: perm.message });
+      }
+      counts = await catShare.validate(pool, { catId: id, subject, examId: req.body.counts_to_exam_id, weight: req.body.counts_to_weight });
+      if (!counts.ok) return res.status(counts.status).json({ message: counts.message });
+    }
+    if (isTeacherRole && Array.isArray(req.body.student_ids) && !req.body.student_ids.map(toInt).filter(Boolean).length) {
+      return res.status(400).json({ message: "Pick at least one student who sits this assessment." });
     }
 
     await pool.request()
@@ -266,6 +368,17 @@ const updateEAssessment = async (req, res) => {
             VALUES (@e_assessment_id, @teacher_id)
           `);
       }
+    }
+
+    // update 79: picked students, counting towards a Main Examination; a rejected assessment the teacher changed goes
+    // back to the admin for approval
+    if (Array.isArray(req.body.student_ids)) await savePickedStudents(pool, id, class_id, req.body.student_ids);
+    if (counts) await catShare.save(pool, id, counts);
+    if (isTeacherRole && String(cur.status || "").toLowerCase() === "rejected") {
+      await pool.request().input("id", sql.Int, id).query(`UPDATE e_assessments SET status = 'pending' WHERE id = @id`);
+    }
+    if (counts || Array.isArray(req.body.student_ids) || Number(cur.counts_to_weight) > 0) {
+      try { await catShare.refreshCat(pool, id); } catch (e) { console.error("EXAM SHARE REFRESH (UPDATE) FAILED:", e.message); }
     }
 
     res.json({ success: true, message: "Assessment updated successfully" });
@@ -437,10 +550,12 @@ const getEAssessments = async (req, res) => {
         ,${SQL_SCHEDULE_STATE} AS schedule_state,
         CASE WHEN EXISTS (SELECT 1 FROM exam_subject_sessions xs JOIN main_examinations xm ON xm.id = xs.main_examination_id
                           WHERE xs.e_assessment_id = ea.id AND xm.status = 'archived') THEN 1 ELSE 0 END AS exam_archived,
-        mx.main_exam_id, mx.main_exam_name
+        mx.main_exam_id, mx.main_exam_name,
+        cte.name AS counts_to_exam_name -- update 79: the Main Examination this assessment counts towards
       FROM e_assessments ea
       LEFT JOIN Teachers t ON ea.teacher_id = t.id
       LEFT JOIN Classes c ON ea.class_id = c.id
+      LEFT JOIN main_examinations cte ON cte.id = ea.counts_to_exam_id
       -- Round 10: a paper of a main examination is managed from the Examinations module;
       -- E-Assessments lists standalone assessments by default and links each paper back to its exam.
       OUTER APPLY (SELECT TOP 1 xs2.main_examination_id AS main_exam_id, xm2.name AS main_exam_name
@@ -3425,10 +3540,12 @@ const getPendingAssessments = async (req, res) => {
   try {
     const pool = req.pool;
     const result = await pool.request().query(`
-      SELECT ea.*, t.name AS teacher_name, c.name AS class_name
+      SELECT ea.*, t.name AS teacher_name, c.name AS class_name, cte.name AS counts_to_exam_name,
+        (SELECT COUNT(*) FROM e_assessment_allowed_students al2 WHERE al2.e_assessment_id = ea.id) AS allowed_count
       FROM e_assessments ea
       LEFT JOIN Teachers t ON ea.teacher_id = t.id
       LEFT JOIN Classes c ON ea.class_id = c.id
+      LEFT JOIN main_examinations cte ON cte.id = ea.counts_to_exam_id
       WHERE ea.status = 'pending'
       ORDER BY ea.id DESC
     `);
@@ -3454,6 +3571,9 @@ const reviewAssessment = async (req, res) => {
       .input("status", sql.NVarChar, status)
       .input("admin_comment", sql.NVarChar, admin_comment || "")
       .query(`UPDATE e_assessments SET status = @status, admin_comment = @admin_comment WHERE id = @id`);
+
+    // update 79: approved = it starts counting towards its Main Examination (if set); rejected = it stops
+    try { await catShare.refreshCat(pool, assessmentId); } catch (e) { console.error("EXAM SHARE REFRESH (REVIEW) FAILED:", e.message); }
 
     if (existing.recordset.length && existing.recordset[0].teacher_id) {
       const { teacher_id, title } = existing.recordset[0];
@@ -3626,6 +3746,9 @@ const setAccessSettings = async (req, res) => {
       try { await tx.rollback(); } catch { /* already rolled back */ }
       throw txErr;
     }
+
+    // update 79: the students it counts for in a Main Examination follow the picked students
+    try { await catShare.refreshCat(pool, id); } catch (e) { console.error("EXAM SHARE REFRESH (ACCESS) FAILED:", e.message); }
 
     const fresh = await pool.request().input("id", sql.Int, id).query(`
       SELECT ISNULL(restrict_students, 0) AS restrict_students, available_from, available_until,
@@ -6176,13 +6299,15 @@ const releaseMarks = async (req, res) => {
 
     // An assessment with an LMS share gets a fresh copy of the LMS marks before its FIRST release.
     await lmsShare.prepareRelease(pool, [submission_id]);
+    await catShare.prepareRelease(pool, [submission_id]); // update 79: assessments counting in this exam paper
 
     await transaction.begin();
 
     const subResult = await new sql.Request(transaction).input("id", sql.Int, submission_id).query(`
       SELECT s.id, s.student_id, s.score, ISNULL(a.total_marks, 100) AS total_marks, s.status,
        a.id AS assessment_id, a.subject, a.title, a.lms_weight,
-       (SELECT TOP 1 lm.lms_percent FROM e_assessment_lms_marks lm WHERE lm.e_assessment_id = a.id AND lm.student_id = s.student_id) AS lms_percent
+       (SELECT TOP 1 lm.lms_percent FROM e_assessment_lms_marks lm WHERE lm.e_assessment_id = a.id AND lm.student_id = s.student_id) AS lms_percent,
+       ${catShare.catSumsSelectSql("s", "a")}
 FROM e_assessment_submissions s
 LEFT JOIN e_assessments a ON a.id = s.e_assessment_id
 WHERE s.id = @id
@@ -6194,8 +6319,9 @@ WHERE s.id = @id
     if (sub.score == null) { await transaction.rollback(); return res.status(400).json({ message: "Submission has not been marked yet" }); }
 
     // Final percentage: the paper, plus the LMS coursework share when the assessment has one (utils/lmsExamShare.js).
-    const percentage = sub.total_marks ? lmsShare.blendPercent((sub.score / sub.total_marks) * 100, sub.lms_percent, sub.lms_weight) : null;
-    const markScore = percentage != null && Number(sub.lms_weight) > 0 ? Math.round(percentage * sub.total_marks / 100) : sub.score;
+    // update 79: and the share of any teacher's assessment counting in this exam paper (utils/catExamShare.js)
+    const percentage = sub.total_marks ? catShare.blendWithSums((sub.score / sub.total_marks) * 100, sub.lms_percent, sub.lms_weight, sub.cat_weight, sub.cat_points) : null;
+    const markScore = percentage != null && (Number(sub.lms_weight) > 0 || Number(sub.cat_weight) > 0) ? Math.round(percentage * sub.total_marks / 100) : sub.score;
 
     // e_assessments stores the subject as text, Marks needs the subject's id — look it up
     // Update 21: the session's subject first (it may have been edited after the paper was set), then the
@@ -6215,6 +6341,7 @@ WHERE s.id = @id
     `);
 
     await transaction.commit();
+    await catShare.afterRelease(pool, [submission_id]); // update 79: an assessment counting in an exam updates its papers
 
     await notifyOne(pool, sub.student_id, "Students", {
       title: "Exam Results Released",
@@ -6236,6 +6363,7 @@ WHERE s.id = @id
 const releaseSubmissions = async (pool, submissionIds) => {
   let released = 0;
   await lmsShare.prepareRelease(pool, submissionIds); // fresh LMS marks before an assessment's first release
+  await catShare.prepareRelease(pool, submissionIds); // update 79: assessments counting in these exam papers
     for (const id of submissionIds) {
       const transaction = new sql.Transaction(pool);
       try {
@@ -6243,7 +6371,8 @@ const releaseSubmissions = async (pool, submissionIds) => {
         const subResult = await new sql.Request(transaction).input("id", sql.Int, id).query(`
   SELECT s.id, s.student_id, s.score, ISNULL(a.total_marks, 100) AS total_marks, s.status,
          a.id AS assessment_id, a.subject, a.title, a.lms_weight,
-         (SELECT TOP 1 lm.lms_percent FROM e_assessment_lms_marks lm WHERE lm.e_assessment_id = a.id AND lm.student_id = s.student_id) AS lms_percent
+         (SELECT TOP 1 lm.lms_percent FROM e_assessment_lms_marks lm WHERE lm.e_assessment_id = a.id AND lm.student_id = s.student_id) AS lms_percent,
+         ${catShare.catSumsSelectSql("s", "a")}
   FROM e_assessment_submissions s
   LEFT JOIN e_assessments a ON a.id = s.e_assessment_id
   WHERE s.id = @id
@@ -6252,8 +6381,8 @@ const releaseSubmissions = async (pool, submissionIds) => {
         if (!sub || sub.status === "released" || sub.score == null) { await transaction.rollback(); continue; }
 
         // Final percentage incl. the LMS coursework share (see releaseMarks).
-        const percentage = sub.total_marks ? lmsShare.blendPercent((sub.score / sub.total_marks) * 100, sub.lms_percent, sub.lms_weight) : null;
-        const markScore = percentage != null && Number(sub.lms_weight) > 0 ? Math.round(percentage * sub.total_marks / 100) : sub.score;
+        const percentage = sub.total_marks ? catShare.blendWithSums((sub.score / sub.total_marks) * 100, sub.lms_percent, sub.lms_weight, sub.cat_weight, sub.cat_points) : null;
+        const markScore = percentage != null && (Number(sub.lms_weight) > 0 || Number(sub.cat_weight) > 0) ? Math.round(percentage * sub.total_marks / 100) : sub.score;
 
         // e_assessments stores the subject as text, Marks needs the subject's id — look it up
         // Update 21: see releaseMarks — session text, paper text, then the subject an earlier release used.
@@ -6282,6 +6411,7 @@ const releaseSubmissions = async (pool, submissionIds) => {
         console.error("BULK RELEASE ITEM ERROR:", innerErr);
       }
     }
+  if (released) await catShare.afterRelease(pool, submissionIds); // update 79
   return released;
 };
 
@@ -6481,7 +6611,135 @@ const updateGradingSystem = async (req, res) => {
 /* =========================================================================
    EXPORTS (single source of truth — no other module.exports in this file)
 ========================================================================= */
+/* =========================================================================
+   UPDATE 79: TEACHER-SET ASSESSMENTS
+   GET  /teacher/setup                 -> { pairs: [{ subject_id, subject, class_id, class_name }], exams, message }
+   GET  /teacher/class-students?class_id=  -> { students } (a class the teacher teaches)
+   GET  /teacher/:id/students          -> { restrict_students, allowed_student_ids, students } (own assessment)
+   PUT  /teacher/:id/students  { student_ids } (own assessment, before any mark is released)
+   GET  /counts-options                -> { exams } Main Examinations an assessment can count towards
+   PUT  /admin/:id/counts-to-exam  { counts_to_exam_id, counts_to_weight } (admins, any time)
+========================================================================= */
+const teacherPairs = async (pool, teacherId) => {
+  const r = await pool.request().input("t", sql.Int, toInt(teacherId)).query(`
+    SELECT DISTINCT ts.subject_id, s.name AS subject, ts.class_id, c.name AS class_name
+    FROM TeacherSubjects ts JOIN Subjects s ON s.id = ts.subject_id JOIN Classes c ON c.id = ts.class_id
+    WHERE ts.teacher_id = @t
+    ORDER BY c.name, s.name`);
+  return r.recordset || [];
+};
+
+const getTeacherSetup = async (req, res) => {
+  try {
+    const [pairs, exams] = await Promise.all([teacherPairs(req.pool, req.user.id), catShare.listOpenExams(req.pool)]);
+    res.json({ success: true, pairs, exams, message: pairs.length ? null : NO_SUBJECTS_MESSAGE });
+  } catch (err) {
+    console.error("TEACHER ASSESSMENT SETUP ERROR:", err);
+    res.status(500).json({ success: false, message: "Could not load your subjects and classes." });
+  }
+};
+
+const listClassStudents = async (pool, classId) => {
+  const r = await pool.request().input("c", sql.Int, toInt(classId) || 0).query(`
+    SELECT st.id, st.name, st.admissionNo, st.studentClass
+    FROM Students st JOIN Classes c ON UPPER(LTRIM(RTRIM(st.studentClass))) = UPPER(LTRIM(RTRIM(c.name)))
+    WHERE c.id = @c AND (st.status IS NULL OR LTRIM(RTRIM(st.status)) = '' OR LOWER(st.status) = 'active')
+    ORDER BY st.name`);
+  return (r.recordset || []).map((x) => ({ id: x.id, name: x.name, admission_no: x.admissionNo || null, student_class: x.studentClass }));
+};
+
+const getTeacherClassStudents = async (req, res) => {
+  try {
+    const classId = toInt(req.query.class_id);
+    if (!classId) return res.status(400).json({ success: false, message: "Pick a class first." });
+    const isTeacherRole = String(req.user?.role || "").toLowerCase() === "teacher";
+    if (isTeacherRole && !(await teacherPairs(req.pool, req.user.id)).some((p) => Number(p.class_id) === classId)) {
+      return res.status(403).json({ success: false, message: `You don't teach that class. ${NO_SUBJECTS_MESSAGE}` });
+    }
+    res.json({ success: true, students: await listClassStudents(req.pool, classId) });
+  } catch (err) {
+    console.error("TEACHER CLASS STUDENTS ERROR:", err);
+    res.status(500).json({ success: false, message: "Could not load the students." });
+  }
+};
+
+const ownAssessment = async (pool, req, id) => {
+  const a = await catShare.loadCat(pool, id);
+  if (!a) return { status: 404, message: "Assessment not found." };
+  const admin = catShare.isAdmin(req.user);
+  if (!admin && Number(a.teacher_id) !== Number(req.user?.id)) return { status: 403, message: "Only the teacher who set this assessment can do this." };
+  return { a };
+};
+
+const getTeacherAssessmentStudents = async (req, res) => {
+  try {
+    const own = await ownAssessment(req.pool, req, toInt(req.params.id));
+    if (!own.a) return res.status(own.status).json({ success: false, message: own.message });
+    const allowed = await req.pool.request().input("id", sql.Int, own.a.id)
+      .query(`SELECT student_id FROM e_assessment_allowed_students WHERE e_assessment_id = @id`);
+    res.json({
+      success: true,
+      restrict_students: Number(own.a.restrict_students) === 1,
+      allowed_student_ids: (allowed.recordset || []).map((x) => x.student_id),
+      students: await listClassStudents(req.pool, own.a.class_id),
+      released_count: own.a.released_count,
+    });
+  } catch (err) {
+    console.error("TEACHER ASSESSMENT STUDENTS ERROR:", err);
+    res.status(500).json({ success: false, message: "Could not load the students." });
+  }
+};
+
+const setTeacherAssessmentStudents = async (req, res) => {
+  try {
+    const own = await ownAssessment(req.pool, req, toInt(req.params.id));
+    if (!own.a) return res.status(own.status).json({ success: false, message: own.message });
+    if (own.a.released_count > 0 && !catShare.isAdmin(req.user)) {
+      return res.status(409).json({ success: false, message: "Marks of this assessment were already released, so only the admin can change who sits it." });
+    }
+    const ids = Array.isArray(req.body?.student_ids) ? req.body.student_ids : null;
+    if (!ids || !ids.map(toInt).filter(Boolean).length) return res.status(400).json({ success: false, message: "Pick at least one student who sits this assessment." });
+    const n = await savePickedStudents(req.pool, own.a.id, own.a.class_id, ids);
+    if (!n) return res.status(400).json({ success: false, message: "None of the picked students is in this assessment's class." });
+    try { await catShare.refreshCat(req.pool, own.a.id); } catch (e) { console.error("EXAM SHARE REFRESH (STUDENTS) FAILED:", e.message); }
+    res.json({ success: true, allowed_count: n, message: `${n} student${n === 1 ? "" : "s"} can sit this assessment.` });
+  } catch (err) {
+    console.error("SET TEACHER ASSESSMENT STUDENTS ERROR:", err);
+    res.status(500).json({ success: false, message: "Could not save the students." });
+  }
+};
+
+const getCountsOptions = async (req, res) => {
+  try { res.json({ success: true, exams: await catShare.listOpenExams(req.pool) }); }
+  catch (err) { console.error("COUNTS OPTIONS ERROR:", err); res.status(500).json({ success: false, message: "Could not load the examinations." }); }
+};
+
+const setCountsToExam = async (req, res) => {
+  try {
+    const id = toInt(req.params.id);
+    const a = await catShare.loadCat(req.pool, id);
+    if (!a) return res.status(404).json({ success: false, message: "Assessment not found." });
+    const perm = catShare.canChange(req.user, a);
+    if (!perm.ok) return res.status(403).json({ success: false, message: perm.message });
+    const v = await catShare.validate(req.pool, { catId: id, subject: a.subject, examId: req.body?.counts_to_exam_id, weight: req.body?.counts_to_weight });
+    if (!v.ok) return res.status(v.status).json({ success: false, message: v.message });
+    await catShare.save(req.pool, id, v);
+    const r = await catShare.refreshCat(req.pool, id);
+    res.json({
+      success: true, counts_to_exam_id: v.examId, counts_to_weight: v.weight, papers: r.papers, students: r.students,
+      message: !v.examId ? "This assessment no longer counts towards a main examination."
+        : String(a.status || "").toLowerCase() !== "approved" ? `Saved. It counts for ${v.weight} marks once it is approved.`
+        : r.papers ? `Saved. It now counts for ${v.weight} marks of ${a.subject} for ${r.students} student${r.students === 1 ? "" : "s"}.`
+        : `Saved. "${v.exam_name}" has no ${a.subject} paper yet; it counts as soon as that paper is added.`,
+    });
+  } catch (err) {
+    console.error("SET COUNTS TO EXAM ERROR:", err);
+    res.status(500).json({ success: false, message: "Could not save how this assessment counts." });
+  }
+};
+
 module.exports = {
+  getTeacherSetup, getTeacherClassStudents, getTeacherAssessmentStudents, setTeacherAssessmentStudents, getCountsOptions, setCountsToExam, // update 79
   generateToken, // used by examReplay.controller (first sitting for students who never sat the paper)
   setDesktopOnly,
   setMusicPaper,
