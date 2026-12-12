@@ -70,8 +70,11 @@ async function requiredColumns(pool, sql, table) {
   try {
     const r = await pool.request().input("tbl", sql.NVarChar(128), table).query(`SELECT c.name, TYPE_NAME(c.system_type_id) AS type, c.max_length
       FROM sys.columns c
+      LEFT JOIN sys.default_constraints d ON d.object_id = c.default_object_id
       WHERE c.object_id = OBJECT_ID(@tbl) AND c.is_nullable = 0 AND c.is_identity = 0 AND c.is_computed = 0
-        AND c.default_object_id = 0 AND c.system_type_id <> 189`);
+        AND (c.default_object_id = 0 OR d.name LIKE 'DF[_]dv[_]%') AND c.system_type_id <> 189`);
+    // update 68: a "safe default" Doravo added to a copied school (utils/tenancy/mini.js, DF_dv_*) is only a
+    // last resort; the setup still gives the real value (a class's year of study is not always 1).
     cols = ((r && r.recordset) || []).filter((c) => c && c.name && c.type);
   } catch (e) {
     console.error("[school-setup] could not read the columns of", table, e.message);

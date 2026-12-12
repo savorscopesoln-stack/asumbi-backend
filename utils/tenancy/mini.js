@@ -213,6 +213,60 @@ async function cloneStructure({ pool, sql, key }) {
   return { tablesAdded, columnsAdded, problems };
 }
 
+/* ---------------- update 67: safe defaults for the parent's required columns ----------------
+   A table duplicated above keeps the parent's NOT NULL columns. When such a column has no DEFAULT, every INSERT
+   that does not name it fails in the mini school (live: "Cannot insert the value NULL into column 'yearOfStudy',
+   table '...mini_doravoacademy.Classes'"), although the same code may never write that table in the parent.
+   So every NOT NULL column in the MINI schema that has no default gets one (0 / '' / now / a new id ...).
+   Columns that must really be given are left alone: identity, computed, rowversion, primary key, unique, and
+   foreign-key columns (a made-up value there would be wrong, so the error stays clear). Only mini_<key> is
+   changed, never dbo. Safe to run again: columns that have a default are skipped. */
+const REQUIRED_NO_DEFAULT_SQL = `SELECT t.name AS tbl, c.name AS col, TYPE_NAME(c.system_type_id) AS type
+  FROM sys.tables t JOIN sys.columns c ON c.object_id = t.object_id
+  WHERE t.schema_id = SCHEMA_ID(@s) AND c.is_nullable = 0 AND c.is_identity = 0 AND c.is_computed = 0
+    AND c.default_object_id = 0 AND c.system_type_id <> 189
+    AND NOT EXISTS (SELECT 1 FROM sys.index_columns ic JOIN sys.indexes i ON i.object_id = ic.object_id AND i.index_id = ic.index_id
+      WHERE ic.object_id = c.object_id AND ic.column_id = c.column_id AND (i.is_primary_key = 1 OR i.is_unique = 1))
+    AND NOT EXISTS (SELECT 1 FROM sys.foreign_key_columns f WHERE f.parent_object_id = c.object_id AND f.parent_column_id = c.column_id)
+  ORDER BY t.name, c.column_id`;
+const NUM_T = new Set(["int", "bigint", "smallint", "tinyint", "decimal", "numeric", "float", "real", "money", "smallmoney"]);
+const TEXT_T = new Set(["nvarchar", "varchar", "nchar", "char", "ntext", "text"]);
+const DATE_T = new Set(["date", "datetime", "datetime2", "smalldatetime", "datetimeoffset"]);
+/* The DEFAULT expression for one column, or null to leave it. */
+function safeDefaultSql(col, type) {
+  const n = String(col).toLowerCase();
+  const t = String(type).toLowerCase();
+  const calendarYear = /year/.test(n) && /academic|session|calendar|intake|school|current/.test(n);
+  if (NUM_T.has(t)) return calendarYear ? "(YEAR(GETDATE()))" : /year|level|grade|form/.test(n) ? "(1)" : "(0)";
+  // "current"/"open" stay 0 here: a table-wide default of 1 would mark every new row current (e.g. every term)
+  if (t === "bit") return /active|enabled|visible|show|allow/.test(n) ? "(1)" : "(0)";
+  if (TEXT_T.has(t)) return /status/.test(n) ? "(N'Active')" : "(N'')";
+  if (DATE_T.has(t)) return "(GETDATE())";
+  if (t === "time") return "('00:00:00')";
+  if (t === "uniqueidentifier") return "(NEWID())";
+  return null;
+}
+const defaultName = (tbl, col) => `DF_dv_${tbl}_${col}`.slice(0, 128);
+
+/* `pool` = a parent (dbo) connection. Returns { added, skipped, problems }. */
+async function addSafeDefaults({ pool, sql, key }) {
+  const s = schemaFor(key);
+  const rows = (await pool.request().input("s", sql.NVarChar(128), s).query(REQUIRED_NO_DEFAULT_SQL)).recordset || [];
+  const problems = [];
+  let added = 0;
+  let skipped = 0;
+  for (const r of rows) {
+    if (PLATFORM_TABLE.test(r.tbl)) continue;
+    const def = safeDefaultSql(r.col, r.type);
+    if (!def) { skipped++; continue; }
+    try {
+      await pool.request().batch(`ALTER TABLE ${q(s)}.${q(r.tbl)} ADD CONSTRAINT ${q(defaultName(r.tbl, r.col))} DEFAULT ${def} FOR ${q(r.col)};`);
+      added++;
+    } catch (e) { problems.push(`${r.tbl}.${r.col}: ${e.message}`); }
+  }
+  return { added, skipped, problems };
+}
+
 /* Tables made in the mini schema that also exist in the parent (dbo): those are copied. */
 const COPY_TABLES_SQL = `SELECT t.name, OBJECTPROPERTY(t.object_id, 'TableHasIdentity') AS hasIdentity
   FROM sys.tables t WHERE t.schema_id = SCHEMA_ID(@s) AND OBJECT_ID(QUOTENAME(N'dbo') + N'.' + QUOTENAME(t.name), N'U') IS NOT NULL
@@ -278,5 +332,6 @@ function explain(err) {
 module.exports = {
   STARTER_ADMIN, checkKey, schemaFor, userFor, passwordFor, configFor, provisionSql, dropSql, copyTableSql,
   cloneStructure, createTableSql, addColumnSql, indexSql, fkSql, typeSql, PLATFORM_TABLE,
+  addSafeDefaults, safeDefaultSql, REQUIRED_NO_DEFAULT_SQL, // update 67
   COPY_TABLES_SQL, COPY_COLUMNS_SQL, copyFromParent, tableCount, explain, RESERVED_KEYS,
 };

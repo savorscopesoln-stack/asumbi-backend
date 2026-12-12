@@ -32,6 +32,7 @@ const {
   reverseAiMarkingEntry,
 } = require("../controllers/aiMarkingFinance.controller");
 const { getTrial, setTrial, clearTrial } = require("../controllers/financeTrial.controller");
+const billingCtl = require("../controllers/financeBilling.controller"); // update 68: automatic billing
 const { getModules, setModule, applyPlan, setFeature } = require("../controllers/financeModules.controller");
 const { getPages, setPages } = require("../controllers/financePageAccess.controller");
 const analytics = require("../controllers/aiMarkingAnalytics.controller");
@@ -88,6 +89,15 @@ router.get("/institutions/:tenantKey/ai-marking/pricing", listAiMarkingPricing);
 router.post("/institutions/:tenantKey/ai-marking/pricing", setAiMarkingPricing);
 router.post("/institutions/:tenantKey/ai-marking/topup", topUpAiMarkingWallet);
 router.post("/institutions/:tenantKey/ai-marking/ledger/:ledgerId/reverse", reverseAiMarkingEntry);
+
+/* update 68: automatic billing — plans, renewal invoices, reminders, staged lock, prices for in-app M-Pesa (utils/billing). */
+router.get("/billing/prices", billingCtl.getPrices);
+router.put("/billing/prices", billingCtl.setPrices);
+router.get("/billing/overview", billingCtl.overview);
+router.get("/institutions/:tenantKey/billing", billingCtl.getSchool);
+router.put("/institutions/:tenantKey/billing", billingCtl.setSchool);
+router.post("/institutions/:tenantKey/billing/invoice-now", billingCtl.invoiceNow);
+router.post("/institutions/:tenantKey/billing/skip", billingCtl.skip);
 
 /* Trial period — shows as a live countdown on the institution's own side. */
 router.get("/institutions/:tenantKey/trial", getTrial);

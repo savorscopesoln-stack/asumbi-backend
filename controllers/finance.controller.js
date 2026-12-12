@@ -229,11 +229,14 @@ const verifyPayment = async (req, res) => {
       actorRole: req.user?.role,
       tenantKey,
     });
+    // update 68: an invoice the app made (renewal, exam credits, AI-marking money, SMS bundle): give what it bought and unlock
+    const billing = parsedInvoiceId ? await require("../utils/billing/service").billing().afterPayment(tenantKey, parsedInvoiceId) : null;
 
     res.json({
       success: true,
       payment,
       invoice,
+      billing: billing && !billing.already ? billing : null,
       receipt: { ...receipt, pdfPath: `/finance/institutions/${tenantKey}/receipts/${receipt.id}/pdf` },
     });
   } catch (err) {

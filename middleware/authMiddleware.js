@@ -12,7 +12,8 @@ require("dotenv").config();
    license can't be read, the request goes through.
 ========================================================= */
 // /api/market/studio: a teacher's own contributor work (selling) is not the school's subscription (update 33).
-const TRIAL_EXEMPT_PREFIXES = ["/api/auth", "/api/finance", "/api/tenant", "/api/market/studio"];
+// update 68: /api/billing so a school can pay Doravo in the app.
+const TRIAL_EXEMPT_PREFIXES = ["/api/auth", "/api/finance", "/api/tenant", "/api/market/studio", "/api/billing"];
 const trialGate = async (req, res, next) => {
   try {
     if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
@@ -31,6 +32,27 @@ const trialGate = async (req, res, next) => {
     }
   } catch (err) {
     console.error("TRIAL GATE ERROR (allowing request):", err.message);
+  }
+  next();
+};
+
+/* =========================================================
+   SUBSCRIPTION GATE (update 68, utils/billing)
+   When a school's Doravo subscription is not paid: first a few days of grace (everything works, reminders),
+   then read-only (BILLING_READ_ONLY on every change), then paused (BILLING_BLOCKED: only the school admin, to
+   pay). Students are never stopped while they sit an exam. Finance and the master admin are never stopped.
+   Fails OPEN: if the state cannot be read, the request goes through.
+========================================================= */
+const billingGate = async (req, res, next) => {
+  try {
+    if (req.pool && req.user && req.user.role !== "finance") {
+      const B = require("../utils/billing/service");
+      const st = await B.billing().stateOf(req.user.tenant || req.tenant, req.pool);
+      const stop = B.gateDecision({ stage: st.stage, method: req.method, url: req.originalUrl, user: req.user });
+      if (stop) return res.status(stop.status).json({ success: false, code: stop.code, payer: !!stop.payer, message: stop.message });
+    }
+  } catch (err) {
+    console.error("BILLING GATE ERROR (allowing request):", err.message);
   }
   next();
 };
@@ -217,7 +239,7 @@ const protect = (req, res, next) => {
     const stale = require("../utils/sessionToken").staleCheck(req);
     if (stale) return res.status(401).json(stale);
 
-    return trialGate(req, res, next);
+    return billingGate(req, res, () => trialGate(req, res, next));
   } catch (err) {
     console.log("❌ JWT ERROR:", err.message);
 
@@ -419,4 +441,5 @@ module.exports = {
   adminOnly,
   teacherOnly,
   studentOnly,
+  billingGate,
 };

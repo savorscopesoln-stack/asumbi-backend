@@ -141,7 +141,7 @@ test("trial expiry gate: caches per tenant, can be invalidated, and fails open o
 
 test("trial expiry gate wiring: staff writes blocked after expiry; finance, master, auth, exams and reads are not", () => {
   const mw = read("middleware/authMiddleware.js");
-  assert.ok(mw.includes("return trialGate(req, res, next)"), "runs inside protect");
+  assert.ok(mw.includes("return billingGate(req, res, () => trialGate(req, res, next))"), "runs inside protect (after the update-68 subscription gate)");
   assert.ok(mw.includes('code: "TRIAL_EXPIRED"'));
   for (const exempt of ['role === "finance"', 'role === "student"', "req.user.isMaster", "req.user.examOnly", '"GET", "HEAD", "OPTIONS"', '"/api/auth"', '"/api/finance"', '"/api/tenant"']) {
     assert.ok(mw.includes(exempt), `exempts ${exempt}`);

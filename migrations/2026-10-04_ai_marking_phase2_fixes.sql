@@ -37,7 +37,7 @@ AND NOT EXISTS (
 ALTER TABLE ai_marking_ledger ADD reverses_ledger_id INT NULL
 GO
 
-IF NOT EXISTS (SELECT * FROM sys.triggers WHERE name = 'TR_ai_marking_ledger_append_only')
+IF NOT EXISTS (SELECT * FROM sys.triggers WHERE name = 'TR_ai_marking_ledger_append_only' AND parent_id = OBJECT_ID(N'ai_marking_ledger'))
 AND EXISTS (SELECT * FROM sys.columns WHERE Name = N'reserved_delta' AND Object_ID = Object_ID(N'ai_marking_ledger'))
 EXEC('UPDATE ai_marking_ledger
       SET reserved_delta = CASE WHEN entry_type IN (''reserve'',''release'') THEN -amount_delta ELSE 0 END
@@ -188,13 +188,13 @@ GO
 
 IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_evaluations' AND xtype='U')
 AND EXISTS (SELECT * FROM sys.columns WHERE Name = N'review_state' AND Object_ID = Object_ID(N'ai_marking_evaluations'))
-AND NOT EXISTS (SELECT * FROM sys.check_constraints WHERE name = 'CK_ai_marking_evaluations_review_state')
+AND NOT EXISTS (SELECT * FROM sys.check_constraints WHERE name = 'CK_ai_marking_evaluations_review_state' AND parent_object_id = OBJECT_ID(N'ai_marking_evaluations'))
 EXEC('ALTER TABLE ai_marking_evaluations ADD CONSTRAINT CK_ai_marking_evaluations_review_state
       CHECK (review_state IN (''awaiting_review'',''approved'',''adjusted'',''rejected'',''superseded''))')
 GO
 
 IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_evaluations' AND xtype='U')
-AND NOT EXISTS (SELECT * FROM sys.check_constraints WHERE name = 'CK_ai_marking_evaluations_final_whole')
+AND NOT EXISTS (SELECT * FROM sys.check_constraints WHERE name = 'CK_ai_marking_evaluations_final_whole' AND parent_object_id = OBJECT_ID(N'ai_marking_evaluations'))
 EXEC('ALTER TABLE ai_marking_evaluations ADD CONSTRAINT CK_ai_marking_evaluations_final_whole
       CHECK (teacher_final_mark IS NULL OR (teacher_final_mark = ROUND(teacher_final_mark, 0)
              AND teacher_final_mark >= 0 AND teacher_final_mark <= max_marks))')
@@ -203,7 +203,7 @@ GO
 IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_evaluations' AND xtype='U')
 AND EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_scheme_versions' AND xtype='U')
 AND EXISTS (SELECT * FROM sys.columns WHERE Name = N'scheme_version_id' AND Object_ID = Object_ID(N'ai_marking_evaluations'))
-AND NOT EXISTS (SELECT * FROM sys.foreign_keys WHERE name = 'FK_ai_marking_evaluations_scheme_version')
+AND NOT EXISTS (SELECT * FROM sys.foreign_keys WHERE name = 'FK_ai_marking_evaluations_scheme_version' AND parent_object_id = OBJECT_ID(N'ai_marking_evaluations'))
 EXEC('ALTER TABLE ai_marking_evaluations ADD CONSTRAINT FK_ai_marking_evaluations_scheme_version
       FOREIGN KEY (scheme_version_id) REFERENCES ai_marking_scheme_versions(id)')
 GO
@@ -248,7 +248,7 @@ IF EXISTS (SELECT * FROM sys.columns WHERE Name = N'suggested_total' AND Object_
 EXEC('
   BEGIN TRY
     BEGIN TRANSACTION;
-    IF EXISTS (SELECT * FROM sys.check_constraints WHERE name = ''CK_ai_marking_evaluations_marks_bounds'')
+    IF EXISTS (SELECT * FROM sys.check_constraints WHERE name = ''CK_ai_marking_evaluations_marks_bounds'' AND parent_object_id = OBJECT_ID(N''ai_marking_evaluations''))
     ALTER TABLE ai_marking_evaluations DROP CONSTRAINT CK_ai_marking_evaluations_marks_bounds;
   ALTER TABLE ai_marking_evaluations ALTER COLUMN suggested_total DECIMAL(6,2) NULL;
   ALTER TABLE ai_marking_evaluations ALTER COLUMN model NVARCHAR(100) NULL;
@@ -262,17 +262,17 @@ EXEC('
 GO
 
 IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_evaluations' AND xtype='U')
-AND NOT EXISTS (SELECT * FROM sys.check_constraints WHERE name = 'CK_ai_marking_evaluations_marks_bounds')
+AND NOT EXISTS (SELECT * FROM sys.check_constraints WHERE name = 'CK_ai_marking_evaluations_marks_bounds' AND parent_object_id = OBJECT_ID(N'ai_marking_evaluations'))
 EXEC('ALTER TABLE ai_marking_evaluations ADD CONSTRAINT CK_ai_marking_evaluations_marks_bounds
       CHECK (suggested_total IS NULL OR (suggested_total >= 0 AND suggested_total <= max_marks))')
 GO
 
 IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_evaluations' AND xtype='U')
-AND NOT EXISTS (SELECT * FROM sys.check_constraints WHERE name = 'CK_ai_marking_evaluations_status' AND definition LIKE '%cancelled%')
+AND NOT EXISTS (SELECT * FROM sys.check_constraints WHERE name = 'CK_ai_marking_evaluations_status' AND parent_object_id = OBJECT_ID(N'ai_marking_evaluations') AND definition LIKE '%cancelled%')
 EXEC('
   BEGIN TRY
     BEGIN TRANSACTION;
-    IF EXISTS (SELECT * FROM sys.check_constraints WHERE name = ''CK_ai_marking_evaluations_status'')
+    IF EXISTS (SELECT * FROM sys.check_constraints WHERE name = ''CK_ai_marking_evaluations_status'' AND parent_object_id = OBJECT_ID(N''ai_marking_evaluations''))
     ALTER TABLE ai_marking_evaluations DROP CONSTRAINT CK_ai_marking_evaluations_status;
   ALTER TABLE ai_marking_evaluations ADD CONSTRAINT CK_ai_marking_evaluations_status
     CHECK (status IN (''pending'',''success'',''failed'',''needs_review'',''cancelled''));
@@ -343,7 +343,7 @@ EXEC('CREATE NONCLUSTERED INDEX IX_ai_marking_evaluations_reuse
        ON ai_marking_evaluations(question_id, answer_content_hash, scheme_version_id)')
 GO
 
-IF NOT EXISTS (SELECT * FROM sys.triggers WHERE name = 'TR_ai_marking_ledger_append_only')
+IF NOT EXISTS (SELECT * FROM sys.triggers WHERE name = 'TR_ai_marking_ledger_append_only' AND parent_id = OBJECT_ID(N'ai_marking_ledger'))
 AND EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_ledger' AND xtype='U')
 EXEC('
 CREATE TRIGGER TR_ai_marking_ledger_append_only ON ai_marking_ledger
@@ -356,7 +356,7 @@ END
   ')
 GO
 
-IF NOT EXISTS (SELECT * FROM sys.triggers WHERE name = 'TR_ai_marking_pricing_append_only')
+IF NOT EXISTS (SELECT * FROM sys.triggers WHERE name = 'TR_ai_marking_pricing_append_only' AND parent_id = OBJECT_ID(N'ai_marking_pricing'))
 AND EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_pricing' AND xtype='U')
 EXEC('
 CREATE TRIGGER TR_ai_marking_pricing_append_only ON ai_marking_pricing
@@ -369,7 +369,7 @@ END
   ')
 GO
 
-IF NOT EXISTS (SELECT * FROM sys.triggers WHERE name = 'TR_ai_marking_adjustments_append_only')
+IF NOT EXISTS (SELECT * FROM sys.triggers WHERE name = 'TR_ai_marking_adjustments_append_only' AND parent_id = OBJECT_ID(N'ai_marking_adjustments'))
 AND EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='ai_marking_adjustments' AND xtype='U')
 EXEC('
 CREATE TRIGGER TR_ai_marking_adjustments_append_only ON ai_marking_adjustments

@@ -12,6 +12,9 @@ const sql = require("mssql");
    SMS through: a counting glitch must never stop a school's messages. Only a known, reached allowance blocks.
 ========================================================================= */
 const EAT_OFFSET_MS = 3 * 3600 * 1000;
+/* update 68: SMS bundles bought in the app are kept in the same table, in one row whose "sent" is the number LEFT.
+   They never expire and are used only after the month's allowance is used up. */
+const BUNDLE = "BUNDLES";
 const periodOf = (now = Date.now()) => new Date(now + EAT_OFFSET_MS).toISOString().slice(0, 7); // "2026-11"
 
 function cleanQuota(v) {
@@ -52,6 +55,10 @@ async function reserveSms(pool, { now = Date.now() } = {}) {
           WHERE period = @p AND (@q IS NULL OR sent < @q);`);
     const row = r.recordset && r.recordset[0];
     if (row) return { ok: true, quota, used: Number(row.used) };
+    // update 68: the month's allowance is used up; an SMS bundle the school bought pays for it
+    const b = await pool.request().query(`UPDATE sms_usage SET updatedAt = SYSUTCDATETIME(), sent = sent - 1 OUTPUT INSERTED.sent AS left
+      WHERE period = '${BUNDLE}' AND sent > 0`);
+    if (b.recordset && b.recordset[0]) return { ok: true, quota, used: quota, bundle: Number(b.recordset[0].left) };
     return { ok: false, quota, used: quota };
   } catch (err) {
     console.error("SMS QUOTA (letting the message through):", err.message);
@@ -77,10 +84,26 @@ async function smsUsage(pool, { now = Date.now() } = {}) {
       .query(`IF OBJECT_ID('sms_usage', 'U') IS NULL SELECT 0 AS sent ELSE SELECT ISNULL((SELECT sent FROM sms_usage WHERE period = @p), 0) AS sent`);
     used = Number(r.recordset && r.recordset[0] && r.recordset[0].sent) || 0;
   } catch { used = 0; }
-  return { period, used, quota, remaining: quota == null ? null : Math.max(0, quota - used) };
+  let bundle = 0;
+  try {
+    const r = await pool.request()
+      .query(`IF OBJECT_ID('sms_usage', 'U') IS NULL SELECT 0 AS sent ELSE SELECT ISNULL((SELECT sent FROM sms_usage WHERE period = '${BUNDLE}'), 0) AS sent`);
+    bundle = Number(r.recordset && r.recordset[0] && r.recordset[0].sent) || 0;
+  } catch { bundle = 0; }
+  return { period, used, quota, remaining: quota == null ? null : Math.max(0, quota - used), bundle };
+}
+
+/* update 68: an SMS bundle was paid for: n more messages, kept until used */
+async function addBundle(pool, n) {
+  const add = Number(n);
+  if (!Number.isInteger(add) || add <= 0) throw new Error("An SMS bundle needs a whole number of messages");
+  await pool.request().input("n", sql.Int, add).query(`${ENSURE}
+    IF EXISTS (SELECT 1 FROM sms_usage WITH (UPDLOCK, HOLDLOCK) WHERE period = '${BUNDLE}')
+      UPDATE sms_usage SET sent = sent + @n, updatedAt = SYSUTCDATETIME() WHERE period = '${BUNDLE}'
+    ELSE INSERT INTO sms_usage (period, sent) VALUES ('${BUNDLE}', @n);`);
 }
 
 const quotaReachedMessage = (quota) =>
-  `This month's SMS allowance (${quota} messages) is used up. Contact Doravo to add more.`;
+  `This month's SMS allowance (${quota} messages) is used up. The school admin can buy an SMS bundle in Settings > Subscription & payments, or contact Doravo.`;
 
-module.exports = { reserveSms, refundSms, smsUsage, periodOf, cleanQuota, quotaReachedMessage };
+module.exports = { reserveSms, refundSms, smsUsage, addBundle, periodOf, cleanQuota, quotaReachedMessage, BUNDLE };

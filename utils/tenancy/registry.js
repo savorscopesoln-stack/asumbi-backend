@@ -121,6 +121,12 @@ function createRegistry(deps = {}) {
         if (c) await c.saveMini(fixed).catch(() => {});
       }
     }
+    // update 67: mini schools made before safe defaults existed get them now (only columns that have none; mini schema only)
+    for (const m of state.minis.values()) {
+      if (["ready", "locked", "suspended"].includes(m.status) && !building.has(m.key)) {
+        Promise.resolve().then(async () => safeDefaultsFor(await db().getPool(m.parent), m.key)).catch(() => {});
+      }
+    }
     // update 56: empty mini schools made before admin@<key> existed get it now (skipped when "admin" is already there)
     for (const m of state.minis.values()) {
       if (m.status === "ready" && !m.copyData && !building.has(m.key)) {
@@ -180,6 +186,8 @@ function createRegistry(deps = {}) {
     drop: async (pool, key) => { await pool.request().batch(M.dropSql(key)); },
     count: (pool, key) => M.tableCount(pool, require("mssql"), key),
     clone: (pool, key) => M.cloneStructure({ pool, sql: require("mssql"), key }),
+    // update 67: the parent's NOT NULL columns with no default get a safe default (mini schema only)
+    safeDefaults: (pool, key) => M.addSafeDefaults({ pool, sql: require("mssql"), key }),
     copy: async ({ key, parentCfg, onProgress }) => {
       const sql = require("mssql");
       const pool = new sql.ConnectionPool({ ...parentCfg, requestTimeout: int("MINI_COPY_TIMEOUT_MS", 900000), pool: { max: 1, min: 0 } });
@@ -231,6 +239,17 @@ function createRegistry(deps = {}) {
     ...(deps.miniOps || {}),
   };
 
+  /* update 67: never stops anything; logs what it did */
+  async function safeDefaultsFor(parentPool, key) {
+    if (typeof ops.safeDefaults !== "function") return null;
+    try {
+      const r = await ops.safeDefaults(parentPool, key);
+      if (r && r.added) log.info?.(`[mini] "${key}": ${r.added} required column(s) given a safe default`);
+      if (r && r.problems && r.problems.length) log.warn(`[mini] "${key}" safe defaults:`, r.problems.slice(0, 5).join(" | "));
+      return r;
+    } catch (e) { log.warn(`[mini] "${key}" safe defaults:`, e.message); return null; }
+  }
+
   async function saveMiniRow(m) {
     state.minis.set(m.key, { ...m });
     await (await catalog()).saveMini(m);
@@ -261,6 +280,8 @@ function createRegistry(deps = {}) {
       step("structure");
       const cloned = await ops.clone(parentPool, key);
       problems = [...(cloned.problems || [])];
+      // update 67: before any data, account or setup row is written into the new school
+      await safeDefaultsFor(parentPool, key);
       if (m.copyData) {
         Object.assign(m, { status: "copying" }); await saveMiniRow(m);
         step("copy", { done: 0, total: 0 });

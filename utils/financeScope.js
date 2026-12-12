@@ -18,6 +18,7 @@ const FINANCE_API_PREFIXES = [
   "/api/live",            // the live-classes desk (live*.js do their own role checks)
   "/api/doc-shop/desk",   // update 41 fix: the Teacher Docs desk (routes/docShop.js: protect + financeOnly)
   "/api/festive",         // update 52 fix: Festive themes desk + the greeting line itself (routes/festive.js: /desk is protect + financeOnly, /public is public)
+  "/api/billing/status",  // update 68: the app shell's subscription banner (Finance's billing desk itself is under /api/finance/billing)
   "/api/signup/desk",     // update 58: Finance > Online sign-up (routes/signup.js: protect + financeOnly)
   "/api/schools-registry", // update 52: Finance > Schools (routes/schoolsRegistry.js: protect + financeOnly)
   "/api/notifications",

@@ -224,6 +224,14 @@ router.post("/login", loginGuard, async (req, res) => {
       return res.status(403).json({ code: "DEMO_ENDED", message: `${(REG.lockNote && REG.lockNote(tenant)) || "This demo school has ended."} Ask your school admin.` });
     }
 
+    /* update 68: a school paused for an unpaid Doravo subscription: only its admin signs in, to pay */
+    try {
+      const B = require("../utils/billing/service");
+      const st = await B.billing().stateOf(tenant, await getPool(tenant));
+      const stop = B.loginDecision(st.stage, { role, isMaster: !!user.isMaster, source });
+      if (stop) return res.status(stop.status).json({ code: stop.code, message: stop.message });
+    } catch { /* fails open */ }
+
     let setupRequired = false;
     if (role === "admin" && source === "Users" && REG.isMini && REG.isMini(tenant)) { // update 59: trial mini schools too
       try { setupRequired = await require("../utils/schoolSetup").isRequired(await getPool(tenant)); } catch { setupRequired = false; }

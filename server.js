@@ -256,6 +256,8 @@ app.use("/api/live/hooks", require("./routes/liveHooks")());
 app.use("/api/doc-shop/hooks", require("./routes/docShopHooks")());
 // Online sign-up (update 58): M-Pesa callback for schools opened from the landing page (Doravo's paybill). Same rule: before the body parser.
 app.use("/api/signup/hooks", require("./routes/signupHooks")());
+// Automatic billing (update 68): M-Pesa callback for a school paying Doravo in the app (Doravo's paybill). Same rule: before the body parser.
+app.use("/api/billing/hooks", require("./routes/billing").createBillingHooksRouter());
 // Body limits. The old default (100 KB) rejected larger requests with
 // "PayloadTooLargeError". Answers (autosave + submit) can carry rich text and
 // music-paper drawings (small PNGs), so they get a big limit; everything else
@@ -491,6 +493,7 @@ app.use("/api/lms-feed", require("./routes/lmsFeed")); // PUBLIC calendar subscr
 app.use("/api/lms", requireFeesCleared("lms"), require("./routes/lms")); // LMS (L1.4): protects internally (protect -> requireModule('lms') -> requireLmsPermission)
 require("./utils/lmsNotifications").register(); // LMS in-app notices (L4.4b): licence-gated per event, in-process
 app.use("/api/tenant", require("./routes/tenantLicense")); // trial countdown (read-only; protects internally)
+app.use("/api/billing", require("./routes/billing")()); // update 68: the school's own Subscription & payments (protects internally; always open, even when paused)
 app.use("/api/finance", financeRoutes); // already protects internally (protect + financeOnly — strict, no admin bypass, see middleware/financeAuth.js)
 app.use("/api/ai-marking-analytics", moduleGate("exams", { flag: "exams_ai" }), require("./routes/aiMarkingAnalytics")); // Phase 10, read-only; protects internally (protect + exact role check)
 app.use("/api/wallet", moduleGate("exams"), walletRoutes); // already protects internally (protect + requirePage("Wallet"))
@@ -568,6 +571,9 @@ startExamScheduler(getPool, jobScope.keysFor("exams"), io);
 
 // Automatic fee reminders (hourly check; sends only for schools that switched reminders on).
 require("./services/studentFees/scheduler").startFeeReminderScheduler(getPool, jobScope.keysFor("feeReminders"), io);
+// Automatic billing (update 68): renewal invoices, reminders and the staged lock. Every school is looked at once a day
+// (a school Finance never gave a plan costs one small query). Turn it off on extra server instances with BILLING_WORKER=false.
+require("./utils/billing/service").startBillingScheduler(getPool, listTenantKeys);
 // Deletes check-in face photos after the retention period (default 7 days); attendance rows stay.
 require("./services/attendanceCheckin/scheduler").startAttendancePhotoCleaner(getPool, listTenantKeys);
 // Offline exams: room copies no student upload claimed within 48 h become the submission.
@@ -747,6 +753,8 @@ for (const t of [
   "ai_marking_adjustments", "finance_invoices", "finance_receipts", "finance_audit_log", "sms_usage",
   "userpasskeys", "offline_exam_ca", "offline_computers", "e_assessment_sync_devices", "appdevices",
   "exam_audit_log", "fee_audit", "offline_write_log", "issued_documents", "fee_payments", "fee_payment_intents",
+  // update 68: the school's Doravo subscription (an admin could otherwise move the due date and unlock the school)
+  "billing_settings", "billing_invoices", "billing_payments", "billing_events",
 ]) RECORD_TABLE_BLOCKLIST.add(t);
 
 const TEXT_COLUMN_TYPES = new Set(["char", "varchar", "nchar", "nvarchar", "text", "ntext"]);

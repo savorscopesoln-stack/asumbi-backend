@@ -176,4 +176,7 @@ module.exports = {
   listReceipts,
   downloadReceiptPdf,
   downloadPaymentReceipt,
+  // update 68: the school's own Subscription & payments page prints its invoices and receipts the same way
+  sendPdf,
+  renderReceipt,
 };

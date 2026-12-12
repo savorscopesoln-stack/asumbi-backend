@@ -3045,12 +3045,12 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       ALTER TABLE finance_invoices ADD items_json NVARCHAR(MAX) NULL
     `);
     await pool.request().query(`
-      IF EXISTS (SELECT * FROM sys.check_constraints WHERE name = N'CK_finance_invoices_quantity')
+      IF EXISTS (SELECT * FROM sys.check_constraints WHERE name = N'CK_finance_invoices_quantity' AND parent_object_id = OBJECT_ID(N'finance_invoices'))
       ALTER TABLE finance_invoices DROP CONSTRAINT CK_finance_invoices_quantity
     `);
     await pool.request().query(`
       IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='finance_invoices' AND xtype='U')
-      AND NOT EXISTS (SELECT * FROM sys.check_constraints WHERE name = N'CK_finance_invoices_quantity_v2')
+      AND NOT EXISTS (SELECT * FROM sys.check_constraints WHERE name = N'CK_finance_invoices_quantity_v2' AND parent_object_id = OBJECT_ID(N'finance_invoices'))
       ALTER TABLE finance_invoices ADD CONSTRAINT CK_finance_invoices_quantity_v2
         CHECK (credit_quantity > 0 OR (invoice_type = 'custom' AND credit_quantity = 0))
     `);
