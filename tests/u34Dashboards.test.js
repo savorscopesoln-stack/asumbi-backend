@@ -161,6 +161,23 @@ test("admin dashboard: blocks follow page access; approvals and activity merged"
   assert.strictEqual((await call("/admin", { id: 7, role: "student" }, pool)).statusCode, 403);
 });
 
+test("admin dashboard (update 69): recent payments with every status and pending M-Pesa prompts", async () => {
+  const { pool } = makeMockPool([
+    ["SELECT TOP 10 p.id, p.amount, p.paid_at AS at", () => [
+      { id: 4, amount: "2500.00", at: "2026-11-30T07:00:00Z", channel: "MPESA", status: "confirmed", ref: "QK12AB", name: "Achieng" },
+      { id: 3, amount: 900, at: "2026-11-29T07:00:00Z", channel: "mpesa", status: "unmatched", ref: "QK11ZZ", name: null },
+    ]],
+    ["SELECT TOP 6 i.id, i.amount, i.created_at AS at", () => [{ id: 9, amount: 1200, at: "2026-11-30T08:30:00Z", channel: "mpesa", status: "pending", name: "Brian" }]],
+    ["FROM e_assessments WHERE LOWER(ISNULL(active_status, '')) = 'active') AS live", () => [{ live: 2, week: 40, toMark: 7 }]],
+  ]);
+  const b = (await call("/admin", { id: 1, role: "admin" }, pool)).body;
+  assert.deepStrictEqual(b.payments.map((p) => [p.status, p.amount, p.channel]), [["pending", 1200, "mpesa"], ["paid", 2500, "mpesa"], ["unmatched", 900, "mpesa"]]);
+  assert.strictEqual(b.payments[1].ref, "QK12AB");
+  assert.strictEqual(b.exams.toMark, 7);
+  const clerk = (await call("/admin", { id: 6, role: "sub_admin", permissions: ["Meals"] }, pool)).body;
+  assert.strictEqual(clerk.payments, null);
+});
+
 /* ---------------- notify helpers ---------------- */
 test("notify: office recipients follow page access; classes and teachers in one insert", async () => {
   const { pool, log } = makeMockPool([

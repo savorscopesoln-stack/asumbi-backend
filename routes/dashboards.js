@@ -348,11 +348,26 @@ function createDashboardsRouter(deps = {}) {
       const exams = can("E-Assessments") ? await safe("exams", async () => {
         const r = (await rows(req, `
           SELECT (SELECT COUNT(*) FROM e_assessments WHERE LOWER(ISNULL(active_status, '')) = 'active') AS live,
-                 (SELECT COUNT(*) FROM e_assessment_submissions WHERE submitted_at >= DATEADD(day, -7, GETDATE())) AS week`))[0] || {};
-        return { live: D.num(r.live), submissionsThisWeek: D.num(r.week) };
+                 (SELECT COUNT(*) FROM e_assessment_submissions WHERE submitted_at >= DATEADD(day, -7, GETDATE())) AS week,
+                 (SELECT COUNT(*) FROM e_assessment_submissions WHERE status = 'submitted') AS toMark`))[0] || {};
+        return { live: D.num(r.live), submissionsThisWeek: D.num(r.week), toMark: D.num(r.toMark) };
       }) : null;
 
-      res.json({ people, performance, fees, attendance, approvals: approvals || [], activity: activity || [], exams, generatedAt: t.toISOString() });
+      /* update 69: the home page's "Recent payments" table — every status (Paid / Unmatched / Reversed) plus
+         M-Pesa prompts of the last 3 days that are still pending or failed. Fees page only. */
+      const payments = can("Fees") ? await safe("payments", async () => {
+        const paid = (await safe("pay-list", () => rows(req, `SELECT TOP 10 p.id, p.amount, p.paid_at AS at, p.channel, p.status, p.provider_ref AS ref, COALESCE(s.name, p.payer_name) AS name
+          FROM fee_payments p LEFT JOIN Students s ON s.id = p.student_id ORDER BY p.paid_at DESC`)) || [])
+          .map((x) => ({ id: `p${x.id}`, at: x.at, amount: D.num(x.amount), channel: String(x.channel || "").toLowerCase(), name: x.name || "",
+            ref: x.ref || "", status: { confirmed: "paid", unmatched: "unmatched", reversed: "reversed" }[String(x.status || "").toLowerCase()] || String(x.status || "").toLowerCase() }));
+        const asked = (await safe("pay-intents", () => rows(req, `SELECT TOP 6 i.id, i.amount, i.created_at AS at, i.channel, i.status, s.name FROM fee_payment_intents i
+          LEFT JOIN Students s ON s.id = i.student_id WHERE i.status IN (N'pending', N'failed') AND i.created_at >= DATEADD(day, -3, SYSUTCDATETIME()) ORDER BY i.created_at DESC`)) || [])
+          .map((x) => ({ id: `i${x.id}`, at: x.at, amount: D.num(x.amount), channel: String(x.channel || "mpesa").toLowerCase(), name: x.name || "", ref: "",
+            status: String(x.status || "").toLowerCase() === "failed" ? "failed" : "pending" }));
+        return D.mergeActivity([paid, asked], 12);
+      }) : null;
+
+      res.json({ people, performance, fees, attendance, approvals: approvals || [], activity: activity || [], exams, payments, generatedAt: t.toISOString() });
     } catch (err) {
       console.error("DASHBOARD ADMIN ERROR:", err);
       res.status(500).json({ message: "Could not load the dashboard." });
