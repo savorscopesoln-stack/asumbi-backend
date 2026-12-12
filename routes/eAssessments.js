@@ -70,6 +70,7 @@ const {
 } = require("../controllers/eAssessment.controller");
 
 const { protect, authorize, requirePage, studentStrict } = require("../middleware/authMiddleware");
+const { ownTeacherOr, listColleagues } = require("../utils/eaTeacherOwner"); // update 81
 const { runCoverPageUpload } = require("../middleware/coverPageUpload");
 const { runQuestionImageUpload } = require("../middleware/questionImageUpload");
 const { runQuestionDocUpload } = require("../middleware/questionDocUpload");
@@ -137,19 +138,19 @@ router.get("/admin/assigned-teachers", protect, requirePage("E-Assessments"), ge
 router.get("/admin/pending", protect, requirePage("E-Assessments"), getPendingAssessments);
 router.put("/admin/:id/review", protect, requirePage("E-Assessments"), reviewAssessment);
 router.put("/admin/:id/counts-to-exam", protect, requirePage("E-Assessments"), setCountsToExam); // update 79
-router.put("/admin/:id/toggle-active", protect, requirePage("E-Assessments"), toggleEAssessmentActive);
+router.put("/admin/:id/toggle-active", protect, ownTeacherOr("E-Assessments", { start: true }), toggleEAssessmentActive); // update 81: also the teacher who set it (Start needs approval)
 router.get("/admin/activity-log", protect, requirePage("E-Assessments"), getActivityLog);
-router.put("/admin/:id/desktop-only", protect, requirePage("E-Assessments"), setDesktopOnly);
+router.put("/admin/:id/desktop-only", protect, ownTeacherOr("E-Assessments"), setDesktopOnly);
 // Music paper switch: admin roles AND the teacher who owns the paper (gate is inside the handler).
 router.put("/:id/music-paper", protect, authorize("teacher", "admin", "sub_admin", "sub_admin_2", "module_admin"), setMusicPaper);
 // Art & Craft paper switch: same roles and gate as the music-paper switch.
 router.put("/:id/art-paper", protect, authorize("teacher", "admin", "sub_admin", "sub_admin_2", "module_admin"), setArtPaper);
 router.put("/:id/writing-aids", protect, authorize("teacher", "admin", "sub_admin", "sub_admin_2", "module_admin"), setWritingAids);
-router.get("/admin/:id/access", protect, requirePage("E-Assessments"), getAccessSettings);
-router.put("/admin/:id/access", protect, requirePage("E-Assessments"), setAccessSettings);
+router.get("/admin/:id/access", protect, ownTeacherOr("E-Assessments"), getAccessSettings);
+router.put("/admin/:id/access", protect, ownTeacherOr("E-Assessments", { classOnly: true }), setAccessSettings);
 router.get("/admin/students-activation", protect, requirePage("E-Assessments"), getStudentsActivation);
 router.put("/admin/students-activation/status", protect, requirePage("E-Assessments"), setStudentsActivation);
-router.put("/admin/:id/security", protect, requirePage("E-Assessments"), setSecuritySettings);
+router.put("/admin/:id/security", protect, ownTeacherOr("E-Assessments"), setSecuritySettings);
 router.get("/admin/report-card-release-status", protect, requirePage("E-Assessments"), getReportCardReleaseStatus);
 router.put("/admin/report-card-release", protect, requirePage("E-Assessments"), releaseReportCardMarks);
 router.get("/admin/report-card-options", protect, requirePage("E-Assessments"), getReportCardOptions);
@@ -160,15 +161,15 @@ router.put("/admin/report-form-subjects", protect, requirePage("E-Assessments"),
 // School Safe Exam Browser settings (every generated .seb file). Before the /admin/:id routes.
 router.get("/admin/seb-settings", protect, requirePage("E-Assessments"), getSchoolSebSettings);
 router.put("/admin/seb-settings", protect, requirePage("E-Assessments"), putSchoolSebSettings);
-router.put("/admin/:id/seb", protect, requirePage("E-Assessments"), setSebSettings);
-router.put("/admin/:id/seb-config", protect, requirePage("E-Assessments"), uploadSebConfig);
-router.delete("/admin/:id/seb-config", protect, requirePage("E-Assessments"), deleteSebConfig);
+router.put("/admin/:id/seb", protect, ownTeacherOr("E-Assessments"), setSebSettings);
+router.put("/admin/:id/seb-config", protect, ownTeacherOr("E-Assessments"), uploadSebConfig);
+router.delete("/admin/:id/seb-config", protect, ownTeacherOr("E-Assessments"), deleteSebConfig);
 router.get("/admin/device-access", protect, requirePage("E-Assessments"), getDeviceAccess);
 router.put("/admin/device-access/:id/allow", protect, requirePage("E-Assessments"), allowDevice);
 router.put("/admin/device-access/:id/revoke", protect, requirePage("E-Assessments"), revokeDevice);
-router.get("/admin/:id/quick-stats", protect, requirePage("E-Assessments"), getEAssessmentQuickStats);
-router.get("/admin/:id/attendance-pdf", protect, requirePage("E-Assessments"), downloadAttendancePdf);
-router.delete("/admin/delete-assessments", protect, requirePage("E-Assessments"), deleteAssessments);
+router.get("/admin/:id/quick-stats", protect, ownTeacherOr("E-Assessments"), getEAssessmentQuickStats);
+router.get("/admin/:id/attendance-pdf", protect, ownTeacherOr("E-Assessments"), downloadAttendancePdf);
+router.delete("/admin/delete-assessments", protect, ownTeacherOr("E-Assessments", { delete: true }), deleteAssessments);
 router.delete("/admin/delete-assignments", protect, requirePage("E-Assessments"), deleteAssignments);
 
 /* =========================================================================
@@ -332,6 +333,11 @@ router.get("/public/:id/seb-config", downloadSebConfig);
 
 /* update 79: teacher-set assessments — keep above /:id */
 router.get("/teacher/setup", protect, authorize("teacher"), getTeacherSetup);
+// update 81: colleagues a teacher can add as question setters (names only)
+router.get("/teacher/colleagues", protect, authorize("teacher"), async (req, res) => {
+  try { res.json({ success: true, teachers: await listColleagues(req.pool, req.user.id) }); }
+  catch (err) { console.error("TEACHER COLLEAGUES ERROR:", err.message); res.status(500).json({ success: false, teachers: [], message: "The teachers did not load." }); }
+});
 router.get("/teacher/class-students", protect, authorize("teacher", "admin", "sub_admin", "sub_admin_2", "module_admin"), getTeacherClassStudents);
 router.get("/teacher/:id/students", protect, authorize("teacher", "admin", "sub_admin", "sub_admin_2", "module_admin"), getTeacherAssessmentStudents);
 router.put("/teacher/:id/students", protect, authorize("teacher", "admin", "sub_admin", "sub_admin_2", "module_admin"), setTeacherAssessmentStudents);

@@ -321,6 +321,9 @@ const updateEAssessment = async (req, res) => {
       .input("instructions", sql.NVarChar, instructions || "")
       .input("exam_password", sql.NVarChar, (exam_password || "").trim() || null)
       .input("questions_deadline", sql.DateTime, questions_deadline ? new Date(questions_deadline) : null)
+      // update 81: a form that does not send the password / deadline leaves them as they are
+      .input("keep_pw", sql.Bit, "exam_password" in (req.body || {}) ? 0 : 1)
+      .input("keep_dl", sql.Bit, "questions_deadline" in (req.body || {}) ? 0 : 1)
       .query(`
         UPDATE e_assessments
         SET title = @title,
@@ -330,8 +333,8 @@ const updateEAssessment = async (req, res) => {
             duration_minutes = @duration_minutes,
             total_marks = @total_marks,
             instructions = @instructions,
-            exam_password = @exam_password,
-            questions_deadline = @questions_deadline
+            exam_password = CASE WHEN @keep_pw = 1 THEN exam_password ELSE @exam_password END,
+            questions_deadline = CASE WHEN @keep_dl = 1 THEN questions_deadline ELSE @questions_deadline END
         WHERE id = @id
       `);
 
@@ -627,7 +630,9 @@ const getEAssessments = async (req, res) => {
     // (ea.teacher_id, which teacher_name above comes from, is the exam's
     // *owner/creator* and is usually blank for an admin-created assessment
     // — a completely separate thing from who was picked as a question setter).
-    if (rows.length && ["admin", "sub_admin", "sub_admin_2", "module_admin"].includes(req.user?.role)) {
+    // update 81: a teacher gets them too, for the assessments they set (their Edit form shows the picker).
+    const setterForTeacher = isTeacher && rows.some((r) => Number(r.assigned_only) === 0);
+    if (rows.length && (setterForTeacher || ["admin", "sub_admin", "sub_admin_2", "module_admin"].includes(req.user?.role))) {
       const setterResult = await pool.request().query(`
         SELECT qs.e_assessment_id, qs.teacher_id, t.name AS teacher_name
         FROM e_assessment_question_setters qs
@@ -640,6 +645,7 @@ const getEAssessments = async (req, res) => {
         (namesByAssessment[s.e_assessment_id] ||= []).push(s.teacher_name || `Teacher #${s.teacher_id}`);
       }
       for (const r of rows) {
+        if (isTeacher && Number(r.assigned_only) !== 0) continue;
         r.question_setter_teacher_ids = idsByAssessment[r.id] || [];
         r.question_setter_names = namesByAssessment[r.id] || [];
       }
