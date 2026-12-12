@@ -44,6 +44,8 @@ function createWalletHooksRouter(deps = {}) {
       return res.status(500).json({ ResultCode: 1, ResultDesc: "Try again" });
     }
   });
+  // update 72: Safaricom's answers about money Doravo sent out (refunds, payouts) — routes/sendMoney.js
+  require("./sendMoney").mountSendMoneyHooks(router, { db: deps.db, sendoutStore: deps.sendoutStore, daraja: deps.daraja });
   router.all("*", (req, res) => res.status(404).json({ message: "Not found" }));
   return router;
 }
@@ -89,6 +91,9 @@ function createWalletDeskRouter(deps = {}) {
   const by = (req) => `${req.user?.username || "finance"} (finance)`;
   const router = express.Router();
   const json = express.json({ limit: "16kb" });
+  // update 72: "Send money back" with M-Pesa (Finance > Doravo wallets) — utils/sendMoney/areas.js
+  const SA = require("../utils/sendMoney/areas");
+  SA.registerAll(SA.walletAreas({ getStore }));
   router.get("/", async (req, res) => { try { res.json({ success: true, ...(await W.deskList(await getStore(), req.query || {})) }); } catch (e) { sendErr(res, e, "load the wallets"); } });
   router.put("/settings", json, async (req, res) => { try { res.json({ success: true, settings: await W.deskSaveSettings(await getStore(), req.body || {}, by(req)) }); } catch (e) { sendErr(res, e, "save the wallet settings"); } });
   router.get("/:id", async (req, res) => { try { res.json({ success: true, ...(await W.deskWallet(await getStore(), req.params.id)) }); } catch (e) { sendErr(res, e, "load the wallet"); } });

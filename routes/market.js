@@ -84,6 +84,11 @@ function createMarketRouter(deps = {}) {
   const WR = require("../utils/wallet/rules");
   const walletOf = "wallet" in deps ? async () => deps.wallet : (deps.db || deps.marketPool) ? async () => null
     : async () => { try { return await require("../utils/wallet/service").walletStore(db); } catch (e) { console.warn("[market] wallet not available:", e.message); return null; } };
+  // update 72: refunds and payouts sent with M-Pesa (utils/sendMoney). Tests that inject a pool and no store skip it.
+  const SM = require("../utils/sendMoney/service");
+  const sendoutsOf = "sendouts" in deps ? async () => deps.sendouts : (deps.db || deps.marketPool) ? async () => null
+    : async () => { try { return await SM.sendoutStore(db); } catch (e) { console.warn("[send-money] not available:", e.message); return null; } };
+  require("../utils/sendMoney/areas").registerAll(require("../utils/sendMoney/areas").marketAreas({ getPool, S, MR: R, walletOf }));
   const publicSettings = (s) => ({ commissionPct: s.commissionPct, contributorPct: 100 - s.commissionPct, holdDays: s.holdDays, minPayout: s.minPayout, minPrice: s.minPrice, maxPrice: s.maxPrice, sampleQuestions: s.sampleQuestions });
   const imagePath = (name) => { const n = String(name || ""); if (!R.IMG_NAME_RE.test(n)) return null; const abs = path.join(imageDir, n); return fs.existsSync(abs) ? abs : null; };
 
@@ -394,7 +399,7 @@ function createMarketRouter(deps = {}) {
     const pdf = await R2.buildReportPdf({ institution: inst, reportTitle: title, subtitle: `Total KSh ${total.toFixed(2)} · ${rows.length} payout(s)`, sections: [{ heading: "Payouts", columns, rows }], security: { protect: false } });
     R2.sendPdfBuffer(res, pdf, `contributor-payouts${month ? `-${month}` : ""}.pdf`);
   }));
-  router.post("/desk/payouts/:id/paid", ...desk, json, wrap(async (req, res) => { await S.markPayoutPaid(req.mpool, toId(req.params.id), req.body && req.body.receipt, by(req)); res.json({ ok: true }); }));
+  router.post("/desk/payouts/:id/paid", ...desk, json, wrap(async (req, res) => { await SM.assertNotSending(await sendoutsOf(), "market_payout", toId(req.params.id)); await S.markPayoutPaid(req.mpool, toId(req.params.id), req.body && req.body.receipt, by(req)); res.json({ ok: true }); }));
   router.post("/desk/payouts/:id/cancel", ...desk, json, wrap(async (req, res) => { await S.cancelPayout(req.mpool, toId(req.params.id), req.body && req.body.note, by(req)); res.json({ ok: true }); }));
   router.get("/desk/audit", ...desk, wrap(async (req, res) => res.json({ audit: await S.auditLog(req.mpool) })));
 

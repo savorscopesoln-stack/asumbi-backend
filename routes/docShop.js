@@ -64,6 +64,8 @@ function createDocShopRouter(deps = {}) {
   // update 71: the Doravo wallet store (tests that inject a store and no wallet keep the old, wallet-free flow)
   const walletOf = "wallet" in deps ? async () => deps.wallet : deps.store ? async () => null
     : async () => { try { return await require("../utils/wallet/service").walletStore(db()); } catch (e) { console.warn("[doc-shop] wallet not available:", e.message); return null; } };
+  // update 72: Teacher Docs refunds sent with M-Pesa or put in the teacher's Doravo wallet (utils/sendMoney/areas.js)
+  require("../utils/sendMoney/areas").registerAll(require("../utils/sendMoney/areas").docsAreas({ getStore, S, walletOf }));
 
   /* -------- who is calling -------- */
   const customer = wrap(async (req, res, next) => {

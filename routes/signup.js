@@ -92,6 +92,11 @@ function createSignupRouter(deps = {}) {
     return ST.sqlStore(pool);
   };
   const ctx = deps.ctx || registryCtx(reg, db);
+  // update 72: half the demo fee sent back with M-Pesa (utils/sendMoney/areas.js); the old "type the code" button refuses while it is being sent
+  require("../utils/sendMoney/areas").registerAll(require("../utils/sendMoney/areas").demoAreas({ getStore, S, ctx }));
+  const SM = require("../utils/sendMoney/service");
+  const sendoutsOf = "sendouts" in deps ? async () => deps.sendouts : deps.store ? async () => null
+    : async () => { try { return await SM.sendoutStore(deps.db); } catch (e) { console.warn("[send-money] not available:", e.message); return null; } };
   const enable = deps.enable || (async (t, item) => require("../utils/signup/enable").enableFeature(await db().getPool(t), t, item));
   const router = express.Router();
   const wrap = (fn) => async (req, res, next) => {
@@ -199,6 +204,7 @@ function createSignupRouter(deps = {}) {
     res.json({ ...out, message: `${out.schoolName} was deleted.${out.refund ? ` KSh ${out.refund} is now under Refunds due.` : ""}` });
   }));
   router.post("/desk/signups/:id/refund", ...desk, wrap(async (req, res) => {
+    await SM.assertNotSending(await sendoutsOf(), "demo_refund", sid(req));
     const out = await S.markRefundPaid(await getStore(), sid(req), { receipt: (req.body || {}).receipt, by: who(req) }, ctx);
     res.json({ signup: out, message: `Refund recorded for ${out.schoolName}.` });
   }));

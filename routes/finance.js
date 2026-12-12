@@ -131,5 +131,9 @@ require("./financeIssuer.routes")(router);
    money added or sent back by hand with the M-Pesa code, the smallest top up. See routes/wallet.hooks.js. */
 router.use("/wallets", require("./wallet.hooks").createWalletDeskRouter());
 
+/* update 72: send refunds and creator payouts with M-Pesa (B2C to a phone, B2B to a till or paybill).
+   Finance presses "Send by M-Pesa" and types the Finance password again. See routes/sendMoney.js. */
+router.use("/send-money", require("./sendMoney").createSendMoneyRouter());
+
 
 module.exports = router;

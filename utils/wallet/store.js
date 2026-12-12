@@ -129,6 +129,11 @@ function sqlStore(pool) {
       const row = r.recordset[0] || {};
       return { ok: row.result !== "short", already: row.result === "dup", balance: num(row.balance), ledgerId: row.ledger_id || null, walletId: row.wallet_id || null };
     },
+    /* update 72: the M-Pesa code arrives after the money left the wallet (money sent back with M-Pesa) */
+    async setReceipt(idem, receipt) {
+      await self.ensure();
+      await q().input("i", sql.NVarChar(120), idem).input("rc", sql.NVarChar(40), String(receipt).slice(0, 40)).query(`UPDATE dw_ledger SET receipt = @rc WHERE idem_key = @i AND receipt IS NULL`);
+    },
     async hasKey(idem) {
       await self.ensure();
       return !!(await q().input("i", sql.NVarChar(120), idem).query(`SELECT TOP 1 id FROM dw_ledger WHERE idem_key = @i`)).recordset[0];
@@ -219,6 +224,7 @@ function memoryStore() {
       return { ok: true, already: false, balance: after, ledgerId: row.id, walletId: w.id };
     },
     async hasKey(idem) { return st.ledger.some((l) => l.idem_key === idem); },
+    async setReceipt(idem, receipt) { const l = st.ledger.find((x) => x.idem_key === idem); if (l && !l.receipt) l.receipt = String(receipt); },
     async ledger(walletId, limit = 30) { return st.ledger.filter((l) => l.wallet_id === walletId).sort((a, b) => b.id - a.id).slice(0, limit).map((l) => ({ ...l })); },
     async insertTopup(t) { const id = ++st.id.t; st.topups.push({ status: "pending", ...t, amount: num(t.amount), id, created_at: now(), updated_at: now() }); return id; },
     async topup(id) { const t = st.topups.find((x) => x.id === id); return t ? { ...t } : null; },

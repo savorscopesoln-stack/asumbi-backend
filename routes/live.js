@@ -85,6 +85,15 @@ function createLiveRouter(deps = {}) {
   // update 71: the Doravo wallet store (tests that inject a db and no wallet keep the old, wallet-free flow)
   const walletOf = "wallet" in deps ? async () => deps.wallet : (deps.db || deps.livePool) ? async () => null
     : async () => { try { return await require("../utils/wallet/service").walletStore(db); } catch (e) { console.warn("[live] wallet not available:", e.message); return null; } };
+  // update 72: refunds and payouts sent with M-Pesa (utils/sendMoney). Tests that inject a pool and no store skip it.
+  const SM = require("../utils/sendMoney/service");
+  const sendoutsOf = "sendouts" in deps ? async () => deps.sendouts : (deps.db || deps.livePool) ? async () => null
+    : async () => { try { return await SM.sendoutStore(db); } catch (e) { console.warn("[send-money] not available:", e.message); return null; } };
+  const payoutPaidNotice = async (id) => {
+    const p = (await S.listPayouts(await getPool(), {})).find((x) => x.id === id);
+    if (p) await MS.notice(await getMarketPool(), p.contributorId, `Doravo paid you KSh ${p.amount} for your live classes in ${p.month} (M-Pesa ${p.receipt}).`);
+  };
+  require("../utils/sendMoney/areas").registerAll(require("../utils/sendMoney/areas").liveAreas({ getPool, S, walletOf, payoutPaidNotice }));
   const publicSettings = (s) => ({ commissionPct: s.commissionPct, teacherPct: 100 - s.commissionPct, holdDays: s.holdDays, minPayout: s.minPayout, minPrice: s.minPrice, maxPrice: s.maxPrice, maxSeats: s.maxSeats, earlyJoinMin: s.earlyJoinMin });
 
   /* -------- who is calling? (learner / creator / school user) -------- */
@@ -499,11 +508,9 @@ function createLiveRouter(deps = {}) {
   router.post("/desk/payouts/run", ...desk, json, wrap(async (req, res) => res.json(await S.runPayouts(req.lpool, String(req.body && req.body.month), by(req), await settingsOf(req.lpool)))));
   router.get("/desk/payouts", ...desk, wrap(async (req, res) => res.json({ payouts: await S.listPayouts(req.lpool, req.query || {}) })));
   router.post("/desk/payouts/:id/paid", ...desk, json, wrap(async (req, res) => {
+    await SM.assertNotSending(await sendoutsOf(), "live_payout", toId(req.params.id));
     await S.markPayoutPaid(req.lpool, toId(req.params.id), req.body && req.body.receipt, by(req));
-    try {
-      const p = (await S.listPayouts(req.lpool, {})).find((x) => x.id === toId(req.params.id));
-      if (p) await MS.notice(await getMarketPool(), p.contributorId, `Doravo paid you KSh ${p.amount} for your live classes in ${p.month} (M-Pesa ${p.receipt}).`);
-    } catch { /* notice only */ }
+    try { await payoutPaidNotice(toId(req.params.id)); } catch { /* notice only */ }
     res.json({ ok: true });
   }));
   router.post("/desk/payouts/:id/cancel", ...desk, json, wrap(async (req, res) => { await S.cancelPayout(req.lpool, toId(req.params.id), req.body && req.body.note, by(req)); res.json({ ok: true }); }));
