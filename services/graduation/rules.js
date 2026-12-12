@@ -93,10 +93,10 @@ function summariseMarks(rows, passMark = 40) {
     const e = by.get(k);
     if (r.pct !== null && r.pct !== undefined && Number.isFinite(Number(r.pct))) { e.sum += Number(r.pct); e.n += 1; }
   }
-  const subjects = [...by.values()].map((e) => ({ subject: e.subject, pct: e.n ? Math.floor(e.sum / e.n + 1e-9) : null }));
+  const subjects = [...by.values()].map((e) => ({ subject: e.subject, pct: e.n ? Math.round(e.sum / e.n + 1e-9) : null }));
   subjects.sort((a, b) => a.subject.localeCompare(b.subject));
   const scored = subjects.filter((s) => s.pct !== null);
-  const mean = scored.length ? Math.floor(scored.reduce((a, s) => a + s.pct, 0) / scored.length + 1e-9) : null;
+  const mean = scored.length ? Math.round(scored.reduce((a, s) => a + s.pct, 0) / scored.length + 1e-9) : null;
   return {
     subjects,
     mean,

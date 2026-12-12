@@ -26,7 +26,7 @@ test("combined mark = marks of both papers over both totals", () => {
   const c = cs.combineParts([
     { score: 60, total_marks: 100 }, { score: 40, total_marks: 50 },
   ]);
-  assert.strictEqual(c.percentage, 66); // 100/150 = 66.67 -> floored like every percentage
+  assert.strictEqual(c.percentage, 67); // 100/150 = 66.67 -> 67, the nearest whole number like every percentage (update 77)
   assert.strictEqual(c.score, 100);
   assert.strictEqual(c.total_marks, 150);
   assert.strictEqual(c.sat, true);
@@ -127,11 +127,11 @@ test("Nominal Roll: two combined subjects are ONE column and ONE mark in total a
 
   const amina = roll.rows.find((r) => r.name === "Amina");
   assert.strictEqual(amina.marks.length, 2);
-  assert.strictEqual(amina.marks[0].percentage, 66);  // (60+40)/150
+  assert.strictEqual(amina.marks[0].percentage, 67);  // (60+40)/150
   assert.strictEqual(amina.marks[1].percentage, 90);
-  assert.strictEqual(amina.total_obtained, 156);       // 66 + 90, NOT 60+80+90
+  assert.strictEqual(amina.total_obtained, 157);       // 67 + 90, NOT 60+80+90
   assert.strictEqual(amina.total_possible, 200);       // two subjects x 100
-  assert.strictEqual(amina.average_percentage, 78);    // 156 / 2, NOT /3
+  assert.strictEqual(amina.average_percentage, 79);    // 157 / 2 = 78.5 -> 79, NOT /3
 
   const brian = roll.rows.find((r) => r.name === "Brian");
   assert.strictEqual(brian.marks[0].percentage, 80);   // Literature absent (0) -> English used alone
@@ -156,7 +156,7 @@ test("Nominal Roll: with no combine link everything is exactly as before", async
   assert.strictEqual(roll.subjects.length, 3);
   const amina = roll.rows.find((r) => r.name === "Amina");
   assert.strictEqual(amina.total_obtained, 230); // 60 + 80 + 90
-  assert.strictEqual(amina.average_percentage, 76);
+  assert.strictEqual(amina.average_percentage, 77); // 230 / 3 = 76.67
 });
 
 test("Subject analysis ranks the combined subject once, from its combined mark", async () => {
@@ -184,8 +184,8 @@ test("Student analytics: combined subject counts once in registered / completed 
   const st = res.body.students[0];
   assert.strictEqual(st.subjects_registered, 2);
   assert.strictEqual(st.subjects_completed, 2);
-  assert.strictEqual(st.total_obtained, 156);
-  assert.strictEqual(st.overall_average, 78);
+  assert.strictEqual(st.total_obtained, 157);
+  assert.strictEqual(st.overall_average, 79);
 });
 
 test("Student profile: combined subject is listed once and drives the total and mean", async () => {
@@ -200,10 +200,10 @@ test("Student profile: combined subject is listed once and drives the total and 
   const b = res.body;
   assert.strictEqual(b.subjects.length, 2);
   assert.strictEqual(b.subjects[0].subject, "English + Literature");
-  assert.strictEqual(b.subjects[0].percentage, 66);
+  assert.strictEqual(b.subjects[0].percentage, 67);
   assert.strictEqual(b.subjects[0].status, "completed");
-  assert.strictEqual(b.total_obtained, 156);
-  assert.strictEqual(b.overall_average, 78);
+  assert.strictEqual(b.total_obtained, 157);
+  assert.strictEqual(b.overall_average, 79);
   assert.strictEqual(b.subjects_completed, 2);
 });
 
@@ -226,9 +226,9 @@ test("Class results: combined subject is one column and one mark per student", a
   assert.strictEqual(res.body.subjects[0].subject, "English + Literature");
   const row = res.body.rows[0];
   assert.strictEqual(row.subjects.length, 2);
-  assert.strictEqual(row.subjects[0].percentage, 66);
-  assert.strictEqual(row.total_marks_obtained, 156);
-  assert.strictEqual(row.average_percentage, 78);
+  assert.strictEqual(row.subjects[0].percentage, 67);
+  assert.strictEqual(row.total_marks_obtained, 157);
+  assert.strictEqual(row.average_percentage, 79);
 });
 
 /* ---------- Subject codes & key API ---------- */

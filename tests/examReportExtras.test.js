@@ -21,10 +21,11 @@ const roll = {
   ],
 };
 
-test("floor / pctOf follow the school rule (rounded DOWN)", () => {
-  assert.strictEqual(extras.floor(59.99), 59);
+test("floor / pctOf follow the school rule (nearest whole number, update 77)", () => {
+  assert.strictEqual(extras.floor(59.99), 60);
+  assert.strictEqual(extras.floor(59.49), 59);
   assert.strictEqual(extras.floor(null), null);
-  assert.strictEqual(extras.pctOf(2, 3), 66);
+  assert.strictEqual(extras.pctOf(2, 3), 67);
   assert.strictEqual(extras.pctOf(1, 0), null);
 });
 
@@ -59,7 +60,7 @@ test("computeGradeDistribution: overall bands add up; subject counts skip absent
   assert.strictEqual(english.sat, 1);
   assert.strictEqual(english.absent, 1);
   assert.strictEqual(Object.values(maths.counts).reduce((s, n) => s + n, 0), 2);
-  assert.strictEqual(maths.mean, 87);
+  assert.strictEqual(maths.mean, 88);
 });
 
 test("computeMissingMarks: absent and no-mark-yet listed, unregistered papers are not", () => {
@@ -75,7 +76,7 @@ test("computeSubjectClassMatrix: each subject's mean per class (sat marks only)"
   const m = extras.computeSubjectClassMatrix(roll);
   assert.ok(m.classes.includes("F1 East"));
   const maths = m.rows.find((r) => r.subject === "Mathematics");
-  assert.strictEqual(maths.by_class["F1 East"], 87);
+  assert.strictEqual(maths.by_class["F1 East"], 88);
   const english = m.rows.find((r) => r.subject === "English");
   assert.strictEqual(english.by_class["F1 East"], 75);
 });
@@ -88,7 +89,7 @@ test("compareExams: matched by student id and subject name; most improved first"
   const cur = { roll, subjectAnalysis: [{ subject: "Mathematics", mean: 87, rank: 1 }, { subject: "English", mean: 75, rank: 2 }] };
   const c = extras.compareExams(cur, prev);
   assert.deepStrictEqual(c.students.map((s) => [s.student_id, s.change, s.movement]), [[1, 10, 1], [2, -5, -1]]);
-  assert.deepStrictEqual(c.stats, { compared: 2, improved: 1, dropped: 1, unchanged: 0, new_candidates: 0, average_change: 2 });
+  assert.deepStrictEqual(c.stats, { compared: 2, improved: 1, dropped: 1, unchanged: 0, new_candidates: 0, average_change: 3 });
   assert.strictEqual(c.subjects[0].change, 7);
   assert.strictEqual(c.subjects[1].change, null);
 });

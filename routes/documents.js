@@ -23,6 +23,7 @@
 
    Every response is a PDF with headers X-Doc-No / X-Doc-Code (single documents).
 ========================================================================= */
+const { wholeNum } = require("../utils/scoreRound"); // update 77
 const express = require("express");
 const crypto = require("crypto");
 const { protect, adminOnly } = require("../middleware/authMiddleware");
@@ -65,7 +66,7 @@ function sendPdf(res, buffer, filename, sec) {
 
 /* What the registry hashes and shows for a report card. */
 function cardFacts(card, gradeLabel) {
-  const scores = card.subjects.map((x) => `${(x.code || x.name).slice(0, 12)} ${x.score === null ? (x.note || "-") : Math.floor(x.score)}`);
+  const scores = card.subjects.map((x) => `${(x.code || x.name).slice(0, 12)} ${x.score === null ? (x.note || "-") : wholeNum(x.score)}`);
   const line1 = scores.slice(0, 10).join(" · ");
   const line2 = scores.slice(10, 20).join(" · ");
   const p = card.positions || {};

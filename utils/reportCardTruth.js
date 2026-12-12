@@ -114,7 +114,7 @@ async function positionsFor(pool, studentId, source = null) {
 const norm = (s) => String(s || "").replace(/\s+/g, " ").trim().toLowerCase();
 
 /* Pure. card.subjects: [{ name, score }] from the browser; marks: scopedMarks().marks.
-   A mark may differ by less than 1 (the browser floors to whole marks, the database keeps decimals).
+   A mark may differ by less than 1 (the browser rounds to whole marks, the database keeps decimals).
    Returns { ok, problems: [string] }. */
 function checkCard(card, marks) {
   const byName = new Map((marks || []).map((m) => [norm(m.subjectName), m]));

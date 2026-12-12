@@ -5273,7 +5273,7 @@ const saveMarking = async (req, res) => {
 
       if (isFullyMarked) {
         const doneReq = () => pool.request()
-          .input("submission_id", sql.Int, submissionId).input("score", sql.Int, totalScore)
+          .input("submission_id", sql.Int, submissionId).input("score", sql.Float, totalScore)
           .input("markerId", sql.Int, toInt(req.user?.id) || null);
         try {
           await doneReq().query(`
@@ -5293,7 +5293,7 @@ const saveMarking = async (req, res) => {
         }
       } else {
         await pool.request()
-          .input("submission_id", sql.Int, submissionId).input("score", sql.Int, totalScore)
+          .input("submission_id", sql.Int, submissionId).input("score", sql.Float, totalScore)
           .query(`UPDATE e_assessment_submissions SET score = @score WHERE id = @submission_id`);
       }
       results.push({ submission_id: submissionId, total_score: totalScore, fully_marked: isFullyMarked });
@@ -6148,7 +6148,7 @@ const writeReleasedMark = async (transaction, { studentId, subjectId, assessment
     if (percentage != null && (old.percentage == null || percentage > Number(old.percentage))) {
       await new sql.Request(transaction)
         .input("id", sql.Int, old.id)
-        .input("score", sql.Int, score)
+        .input("score", sql.Float, score) // update 77: half marks are kept (sql.Int cut 37.5 to 37)
         .input("percentage", sql.Float, percentage)
         .query(`UPDATE Marks SET score = @score, percentage = @percentage, createdAt = GETDATE() WHERE id = @id`);
     }
@@ -6159,7 +6159,7 @@ const writeReleasedMark = async (transaction, { studentId, subjectId, assessment
     .input("studentId", sql.Int, studentId)
     .input("subjectId", sql.Int, subjectId)
     .input("assessmentId", sql.Int, assessmentId)
-    .input("score", sql.Int, score)
+    .input("score", sql.Float, score)
     .input("percentage", sql.Float, percentage)
     .query(`
       INSERT INTO Marks (studentId, subjectId, assessmentId, score, percentage, createdAt)

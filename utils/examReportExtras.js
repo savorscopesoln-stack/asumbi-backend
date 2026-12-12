@@ -7,11 +7,11 @@
    Every function works on rows the existing report handlers already
    produce (loadNominalRoll's roll, the class / subject result rows), so
    no figure is ever computed from a second query (§51). All percentages
-   follow the school-wide rule: rounded DOWN to whole numbers.
+   follow the school-wide rule: the nearest whole number (update 77; was rounded down).
 ========================================================================= */
 const { getGradeForScore, DEFAULT_GRADING_SYSTEM } = require("./grading");
 
-const floor = (n) => (n == null || Number.isNaN(Number(n)) ? null : Math.floor(Number(n) + 1e-9));
+const floor = (n) => (n == null || Number.isNaN(Number(n)) ? null : Math.round(Number(n) + 1e-9));
 const pctOf = (part, whole) => (whole > 0 ? floor((part / whole) * 100) : null);
 const mean = (list) => (list.length ? list.reduce((s, v) => s + Number(v), 0) / list.length : null);
 

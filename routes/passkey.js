@@ -35,7 +35,9 @@ const express = require("express");
 const jwt = require("jsonwebtoken");
 const { sql, getPool, listTenantKeys } = require("../config/db");
 const { protect } = require("../middleware/authMiddleware");
-const { signSession, pwvOf } = require("../utils/sessionToken");
+const { signSession } = require("../utils/sessionToken");
+const { buildLogin } = require("../utils/loginSession");
+const { isAppCredential } = require("../utils/appKey");
 
 const router = express.Router();
 const SECRET = () => process.env.JWT_SECRET || "doravo_core_secret";
@@ -129,7 +131,7 @@ router.post("/register/options", protect, async (req, res) => {
     await ensureTable(pool, req.user.tenant);
     const existing = await pool.request()
       .input("s", sql.NVarChar(20), req.user.source).input("a", sql.Int, req.user.id)
-      .query("SELECT credentialId, transports FROM UserPasskeys WHERE source=@s AND accountId=@a");
+      .query("SELECT credentialId, transports FROM UserPasskeys WHERE source=@s AND accountId=@a AND credentialId NOT LIKE 'app:%'"); // app keys: routes/appKey.js
 
     const { generateRegistrationOptions } = await swa();
     const options = await generateRegistrationOptions({
@@ -238,7 +240,7 @@ router.post("/login/verify", async (req, res) => {
     if (!ch) return fail(400, "That sign-in expired. Please try again.");
     const response = req.body?.response;
     const credentialId = String(response?.id || "");
-    if (!credentialId) return fail(400, "Invalid request.");
+    if (!credentialId || isAppCredential(credentialId)) return fail(400, "Invalid request."); // app keys: routes/appKey.js
 
     // The passkey could live in any school's database: find it by credential id.
     let found = null;
@@ -269,37 +271,10 @@ router.post("/login/verify", async (req, res) => {
     const user = ur.recordset[0];
     if (!user) return fail(401, "Account not found.");
 
-    /* same role/permission rules as the password login (routes/auth.js) */
-    const source = row.source;
-    let role = "user";
-    let permissions = [];
-    if (source === "Students") role = "student";
-    else if (source === "Teachers") role = "teacher";
-    else {
-      const dbRole = (user.role || "").toLowerCase();
-      if (dbRole === "admin") role = "admin";
-      else if (dbRole === "sub_admin" || dbRole === "staff") role = "sub_admin";
-      else if (dbRole === "sub_admin_2") role = "sub_admin_2";
-      else if (dbRole === "module_admin") role = "module_admin";
-      else if (dbRole === "finance") role = "finance";
-      if (role === "sub_admin" || role === "sub_admin_2" || role === "module_admin") {
-        try { const p = JSON.parse(user.permissions || "[]"); permissions = Array.isArray(p) ? p : []; } catch { permissions = []; }
-      }
-    }
-    if (role === "finance") return fail(403, "Finance accounts must sign in with password and authenticator code.");
-    if (user.mustChangePassword) return fail(403, "Please sign in with your password once to set a new password.");
-
-    const mustChangePassword = false;
-    const profileIncomplete = source === "Students" && !user.profileCompleted;
-    // Same lifetime rules as the password login: 30 days (sliding) for students / teachers, 1 day otherwise.
-    const token = signSession({ id: user.id, username: user.username, role, permissions, source, tenant, mustChangePassword, profileIncomplete, isMaster: !!user.isMaster, pwv: pwvOf(user.password) });
-    res.json({
-      token,
-      user: {
-        id: user.id, username: user.username, name: user.name || "", role, permissions, source, tenant,
-        subject: user.subject || null, photoUrl: user.photoUrl || null, mustChangePassword, profileIncomplete, isMaster: !!user.isMaster,
-      },
-    });
+    /* update 77: the same rules as the password login (utils/loginSession.js), now including an ended demo school
+       and a school paused for an unpaid subscription, which this sign-in used to let through */
+    const out = await buildLogin({ tenant, source: row.source, user });
+    res.status(out.status).json(out.body);
   } catch (err) {
     console.error("PASSKEY LOGIN VERIFY ERROR:", err);
     res.status(401).json({ message: "Could not verify you. Try again or use your password." });
@@ -322,7 +297,7 @@ router.post("/reauth/options", protect, async (req, res) => {
     await ensureTable(req.pool, req.user.tenant);
     const mine = await req.pool.request()
       .input("s", sql.NVarChar(20), req.user.source).input("a", sql.Int, req.user.id)
-      .query("SELECT credentialId, transports FROM UserPasskeys WHERE source=@s AND accountId=@a");
+      .query("SELECT credentialId, transports FROM UserPasskeys WHERE source=@s AND accountId=@a AND credentialId NOT LIKE 'app:%'"); // app keys: routes/appKey.js
     if (!mine.recordset.length) return res.status(404).json({ code: "NO_PASSKEY", message: "Fingerprint / face isn't turned on for your account on this device. Use your password." });
     const { generateAuthenticationOptions } = await swa();
     const options = await generateAuthenticationOptions({

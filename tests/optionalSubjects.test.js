@@ -36,7 +36,7 @@ const { summarisePercentages, isSessionOver } = require("../utils/examPercentage
 test("totals are sums of percentages; absent compulsory = 0 counted, optional not taken is left out", () => {
   // 3 compulsory (80, 60, absent→0); the optional paper wasn't sat so it isn't in the counted list
   const s = summarisePercentages([{ percentage: 80 }, { percentage: 60 }, { percentage: 0 }, { percentage: null }], null);
-  assert.deepStrictEqual(s, { total: 140, possible: 300, average: 46 });
+  assert.deepStrictEqual(s, { total: 140, possible: 300, average: 47 }); // 46.67 -> 47
 });
 
 test("Grading System total marks overrides count x 100", () => {

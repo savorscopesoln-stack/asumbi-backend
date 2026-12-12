@@ -16,8 +16,8 @@
 const { getReportFormConfig } = require("./reportFormSubjects");
 const { loadGradingSystem, getTotalMarksPossible } = require("./grading");
 
-// Percentages/totals are rounded DOWN to whole numbers everywhere (same as the report cards).
-const round2 = (n) => (n == null || Number.isNaN(Number(n)) ? null : Math.floor(Number(n) + 1e-9));
+// Percentages/totals are rounded to the NEAREST whole number everywhere (update 77; was rounded down). utils/scoreRound.js
+const round2 = (n) => (n == null || Number.isNaN(Number(n)) ? null : Math.round(Number(n) + 1e-9));
 const norm = (v) => String(v || "").replace(/\(\s*optional\s*\)/gi, "").replace(/\s+/g, " ").trim().toLowerCase();
 
 // Session statuses after which a missing submission means "did not sit".

@@ -11,11 +11,11 @@
    released marks as the report form and the transcript. Only the class
    aggregates leave this module — never another learner's name or mark.
 
-   Marks are floored to whole numbers like every other document.
+   Marks are rounded to the nearest whole number like every other document (update 77).
 ========================================================================= */
 const { sortByCode } = require("./subjectOrder");
 
-const floor = (n) => (n == null || Number.isNaN(Number(n)) ? null : Math.floor(Number(n) + 1e-9));
+const floor = (n) => (n == null || Number.isNaN(Number(n)) ? null : Math.round(Number(n) + 1e-9));
 const nameKey = (s) => String(s || "").replace(/\(\s*optional\s*\)/gi, "").replace(/\s+/g, " ").trim().toLowerCase();
 const subjectKey = (s) => (s.subjectCode ? `c:${String(s.subjectCode).trim().toLowerCase()}` : `n:${nameKey(s.subjectName)}`);
 const mean = (xs) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null);

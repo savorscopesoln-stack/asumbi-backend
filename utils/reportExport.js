@@ -292,15 +292,15 @@ function addReportSheet(workbook, { name, title, subtitle, columns, rows, totals
   ws["!cols"] = columns.map((c) => ({ wch: c.width || 16 }));
   // Percentage columns hold real Excel percentages (68 -> 0.68, format 0%)
   // so sorting, filtering and formulas treat them as numbers. Values are
-  // rounded DOWN to whole percentages — the school-wide rule (report
+  // rounded to the NEAREST whole percentage — the school-wide rule since update 77 (report
   // cards, transcripts, every on-screen table).
   const valueRows = dataRows + (totals && dataRows ? 1 : 0);
   for (let r = 0; r < valueRows; r += 1) {
     columns.forEach((c, colIdx) => {
       const cell = ws[XLSX.utils.encode_cell({ r: dataStart + r, c: colIdx })];
       if (!cell || typeof cell.v !== "number") return;
-      if (c.percent) { cell.v = Math.floor(cell.v + 1e-9) / 100; cell.z = "0%"; }
-      else if (!Number.isInteger(cell.v)) { cell.v = Math.floor(cell.v + 1e-9); }
+      if (c.percent) { cell.v = Math.round(cell.v + 1e-9) / 100; cell.z = "0%"; }
+      else if (!Number.isInteger(cell.v)) { cell.v = Math.round(cell.v + 1e-9); }
     });
   }
   if (dataRows) {
@@ -662,7 +662,7 @@ function drawBars(doc, y, bars) {
     doc.roundedRect(trackX, y + rh * 0.28, trackW, rh * 0.44, 2).fill(S.sand);
     if (ratio > 0) doc.roundedRect(trackX, y + rh * 0.28, Math.max(2, trackW * ratio), rh * 0.44, 2).fill(col);
     if (pm != null && pm > 0 && pm < max) { const mx = trackX + trackW * (pm / max); doc.moveTo(mx, y + 1).lineTo(mx, y + rh - 1).lineWidth(0.8).strokeColor(S.ink).stroke(); }
-    const vs = `${Math.floor(v + 1e-9)}${unit}${b.sub ? `  ${b.sub}` : ""}`;
+    const vs = `${Math.round(v + 1e-9)}${unit}${b.sub ? `  ${b.sub}` : ""}`;
     doc.font(F.head).fontSize(rh < 14 ? 7.5 : 8.5).fillColor(PDF.INK).text(clipText(doc, safeText(vs), valW + 40), trackX + trackW + 6, y + (rh - 9) / 2, { lineBreak: false });
     y += rh;
   });
@@ -704,10 +704,10 @@ function drawPodium(doc, y, podium) {
 }
 
 /* Formats a cell value for display — percentages and other non-whole
-   numbers are rounded DOWN to whole numbers (the school-wide rule). */
+   numbers are rounded to the nearest whole number (the school-wide rule since update 77). */
 function formatPdfCell(val, c) {
   if (val == null || val === "") return "—";
-  if (typeof val === "number" && (c.percent || !Number.isInteger(val))) return String(Math.floor(val + 1e-9));
+  if (typeof val === "number" && (c.percent || !Number.isInteger(val))) return String(Math.round(val + 1e-9));
   return String(val);
 }
 

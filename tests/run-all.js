@@ -44,6 +44,8 @@ require("./timetable.test.js");
 require("./paperExam.test.js");
 require("./caMarks.test.js");
 require("./sessionToken.test.js");
+require("./appKey.test.js");
+require("./scoreRound.test.js");
 require("./customInvoice.test.js");
 require("./aiMarkingLedger.test.js");
 require("./aiMarkingFinance.test.js");

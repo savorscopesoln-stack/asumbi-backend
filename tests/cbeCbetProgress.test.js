@@ -278,32 +278,32 @@ const page3 = () => ({
 test("progress: exams in date order with change against the previous exam", () => {
   const p = buildProgress(page3(), { showPositions: false, totals: "points" });
   assert.deepStrictEqual(p.exams.map((e) => e.name), ["Opener", "Mid term 2", "End year"]);
-  assert.deepStrictEqual(p.exams.map((e) => e.average), [50, 62, 58]);
-  assert.deepStrictEqual(p.exams.map((e) => e.change), [null, 12, -4]);
+  assert.deepStrictEqual(p.exams.map((e) => e.average), [50, 63, 58]);
+  assert.deepStrictEqual(p.exams.map((e) => e.change), [null, 13, -5]);
   assert.deepStrictEqual(p.exams.map((e) => e.trend), [null, "up", "down"]);
   assert.ok(p.exams.every((e) => e.position === null));
-  assert.strictEqual(p.overall.changeSinceLast, -4);
+  assert.strictEqual(p.overall.changeSinceLast, -5);
   assert.strictEqual(p.overall.changeSinceFirst, 8);
-  assert.deepStrictEqual(p.overall.best, { name: "Mid term 2", average: 62 });
+  assert.deepStrictEqual(p.overall.best, { name: "Mid term 2", average: 63 });
 });
 
 test("progress: subjects across exams, absent papers skipped for the change", () => {
   const p = buildProgress(page3(), { showPositions: false });
   const maths = p.subjects.find((s) => s.name === "Maths");
-  assert.deepStrictEqual(maths.cells.map((c) => c.pct), [60, 70, 65]);
-  assert.strictEqual(maths.change, -5); assert.strictEqual(maths.trend, "down");
-  assert.deepStrictEqual(maths.best, { pct: 70, exam: "Mid term 2" }); assert.strictEqual(maths.mean, 65);
+  assert.deepStrictEqual(maths.cells.map((c) => c.pct), [60, 71, 65]);
+  assert.strictEqual(maths.change, -6); assert.strictEqual(maths.trend, "down");
+  assert.deepStrictEqual(maths.best, { pct: 71, exam: "Mid term 2" }); assert.strictEqual(maths.mean, 65);
   const eng = p.subjects.find((s) => s.name === "English");
   assert.strictEqual(eng.cells[2].absent, true);
   assert.strictEqual(eng.change, 15); assert.strictEqual(eng.trend, "up"); // 40 -> 55, the absent paper is not a 0
   const sci = p.subjects.find((s) => /Science/.test(s.name));
   assert.strictEqual(sci.change, null); assert.strictEqual(sci.trend, null);
-  assert.match(progressRemarks(p), /fell by 4 marks/);
+  assert.match(progressRemarks(p), /fell by 5 marks/);
   assert.match(progressRemarks(p), /Improved in English/);
 });
 
 test("progress: class positions only when positions are on; ties share a place", () => {
-  const ranks = rankAverages(new Map([[1, 70.2], [2, 70.9], [3, 55], [4, null]]));
+  const ranks = rankAverages(new Map([[1, 70.2], [2, 70.4], [3, 55], [4, null]]));   // both show as 70: a tie
   assert.deepStrictEqual(ranks.get(1), { position: 1, size: 3 });
   assert.deepStrictEqual(ranks.get(2), { position: 1, size: 3 });
   assert.deepStrictEqual(ranks.get(3), { position: 3, size: 3 });
@@ -325,7 +325,7 @@ test("progress PDF sections: no position column unless positions are on; TVET wo
   assert.ok(examTable.columns.some((c) => c.header === "Total Points"));
   const subj = secs.find((s) => /across examinations/.test(s.heading || ""));
   assert.strictEqual(subj.heading, "Learning areas across examinations");
-  assert.strictEqual(subj.rows.find((r) => r.name === "Maths").e1, "70 ME1");
+  assert.strictEqual(subj.rows.find((r) => r.name === "Maths").e1, "71 ME1");
   const ttc = profileOf("ttc");
   const L2 = { ...L, progress: buildProgress(page3(), { showPositions: true, positions: new Map([[10, { position: 1, size: 5 }]]) }) };
   const ttcSecs = learnerSections(L2, { profile: ttc, words: W.documentWords(ttc) }, true);

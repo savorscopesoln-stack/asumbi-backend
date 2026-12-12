@@ -48,7 +48,7 @@ const MIN_DIFFICULTY_SAMPLE = 5;
 const MIN_DISCRIMINATION_SAMPLE = 10;
 const DISCRIMINATION_GROUP_FRACTION = 0.27; // standard top/bottom 27% split
 
-const round2 = (n) => (n == null ? null : Math.floor(Number(n) + 1e-9)); // scores/percentages: rounded DOWN to whole numbers
+const round2 = (n) => (n == null ? null : Math.round(Number(n) + 1e-9)); // scores/percentages: nearest whole number (update 77)
 const roundDec = (n) => (n == null ? null : Math.round((Number(n) + Number.EPSILON) * 100) / 100); // true decimals (std dev, discrimination index)
 const round1 = (n) => (n == null ? null : Math.round(n * 10) / 10); // minutes only
 const pct = (num, denom) => (denom > 0 ? round2((num / denom) * 100) : null);

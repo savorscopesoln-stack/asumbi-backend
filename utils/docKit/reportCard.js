@@ -14,6 +14,7 @@
        ({ docNo, code, url, fingerprint } from the registry, may be null)
    Returns a Promise<Buffer>.
 ========================================================================= */
+const { wholeNum } = require("../scoreRound"); // update 77: nearest whole number
 const PDFDocument = require("pdfkit");
 const { sortByCode } = require("../subjectOrder");
 const { SAVANNAH: S, registerFonts, safeText } = require("./theme");
@@ -193,7 +194,7 @@ function drawCard(doc, F, inst, card, sec) {
   if (card.showPositions && p.classPosition) tiles.push([card.labels.classPosition, ord(p.classPosition), p.classRankedCount ? `/ ${p.classRankedCount}` : ""]);
   if (card.showPositions && p.overallPosition) tiles.push([card.labels.overallPosition, ord(p.overallPosition), p.overallRankedCount ? `/ ${p.overallRankedCount}` : ""]);
   if (card.summary.totalPoints !== null && card.summary.maxPoints) tiles.push([`Total ${card.labels.points.toLowerCase()}`, String(card.summary.totalPoints), `/ ${card.summary.maxPoints}`]);
-  if (card.summary.totalMarks !== null) tiles.push(["Total marks", String(Math.floor(card.summary.totalMarks)), card.summary.maxMarks ? `/ ${card.summary.maxMarks}` : ""]);
+  if (card.summary.totalMarks !== null) tiles.push(["Total marks", String(wholeNum(card.summary.totalMarks)), card.summary.maxMarks ? `/ ${card.summary.maxMarks}` : ""]);
   if (!tiles.length && card.summary.assessed !== null) tiles.push(["Assessed", String(card.summary.assessed), ""]);
   tiles.slice(0, 4).forEach(([k, v, o], i) => {
     const bw = sw / 2 - 3, bx = sx + (i % 2) * (bw + 6), by = y + Math.floor(i / 2) * 46;
@@ -287,7 +288,7 @@ function drawCard(doc, F, inst, card, sec) {
     T(doc, clip(doc, s.name, F.bold, compact ? 7.4 : 8, cx.mk - 24 - cx.sub), cx.sub, top, { font: F.bold, size: compact ? 7.4 : 8, color: S.ink });
     const sub2 = [s.teacher, s.optional ? "optional" : ""].filter(Boolean).join(" · ");
     if (!compact && sub2) T(doc, clip(doc, sub2, F.body, 6.1, cx.mk - 24 - cx.sub), cx.sub, top + 11, { font: F.body, size: 6.1, color: S.muted });
-    const shown = s.score !== null ? String(Math.floor(s.score)) : (s.note || "-");
+    const shown = s.score !== null ? String(wholeNum(s.score)) : (s.note || "-");
     RT(doc, shown, cx.mk, top + (compact ? 0 : 2), { font: F.head, size: s.score !== null ? (compact ? 10 : 12) : 7.4, color: s.score !== null ? S.ink : S.terra });
     const ld = ladderOf(s, maxP);
     for (let k = 0; k < ld.steps; k += 1) {
@@ -304,7 +305,7 @@ function drawCard(doc, F, inst, card, sec) {
   });
   hline(doc, L, R, y, S.ink, 1); y += 6;
   const totals = [
-    card.summary.totalMarks !== null ? `Total ${Math.floor(card.summary.totalMarks)}${card.summary.maxMarks ? ` / ${card.summary.maxMarks}` : ""}` : null,
+    card.summary.totalMarks !== null ? `Total ${wholeNum(card.summary.totalMarks)}${card.summary.maxMarks ? ` / ${card.summary.maxMarks}` : ""}` : null,
     card.summary.totalPoints !== null && card.summary.maxPoints ? `${card.summary.totalPoints} / ${card.summary.maxPoints} ${card.labels.points.toLowerCase()}` : null,
     card.summary.mean !== null ? `mean ${card.summary.mean}%${card.summary.grade ? `  ${card.summary.grade}` : ""}` : null,
     card.summary.result || null,
@@ -411,7 +412,7 @@ function drawSlip(doc, F, inst, card, sec, top) {
       const scw = card.subjects.some((q) => q.code) ? 24 : 0; // update 22: code before the name
       if (scw && s.code) T(doc, clip(doc, s.code, F.head, 7, scw - 3), x + 5, ty, { font: F.head, size: 7, color: S.mid });
       T(doc, clip(doc, s.name, F.body, 7.4, colW - 92 - scw), x + 5 + scw, ty, { font: F.body, size: 7.4, color: S.ink });
-      const shown = s.score !== null ? String(Math.floor(s.score)) : (s.note || "-");
+      const shown = s.score !== null ? String(wholeNum(s.score)) : (s.note || "-");
       RT(doc, shown, x + colW - 40, ty - 0.5, { font: F.head, size: 8.4, color: s.score !== null ? S.ink : S.terra });
       const ld = ladderOf(s, card.maxPoints);
       T(doc, s.grade || "", x + colW - 30, ty - 0.5, { font: F.head, size: 8.4, color: s.score !== null ? levelText(ld.ratio) : S.muted });
@@ -419,7 +420,7 @@ function drawSlip(doc, F, inst, card, sec, top) {
     });
   });
   y += rows * rh + 6;
-  const totals = [card.summary.totalMarks !== null ? `Total ${Math.floor(card.summary.totalMarks)}${card.summary.maxMarks ? ` / ${card.summary.maxMarks}` : ""}` : null, card.summary.totalPoints !== null && card.summary.maxPoints ? `${card.summary.totalPoints} / ${card.summary.maxPoints} ${card.labels.points.toLowerCase()}` : null, card.summary.result || null].filter(Boolean).join("   ·   ");
+  const totals = [card.summary.totalMarks !== null ? `Total ${wholeNum(card.summary.totalMarks)}${card.summary.maxMarks ? ` / ${card.summary.maxMarks}` : ""}` : null, card.summary.totalPoints !== null && card.summary.maxPoints ? `${card.summary.totalPoints} / ${card.summary.maxPoints} ${card.labels.points.toLowerCase()}` : null, card.summary.result || null].filter(Boolean).join("   ·   ");
   T(doc, clip(doc, totals, F.bold, 7.2, MW - 120), L, y, { font: F.bold, size: 7.2, color: S.ink });
   y += 14;
   if (card.generalRemark) {

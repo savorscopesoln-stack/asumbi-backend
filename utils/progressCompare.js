@@ -8,12 +8,12 @@
    subject across the exams with the change against the previous exam it
    was sat in, the trend, best and mean; and the overall movement.
 
-   Marks are floored to whole numbers for display everywhere else in the
+   Marks are rounded to the nearest whole number (update 77) everywhere else in the
    system (the report card, the transcript), so changes here are computed
-   on the same floored figures and always match what is printed.
+   on the same rounded figures and always match what is printed.
 ========================================================================= */
 const { sortByCode } = require("./subjectOrder");
-const floor = (n) => (n == null || Number.isNaN(Number(n)) ? null : Math.floor(Number(n) + 1e-9));
+const floor = (n) => (n == null || Number.isNaN(Number(n)) ? null : Math.round(Number(n) + 1e-9));
 const nameKey = (s) => String(s || "").replace(/\(\s*optional\s*\)/gi, "").replace(/\s+/g, " ").trim().toLowerCase();
 const STEADY_BAND = 0; // any change of at least 1 mark counts as up / down
 

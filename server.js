@@ -441,6 +441,7 @@ app.get("/", (req, res) => {
 const { moduleGate } = require("./middleware/moduleGate");
 const { featureGate } = require("./middleware/featureGate"); // update 13: one feature of a module switched off by Finance
 app.use("/api/auth/passkey", require("./routes/passkey"));
+app.use("/api/auth/app-key", require("./routes/appKey")); // update 77: fingerprint / face sign-in in the Android app
 app.use("/api/auth", authRoutes);
 app.use("/api/exam-mode", require("./routes/examMode")); // update 10: exam mode (GET /status is public: every device of the school saves it)
 app.use("/api/offline-school", require("./routes/offlineSchool")); // update 10: offline-ready school, computer keys, clashes
@@ -1429,7 +1430,7 @@ app.get("/api/student/marks", protect, ownStudentIdForStudents, requireFeesClear
         .input("examName", sql.NVarChar, source.name)
         .query(`
           SELECT m.studentId, m.subjectId, s.name AS subjectName, s.code AS subjectCode,
-                 m.assessmentId, m.score, m.percentage, m.grade, m.createdAt, @examName AS examName
+                 m.assessmentId, m.score, m.percentage, m.grade, m.createdAt, @examName AS examName, a.totalMarks
           FROM Marks m
           JOIN Subjects s ON s.id = m.subjectId
           JOIN Assessments a ON a.id = m.assessmentId AND a.sourceSystem = 'e_assessment' AND ${scope}
@@ -1439,15 +1440,35 @@ app.get("/api/student/marks", protect, ownStudentIdForStudents, requireFeesClear
       return res.json(scoped.recordset);
     }
 
-    const result = await pool
-      .request()
-      .input("studentId", sql.Int, studentId)
-      .query(`
-        SELECT s.name AS subjectName, m.score, m.percentage, m.grade
+    /* update 77: every mark with the exam it belongs to, oldest first, so the student's Marks page can show one
+       exam at a time (an e-assessment paper inside a main examination is listed under that main examination)
+       and the trend across exams. The old 4 fields are unchanged. */
+    let result;
+    try {
+      result = await pool.request().input("studentId", sql.Int, studentId).query(`
+        SELECT s.name AS subjectName, m.score, m.percentage, m.grade,
+               m.subjectId, s.code AS subjectCode, m.assessmentId, m.createdAt,
+               a.name AS assessmentName, a.term, a.year, a.totalMarks,
+               me.id AS mainExamId, me.name AS mainExamName
+        FROM Marks m
+        JOIN Subjects s ON s.id = m.subjectId
+        LEFT JOIN Assessments a ON a.id = m.assessmentId
+        OUTER APPLY (SELECT TOP 1 mx.id, mx.name FROM exam_subject_sessions ess
+                     JOIN main_examinations mx ON mx.id = ess.main_examination_id
+                     WHERE a.sourceSystem = 'e_assessment' AND ess.e_assessment_id = a.sourceRefId) me
+        WHERE m.studentId = @studentId
+        ORDER BY m.createdAt ASC, m.id ASC
+      `);
+    } catch (e) {
+      console.log("STUDENT MARKS (exam details) fell back:", e.message);
+      result = await pool.request().input("studentId", sql.Int, studentId).query(`
+        SELECT s.name AS subjectName, m.score, m.percentage, m.grade, m.subjectId, s.code AS subjectCode, m.assessmentId, m.createdAt
         FROM Marks m
         JOIN Subjects s ON s.id = m.subjectId
         WHERE m.studentId = @studentId
+        ORDER BY m.createdAt ASC
       `);
+    }
 
     res.json(result.recordset);
   } catch (err) {

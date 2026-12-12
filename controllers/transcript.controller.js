@@ -11,7 +11,7 @@ const { resolveReportTheme } = require("../utils/reportThemes");
 const { loadGradingSystem, getGradeForScore, getOverallResultForScore, countFailedSubjects, getOverallResultWithFails, getTotalMarksPossible } = require("../utils/grading");
 
 const toInt = (v) => { const n = parseInt(v, 10); return Number.isNaN(n) ? null : n; };
-const round2 = (n) => (n == null ? null : Math.floor(Number(n) + 1e-9));
+const round2 = (n) => (n == null ? null : Math.round(Number(n) + 1e-9));
 
 /* =========================================================================
    TRANSCRIPT DOWNLOAD
@@ -46,7 +46,7 @@ const slug = (v) => String(v || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").re
 /* Update 17: every learner's transcript is registered (utils/docKit/registry.js) so it carries its own
    document number, verification code and QR code. `issuer` is the request (or a request-like
    { pool, tenant, user, get, protocol }); without one the PDF is still produced, just unregistered. */
-const pct = (v) => (v == null || Number.isNaN(Number(v)) ? null : Math.floor(Number(v) + 1e-9));
+const pct = (v) => (v == null || Number.isNaN(Number(v)) ? null : Math.round(Number(v) + 1e-9));
 const transcriptIssue = (issuer, title) => (issuer ? (page) => {
   const st = page.student || {};
   const exams = (page.exams || []).map((e) => ({ n: e.examName, y: e.academic_year, t: e.term, a: pct(e.average), r: e.overallResult || null, s: (e.subjects || []).map((x) => [x.subjectName, x.absent ? "AB" : pct(x.percentage)]) }));

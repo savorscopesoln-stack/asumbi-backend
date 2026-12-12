@@ -45,10 +45,10 @@ const prevRoll = {
   ],
 };
 
-test("describe: quartiles, SD and pass rate, rounded down", () => {
+test("describe: quartiles, SD and pass rate, nearest whole number", () => {
   const d = describe([80, 50, 68, 20], 50);
   assert.strictEqual(d.n, 4);
-  assert.strictEqual(d.mean, 54); // 54.5 -> 54
+  assert.strictEqual(d.mean, 55); // 54.5 -> 55 (update 77: nearest whole number)
   assert.strictEqual(d.median, 59); // (50+68)/2
   assert.strictEqual(d.highest, 80);
   assert.strictEqual(d.lowest, 20);
@@ -81,18 +81,18 @@ test("whole examination: summary, papers, results, subjects ranked, classes rank
   assert.strictEqual(s.registered, 5);
   assert.strictEqual(s.scored, 4);
   assert.strictEqual(s.not_scored, 1);
-  assert.strictEqual(s.mean, 54);
+  assert.strictEqual(s.mean, 55);
   assert.strictEqual(s.pass_rate, 75);
   assert.strictEqual(s.highest_name, "Akinyi Otieno");
   assert.strictEqual(s.papers_absent, 1);
   assert.strictEqual(s.papers_pending, 2);
   assert.strictEqual(s.papers_entered, 14); // 12 + Esther's 2 registered papers
   assert.strictEqual(s.papers_sat, 11);
-  assert.strictEqual(s.completion, 78);
+  assert.strictEqual(s.completion, 79); // 11/14 = 78.6
   assert.strictEqual(x.classes_available.length, 2);
   // English: 90, 60, 70, 30 -> mean 62; Maths: 80, 50, 66 (AB left out) -> 65; Chemistry: 70, 40, 68, 30 -> 52
   const by = Object.fromEntries(x.subjects.map((q) => [q.subject, q]));
-  assert.strictEqual(by.English.mean, 62);
+  assert.strictEqual(by.English.mean, 63);
   assert.strictEqual(by.Mathematics.mean, 65);
   assert.strictEqual(by.Mathematics.absent, 1);
   assert.strictEqual(by.Mathematics.sat, 3);
@@ -142,7 +142,7 @@ test("class scope: only that class, positions kept from the roll, no class matri
 
 test("comparison with an earlier examination: changes, movement and progress", () => {
   const x = computeInsights(roll, { passMark: 50, gradingSystem: GS, previousRoll: prevRoll, previousName: "Term 2" });
-  assert.strictEqual(x.summary.previous.mean, 56);
+  assert.strictEqual(x.summary.previous.mean, 57);
   assert.strictEqual(x.summary.mean_change, -2);
   const a = x.candidates.find((c) => c.student_id === 1);
   assert.strictEqual(a.change, 10);
@@ -158,7 +158,7 @@ test("comparison with an earlier examination: changes, movement and progress", (
   assert.strictEqual(x.progress.result_moves.up, 1);
   const eng = x.subjects.find((q) => q.subject === "English");
   assert.strictEqual(eng.prev_mean, 60);
-  assert.strictEqual(eng.change, 2);
+  assert.strictEqual(eng.change, 3);
   assert.ok(x.findings.some((f) => /Term 2/.test(f)));
 });
 
@@ -218,10 +218,10 @@ test("analysis report: charts and tables carry the same numbers as the screen", 
   const v = computeInsights(roll, { passMark: 50, gradingSystem: GS });
   const s = INSIGHT_SHAPES.analysis({ success: true, ...v });
   const glance = s.pdfSections[0].stats;
-  assert.strictEqual(glance.find((x) => x.label === "Mean").value, "54%");
+  assert.strictEqual(glance.find((x) => x.label === "Mean").value, "55%");
   assert.strictEqual(glance.find((x) => x.label === "Pass rate").value, "75%");
   const bars = s.pdfSections.find((x) => x.heading === "Subjects ranked by mean").bars.items;
-  assert.deepStrictEqual(bars.map((b) => b.value), [65, 62, 52]);
+  assert.deepStrictEqual(bars.map((b) => b.value), [65, 63, 52]);
   const support = s.pdfSections.find((x) => x.heading === "Candidates needing support");
   assert.strictEqual(support.rows[0].name, "Dennis Kip");
   assert.ok(/AB: 121/.test(support.rows[0].weakest_txt));

@@ -49,7 +49,7 @@ const toInt = (v) => {
   const n = parseInt(v, 10);
   return Number.isNaN(n) ? null : n;
 };
-const round2 = (n) => (n == null ? null : Math.floor(Number(n) + 1e-9));
+const round2 = (n) => (n == null ? null : Math.round(Number(n) + 1e-9));
 
 /* -------------------------------------------------------------------------
    Calls one of the Phase 9 Express handlers in-process and captures the

@@ -15,7 +15,7 @@
    detail        adds per-candidate subject detail (class mean, subject position) for the
                  individual analysis report
 
-   Percentages follow the school rule used by every report: rounded DOWN to whole numbers.
+   Percentages follow the school rule used by every report: the nearest whole number (update 77).
    A candidate's mean is their average_percentage from the roll (absent compulsory papers
    already count as 0 there). Subject statistics use papers actually sat (AB is left out,
    as in the Subject Analysis).

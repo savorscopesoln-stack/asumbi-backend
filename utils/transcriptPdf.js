@@ -300,7 +300,7 @@ function drawExamTable(doc, exam, theme, m, words = documentWords(null), profile
         // optional subjects are labelled; they count toward the average when listed (i.e. the student took them)
         return s.optional && !/\(\s*optional\s*\)/i.test(nm) ? `${nm} (Optional)` : nm;
       })(),
-      s.absent ? "AB" : (s.percentage != null && !Number.isNaN(Number(s.percentage)) ? `${Math.floor(Number(s.percentage) + 1e-9)}%` : "—"),
+      s.absent ? "AB" : (s.percentage != null && !Number.isNaN(Number(s.percentage)) ? `${Math.round(Number(s.percentage) + 1e-9)}%` : "—"),
       s.absent ? "ABSENT" : levelCell(s),
       s.absent ? "CRNM" : descCell(s),
     ].map(String);
@@ -343,7 +343,7 @@ function drawExamTable(doc, exam, theme, m, words = documentWords(null), profile
     const ty = y + (m.minRowH - doc.currentLineHeight(true)) / 2;
     doc.text("TOTAL MARKS", pageLeft + 4, ty, { width: colX[1 + o] - pageLeft - 8, lineBreak: false });
     doc.text(
-      `${Math.floor(Number(exam.totalMarks) + 1e-9)}${exam.totalPossible ? ` / ${exam.totalPossible}` : ""}`,
+      `${Math.round(Number(exam.totalMarks) + 1e-9)}${exam.totalPossible ? ` / ${exam.totalPossible}` : ""}`,
       colX[1 + o] + 4, ty, { width: colW[1 + o] - 8, align: "center", lineBreak: false }
     );
     doc.font(F.body);
@@ -359,7 +359,7 @@ function drawExamTable(doc, exam, theme, m, words = documentWords(null), profile
   doc.fillColor(theme.onPrimary).fontSize(m.font).font(F.bold);
   const ay = y + (m.minRowH - doc.currentLineHeight(true)) / 2;
   doc.text("EXAM AVERAGE", pageLeft + 4, ay, { width: colX[1 + o] - pageLeft - 8, lineBreak: false });
-  doc.text(exam.average != null ? `${Math.floor(Number(exam.average) + 1e-9)}%` : (exam.subjects.some((x) => x.absent) ? "AB" : "—"), colX[1 + o] + 4, ay, { width: colW[1 + o] - 8, align: "center", lineBreak: false });
+  doc.text(exam.average != null ? `${Math.round(Number(exam.average) + 1e-9)}%` : (exam.subjects.some((x) => x.absent) ? "AB" : "—"), colX[1 + o] + 4, ay, { width: colW[1 + o] - 8, align: "center", lineBreak: false });
   doc.text(exam.overallResult || "—", colX[2 + o], ay, { width: colW[2 + o] + colW[3 + o] - 4, align: "center", lineBreak: false });
   doc.fillColor(S.ink).font(F.body);
   y += m.minRowH;
@@ -388,7 +388,7 @@ function drawCumulativeSummary(doc, page, theme) {
   doc.rect(pageLeft, doc.y, usableWidth, 26).fill(theme.zebra);
   doc.fillColor(theme.primary).fontSize(9).font(F.bold)
     .text(
-      `Cumulative Average across ${page.exams.length} exams: ${page.cumulativeAverage != null ? `${Math.floor(Number(page.cumulativeAverage)+1e-9)}%` : "—"}  (${page.cumulativeResult || "—"})`,
+      `Cumulative Average across ${page.exams.length} exams: ${page.cumulativeAverage != null ? `${Math.round(Number(page.cumulativeAverage)+1e-9)}%` : "—"}  (${page.cumulativeResult || "—"})`,
       pageLeft + 8, doc.y + 8
     );
   doc.fillColor(S.ink);

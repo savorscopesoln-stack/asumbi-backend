@@ -13,7 +13,7 @@
    its place in the order). A main subject has report_combine_with = NULL.
 
    Combined mark = (sum of the marks obtained) / (sum of the marks possible)
-   x 100, floored like every other percentage. With equal paper totals this
+   x 100, rounded to the nearest whole number like every other percentage (update 77). With equal paper totals this
    is the plain average of the two percentages.
      • IF ONE PART IS 0 (scored 0, or a compulsory part not sat once the exam
        is over), THE OTHER PART IS USED ON ITS OWN: the zero part is dropped
@@ -128,7 +128,7 @@ function foldCells(cells, combineMap) {
 }
 
 /** The percentage a cell counts as: a combined cell carries its own; a plain cell is
-    score/total (floored), an absent compulsory paper is 0, anything else is null. */
+    score/total (nearest whole number), an absent compulsory paper is 0, anything else is null. */
 function cellPercentage(c) {
   if (c.percentage !== undefined) return c.percentage;
   if (c.not_registered) return null;
