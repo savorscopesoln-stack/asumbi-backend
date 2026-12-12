@@ -127,5 +127,9 @@ router.put("/institutions/:tenantKey/pages", setPages);
    See routes/financeIssuer.routes.js. */
 require("./financeIssuer.routes")(router);
 
+/* update 71: Doravo wallets (schools, Teacher Docs teachers, Live Classes learners) — balances, movements,
+   money added or sent back by hand with the M-Pesa code, the smallest top up. See routes/wallet.hooks.js. */
+router.use("/wallets", require("./wallet.hooks").createWalletDeskRouter());
+
 
 module.exports = router;

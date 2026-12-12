@@ -181,7 +181,7 @@ function moneyPool(state) {
     ["SELECT TOP 1 * FROM live_sessions WHERE id = @id", () => (state.session ? [state.session] : [])],
     ["FROM live_access WHERE room_id = @r AND member_key = @m", () => state.access],
     ["SELECT COUNT(DISTINCT member_key) AS n FROM live_access", () => [{ n: state.seats || 0 }]],
-    ["INSERT INTO live_orders", (i) => { state.order = { id: 501, room_id: i.r, session_id: i.se, member_key: i.m, member_name: i.n, phone: i.ph, amount: i.a, status: "pending", created_at: NOW }; return [{ id: 501 }]; }],
+    ["INSERT INTO live_orders", (i) => { state.order = { id: state.oid || 501, room_id: i.r, session_id: i.se, member_key: i.m, member_name: i.n, phone: i.ph, amount: i.a, pay_amount: i.pa, status: "pending", created_at: NOW }; return [{ id: state.oid || 501 }]; }],
     ["UPDATE live_orders SET checkout_request_id", (i) => { state.order.checkout_request_id = i.co; return []; }],
     ["UPDATE live_orders SET status = 'failed'", (i) => { state.order.status = "failed"; state.order.failure_reason = i.f; return []; }],
     ["SELECT TOP 1 * FROM live_orders WHERE id = @id", () => (state.order ? [state.order] : [])],
@@ -221,6 +221,46 @@ test("money: M-Pesa prompt -> callback -> access for the learner + 80/20 earning
   const p2 = moneyPool(st2).pool;
   assert.strictEqual((await S.completePayment(p2, 502, { receipt: "SKL4ABCD13", amount: 100 }, SET)).reason, "underpaid");
   assert.strictEqual(st2.granted.length, 0);
+});
+
+// update 71: the learner types the amount (pay more = the rest stays in the Doravo wallet) or pays from the wallet
+test("wallet (u71): pay more -> enrolled and the rest stays in the learner's wallet; next class paid from the wallet with no prompt; too little refused", async () => {
+  const WST = require("../utils/wallet/store");
+  const wallet = WST.memoryStore();
+  const state = { room: room({ price: 300 }), access: [], granted: [], earned: [], notices: [] };
+  const { pool } = moneyPool(state);
+  const pushes = [];
+  const stk = async (t, a) => { pushes.push({ t, ...a }); return { checkoutRequestId: "ws_CO_1", merchantRequestId: "m1" }; };
+  await assert.rejects(() => S.startOrder(pool, { roomId: 7, member: { kind: "learner", id: 5, name: "Amina W" }, phone: "0712345678", amount: 200 }, { stkPush: stk, wallet, settings: SET }, NOW), (e) => e.status === 400 && /at least KSh 300/.test(e.message));
+  const out = await S.startOrder(pool, { roomId: 7, member: { kind: "learner", id: 5, name: "Amina W" }, phone: "0712345678", amount: 1000 }, { stkPush: stk, wallet, settings: SET }, NOW);
+  assert.deepStrictEqual([out.amount, out.payAmount, pushes[0].amount], [300, 1000, 1000], "the prompt asks for what the learner typed");
+  assert.strictEqual(state.order.pay_amount, 1000);
+  const r = await S.handleStkCallback(pool, { checkoutRequestId: "ws_CO_1", state: "success", receipt: "SKL4ABCD12", amount: 1000, paidAt: NOW }, SET, wallet);
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(state.granted.length, 1, "enrolled");
+  assert.strictEqual(state.earned[0].g, 300, "the teacher's share is on the price, not on the extra");
+  const own = require("../utils/wallet/rules").owner("live", "L:5");
+  assert.strictEqual((await wallet.wallet(own)).balance, 700, "KSh 700 stays in the wallet");
+  await S.handleStkCallback(pool, { checkoutRequestId: "ws_CO_1", state: "success", receipt: "SKL4ABCD12", amount: 1000, paidAt: NOW }, SET, wallet);
+  assert.strictEqual((await wallet.wallet(own)).balance, 700, "a repeated callback changes nothing");
+  // the next class: from the wallet, no M-Pesa prompt
+  const st2 = { oid: 502, room: room({ id: 8, price: 300 }), access: [], granted: [], earned: [], notices: [] };
+  const p2 = moneyPool(st2).pool;
+  const w = await S.startOrder(p2, { roomId: 8, member: { kind: "learner", id: 5, name: "Amina W" }, useWallet: true }, { stkPush: async () => { throw new Error("no prompt"); }, wallet, settings: SET }, NOW);
+  assert.deepStrictEqual([w.status, w.paidFrom, w.balance], ["paid", "wallet", 400]);
+  assert.strictEqual(st2.granted.length, 1);
+  assert.strictEqual(st2.order.phone, "", "no phone needed");
+  // wallet too small for "Pay from wallet"
+  const st3 = { oid: 503, room: room({ id: 9, price: 500 }), access: [], granted: [], earned: [], notices: [] };
+  await assert.rejects(() => S.startOrder(moneyPool(st3).pool, { roomId: 9, member: { kind: "learner", id: 5 }, useWallet: true }, { stkPush: stk, wallet, settings: SET }, NOW), (e) => e.status === 409 && /KSh 100/.test(e.message));
+  // M-Pesa paid less than the price (wallet empty meanwhile): the money waits in the wallet, nothing is given
+  const st4 = { oid: 504, room: room({ id: 10, price: 900 }), access: [], granted: [], earned: [], notices: [] };
+  const p4 = moneyPool(st4).pool;
+  await S.startOrder(p4, { roomId: 10, member: { kind: "learner", id: 6 }, phone: "0712345678", amount: 900 }, { stkPush: stk, wallet, settings: SET }, NOW);
+  const r4 = await S.handleStkCallback(p4, { checkoutRequestId: "ws_CO_1", state: "success", receipt: "SKL4ABCD99", amount: 500, paidAt: NOW }, SET, wallet);
+  assert.deepStrictEqual([r4.ok, r4.inWallet], [false, true]);
+  assert.strictEqual(st4.granted.length, 0); assert.strictEqual(st4.order.status, "failed");
+  assert.strictEqual((await wallet.wallet(require("../utils/wallet/rules").owner("live", "L:6"))).balance, 500, "never lost");
 });
 
 test("money: full class / already enrolled are refused before any M-Pesa prompt; M-Pesa not set up -> 503", async () => {

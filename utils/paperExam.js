@@ -205,7 +205,47 @@ function classesForPaper(session, assignments) {
   return [...out.values()].sort((x, y) => String(x.className).localeCompare(String(y.className), undefined, { numeric: true }));
 }
 
+/* ---------------- markers and the marks request (update 70) ----------------
+   The office decides who types the marks of each paper in each class (exam_paper_markers, one
+   teacher per paper and class) and then presses "Request marks" on the exam
+   (main_examinations.marks_requested_at). A teacher sees marks entry only while a request is on
+   and only for the papers and classes they are the marker of, until each paper's marks date. */
+const MARKER_SCHEMA = [
+  `IF OBJECT_ID(N'exam_paper_markers', N'U') IS NULL
+   CREATE TABLE exam_paper_markers (
+     id INT IDENTITY(1,1) PRIMARY KEY,
+     exam_subject_session_id INT NOT NULL,
+     class_id INT NOT NULL,
+     teacher_id INT NOT NULL,
+     assigned_by INT NULL,
+     assigned_at DATETIME NOT NULL DEFAULT GETDATE()
+   )`,
+  `IF OBJECT_ID(N'exam_paper_markers', N'U') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'exam_paper_markers') AND name = N'UX_exam_paper_markers_paper_class')
+   CREATE UNIQUE INDEX UX_exam_paper_markers_paper_class ON exam_paper_markers (exam_subject_session_id, class_id)`,
+  `IF OBJECT_ID(N'exam_paper_markers', N'U') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'exam_paper_markers') AND name = N'IX_exam_paper_markers_teacher')
+   CREATE INDEX IX_exam_paper_markers_teacher ON exam_paper_markers (teacher_id)`,
+  `IF OBJECT_ID(N'main_examinations', N'U') IS NOT NULL
+     AND COL_LENGTH(N'main_examinations', N'marks_requested_at') IS NULL
+   ALTER TABLE main_examinations ADD marks_requested_at DATETIME NULL`,
+  `IF OBJECT_ID(N'main_examinations', N'U') IS NOT NULL
+     AND COL_LENGTH(N'main_examinations', N'marks_requested_by') IS NULL
+   ALTER TABLE main_examinations ADD marks_requested_by INT NULL`,
+];
+const markerSchemaDone = new WeakSet();
+/** Creates the marker table and the request columns once per connection pool (safe to call on every request). */
+async function ensureMarkerSchema(pool) {
+  if (!pool || markerSchemaDone.has(pool)) return;
+  for (const q of MARKER_SCHEMA) await pool.request().query(q);
+  markerSchemaDone.add(pool);
+}
+
+/** Is a paper (with its exam's marks_requested_at and marks_due) open to its marker right now? */
+const markerCanWork = (s) => !!(s && s.marks_requested_at) && !marksDuePassed(s.marks_due);
+
 module.exports = {
+  MARKER_SCHEMA, ensureMarkerSchema, markerCanWork,
   ADMIN_ROLES, isAdminRole, normaliseDelivery, isPaperExam, marksDuePassed, paperName, cleanScore,
   ensurePaperAssessment, ensurePaperAssessmentsForExam, checkDeliveryChange, removePaperAssessments, classesForPaper,
   usesCredits, isPaperSession, attachedState, removePaperRecord,

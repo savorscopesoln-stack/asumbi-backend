@@ -258,6 +258,8 @@ app.use("/api/doc-shop/hooks", require("./routes/docShopHooks")());
 app.use("/api/signup/hooks", require("./routes/signupHooks")());
 // Automatic billing (update 68): M-Pesa callback for a school paying Doravo in the app (Doravo's paybill). Same rule: before the body parser.
 app.use("/api/billing/hooks", require("./routes/billing").createBillingHooksRouter());
+// Doravo wallet (update 71): M-Pesa callback for plain wallet top ups (Doravo's paybill). Same rule: before the body parser.
+app.use("/api/wallet-hooks", require("./routes/wallet.hooks").createWalletHooksRouter());
 // Body limits. The old default (100 KB) rejected larger requests with
 // "PayloadTooLargeError". Answers (autosave + submit) can carry rich text and
 // music-paper drawings (small PNGs), so they get a big limit; everything else
@@ -1814,86 +1816,9 @@ app.get("/api/student/summary", protect, ownStudentIdForStudents, async (req, re
   }
 });
 
-app.post("/api/marks/save", protect, authorize("teacher", "admin"), require("./utils/sessionToken").requireRecentAuth("marks", { within: require("./utils/sessionToken").MARKS_WINDOW_S }), async (req, res) => {
-  try {
-    const pool = req.pool;
-    const { assessmentId, data, subjectId } = req.body;
-    const aId = toInt(assessmentId);
-
-    if (!aId || !Array.isArray(data)) {
-      return res.status(400).json({ message: "Invalid payload" });
-    }
-    if (!subjectId) {
-      return res.status(400).json({ message: "subjectId is required" });
-    }
-
-    const aRes = await pool
-      .request()
-      .input("assessmentId", sql.Int, aId)
-      .query(`SELECT totalMarks, name FROM Assessments WHERE id = @assessmentId`);
-    const max = aRes.recordset?.[0]?.totalMarks || 100;
-    const newlyMarked = []; // update 34: students whose mark is new get an in-app notice (re-saves stay quiet)
-
-    const getGrade = (p) => {
-      if (p >= 75) return "Distinction";
-      if (p >= 60) return "Credit";
-      if (p >= 40) return "Pass";
-      return "Fail";
-    };
-
-    for (const m of data) {
-      const studentId = toInt(m.studentId);
-      const subId = toInt(m.subjectId || subjectId);
-      const score = Number(m.rawScore || 0);
-      if (!studentId || !subId) continue;
-
-      const percentage = (score / max) * 100;
-      const grade = getGrade(percentage);
-
-      await pool
-        .request()
-        .input("studentId", sql.Int, studentId)
-        .input("assessmentId", sql.Int, aId)
-        .input("subjectId", sql.Int, subId)
-        .input("score", sql.Float, score)
-        .input("percentage", sql.Float, percentage)
-        .input("grade", sql.NVarChar, grade)
-        .query(`
-          IF EXISTS (
-            SELECT 1 FROM Marks
-            WHERE studentId=@studentId AND assessmentId=@assessmentId AND subjectId=@subjectId
-          )
-          BEGIN
-            UPDATE Marks SET score=@score, percentage=@percentage, grade=@grade
-            WHERE studentId=@studentId AND assessmentId=@assessmentId AND subjectId=@subjectId
-          END
-          ELSE
-          BEGIN
-            INSERT INTO Marks (studentId, assessmentId, subjectId, score, percentage, grade)
-            VALUES (@studentId, @assessmentId, @subjectId, @score, @percentage, @grade);
-            SELECT 1 AS inserted;
-          END
-        `).then((r) => { if (r && r.recordset && r.recordset[0] && r.recordset[0].inserted) newlyMarked.push(studentId); });
-    }
-
-    if (newlyMarked.length) {
-      let subjectName = "";
-      try { subjectName = (await pool.request().input("s", sql.Int, toInt(subjectId)).query(`SELECT name FROM Subjects WHERE id = @s`)).recordset?.[0]?.name || ""; } catch { /* name is optional */ }
-      const aName = aRes.recordset?.[0]?.name || "an assessment";
-      await require("./utils/notify").notifyUsers(pool, [...new Set(newlyMarked)].map((id) => ({ id, source: "Students" })), {
-        title: "New marks posted",
-        message: `Your ${subjectName ? `${subjectName} ` : ""}marks for "${aName}" are now available.`,
-        type: "marks", link: "/student/marks",
-        createdBy: toInt(req.user?.id) || null, createdBySource: req.user?.source || null, createdByName: req.user?.name || req.user?.username || null,
-      });
-    }
-
-    res.json({ message: "Marks saved successfully" });
-  } catch (err) {
-    console.error("MARKS SAVE ERROR:", err);
-    res.status(500).json({ message: "Marks save failed", error: err.message });
-  }
-});
+/* update 70: continuous-assessment marks are typed by the office only (teachers type paper-exam
+   marks in /api/paper-marks). Blank = no mark, range-checked, one transaction — see utils/caMarks.js. */
+app.post("/api/marks/save", protect, requirePage("Marks"), require("./utils/sessionToken").requireRecentAuth("marks", { within: require("./utils/sessionToken").MARKS_WINDOW_S }), require("./utils/caMarks").saveHandler(sql));
 
 app.post(
   "/api/assessment-students/save",

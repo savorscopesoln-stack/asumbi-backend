@@ -100,7 +100,10 @@ test("the critical routes carry the check (fees, vote, phone / email change, eve
   const ea = require("../routes/eAssessments");
   assert.ok(has(ea, "post", "/save-marking") && has(ea, "post", "/save-marking/bulk"), "online marking");
   assert.ok(has(require("../routes/paperMarks"), "put", "/papers/:sessionId/classes/:classId"), "paper marks");
-  assert.ok(has(require("../routes/assessments"), "post", "/marks/save"), "marks sheet");
+  // update 70: the marks sheet saves through POST /api/marks/save (server.js); the unused copy in routes/assessments is gone
+  const srv = require("fs").readFileSync(require("path").join(__dirname, "../server.js"), "utf8");
+  assert.ok(/app\.post\("\/api\/marks\/save", protect, requirePage\("Marks"\), require\("\.\/utils\/sessionToken"\)\.requireRecentAuth\("marks"/.test(srv), "marks sheet");
+  assert.ok(!require("../routes/assessments").stack.some((l) => l.route && l.route.path === "/marks/save"), "no second marks route");
   assert.ok(has(require("../routes/cbetMarks"), "put", "/") && has(require("../routes/competencies"), "put", "/"), "CBET + competencies");
 });
 

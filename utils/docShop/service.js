@@ -443,8 +443,11 @@ const bundleView = (b, settings) => ({
   size: b.size, credits: b.credits, unitPrice: R.priceFor("lesson_plan", settings), amount: R.priceFor("lesson_plan", settings) * b.size,
   docs: b.docs.map((x) => ({ id: x.id, title: x.title })),
 });
-/* deps: { stkPush(tenant, {...}), callbackUrl } */
+/* deps: { stkPush(tenant, {...}), callbackUrl, wallet?, amount?, useWallet? }
+   update 71: with a wallet the teacher types the amount (at least price − wallet) or pays from the wallet. */
 async function startPayment(store, customer, docId, phoneIn, settings, deps) {
+  const W = deps.wallet ? require("../wallet/service") : null;
+  const owner = W ? require("../wallet/rules").owner("docs", customer.id, `${customer.name || "Teacher"} (0${String(customer.phone || "").slice(-9)})`) : null;
   const s = R.mergeSettings(settings);
   if (!s.enabled) throw err(503, "Teacher Docs payments are paused for a moment. Try again later.");
   const d = await ownDoc(store, customer, docId);
@@ -471,6 +474,14 @@ async function startPayment(store, customer, docId, phoneIn, settings, deps) {
     await unlockDoc(store, d.id, orderId, new Date());
     return { orderId, status: "paid", amount: 0, message: "Unlocked. This document is free today." };
   }
+  const p = W ? await W.planFor(deps.wallet, owner, { price: Math.ceil(amount), amount: deps.amount, useWallet: !!deps.useWallet }) : { mode: "mpesa", amount: Math.ceil(amount) };
+  if (p.mode === "wallet") {
+    const orderId = await store.insertOrder({ ...orderBase, amount, phone: null, status: "pending", pay_amount: 0 });
+    const r = await W.payFromWallet({ wallet: deps.wallet, owner, area: "docs", ref: `order:${orderId}`, price: Math.ceil(amount), actor: `T:${customer.id}`, label: orderBase.title,
+      complete: (amt) => completePayment(store, orderId, { amount: amt, confirmedBy: "wallet" }) });
+    await store.audit(`T:${customer.id}`, "order.wallet", "order", orderId, { doc: d.id, amount });
+    return { orderId, status: "paid", amount, paidFrom: "wallet", balance: r.balance, ...(bundle ? { quantity: bundle.quantity } : {}), message: "Paid from your Doravo wallet. The document is unlocked." };
+  }
   const phone = R.msisdn(phoneIn);
   if (!phone) throw err(400, "Enter the M-Pesa number that will pay (e.g. 0712 345 678).");
   // update 43: a second tap within 90 s does not send a second prompt (no paying twice by accident)
@@ -481,32 +492,45 @@ async function startPayment(store, customer, docId, phoneIn, settings, deps) {
     return { orderId: recent.id, status: "pending", amount: Number(recent.amount), reused: true,
       message: `We already sent an M-Pesa prompt to 0${String(recent.phone || phone).slice(-9)}. Check your phone and enter your PIN.` };
   }
-  const orderId = await store.insertOrder({ ...orderBase, amount, phone, status: "pending" });
+  const orderId = await store.insertOrder({ ...orderBase, amount, phone, status: "pending", ...(W ? { pay_amount: p.amount } : {}) });
   try {
     if (deps.callbackUrl !== undefined && !/^https:\/\/[^/\s]+\//i.test(String(deps.callbackUrl || ""))) {
       // without a public https callback Safaricom refuses the prompt; Finance sees why under Teacher Docs > M-Pesa check
       await store.audit("system", "mpesa.misconfigured", "order", orderId, { reason: "PUBLIC_API_URL_MARKET is missing or not https" });
       throw Object.assign(new Error("M-Pesa callback URL is not set"), { status: 503 });
     }
-    const out = await deps.stkPush("market", { phone, amount: Math.ceil(amount), accountRef: R.accountRef(orderId), description: "Teacher Docs", callbackUrl: deps.callbackUrl });
+    const out = await deps.stkPush("market", { phone, amount: p.amount, accountRef: R.accountRef(orderId), description: "Teacher Docs", callbackUrl: deps.callbackUrl });
     await store.updateOrder(orderId, { checkout_request_id: out.checkoutRequestId || null, merchant_request_id: out.merchantRequestId || null });
-    await store.audit(`T:${customer.id}`, "order.started", "order", orderId, { doc: d.id, amount });
-    return { orderId, status: "pending", amount, ...(bundle ? { quantity: bundle.quantity } : {}), message: out.customerMessage || "Check your phone and enter your M-Pesa PIN." };
+    await store.audit(`T:${customer.id}`, "order.started", "order", orderId, { doc: d.id, amount, ...(p.amount !== Math.ceil(amount) ? { prompt: p.amount } : {}) });
+    return { orderId, status: "pending", amount, payAmount: p.amount, ...(bundle ? { quantity: bundle.quantity } : {}), message: out.customerMessage || "Check your phone and enter your M-Pesa PIN." };
   } catch (e) {
     if (e.status === 503) {
       // M-Pesa prompts are not set up: the order waits for a manual payment that Doravo Finance confirms with the receipt
       await store.updateOrder(orderId, { manual: true });
       await store.audit(`T:${customer.id}`, "order.manual", "order", orderId, { doc: d.id, amount });
-      return { orderId, status: "pending", manual: true, amount, accountRef: R.accountRef(orderId),
-        message: s.manualPay ? `${s.manualPay} Use account ${R.accountRef(orderId)} and KSh ${Math.ceil(amount)}.` : `The M-Pesa prompt is not available right now. Contact Doravo${s.supportPhone ? ` on ${s.supportPhone}` : ""} with order ${R.accountRef(orderId)}.` };
+      return { orderId, status: "pending", manual: true, amount, payAmount: p.amount, accountRef: R.accountRef(orderId),
+        message: s.manualPay ? `${s.manualPay} Use account ${R.accountRef(orderId)} and KSh ${p.amount}.` : `The M-Pesa prompt is not available right now. Contact Doravo${s.supportPhone ? ` on ${s.supportPhone}` : ""} with order ${R.accountRef(orderId)}.` };
     }
     await store.updateOrder(orderId, { status: "failed", failure_reason: String(e.message || "M-Pesa error").slice(0, 300) });
     await store.audit("system", "mpesa.prompt_failed", "order", orderId, { error: String(e.message || "").slice(0, 300) });
     throw err(502, `M-Pesa could not send the prompt (${String(e.message || "error").slice(0, 120)}). No money was taken. Try again in a minute${s.supportPhone ? ` or call Doravo on ${s.supportPhone}` : ""}.`);
   }
 }
-/* From the STK callback or a Finance confirmation. Idempotent; a status query never marks an order paid. */
-async function completePayment(store, orderId, { receipt, amount, paidAt, confirmedBy } = {}) {
+/* From the STK callback or a Finance confirmation. Idempotent; a status query never marks an order paid.
+   update 71: with { wallet } the M-Pesa money goes into the teacher's wallet and the price is taken from it. */
+async function completePayment(store, orderId, { receipt, amount, paidAt, confirmedBy, wallet } = {}) {
+  if (wallet) {
+    const o = await store.getOrder(orderId);
+    if (!o) return { ok: false, reason: "order not found" };
+    if (o.status === "paid") return completePayment(store, orderId, { receipt, amount: o.amount, paidAt, confirmedBy }); // adds a late receipt
+    const W = require("../wallet/service");
+    const c = store.customerById ? await store.customerById(o.customer_id) : null;
+    const owner = require("../wallet/rules").owner("docs", o.customer_id, c ? `${c.name || "Teacher"} (0${String(c.phone || "").slice(-9)})` : null);
+    const paid = amount == null ? Number(o.pay_amount != null && o.pay_amount > 0 ? o.pay_amount : o.amount) : Number(amount);
+    return W.settle({ wallet, owner, area: "docs", ref: `order:${o.id}`, price: Math.ceil(Number(o.amount)), paid, receipt, actor: confirmedBy || "mpesa", label: `Teacher Docs ${R.accountRef(o.id)}`,
+      complete: (amt) => completePayment(store, o.id, { receipt, amount: amt, paidAt, confirmedBy }),
+      fail: (msg) => store.updateOrder(o.id, { status: "failed", failure_reason: msg.slice(0, 300) }, ["pending", "failed", "cancelled"]) });
+  }
   const o = await store.getOrder(orderId);
   if (!o) return { ok: false, reason: "order not found" };
   if (o.status === "paid") {
@@ -550,7 +574,7 @@ async function completePayment(store, orderId, { receipt, amount, paidAt, confir
   await store.audit(confirmedBy || "mpesa", "order.paid", "order", o.id, { receipt, amount: paid, doc: o.doc_id, ...(ids.length > 1 || credits ? { docs: ids, unlocked, credits } : {}) });
   return { ok: true, already: false, orderId: o.id };
 }
-async function handleStkCallback(store, parsed) {
+async function handleStkCallback(store, parsed, wallet = null) {
   if (!parsed || !parsed.checkoutRequestId) return { ok: false, reason: "not an STK callback" };
   const o = await store.orderByCheckout(parsed.checkoutRequestId);
   if (!o) return { ok: false, reason: "unknown checkout id" };
@@ -558,39 +582,39 @@ async function handleStkCallback(store, parsed) {
     await store.updateOrder(o.id, { status: parsed.state === "cancelled" ? "cancelled" : "failed", failure_reason: String(parsed.resultDesc || "").slice(0, 300) }, ["pending"]);
     return { ok: true, state: parsed.state, orderId: o.id };
   }
-  return completePayment(store, o.id, { receipt: parsed.receipt, amount: parsed.amount, paidAt: parsed.paidAt, confirmedBy: null });
+  return completePayment(store, o.id, { receipt: parsed.receipt, amount: parsed.amount, paidAt: parsed.paidAt, confirmedBy: null, wallet });
 }
 async function orderStatus(store, customer, id, deps = {}, now = new Date()) {
   let o = await store.getOrder(R.int(id, 0));
   if (!o || o.customer_id !== customer.id) throw err(404, "Payment not found.");
   if (o.status === "pending" && !o.manual && o.checkout_request_id && deps.stkQuery && now - new Date(o.created_at) > 15000) {
-    await askSafaricom(store, o, deps.stkQuery);
+    await askSafaricom(store, o, deps.stkQuery, deps.wallet || null);
     o = await store.getOrder(o.id);
   }
   if (o.status === "pending" && !o.manual && now - new Date(o.created_at) > 10 * 60000) {
     await store.updateOrder(o.id, { status: "failed", failure_reason: "No answer from M-Pesa. If money left your phone, send the M-Pesa message to Doravo." }, ["pending"]);
     o = await store.getOrder(o.id);
   }
-  return { id: o.id, docId: o.doc_id, status: o.status, manual: !!o.manual, amount: Number(o.amount), quantity: o.quantity || 1, credits: o.credits || 0, claimed: !!o.claim_receipt, note: o.note || "", receipt: o.mpesa_receipt || "", failureReason: o.failure_reason || "", accountRef: R.accountRef(o.id) };
+  return { id: o.id, docId: o.doc_id, status: o.status, manual: !!o.manual, amount: Number(o.amount), payAmount: o.pay_amount == null ? null : Number(o.pay_amount), quantity: o.quantity || 1, credits: o.credits || 0, claimed: !!o.claim_receipt, note: o.note || "", receipt: o.mpesa_receipt || "", failureReason: o.failure_reason || "", accountRef: R.accountRef(o.id) };
 }
 /* update 43: Safaricom's own status answer (server to server, with Doravo's credentials) is enough to unlock:
    if the callback never reaches us, the teacher still gets the document. The receipt is added by the callback
    when it arrives. */
-async function askSafaricom(store, o, stkQuery) {
+async function askSafaricom(store, o, stkQuery, wallet = null) {
   try {
     const q = await stkQuery("market", o.checkout_request_id);
     if (!q) return null;
-    if (q.state === "success") return completePayment(store, o.id, { amount: o.amount, confirmedBy: "mpesa-status" });
+    if (q.state === "success") return completePayment(store, o.id, { amount: wallet ? null : o.amount, confirmedBy: "mpesa-status", wallet });
     if (q.state === "failed" || q.state === "cancelled") await store.updateOrder(o.id, { status: q.state, failure_reason: String(q.resultDesc || "").slice(0, 300) }, ["pending"]);
     return q;
   } catch { return null; /* only a hint; the callback or the next check decides */ }
 }
 /* Runs every minute on the server: prompts 20 s to 30 min old whose callback has not arrived. */
-async function reconcilePending(store, stkQuery, now = new Date()) {
+async function reconcilePending(store, stkQuery, now = new Date(), wallet = null) {
   if (!store.pendingPrompts) return { checked: 0 };
   const list = await store.pendingPrompts(new Date(now.getTime() - 20000), new Date(now.getTime() - 30 * 60000));
   let paid = 0;
-  for (const o of list) { const r = await askSafaricom(store, o, stkQuery); if (r && r.ok && !r.already) paid += 1; }
+  for (const o of list) { const r = await askSafaricom(store, o, stkQuery, wallet); if (r && r.ok && !r.already) paid += 1; }
   return { checked: list.length, paid };
 }
 /* "I paid but it is still locked": the teacher types the M-Pesa code; Doravo Finance checks it and confirms.
@@ -627,15 +651,15 @@ async function deskOverview(store, settings, now = new Date()) {
   return { ...(await store.stats(month)), byKind: await store.salesByKind(), settings: R.mergeSettings(settings) };
 }
 async function deskOrders(store, q = {}) { return (await store.listOrders({ status: R.str(q.status, 12) || null, q: R.str(q.q, 120) || null })).map(orderView); }
-async function confirmOrder(store, id, receiptIn, by) {
+async function confirmOrder(store, id, receiptIn, by, wallet = null) {
   const receipt = String(receiptIn || "").trim().toUpperCase();
   if (!RECEIPT_RE.test(receipt)) throw err(400, "Enter the M-Pesa receipt (8 to 12 letters and numbers).");
   const used = await store.orderByReceipt(receipt);
   if (used && used.id !== R.int(id, 0)) throw err(409, `That receipt is already on order ${R.accountRef(used.id)}.`);
   const o = await store.getOrder(R.int(id, 0));
   if (!o) throw err(404, "Order not found.");
-  const r = await completePayment(store, o.id, { receipt, amount: o.amount, confirmedBy: by });
-  if (!r.ok) throw err(409, `Could not confirm: ${r.reason}.`);
+  const r = await completePayment(store, o.id, { receipt, amount: wallet ? null : o.amount, confirmedBy: by, wallet });
+  if (!r.ok) throw err(409, r.inWallet ? `The money is in the teacher's Doravo wallet, but it does not cover this order (${r.reason}).` : `Could not confirm: ${r.reason}.`);
   return orderView(await store.getOrder(o.id));
 }
 async function refundOrder(store, id, reason, by) {

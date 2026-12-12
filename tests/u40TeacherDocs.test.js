@@ -191,6 +191,44 @@ test("payment: STK on Doravo's paybill with DTD ref, callback unlocks; repeat ca
   await assert.rejects(() => S.startPayment(store, c, id, "0712345678", SET, { stkPush: okStk(calls) }), (e) => e.status === 409);
 });
 
+// update 71: the teacher types the amount; the extra stays in the teacher's Doravo wallet for the next document
+test("wallet (u71): pay more -> unlocked + rest in the wallet; next document from the wallet (no prompt); Safaricom's status answer and Finance confirm also go through the wallet", async () => {
+  const W = require("../utils/wallet/store").memoryStore();
+  const store = ST.memoryStore();
+  const c = await newCustomer(store);
+  const a = await S.generateScheme(store, c, schemeBody({ save: true }), SET);
+  const calls = [];
+  await assert.rejects(() => S.startPayment(store, c, a.id, SIGN.phone, SET, { stkPush: okStk(calls), callbackUrl: "https://x/cb", wallet: W, amount: 50 }), (e) => e.status === 400 && /at least KSh 100/.test(e.message));
+  const o = await S.startPayment(store, c, a.id, SIGN.phone, SET, { stkPush: okStk(calls), callbackUrl: "https://x/cb", wallet: W, amount: 500 });
+  assert.deepStrictEqual([o.amount, o.payAmount, calls[0].amount], [100, 500, 500]);
+  await S.handleStkCallback(store, { checkoutRequestId: "ws_CO_1", state: "success", receipt: "TKA1B2C3D4", amount: 500, paidAt: new Date() }, W);
+  assert.strictEqual((await S.readDoc(store, c, a.id, SET)).locked, false);
+  const own = require("../utils/wallet/rules").owner("docs", c.id);
+  assert.strictEqual((await W.wallet(own)).balance, 400);
+  // the next document straight from the wallet
+  const b = await S.createLessonPlan(store, c, { topic: "Fractions", subject: "Maths", className: "G7", term: 1, year: 2027 });
+  const w = await S.startPayment(store, c, b.id, null, SET, { stkPush: async () => { throw new Error("no prompt"); }, wallet: W, useWallet: true });
+  assert.deepStrictEqual([w.status, w.paidFrom, w.balance], ["paid", "wallet", 380]);
+  assert.strictEqual((await S.readDoc(store, c, b.id, SET)).locked, false);
+  // no amount typed and the wallet covers it -> no prompt either
+  const d = await S.createLessonPlan(store, c, { topic: "Decimals", subject: "Maths", className: "G7", term: 1, year: 2027 });
+  assert.strictEqual((await S.startPayment(store, c, d.id, null, SET, { stkPush: okStk(calls), wallet: W })).paidFrom, "wallet");
+  // a lost callback: Safaricom's status answer puts the prompt money in the wallet and unlocks
+  const c2 = await newCustomer(store, { phone: "0722000111", email: "b@example.com" });
+  const e = await S.generateScheme(store, c2, schemeBody({ save: true }), SET);
+  const o2 = await S.startPayment(store, c2, e.id, "0722000111", SET, { stkPush: okStk(calls), callbackUrl: "https://x/cb", wallet: W, amount: 250 });
+  await S.reconcilePending(store, async () => ({ state: "success" }), new Date(Date.now() + 60000), W);
+  assert.strictEqual((await store.getOrder(o2.orderId)).status, "paid");
+  assert.strictEqual((await W.wallet(require("../utils/wallet/rules").owner("docs", c2.id))).balance, 150);
+  await S.handleStkCallback(store, { checkoutRequestId: `ws_CO_${calls.length}`, state: "success", receipt: "TKA1B2C3D9", amount: 250, paidAt: new Date() }, W);
+  assert.strictEqual((await W.wallet(require("../utils/wallet/rules").owner("docs", c2.id))).balance, 150, "the late callback adds nothing");
+  // Finance confirm (manual) also uses the amount the prompt asked for
+  const f = await S.createLessonPlan(store, c2, { topic: "Area", subject: "Maths", className: "G7", term: 1, year: 2027 });
+  const o3 = await S.startPayment(store, c2, f.id, "0722000111", SET, { stkPush: okStk(calls), callbackUrl: "https://x/cb", wallet: W, amount: 100 });
+  await S.confirmOrder(store, o3.orderId, "TKA1B2C3E1", "finance:1", W);
+  assert.strictEqual((await W.wallet(require("../utils/wallet/rules").owner("docs", c2.id))).balance, 230, "150 + 100 paid - 20 lesson plan");
+});
+
 test("payment: underpaid and cancelled callbacks do not unlock; receipt cannot be reused on another order", async () => {
   const store = ST.memoryStore();
   const c = await newCustomer(store);

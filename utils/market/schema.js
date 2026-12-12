@@ -134,6 +134,9 @@ const STATEMENTS = [
      created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
      updated_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
    )`,
+  // update 71: what the M-Pesa prompt asked for (the price minus the wallet, or more); amount stays the price
+  `IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('mkt_orders') AND name = 'pay_amount')
+   ALTER TABLE mkt_orders ADD pay_amount DECIMAL(10,2) NULL`,
   `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='UX_mkt_orders_receipt' AND object_id=OBJECT_ID('mkt_orders'))
    CREATE UNIQUE INDEX UX_mkt_orders_receipt ON mkt_orders (mpesa_receipt) WHERE mpesa_receipt IS NOT NULL`,
   `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='IX_mkt_orders_checkout' AND object_id=OBJECT_ID('mkt_orders'))

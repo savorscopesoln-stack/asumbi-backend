@@ -71,6 +71,15 @@ test("meals: student reads only own card/codes; cannot assign or delete-all; Mea
   assert.strictEqual((await run(router, "delete", "/delete-all", subMeals)).status, 200);
 });
 
+test("update 70: a student can download their own meal card PDF (was 403 from the Meals-staff check); not someone else's", async () => {
+  const router = require("../routes/mealRoutes");
+  const own = await run(router, "get", "/my/1/card.pdf", student);
+  assert.strictEqual(own.status, 404, "reaches the handler (no card in the empty test database)"); // 404 "Meal card not found", not 403
+  assert.ok(own.sql > 0, "the card is looked up");
+  assert.strictEqual((await run(router, "get", "/my/2/card.pdf", student)).status, 403, "someone else's card");
+  assert.strictEqual((await run(router, "get", "/my/2/card.pdf", teacher)).status, 403, "a teacher is not Meals staff");
+});
+
 test("practicum: student refused everywhere; teacher only its three calls; Practicum admin all", async () => {
   const router = require("../routes/practicum");
   for (const [m, u] of [["post", "/regions"], ["delete", "/regions/1"], ["get", "/"], ["post", "/deploy"]]) {

@@ -2,8 +2,9 @@
    /api/billing — the school's own Subscription & payments (update 68, utils/billing)
      GET  /status            any signed-in person: the stage (the banner and lock screen read it)
      GET  /                  school admin: plan, open invoices, history, what can be bought
-     POST /pay               school admin: M-Pesa prompt for one open invoice   { invoiceId, phone }
-     POST /buy               school admin: exam credits / AI-marking money / SMS bundle   { kind, quantity|amount|bundle, phone }
+     POST /pay               school admin: M-Pesa prompt for one open invoice   { invoiceId, phone, payAmount?, useWallet? }
+     POST /buy               school admin: exam credits / AI-marking money / SMS bundle   { kind, quantity|amount|bundle, phone, payAmount?, useWallet? }
+     GET  /wallet, POST /wallet/topup, GET /wallet/topups/:id   update 71: the school's Doravo wallet (routes/wallet.hooks.js)
      GET  /payments/:id      the page polls the prompt
      GET  /invoices/:id/pdf, /receipts/:id/pdf
    /api/billing/hooks — PUBLIC M-Pesa callback, mounted BEFORE express.json() in server.js:
@@ -39,12 +40,16 @@ function createBillingRouter(deps = {}) {
     try { res.json({ success: true, ...(await B().schoolView(tenantOf(req))) }); } catch (e) { fail(res, e, "load Subscription & payments"); }
   });
   router.post("/pay", adminOnly, async (req, res) => {
-    try { res.json({ success: true, ...(await B().startPayment(tenantOf(req), { invoiceId: (req.body || {}).invoiceId, phone: (req.body || {}).phone, by: who(req) })) }); } catch (e) { fail(res, e, "send the M-Pesa prompt"); }
+    const b = req.body || {};
+    try { res.json({ success: true, ...(await B().startPayment(tenantOf(req), { invoiceId: b.invoiceId, phone: b.phone, by: who(req), amount: b.payAmount, useWallet: !!b.useWallet })) }); } catch (e) { fail(res, e, "send the M-Pesa prompt"); }
   });
   router.post("/buy", adminOnly, async (req, res) => {
     const b = req.body || {};
-    try { res.json({ success: true, ...(await B().buy(tenantOf(req), { kind: b.kind, quantity: b.quantity, amount: b.amount, bundle: b.bundle, phone: b.phone, by: who(req) })) }); } catch (e) { fail(res, e, "send the M-Pesa prompt"); }
+    try { res.json({ success: true, ...(await B().buy(tenantOf(req), { kind: b.kind, quantity: b.quantity, amount: b.amount, bundle: b.bundle, phone: b.phone, by: who(req), payAmount: b.payAmount, useWallet: !!b.useWallet })) }); } catch (e) { fail(res, e, "send the M-Pesa prompt"); }
   });
+  // update 71: the school's Doravo wallet (the same one the Marketplace uses)
+  require("./wallet.hooks").mountWallet(router, { path: "/wallet", mw: [adminOnly], getStore: deps.wallet !== undefined ? async () => deps.wallet : async () => (B().walletOf ? B().walletOf() : null),
+    ownerOf: async (req) => require("../utils/wallet/rules").owner("school", tenantOf(req)) });
   router.get("/payments/:id", adminOnly, async (req, res) => {
     try { res.json({ success: true, payment: await B().paymentStatus(tenantOf(req), req.params.id) }); } catch (e) { fail(res, e, "check the payment"); }
   });

@@ -39,8 +39,8 @@ async function call(method, path, req) {
   return out;
 }
 
-test("a student cannot create, edit or delete assessments or save marks (403, no SQL run)", async () => {
-  for (const [m, p, body] of [["post", "/", { name: "x" }], ["put", "/:id", { name: "x" }], ["delete", "/:id", {}], ["post", "/marks/save", { assessmentId: 1, data: [{ studentId: 1, rawScore: 5 }] }]]) {
+test("a student cannot create, edit or delete assessments (403, no SQL run)", async () => {
+  for (const [m, p, body] of [["post", "/", { name: "x" }], ["put", "/:id", { name: "x" }], ["delete", "/:id", {}]]) {
     const pool = fakePool();
     const r = await call(m, p, { pool, user: { id: 5, role: "student" }, params: { id: "3" }, body });
     assert.strictEqual(r.statusCode, 403, `${m} ${p}`);

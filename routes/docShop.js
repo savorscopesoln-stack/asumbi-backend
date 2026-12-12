@@ -61,6 +61,9 @@ function createDocShopRouter(deps = {}) {
     }
   };
   const settingsOf = async (store) => R.mergeSettings(await store.getSettings());
+  // update 71: the Doravo wallet store (tests that inject a store and no wallet keep the old, wallet-free flow)
+  const walletOf = "wallet" in deps ? async () => deps.wallet : deps.store ? async () => null
+    : async () => { try { return await require("../utils/wallet/service").walletStore(db()); } catch (e) { console.warn("[doc-shop] wallet not available:", e.message); return null; } };
 
   /* -------- who is calling -------- */
   const customer = wrap(async (req, res, next) => {
@@ -114,9 +117,14 @@ function createDocShopRouter(deps = {}) {
   router.post("/app/docs/:id/record", customer, wrap(async (req, res) => { const r = await S.recordFromScheme(req.store, req.customer, req.params.id, await settingsOf(req.store)); res.status(r.existing ? 200 : 201).json(r); }));
   router.post("/app/docs/:id/lesson-plan", customer, json, wrap(async (req, res) => { const r = await S.planFromScheme(req.store, req.customer, req.params.id, (req.body || {}).rowIndex); res.status(r.existing ? 200 : 201).json(r); }));
   router.post("/app/docs/:id/pay", customer, json, limiter(12, 10 * 60000), wrap(async (req, res) => {
-    const out = await S.startPayment(req.store, req.customer, req.params.id, (req.body || {}).phone, await settingsOf(req.store), { stkPush: (t, p) => mpesa.stkPush(t, p), callbackUrl: callbackUrl() });
+    const b = req.body || {};
+    const out = await S.startPayment(req.store, req.customer, req.params.id, b.phone, await settingsOf(req.store),
+      { stkPush: (t, p) => mpesa.stkPush(t, p), callbackUrl: callbackUrl(), wallet: await walletOf(), amount: b.amount, useWallet: !!b.useWallet });
     res.status(201).json(out);
   }));
+  // update 71: the teacher's own Doravo wallet
+  require("./wallet.hooks").mountWallet(router, { path: "/app/wallet", mw: [customer], getStore: walletOf,
+    ownerOf: async (req) => require("../utils/wallet/rules").owner("docs", req.customer.id, `${req.customer.name || "Teacher"} (0${String(req.customer.phone || "").slice(-9)})`) });
   // update 43: "I paid but it is still locked" (Finance checks the M-Pesa code), your data, delete account
   router.post("/app/docs/:id/claim", customer, json, limiter(10, 60 * 60000), wrap(async (req, res) => res.json(await S.claimPayment(req.store, req.customer, req.params.id, (req.body || {}).receipt, await settingsOf(req.store)))));
   router.get("/app/me/data", customer, wrap(async (req, res) => {
@@ -125,7 +133,7 @@ function createDocShopRouter(deps = {}) {
   }));
   router.post("/app/me/delete", customer, json, limiter(5, 60 * 60000), wrap(async (req, res) => res.json(await S.deleteAccount(req.store, req.customer, (req.body || {}).password))));
   router.get("/app/orders", customer, wrap(async (req, res) => res.json({ orders: await S.customerOrders(req.store, req.customer) })));
-  router.get("/app/orders/:id", customer, wrap(async (req, res) => res.json(await S.orderStatus(req.store, req.customer, req.params.id, { stkQuery: (t, id) => mpesa.stkQuery(t, id) }))));
+  router.get("/app/orders/:id", customer, wrap(async (req, res) => res.json(await S.orderStatus(req.store, req.customer, req.params.id, { stkQuery: (t, id) => mpesa.stkQuery(t, id), wallet: await walletOf() }))));
   router.get("/app/docs/:id/export/:fmt", customer, wrap(async (req, res) => {
     const fmt = String(req.params.fmt);
     if (!["pdf", "docx", "excel"].includes(fmt)) return res.status(400).json({ message: "Unknown format" });
@@ -141,7 +149,7 @@ function createDocShopRouter(deps = {}) {
   /* =================== DORAVO FINANCE =================== */
   router.get("/desk/overview", ...desk, wrap(async (req, res) => res.json(await S.deskOverview(req.store, await settingsOf(req.store)))));
   router.get("/desk/orders", ...desk, wrap(async (req, res) => res.json({ orders: await S.deskOrders(req.store, req.query || {}) })));
-  router.post("/desk/orders/:id/confirm", ...desk, json, wrap(async (req, res) => res.json({ order: await S.confirmOrder(req.store, req.params.id, (req.body || {}).receipt, by(req)) })));
+  router.post("/desk/orders/:id/confirm", ...desk, json, wrap(async (req, res) => res.json({ order: await S.confirmOrder(req.store, req.params.id, (req.body || {}).receipt, by(req), await walletOf()) })));
   router.post("/desk/orders/:id/refund", ...desk, json, wrap(async (req, res) => res.json(await S.refundOrder(req.store, req.params.id, (req.body || {}).reason, by(req)))));
   router.get("/desk/customers", ...desk, wrap(async (req, res) => res.json({ customers: await S.deskCustomers(req.store, req.query || {}) })));
   router.post("/desk/customers/:id/suspend", ...desk, json, wrap(async (req, res) => res.json({ customer: await S.setCustomerStatus(req.store, req.params.id, !!(req.body || {}).suspended, by(req)) })));
@@ -168,8 +176,11 @@ function createDocShopRouter(deps = {}) {
     const timer = setInterval(async () => {
       if (busy || !mpesa.isConfigured("market")) return;
       busy = true;
-      try { const r = await S.reconcilePending(await getStore(), (t, id) => mpesa.stkQuery(t, id)); if (r.paid) console.log(`[doc-shop] unlocked ${r.paid} paid order(s) from M-Pesa status`); }
+      try { const r = await S.reconcilePending(await getStore(), (t, id) => mpesa.stkQuery(t, id), new Date(), await walletOf()); if (r.paid) console.log(`[doc-shop] unlocked ${r.paid} paid order(s) from M-Pesa status`); }
       catch (e) { console.warn("[doc-shop] reconcile:", e.message); }
+      // update 71: wallet top ups whose callback is late (the same Doravo paybill)
+      try { const w = await walletOf(); if (w) { const r = await require("../utils/wallet/service").reconcileTopups(w, (t, id) => mpesa.stkQuery(t, id)); if (r.paid) console.log(`[wallet] added ${r.paid} top up(s) from M-Pesa status`); } }
+      catch (e) { console.warn("[wallet] reconcile:", e.message); }
       busy = false;
     }, 60000);
     if (timer.unref) timer.unref();

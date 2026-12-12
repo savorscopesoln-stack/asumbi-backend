@@ -145,13 +145,17 @@ test("paper marks: a paper that uses an online assessment is not offered for mar
 });
 
 /* ---------------- PUT /papers/:sessionId/classes/:classId ---------------- */
-function paperPool({ due = null, teaches = true, existing = [] } = {}) {
+// update 70: a teacher works only on the papers and classes the office made them the marker of
+// (exam_paper_markers), and only while the office has asked for marks (marks_requested_at).
+function paperPool({ due = null, teaches = true, requested = true, existing = [] } = {}) {
   return makeMockPool([
     ["FROM exam_subject_sessions ess JOIN main_examinations me ON me.id = ess.main_examination_id LEFT JOIN e_assessments ea", () => [{
       id: 7, main_examination_id: 3, subject: "Mathematics", paper_label: "Paper 1", class_id: null, max_marks: 50,
       e_assessment_id: 90, marks_due: due, exam_name: "End term", exam_status: "scheduled", delivery_mode: "paper", assessment_delivery: "paper",
+      marks_requested_at: requested ? new Date(Date.UTC(2026, 10, 1)) : null,
     }]],
-    ["FROM TeacherSubjects ts", () => (teaches ? [{ teacher_id: 11, class_id: 4, subject: "Mathematics", className: "Form 2" }] : [])],
+    ["FROM exam_paper_markers m", (i) => (teaches && (i.t == null || i.t === 11) ? [{ sessionId: 7, classId: 4, className: "Form 2", teacherId: 11, teacherName: "T" }] : [])],
+    ["FROM TeacherSubjects ts", () => [{ teacher_id: 11, class_id: 4, subject: "Mathematics", className: "Form 2" }]],
     ["FROM Students st", () => [{ id: 101, name: "A", admissionNo: "1" }, { id: 102, name: "B", admissionNo: "2" }, { id: 103, name: "C", admissionNo: "3" }]],
     ["SELECT id, student_id, score, status FROM e_assessment_submissions WHERE e_assessment_id = @aid", () => existing],
   ]);
@@ -173,10 +177,22 @@ test("paper marks: a teacher saves marks for their own class; new marks are inse
   assert.strictEqual(ins.inputs.score, 40);
 });
 
-test("paper marks: a teacher not assigned to the subject in that class is refused (403)", async () => {
-  const { pool } = paperPool({ teaches: false });
+test("paper marks: a teacher who is not the marker of that paper and class is refused (403), even if they teach it", async () => {
+  const { pool, log } = paperPool({ teaches: false });
   const res = await put(pool, teacher, [{ studentId: 101, score: 40 }]);
   assert.strictEqual(res.statusCode, 403);
+  assert.ok(/not the marker/.test(res.body.message));
+  assert.ok(!log.some((l) => /INSERT INTO e_assessment_submissions/.test(l.sql)));
+  const other = await put(paperPool().pool, { id: 12, role: "teacher" }, [{ studentId: 101, score: 40 }]);
+  assert.strictEqual(other.statusCode, 403, "another teacher");
+});
+
+test("update 70: before the office presses Request marks (or after it stops it) the marker is refused (403); an admin is not", async () => {
+  const t = await put(paperPool({ requested: false }).pool, teacher, [{ studentId: 101, score: 40 }]);
+  assert.strictEqual(t.statusCode, 403);
+  assert.ok(/not asked for marks/.test(t.body.message));
+  const a = await put(paperPool({ requested: false }).pool, { id: 1, role: "admin" }, [{ studentId: 101, score: 40 }]);
+  assert.strictEqual(a.statusCode, 200);
 });
 
 test("paper marks: out-of-range marks and students outside the class list are refused (400), nothing saved", async () => {
@@ -367,4 +383,134 @@ test("analytics: a mark entered for a paper-and-pen paper makes the student a ca
   const n = (src.match(/ea\.delivery = 'paper' AND EXISTS \(SELECT 1 FROM e_assessment_submissions px WHERE px\.e_assessment_id = ea\.id AND px\.student_id = st\.id\)/g) || []).length;
   assert.ok(n >= 4, `registered / candidates / per-subject / results all accept a paper mark (found ${n})`);
   assert.ok(/subj\.assessment_delivery === "paper" && scoreMap\.has/.test(src));
+});
+
+/* ---------------- update 70: markers, Request marks, the teacher's menu ---------------- */
+const mainOf = (extra = {}) => [{ id: 3, name: "End term", status: "scheduled", delivery_mode: "paper", marks_requested_at: null, ...extra }];
+const sessionsOf = () => [{ id: 7, main_examination_id: 3, subject: "Mathematics", paper_label: "Paper 1", class_id: null, max_marks: 50, e_assessment_id: 90, assessment_delivery: "paper" }];
+function officePool({ main = mainOf(), markers = [], teachers = [{ id: 11, name: "Mr Otieno" }, { id: 12, name: "Ms Akinyi" }] } = {}) {
+  return makeMockPool([
+    ["FROM main_examinations me WHERE me.id = @id", () => main],
+    ["FROM exam_subject_sessions ess LEFT JOIN e_assessments ea ON ea.id = ess.e_assessment_id WHERE ess.main_examination_id = @id", () => sessionsOf()],
+    ["FROM exam_paper_markers m", () => markers],
+    ["SELECT id, name FROM Teachers", () => teachers],
+    ["FROM TeacherSubjects ts", () => [{ teacher_id: 11, class_id: 4, subject: "Mathematics", className: "Form 2" }]],
+  ]);
+}
+const admin = { id: 1, role: "admin" };
+const call = (method, path, pool, user, params = {}, body = {}) => {
+  const res = res2();
+  return handler(method, path)(makeReq({ pool, user, params, body }), res).then(() => res);
+};
+
+test("update 70 GET /exams/:id/markers: every paper and class, with the chosen marker and the subject teachers suggested", async () => {
+  const { pool } = officePool({ markers: [{ sessionId: 7, classId: 4, className: "Form 2", teacherId: 12, teacherName: "Ms Akinyi" }] });
+  const res = await call("get", "/exams/:id/markers", pool, admin, { id: "3" });
+  assert.strictEqual(res.statusCode, 200);
+  assert.strictEqual(res.body.papers.length, 1);
+  const c = res.body.papers[0].classes[0];
+  assert.deepStrictEqual([c.classId, c.teacherId, c.teacherName], [4, 12, "Ms Akinyi"]);
+  assert.deepStrictEqual(c.suggested, [{ id: 11, name: "Mr Otieno" }]);
+  assert.deepStrictEqual([res.body.slots, res.body.assigned], [1, 1]);
+});
+
+test("update 70 PUT /exams/:id/markers: sets (upsert), removes, refuses unknown papers or teachers, writes the audit log", async () => {
+  {
+    const { pool, log } = officePool({ markers: [{ sessionId: 7, classId: 5, className: "Form 3", teacherId: 11 }] });
+    const res = await call("put", "/exams/:id/markers", pool, admin, { id: "3" }, { markers: [{ sessionId: 7, classId: 4, teacherId: 12 }, { sessionId: 7, classId: 5, teacherId: null }] });
+    assert.strictEqual(res.statusCode, 200, JSON.stringify(res.body));
+    assert.deepStrictEqual([res.body.set, res.body.removed], [1, 1]);
+    const up = log.find((l) => /UPDATE exam_paper_markers/.test(l.sql));
+    assert.ok(up && /INSERT INTO exam_paper_markers/.test(up.sql));
+    assert.deepStrictEqual([up.inputs.s, up.inputs.c, up.inputs.t], [7, 4, 12]);
+    assert.ok(log.some((l) => /DELETE FROM exam_paper_markers/.test(l.sql) && l.inputs.c === 5));
+    assert.ok(log.some((l) => /INSERT INTO exam_audit_log/i.test(l.sql)));
+    assert.ok(!log.some((l) => /INSERT INTO Notifications/i.test(l.sql)), "no notice before marks are requested");
+  }
+  {
+    const { pool, log } = officePool();
+    const res = await call("put", "/exams/:id/markers", pool, admin, { id: "3" }, { markers: [{ sessionId: 99, classId: 4, teacherId: 12 }, { sessionId: 7, classId: 4, teacherId: 555 }] });
+    assert.strictEqual(res.statusCode, 400);
+    assert.strictEqual(res.body.errors.length, 2);
+    assert.ok(!log.some((l) => /INTO exam_paper_markers|DELETE FROM exam_paper_markers/.test(l.sql)));
+  }
+  {
+    // while marks are requested, a newly chosen marker is told straight away
+    const { pool, log } = officePool({ main: mainOf({ marks_requested_at: new Date() }) });
+    const res = await call("put", "/exams/:id/markers", pool, admin, { id: "3" }, { markers: [{ sessionId: 7, classId: 4, teacherId: 12 }] });
+    assert.strictEqual(res.statusCode, 200);
+    const n = log.find((l) => /INSERT INTO Notifications/i.test(l.sql));
+    assert.ok(n && n.inputs.recipientId0 === 12 && n.inputs.recipientSource0 === "Teachers" && n.inputs.link === "/teacher/marks");
+  }
+});
+
+test("update 70 POST /exams/:id/request: needs a marker; on = request + notify the markers; off = stop", async () => {
+  {
+    const { pool, log } = officePool();
+    const res = await call("post", "/exams/:id/request", pool, admin, { id: "3" }, { on: true });
+    assert.strictEqual(res.statusCode, 409, "no markers yet");
+    assert.ok(!log.some((l) => /UPDATE main_examinations/.test(l.sql)));
+  }
+  {
+    const { pool, log } = officePool({ markers: [{ sessionId: 7, classId: 4, teacherId: 11 }, { sessionId: 7, classId: 5, teacherId: 11 }] });
+    const res = await call("post", "/exams/:id/request", pool, admin, { id: "3" }, { on: true });
+    assert.strictEqual(res.statusCode, 200);
+    assert.strictEqual(res.body.teachers, 1);
+    assert.ok(log.some((l) => /UPDATE main_examinations SET marks_requested_at = ISNULL\(marks_requested_at, GETDATE\(\)\)/.test(l.sql)));
+    const n = log.find((l) => /INSERT INTO Notifications/i.test(l.sql));
+    assert.ok(n && n.inputs.recipientId0 === 11 && n.inputs.recipientId1 === undefined, "one notice per teacher");
+  }
+  {
+    const { pool, log } = officePool({ main: mainOf({ marks_requested_at: new Date() }), markers: [{ sessionId: 7, classId: 4, teacherId: 11 }] });
+    const res = await call("post", "/exams/:id/request", pool, admin, { id: "3" }, { on: false });
+    assert.strictEqual(res.statusCode, 200);
+    assert.ok(log.some((l) => /SET marks_requested_at = NULL/.test(l.sql)));
+    assert.ok(!log.some((l) => /INSERT INTO Notifications/i.test(l.sql)));
+  }
+});
+
+test("update 70 GET /status: shows the teacher's menu only while a requested paper is before its marks date", async () => {
+  const st = async (rows) => {
+    const { pool } = makeMockPool([["FROM exam_paper_markers m JOIN exam_subject_sessions ess", () => rows]]);
+    return (await call("get", "/status", pool, teacher)).body;
+  };
+  const future = new Date(Date.now() + 5 * 86400000), past = new Date(Date.UTC(2020, 0, 1)), on = new Date();
+  assert.strictEqual((await st([])).show, false);
+  assert.strictEqual((await st([{ sessionId: 7, classId: 4, marks_due: past, marks_requested_at: on }])).show, false, "deadline passed");
+  assert.deepStrictEqual(await st([{ sessionId: 7, classId: 4, marks_due: future, marks_requested_at: on }, { sessionId: 8, classId: 4, marks_due: null, marks_requested_at: on }]), { show: true, papers: 2 });
+  const { pool } = makeMockPool([]);
+  assert.strictEqual((await call("get", "/status", pool, admin)).body.show, true);
+});
+
+test("update 70 GET /exams: a teacher gets only requested exams and only their marker papers; past-deadline papers drop off", async () => {
+  const future = new Date(Date.now() + 5 * 86400000);
+  const { pool, log } = makeMockPool([
+    ["FROM main_examinations me WHERE", () => [{ id: 3, name: "End term", status: "scheduled", marks_requested_at: new Date() }]],
+    ["FROM exam_subject_sessions ess", () => [
+      { ...sessionsOf()[0], marks_due: future },
+      { ...sessionsOf()[0], id: 8, subject: "English", marks_due: new Date(Date.UTC(2020, 0, 1)) },
+      { ...sessionsOf()[0], id: 9, subject: "Kiswahili", marks_due: future },
+    ]],
+    ["FROM exam_paper_markers m", () => [{ sessionId: 7, classId: 4, className: "Form 2", teacherId: 11 }, { sessionId: 8, classId: 4, className: "Form 2", teacherId: 11 }]],
+    ["FROM Students st", () => [{ id: 101, name: "A", admissionNo: "1" }]],
+  ]);
+  const res = await call("get", "/exams", pool, teacher);
+  assert.strictEqual(res.statusCode, 200, JSON.stringify(res.body));
+  assert.ok(log.find((l) => /FROM main_examinations me WHERE/.test(l.sql)).sql.includes("marks_requested_at IS NOT NULL"));
+  assert.strictEqual(res.body.exams.length, 1);
+  assert.deepStrictEqual(res.body.exams[0].papers.map((p) => p.sessionId), [7]);
+  assert.deepStrictEqual(res.body.exams[0].papers[0].classes.map((c) => c.classId), [4]);
+  assert.ok(!log.some((l) => /FROM TeacherSubjects/.test(l.sql)), "teaching assignments are not used for teachers any more");
+});
+
+test("update 70 schema: marker table and request columns are guarded and scoped (no bare sys.indexes name lookup)", async () => {
+  assert.ok(P.MARKER_SCHEMA.length >= 5);
+  for (const q of P.MARKER_SCHEMA) {
+    assert.ok(/IF (NOT EXISTS|OBJECT_ID)/.test(q), "guarded");
+    if (/sys\.indexes/.test(q)) assert.ok(/object_id = OBJECT_ID\(N'exam_paper_markers'\)/.test(q));
+  }
+  const { pool, log } = makeMockPool([]);
+  await P.ensureMarkerSchema(pool);
+  await P.ensureMarkerSchema(pool);
+  assert.strictEqual(log.length, P.MARKER_SCHEMA.length, "once per pool");
 });

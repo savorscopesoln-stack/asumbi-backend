@@ -1,5 +1,4 @@
 const express = require("express");
-const { requireRecentAuth, MARKS_WINDOW_S } = require("../utils/sessionToken"); // update 8: confirm it's you before saving marks
 const router = express.Router();
 const { authorize } = require("../middleware/authMiddleware");
 
@@ -256,92 +255,6 @@ if (Array.isArray(a.subjects)) {
   } catch (err) {
     console.log(err);
     res.status(500).json({ message: "Update failed" });
-  }
-});
-
-/* =========================================================
-   MARKS SAVE (FIXED - NO subjectId)
-========================================================= */
-router.post("/marks/save", staffOnly, requireRecentAuth("marks", { within: MARKS_WINDOW_S }), async (req, res) => {
-  try {
-    const pool = req.pool;
-    const { assessmentId, data } = req.body;
-
-    const aId = toInt(assessmentId);
-
-    // ✅ HARD VALIDATION
-    if (!aId || !Array.isArray(data) || data.length === 0) {
-      return res.status(400).json({
-        message: "Invalid payload",
-        received: { assessmentId, dataType: typeof data }
-      });
-    }
-
-    // ✅ SAFE QUERY (NO STRING INTERPOLATION)
-    const aRes = await pool.request()
-      .input("id", aId)
-      .query(`
-        SELECT totalMarks 
-        FROM Assessments 
-        WHERE id = @id
-      `);
-
-    const max = aRes.recordset?.[0]?.totalMarks || 100;
-
-    const getGrade = (p) => {
-      if (p >= 75) return "Distinction";
-      if (p >= 60) return "Credit";
-      if (p >= 40) return "Pass";
-      return "Fail";
-    };
-
-    for (const m of data) {
-      const studentId = toInt(m.studentId);
-      const score = Number(m.rawScore);
-
-      // ✅ SKIP BAD ROWS
-      if (!studentId || isNaN(score)) continue;
-
-      const percentage = (score / max) * 100;
-      const grade = getGrade(percentage);
-
-      const request = pool.request();
-
-      await request
-        .input("studentId", studentId)
-        .input("assessmentId", aId)
-        .input("score", score)
-        .input("percentage", percentage)
-        .input("grade", grade)
-        .query(`
-          MERGE Marks AS target
-          USING (SELECT @studentId AS studentId, @assessmentId AS assessmentId) AS source
-          ON target.studentId = source.studentId 
-          AND target.assessmentId = source.assessmentId
-
-          WHEN MATCHED THEN
-            UPDATE SET 
-              score = @score,
-              percentage = @percentage,
-              grade = @grade
-
-          WHEN NOT MATCHED THEN
-            INSERT (studentId, assessmentId, score, percentage, grade)
-            VALUES (@studentId, @assessmentId, @score, @percentage, @grade);
-        `);
-    }
-
-    return res.json({
-      message: "Marks saved successfully",
-      count: data.length
-    });
-
-  } catch (err) {
-    console.error("Marks save failed:", err);
-    return res.status(500).json({
-      message: "Marks save failed",
-      error: err.message
-    });
   }
 });
 

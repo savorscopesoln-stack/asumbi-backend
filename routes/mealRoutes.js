@@ -19,7 +19,8 @@ async function tellCardOwner(req, cardId, title, message) {
 const mealsAdmin = requirePage("Meals");
 router.use((req, res, next) => {
   const role = String(req.user?.role || "").toLowerCase().trim();
-  const own = req.method === "GET" && req.path.match(/^\/my\/([^/]+)(?:\/daily-codes)?\/?$/);
+  // update 70: the card PDF too (it fell through to the Meals-staff check, so students got 403)
+  const own = req.method === "GET" && req.path.match(/^\/my\/([^/]+)(?:\/daily-codes|\/card\.pdf)?\/?$/);
   if (own && role === "student") {
     if (String(req.user.id) === String(own[1])) return next();
     return res.status(403).json({ message: "You can only open your own meal card." });

@@ -80,6 +80,10 @@ function createMarketRouter(deps = {}) {
     }
   };
   const settingsOf = async (pool) => S.getSettings(pool);
+  // update 71: the Doravo wallet store (tests that inject a db and no wallet keep the old, wallet-free flow)
+  const WR = require("../utils/wallet/rules");
+  const walletOf = "wallet" in deps ? async () => deps.wallet : (deps.db || deps.marketPool) ? async () => null
+    : async () => { try { return await require("../utils/wallet/service").walletStore(db); } catch (e) { console.warn("[market] wallet not available:", e.message); return null; } };
   const publicSettings = (s) => ({ commissionPct: s.commissionPct, contributorPct: 100 - s.commissionPct, holdDays: s.holdDays, minPayout: s.minPayout, minPrice: s.minPrice, maxPrice: s.maxPrice, sampleQuestions: s.sampleQuestions });
   const imagePath = (name) => { const n = String(name || ""); if (!R.IMG_NAME_RE.test(n)) return null; const abs = path.join(imageDir, n); return fs.existsSync(abs) ? abs : null; };
 
@@ -239,9 +243,15 @@ function createMarketRouter(deps = {}) {
   }));
   router.post("/shop/items/:id/buy", ...shop, buyerOnly, json, wrap(async (req, res) => {
     const w = await who(req);
-    const out = await S.startOrder(req.mpool, { ...w, phone: req.body && req.body.phone, itemId: toId(req.params.id) }, { stkPush: mpesa.stkPush, callbackUrl: callbackUrl() });
+    const b = req.body || {};
+    const out = await S.startOrder(req.mpool, { ...w, phone: b.phone, itemId: toId(req.params.id), amount: b.amount, useWallet: !!b.useWallet },
+      { stkPush: mpesa.stkPush, callbackUrl: callbackUrl(), wallet: await walletOf(), settings: await settingsOf(req.mpool) });
     res.status(201).json(out);
   }));
+  // update 71: the school's Doravo wallet (the same one Subscription & payments uses). Anyone who can see the shop sees
+  // the balance; only the office (Marketplace page) adds money.
+  require("./wallet.hooks").mountWallet(router, { path: "/shop/wallet", mw: shop, getStore: walletOf,
+    ownerOf: async (req) => WR.owner("school", req.buyerTenant, await schoolName(req)), canTopup: (req) => isBuyer(req.user) });
   router.get("/shop/orders", ...shop, buyerOnly, wrap(async (req, res) => res.json({ orders: await S.schoolOrders(req.mpool, req.buyerTenant) })));
   // Report Centre (update 33): the school's marketplace purchases and library, with the letterhead.
   router.get("/shop/report/:fmt", ...shop, buyerOnly, wrap(async (req, res) => {
@@ -360,7 +370,7 @@ function createMarketRouter(deps = {}) {
   router.get("/desk/reports", ...desk, wrap(async (req, res) => res.json({ reports: await S.deskReports(req.mpool, req.query || {}) })));
   router.post("/desk/reports/:id/resolve", ...desk, json, wrap(async (req, res) => { await S.resolveReport(req.mpool, toId(req.params.id), req.body && req.body.action, req.body && req.body.note, by(req)); res.json({ ok: true }); }));
   router.get("/desk/orders", ...desk, wrap(async (req, res) => res.json({ orders: await S.deskOrders(req.mpool, req.query || {}) })));
-  router.post("/desk/orders/:id/confirm", ...desk, json, wrap(async (req, res) => res.json(await S.confirmOrder(req.mpool, toId(req.params.id), req.body && req.body.receipt, by(req), await settingsOf(req.mpool)))));
+  router.post("/desk/orders/:id/confirm", ...desk, json, wrap(async (req, res) => res.json(await S.confirmOrder(req.mpool, toId(req.params.id), req.body && req.body.receipt, by(req), await settingsOf(req.mpool), await walletOf()))));
   router.post("/desk/orders/:id/refund", ...desk, json, wrap(async (req, res) => { await S.refundOrder(req.mpool, toId(req.params.id), req.body && req.body.reason, by(req)); res.json({ ok: true }); }));
   router.get("/desk/payouts/preview", ...desk, wrap(async (req, res) => {
     const month = R.monthEnd(req.query.month) ? req.query.month : R.monthKey();

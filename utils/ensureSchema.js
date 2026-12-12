@@ -2413,6 +2413,8 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       IF NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'marks_due' AND Object_ID = Object_ID(N'exam_subject_sessions'))
       ALTER TABLE exam_subject_sessions ADD marks_due DATETIME NULL
     `);
+    // update 70: who types the marks of each paper in each class, and the office's "Request marks" switch
+    for (const q of require("./paperExam").MARKER_SCHEMA) await pool.request().query(q);
     await pool.request().query(`
       IF OBJECT_ID(N'e_assessments') IS NOT NULL
         AND NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'delivery' AND Object_ID = Object_ID(N'e_assessments'))
@@ -2560,6 +2562,16 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       )
       CREATE NONCLUSTERED INDEX IX_Marks_studentId
       ON Marks(studentId)
+    `);
+    // update 70: one mark per student, assessment and subject. Made only when the table has no
+    // duplicates already (marks are never deleted automatically; migrations/2026-12-12_paper_markers.sql
+    // shows the duplicates and keeps the newest of each, for the office to run by hand).
+    await pool.request().query(`
+      IF OBJECT_ID(N'Marks', N'U') IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'Marks') AND name = N'UX_Marks_assessment_subject_student')
+        AND NOT EXISTS (SELECT 1 FROM Marks GROUP BY assessmentId, subjectId, studentId HAVING COUNT(*) > 1)
+      CREATE UNIQUE NONCLUSTERED INDEX UX_Marks_assessment_subject_student
+      ON Marks(assessmentId, subjectId, studentId)
     `);
     await pool.request().query(`
       IF NOT EXISTS (

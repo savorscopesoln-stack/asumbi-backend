@@ -37,7 +37,9 @@ function createMarketHooksRouter(deps = {}) {
       const parsed = mpesa.parseStkCallback(req.body || {});
       if (!parsed) { console.warn("[market-hook] not an STK callback"); return res.json({ ResultCode: 0, ResultDesc: "Accepted" }); }
       const pool = await getPool();
-      const r = await S.handleStkCallback(pool, parsed, await S.getSettings(pool));
+      // update 71: the money goes into the school's Doravo wallet first (a wallet that cannot be reached makes Safaricom retry)
+      const wallet = "wallet" in deps ? deps.wallet : (deps.db || deps.marketPool) ? null : await require("../utils/wallet/service").walletStore(db);
+      const r = await S.handleStkCallback(pool, parsed, await S.getSettings(pool), wallet);
       if (!r.ok) console.warn(`[market-hook] ${parsed.checkoutRequestId}: ${r.reason}`);
       return res.json({ ResultCode: 0, ResultDesc: "Accepted" });
     } catch (e) {

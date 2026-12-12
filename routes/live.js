@@ -82,6 +82,9 @@ function createLiveRouter(deps = {}) {
     }
   };
   const settingsOf = (pool) => S.getSettings(pool);
+  // update 71: the Doravo wallet store (tests that inject a db and no wallet keep the old, wallet-free flow)
+  const walletOf = "wallet" in deps ? async () => deps.wallet : (deps.db || deps.livePool) ? async () => null
+    : async () => { try { return await require("../utils/wallet/service").walletStore(db); } catch (e) { console.warn("[live] wallet not available:", e.message); return null; } };
   const publicSettings = (s) => ({ commissionPct: s.commissionPct, teacherPct: 100 - s.commissionPct, holdDays: s.holdDays, minPayout: s.minPayout, minPrice: s.minPrice, maxPrice: s.maxPrice, maxSeats: s.maxSeats, earlyJoinMin: s.earlyJoinMin });
 
   /* -------- who is calling? (learner / creator / school user) -------- */
@@ -274,10 +277,14 @@ function createLiveRouter(deps = {}) {
     res.json({ ok: true, session: r.session });
   }));
   router.post("/classes/:id/pay", member, json, wrap(async (req, res) => {
-    const out = await S.startOrder(req.lpool, { roomId: toId(req.params.id), sessionId: toId(req.body && req.body.sessionId) || null, member: req.who, phone: req.body && req.body.phone },
-      { stkPush: (t, a) => mpesa.stkPush(t, a), callbackUrl: callbackUrl() });
+    const b = req.body || {};
+    const out = await S.startOrder(req.lpool, { roomId: toId(req.params.id), sessionId: toId(b.sessionId) || null, member: req.who, phone: b.phone, amount: b.amount, useWallet: !!b.useWallet },
+      { stkPush: (t, a) => mpesa.stkPush(t, a), callbackUrl: callbackUrl(), wallet: await walletOf(), settings: await settingsOf(req.lpool) });
     res.status(201).json(out);
   }));
+  // update 71: the learner's own Doravo wallet
+  require("./wallet.hooks").mountWallet(router, { path: "/my/wallet", mw: [member], getStore: walletOf,
+    ownerOf: async (req) => require("../utils/wallet/rules").owner("live", keyOf(req.who), req.who && req.who.name) });
   router.get("/orders/:id", member, wrap(async (req, res) => res.json(await S.orderStatus(req.lpool, keyOf(req.who), toId(req.params.id), { stkQuery: (t, id) => mpesa.stkQuery(t, id) }))));
   router.post("/classes/:id/rate", member, json, wrap(async (req, res) => res.json(await S.rateRoom(req.lpool, toId(req.params.id), req.who, req.body || {}))));
 
@@ -483,7 +490,7 @@ function createLiveRouter(deps = {}) {
   router.post("/desk/rooms/:id/suspend", ...desk, json, wrap(async (req, res) => res.json({ room: await S.suspendRoom(req.lpool, toId(req.params.id), !!(req.body && req.body.suspended), req.body && req.body.note, by(req)) })));
   router.get("/desk/orders", ...desk, wrap(async (req, res) => res.json({ orders: await S.deskOrders(req.lpool, req.query || {}) })));
   router.post("/desk/orders/:id/confirm", ...desk, json, wrap(async (req, res) => {
-    const r = await S.confirmOrder(req.lpool, toId(req.params.id), req.body && req.body.receipt, by(req), await settingsOf(req.lpool));
+    const r = await S.confirmOrder(req.lpool, toId(req.params.id), req.body && req.body.receipt, by(req), await settingsOf(req.lpool), await walletOf());
     await require("./liveHooks").tellTeacher({ db, marketService: MS, marketPool: deps.marketPool }, r);
     res.json({ ok: true });
   }));

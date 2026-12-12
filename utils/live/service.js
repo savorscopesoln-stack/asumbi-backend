@@ -481,9 +481,10 @@ async function claimTrial(pool, roomId, sessionId, member, now = new Date()) {
 }
 
 /* ---------------- orders (M-Pesa) ---------------- */
-async function startOrder(pool, { roomId, sessionId = null, member, phone }, deps, now = new Date()) {
-  const msisdn = R.msisdn(phone);
-  if (!msisdn) throw err(400, "Enter the M-Pesa number that will pay (e.g. 0712 345 678).");
+/* deps: { stkPush, callbackUrl, wallet?, settings? }. update 71: with a wallet the learner types the amount
+   (at least price − wallet) or pays from the wallet. */
+async function startOrder(pool, { roomId, sessionId = null, member, phone, amount = null, useWallet = false }, deps, now = new Date()) {
+  const W = deps.wallet ? require("../wallet/service") : null;
   const room = await roomRow(pool, roomId);
   const session = sessionId ? await sessionRow(pool, sessionId) : null;
   const key = R.memberKey(member);
@@ -491,16 +492,27 @@ async function startOrder(pool, { roomId, sessionId = null, member, phone }, dep
   const p = R.purchaseProblem({ room, session, access: rows, seatsTaken: room ? await seatsTaken(pool, room.id, now) : 0, now });
   if (p) throw err(409, p);
   const price = R.money(room.price);
+  const owner = W ? require("../wallet/rules").owner("live", key, member.name || null) : null;
+  const plan = W ? await W.planFor(deps.wallet, owner, { price: Math.ceil(price), amount, useWallet }) : { mode: "mpesa", amount: Math.ceil(price) };
+  const msisdn = plan.mode === "mpesa" ? R.msisdn(phone) : null;
+  if (plan.mode === "mpesa" && !msisdn) throw err(400, "Enter the M-Pesa number that will pay (e.g. 0712 345 678).");
   const ins = await pool.request().input("r", sql.Int, room.id).input("se", sql.Int, room.billing === "session" ? session.id : null).input("m", sql.NVarChar(80), key)
-    .input("n", sql.NVarChar(120), member.name || null).input("ph", sql.NVarChar(16), msisdn).input("a", sql.Decimal(10, 2), price)
-    .query(`INSERT INTO live_orders (room_id, session_id, member_key, member_name, phone, amount, status) OUTPUT INSERTED.id VALUES (@r, @se, @m, @n, @ph, @a, 'pending')`);
+    .input("n", sql.NVarChar(120), member.name || null).input("ph", sql.NVarChar(16), msisdn || "").input("a", sql.Decimal(10, 2), price).input("pa", sql.Decimal(10, 2), plan.mode === "mpesa" ? plan.amount : 0)
+    .query(`INSERT INTO live_orders (room_id, session_id, member_key, member_name, phone, amount, pay_amount, status) OUTPUT INSERTED.id VALUES (@r, @se, @m, @n, @ph, @a, @pa, 'pending')`);
   const orderId = ins.recordset?.[0]?.id;
+  if (plan.mode === "wallet") {
+    const settings = deps.settings || await getSettings(pool);
+    const r = await W.payFromWallet({ wallet: deps.wallet, owner, area: "live", ref: `order:${orderId}`, price: Math.ceil(price), actor: key, label: room.title,
+      complete: (amt) => completePayment(pool, orderId, { amount: amt, confirmedBy: "wallet" }, settings) });
+    await audit(pool, key, "order.wallet", "order", orderId, { room: room.id, amount: price });
+    return { orderId, status: "paid", amount: price, paidFrom: "wallet", balance: r.balance, message: `Paid from your Doravo wallet. You are enrolled in "${room.title}".` };
+  }
   try {
-    const out = await deps.stkPush("market", { phone: msisdn, amount: Math.ceil(price), accountRef: `DCL${orderId}`, description: `Doravo class ${room.id}`.slice(0, 13), callbackUrl: deps.callbackUrl });
+    const out = await deps.stkPush("market", { phone: msisdn, amount: plan.amount, accountRef: `DCL${orderId}`, description: `Doravo class ${room.id}`.slice(0, 13), callbackUrl: deps.callbackUrl });
     await pool.request().input("id", sql.Int, orderId).input("co", sql.NVarChar(80), out.checkoutRequestId || null).input("me", sql.NVarChar(80), out.merchantRequestId || null)
       .query(`UPDATE live_orders SET checkout_request_id = @co, merchant_request_id = @me, updated_at = SYSUTCDATETIME() WHERE id = @id`);
-    await audit(pool, key, "order.started", "order", orderId, { room: room.id, amount: price });
-    return { orderId, status: "pending", amount: price, message: out.customerMessage || "Check your phone and enter your M-Pesa PIN." };
+    await audit(pool, key, "order.started", "order", orderId, { room: room.id, amount: price, prompt: plan.amount });
+    return { orderId, status: "pending", amount: price, payAmount: plan.amount, message: out.customerMessage || "Check your phone and enter your M-Pesa PIN." };
   } catch (e) {
     await pool.request().input("id", sql.Int, orderId).input("f", sql.NVarChar(300), String(e.message || "M-Pesa error").slice(0, 300))
       .query(`UPDATE live_orders SET status = 'failed', failure_reason = @f, updated_at = SYSUTCDATETIME() WHERE id = @id`);
@@ -511,8 +523,21 @@ async function orderById(pool, id) {
   const r = await pool.request().input("id", sql.Int, id).query(`SELECT TOP 1 * FROM live_orders WHERE id = @id`);
   return r.recordset?.[0] || null;
 }
-/* Record a payment (from the STK callback or a Finance confirmation). Idempotent. */
-async function completePayment(pool, orderId, { receipt, amount, paidAt, confirmedBy }, settings) {
+/* Record a payment (from the STK callback or a Finance confirmation). Idempotent.
+   update 71: with { wallet } the M-Pesa money goes into the learner's wallet and the price is taken from it. */
+async function completePayment(pool, orderId, { receipt, amount, paidAt, confirmedBy, wallet }, settings) {
+  if (wallet) {
+    const o = await orderById(pool, orderId);
+    if (!o) return { ok: false, reason: "order not found" };
+    if (o.status === "paid") return { ok: true, already: true, orderId: o.id };
+    const W = require("../wallet/service");
+    const owner = require("../wallet/rules").owner("live", o.member_key, o.member_name || null);
+    const paid = amount == null ? Number(o.pay_amount != null && Number(o.pay_amount) > 0 ? o.pay_amount : o.amount) : Number(amount);
+    return W.settle({ wallet, owner, area: "live", ref: `order:${o.id}`, price: Math.ceil(Number(o.amount)), paid, receipt, actor: confirmedBy || "mpesa", label: `live class order DCL${o.id}`,
+      complete: (amt) => completePayment(pool, o.id, { receipt, amount: amt, paidAt, confirmedBy }, settings),
+      fail: (msg) => pool.request().input("id", sql.Int, o.id).input("f", sql.NVarChar(300), msg.slice(0, 300))
+        .query(`UPDATE live_orders SET status = 'failed', failure_reason = @f, updated_at = SYSUTCDATETIME() WHERE id = @id AND status <> 'paid'`) });
+  }
   const o = await orderById(pool, orderId);
   if (!o) return { ok: false, reason: "order not found" };
   if (o.status === "paid") return { ok: true, already: true, orderId: o.id };
@@ -555,7 +580,7 @@ async function completePayment(pool, orderId, { receipt, amount, paidAt, confirm
   await notice(pool, o.member_key, `Payment received (KSh ${paid}). You are enrolled in "${room.title}".`, `/learn/class/${room.id}`);
   return { ok: true, already: false, orderId: o.id, room, order: o, split: s };
 }
-async function handleStkCallback(pool, parsed, settings) {
+async function handleStkCallback(pool, parsed, settings, wallet = null) {
   if (!parsed || !parsed.checkoutRequestId) return { ok: false, reason: "not an STK callback" };
   const r = await pool.request().input("co", sql.NVarChar(80), parsed.checkoutRequestId).query(`SELECT TOP 1 id, status FROM live_orders WHERE checkout_request_id = @co`);
   const o = r.recordset?.[0];
@@ -565,7 +590,7 @@ async function handleStkCallback(pool, parsed, settings) {
       .query(`UPDATE live_orders SET status = @st, failure_reason = @f, updated_at = SYSUTCDATETIME() WHERE id = @id AND status = 'pending'`);
     return { ok: true, state: parsed.state, orderId: o.id };
   }
-  return completePayment(pool, o.id, { receipt: parsed.receipt, amount: parsed.amount, paidAt: parsed.paidAt, confirmedBy: null }, settings);
+  return completePayment(pool, o.id, { receipt: parsed.receipt, amount: parsed.amount, paidAt: parsed.paidAt, confirmedBy: null, wallet }, settings);
 }
 /* The payer's view of one order. A status query may mark a pending order failed/cancelled, never paid. */
 async function orderStatus(pool, memberKey, id, deps = {}, now = new Date()) {
@@ -770,10 +795,10 @@ async function deskOrders(pool, { status, q } = {}) {
   return (r.recordset || []).map((o) => ({ id: o.id, roomId: o.room_id, title: o.title || "", teacher: o.owner_name || "", member: o.member_name || "", phone: o.phone, amount: Number(o.amount),
     status: o.status, receipt: o.mpesa_receipt || "", failureReason: o.failure_reason || "", refundReason: o.refund_reason || "", paidAt: iso(o.paid_at), at: iso(o.created_at) }));
 }
-async function confirmOrder(pool, id, receipt, by, settings) {
+async function confirmOrder(pool, id, receipt, by, settings, wallet = null) {
   const rc = String(receipt || "").trim().toUpperCase();
   if (!RECEIPT_RE.test(rc)) throw err(400, "Enter the M-Pesa receipt code from the payment message (e.g. SKL4ABCD12).");
-  const r = await completePayment(pool, id, { receipt: rc, amount: null, paidAt: new Date(), confirmedBy: by }, settings);
+  const r = await completePayment(pool, id, { receipt: rc, amount: null, paidAt: new Date(), confirmedBy: by, wallet }, settings);
   if (!r.ok) throw err(409, `Could not confirm: ${r.reason}.`);
   return r;
 }

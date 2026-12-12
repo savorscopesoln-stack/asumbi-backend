@@ -152,6 +152,37 @@ test("startOrder: STK push to Doravo's paybill (pseudo-tenant 'market'), refuses
   assert.ok(down.log.some((l) => /SET status = 'failed'/.test(l.sql) && l.inputs.id === 42));
 });
 
+// update 71: the school's Doravo wallet (shared with Subscription & payments)
+test("wallet (u71): pay more -> sold with the split on the price, the rest in the school's wallet; next item from the wallet with no prompt", async () => {
+  const W = require("../utils/wallet/store").memoryStore();
+  const own = require("../utils/wallet/rules").owner("school", "eregi");
+  const state = { order: null, next: 41 };
+  const m = makeMockPool([
+    ["FROM mkt_items i WHERE i.id = @id", () => [ITEM]],
+    ["FROM mkt_contributors WHERE id = @id", () => [{ id: 7, status: "verified" }]],
+    ["FROM mkt_licences WHERE tenant = @t AND item_id = @i", () => []],
+    ["INSERT INTO mkt_orders", (i) => { state.order = { id: state.next, item_id: 5, revision_id: 11, tenant: i.t, school_name: i.sn, amount: i.a, pay_amount: i.pa, phone: i.ph, status: "pending" }; return [{ id: state.next }]; }],
+    ["FROM mkt_orders WHERE checkout_request_id = @co", () => [{ id: state.order.id, status: state.order.status }]],
+    ["SELECT TOP 1 * FROM mkt_orders WHERE id = @id", () => [state.order]],
+    ["UPDATE mkt_orders SET status = 'paid'", () => { state.order.status = "paid"; return [{ done: 1 }]; }],
+  ]);
+  const pushes = [];
+  const deps = { stkPush: async (t, a) => { pushes.push(a); return { checkoutRequestId: "ws_CO_1" }; }, callbackUrl: "https://api/x", wallet: W, settings: SETTINGS };
+  const who = { tenant: "eregi", schoolName: "Eregi TTC", user: { id: 3, username: "office" }, itemId: 5 };
+  await assert.rejects(() => S.startOrder(m.pool, { ...who, phone: "0712345678", amount: 150 }, deps), (e) => e.status === 400 && /at least KSh 200/.test(e.message));
+  const out = await S.startOrder(m.pool, { ...who, phone: "0712345678", amount: 1000 }, deps);
+  assert.deepStrictEqual([out.amount, out.payAmount, pushes[0].amount], [200, 1000, 1000]);
+  const r = await S.handleStkCallback(m.pool, { checkoutRequestId: "ws_CO_1", state: "success", receipt: "SKL4ABCD12", amount: 1000, paidAt: new Date() }, SETTINGS, W);
+  assert.strictEqual(r.ok, true);
+  const tx = m.log.find((l) => /UPDATE mkt_orders SET status = 'paid'/.test(l.sql));
+  assert.deepStrictEqual([tx.inputs.g, tx.inputs.n, tx.inputs.rc], [200, 140, "SKL4ABCD12"], "the teacher's 70% is on the price, not on the extra");
+  assert.deepStrictEqual([(await W.wallet(own)).balance, (await W.wallet(own)).owner_name], [800, "Eregi TTC"]);
+  state.next = 42;
+  const w = await S.startOrder(m.pool, { ...who, useWallet: true }, { ...deps, stkPush: async () => { throw new Error("no prompt"); } });
+  assert.deepStrictEqual([w.status, w.paidFrom, w.balance], ["paid", "wallet", 600]);
+  assert.strictEqual(state.order.phone, null, "no phone needed");
+});
+
 test("STK callback: success records the sale with the 70/30 split, licence and held earnings; cancel/underpay never sell; repeat is idempotent", async () => {
   const order = { id: 41, item_id: 5, revision_id: 11, tenant: "eregi", amount: 200, status: "pending" };
   const m = makeMockPool([

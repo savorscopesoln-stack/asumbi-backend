@@ -91,6 +91,8 @@ const STATEMENTS = [
   `IF COL_LENGTH('ds_orders', 'claim_receipt') IS NULL ALTER TABLE ds_orders ADD claim_receipt NVARCHAR(40) NULL`,
   `IF COL_LENGTH('ds_orders', 'claimed_at') IS NULL ALTER TABLE ds_orders ADD claimed_at DATETIME2 NULL`,
   `IF COL_LENGTH('ds_orders', 'note') IS NULL ALTER TABLE ds_orders ADD note NVARCHAR(300) NULL`,
+  // update 71: what the M-Pesa prompt asked for (the price minus the wallet, or more); amount stays the price
+  `IF COL_LENGTH('ds_orders', 'pay_amount') IS NULL ALTER TABLE ds_orders ADD pay_amount DECIMAL(10,2) NULL`,
   `IF OBJECT_ID(N'ds_settings', N'U') IS NULL
    CREATE TABLE ds_settings (store_key NVARCHAR(40) NOT NULL PRIMARY KEY, value NVARCHAR(MAX) NULL, updated_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME())`,
   `IF OBJECT_ID(N'ds_audit', N'U') IS NULL
@@ -116,7 +118,7 @@ function docRow(r, full) {
   return d;
 }
 const docIdsOf = (v) => { const a = Array.isArray(v) ? v : parse(v, null); return Array.isArray(a) ? a.map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 60) : null; };
-const orderRow = (r) => (r ? { ...r, manual: !!r.manual, amount: Number(r.amount), paid_amount: r.paid_amount == null ? null : Number(r.paid_amount),
+const orderRow = (r) => (r ? { ...r, manual: !!r.manual, amount: Number(r.amount), paid_amount: r.paid_amount == null ? null : Number(r.paid_amount), pay_amount: r.pay_amount == null ? null : Number(r.pay_amount),
   quantity: r.quantity == null ? 1 : Number(r.quantity), doc_ids: docIdsOf(r.doc_ids), credits: r.credits == null ? 0 : Number(r.credits) } : null);
 
 function sqlStore(pool) {
@@ -190,7 +192,8 @@ function sqlStore(pool) {
       const r = await q().input("c", sql.Int, o.customer_id).input("d", sql.Int, o.doc_id).input("k", sql.NVarChar(20), o.kind).input("t", sql.NVarChar(200), o.title)
         .input("a", sql.Decimal(10, 2), o.amount).input("p", sql.NVarChar(16), o.phone).input("s", sql.NVarChar(12), o.status || "pending")
         .input("qn", sql.Int, o.quantity || 1).input("ids", sql.NVarChar(1000), o.doc_ids && o.doc_ids.length ? JSON.stringify(o.doc_ids) : null)
-        .query(`INSERT INTO ds_orders (customer_id, doc_id, kind, title, amount, phone, status, quantity, doc_ids) OUTPUT INSERTED.id VALUES (@c, @d, @k, @t, @a, @p, @s, @qn, @ids)`);
+        .input("pa", sql.Decimal(10, 2), o.pay_amount == null ? null : o.pay_amount)
+        .query(`INSERT INTO ds_orders (customer_id, doc_id, kind, title, amount, phone, status, quantity, doc_ids, pay_amount) OUTPUT INSERTED.id VALUES (@c, @d, @k, @t, @a, @p, @s, @qn, @ids, @pa)`);
       return r.recordset[0].id;
     },
     async getOrder(id) { return orderRow((await q().input("id", sql.Int, id).query(`SELECT TOP 1 * FROM ds_orders WHERE id = @id`)).recordset[0]); },

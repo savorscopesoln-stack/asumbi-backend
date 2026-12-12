@@ -27,7 +27,9 @@ function createDocShopHooksRouter(deps = {}) {
     try {
       const parsed = mpesa.parseStkCallback(req.body || {});
       if (!parsed) return res.json({ ResultCode: 0, ResultDesc: "Accepted" });
-      const r = await S.handleStkCallback(await getStore(), parsed);
+      // update 71: the money goes into the teacher's Doravo wallet first (a wallet that cannot be reached makes Safaricom retry)
+      const wallet = "wallet" in deps ? deps.wallet : deps.store ? null : await require("../utils/wallet/service").walletStore(db());
+      const r = await S.handleStkCallback(await getStore(), parsed, wallet);
       if (!r.ok) console.warn(`[doc-shop-hook] ${parsed.checkoutRequestId}: ${r.reason}`);
       return res.json({ ResultCode: 0, ResultDesc: "Accepted" });
     } catch (e) {

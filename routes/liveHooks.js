@@ -44,7 +44,9 @@ function createLiveHooksRouter(deps = {}) {
       const parsed = mpesa.parseStkCallback(req.body || {});
       if (!parsed) { console.warn("[live-hook] not an STK callback"); return res.json({ ResultCode: 0, ResultDesc: "Accepted" }); }
       const pool = await getPool();
-      const r = await S.handleStkCallback(pool, parsed, await S.getSettings(pool));
+      // update 71: the money goes into the learner's Doravo wallet first (a wallet that cannot be reached makes Safaricom retry)
+      const wallet = "wallet" in deps ? deps.wallet : (deps.db || deps.livePool) ? null : await require("../utils/wallet/service").walletStore(db);
+      const r = await S.handleStkCallback(pool, parsed, await S.getSettings(pool), wallet);
       if (!r.ok) console.warn(`[live-hook] ${parsed.checkoutRequestId}: ${r.reason}`);
       await tellTeacher({ ...deps, db }, r);
       return res.json({ ResultCode: 0, ResultDesc: "Accepted" });

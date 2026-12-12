@@ -90,6 +90,15 @@ function createBilling(deps = {}) {
     return `${base}/api/billing/hooks/stk/${encodeURIComponent(tenant)}/${U.hookToken(tenant, CHANNEL)}`;
   });
 
+  // update 71: the school's Doravo wallet (shared with the Marketplace). Tests that inject getPool and no wallet keep the old flow.
+  const WS = () => require("../wallet/service");
+  const walletOf = "wallet" in deps ? async () => deps.wallet : deps.getPool ? async () => null
+    : async () => { try { return await WS().walletStore(db()); } catch (e) { log.warn?.("[billing] wallet not available:", e.message); return null; } };
+  const schoolOwner = async (tenant, store) => {
+    let name = null; try { name = (await store.profile()).schoolName || null; } catch { name = null; }
+    return require("../wallet/rules").owner("school", tenant, name || tenant);
+  };
+
   let pricesCache = null;
   async function prices() {
     if (pricesCache && now() - pricesCache.at < CACHE_MS) return pricesCache.value;
@@ -293,7 +302,8 @@ function createBilling(deps = {}) {
 
   /* ---------------- paying with M-Pesa ---------------- */
   const phoneOk = (v) => require("../market/rules").msisdn(v);
-  async function startPayment(tenant, { invoiceId, phone, by } = {}) {
+  /* update 71: amount = what the admin typed (at least the invoice minus the school's wallet); useWallet pays it from the wallet */
+  async function startPayment(tenant, { invoiceId, phone, by, amount: typed = null, useWallet = false } = {}) {
     const pool = await getPool(tenant);
     const store = storeOf(pool);
     await store.ensure();
@@ -301,11 +311,26 @@ function createBilling(deps = {}) {
     if (!inv) throw err(404, "That invoice was not found.");
     if (inv.status === "paid") throw err(409, `Invoice ${inv.invoice_number} is already paid.`);
     if (inv.status !== "issued") throw err(409, `Invoice ${inv.invoice_number} is cancelled. Ask Doravo for a new one.`);
+    const wallet = await walletOf();
+    const owner = wallet ? await schoolOwner(tenant, store) : null;
+    const p = wallet ? await WS().planFor(wallet, owner, { price: Number(inv.total_amount), amount: typed, useWallet }) : { mode: "mpesa", amount: Math.ceil(Number(inv.total_amount)) };
+    if (p.mode === "wallet") {
+      const row = await store.addPayment({ invoiceId: inv.id, phone: null, amount: Number(inv.total_amount), status: "pending", note: "Doravo wallet", by });
+      let r;
+      try {
+        r = await WS().payFromWallet({ wallet, owner, area: "billing", ref: `pay:${tenant}:${row.id}`, price: Number(inv.total_amount), actor: by, label: `invoice ${inv.invoice_number}`,
+          complete: (amt) => complete(tenant, pool, row, { amount: amt, by: "wallet" }) });
+      } catch (e) {
+        await store.setPayment(row.id, { status: "failed", note: String(e.message || "Not paid").slice(0, 300) }, "pending").catch(() => {});
+        throw e;
+      }
+      return { status: "paid", paymentId: row.id, amount: Number(inv.total_amount), paidFrom: "wallet", balance: r.balance, message: `Invoice ${inv.invoice_number} is paid from the school's Doravo wallet.` };
+    }
     const payer = phoneOk(phone);
     if (!payer) throw err(400, "Enter the M-Pesa phone number, like 0712 345 678.");
     const pending = await store.pendingFor(inv.id);
     if (pending) throw err(409, "An M-Pesa prompt for this invoice was sent less than 3 minutes ago. Enter your PIN on the phone, or try again in 3 minutes.");
-    const amount = Math.ceil(Number(inv.total_amount));
+    const amount = p.amount;
     const M = mpesa();
     const configured = M.isConfigured ? M.isConfigured(HOOK_BASE_TENANT) : true;
     const cb = callbackUrl(tenant);
@@ -324,7 +349,7 @@ function createBilling(deps = {}) {
   }
 
   /* the school admin buys something: an invoice for it, then the prompt */
-  async function buy(tenant, { kind, quantity, amount, bundle, phone, by } = {}) {
+  async function buy(tenant, { kind, quantity, amount, bundle, phone, by, payAmount = null, useWallet = false } = {}) {
     const pr = await prices();
     let items; let payload; let label;
     if (kind === "credits") {
@@ -342,7 +367,7 @@ function createBilling(deps = {}) {
       if (!b) throw err(400, "Pick an SMS bundle.");
       label = `SMS bundle: ${b.sms} messages`; items = [{ description: label, quantity: 1, unitPrice: b.price }]; payload = { sms: b.sms, price: b.price };
     } else throw err(400, "Pick what to buy.");
-    if (!phoneOk(phone)) throw err(400, "Enter the M-Pesa phone number, like 0712 345 678.");
+    if (!useWallet && !phoneOk(phone)) throw err(400, "Enter the M-Pesa phone number, like 0712 345 678.");
     const pool = await getPool(tenant);
     const store = storeOf(pool);
     await store.ensure();
@@ -353,7 +378,7 @@ function createBilling(deps = {}) {
     });
     await store.linkInvoice({ invoiceId: inv.id, kind, label, payload });
     try {
-      return { invoiceId: inv.id, invoiceNumber: inv.invoice_number, ...(await startPayment(tenant, { invoiceId: inv.id, phone, by })) };
+      return { invoiceId: inv.id, invoiceNumber: inv.invoice_number, ...(await startPayment(tenant, { invoiceId: inv.id, phone, by, amount: payAmount, useWallet })) };
     } catch (e) { // no prompt went out: the invoice is not left behind
       await invoicing().voidInvoice(pool, { invoiceId: inv.id, reason: "The M-Pesa prompt could not be sent", actorRole: "system" }).catch(() => {});
       throw e;
@@ -369,7 +394,7 @@ function createBilling(deps = {}) {
       const profile = await store.profile();
       try {
         await invoicing().recordPayment(pool, {
-          amount: paid, currency: inv.currency || "KES", method: "M-Pesa", paymentReference: receipt || `STK-${pay.checkout_id || pay.id}`,
+          amount: paid, currency: inv.currency || "KES", method: by === "wallet" ? "Doravo wallet" : "M-Pesa", paymentReference: receipt || (by === "wallet" ? `WALLET-${pay.id}` : `STK-${pay.checkout_id || pay.id}`),
           notes: `Paid in the app (${by}), phone ${pay.phone || "-"}`, invoiceId: inv.id, institutionName: profile.schoolName || tenant, actorRole: "system", tenantKey: tenant,
         });
       } catch (e) {
@@ -388,6 +413,26 @@ function createBilling(deps = {}) {
     return { ok: true, fulfilled: r };
   }
 
+  /* update 71: M-Pesa money goes into the school's wallet first, then the invoice is paid from it */
+  async function completeVia(tenant, pool, pay, opts = {}) {
+    const wallet = await walletOf();
+    if (!wallet) return complete(tenant, pool, pay, opts);
+    const store = storeOf(pool);
+    const inv = await store.invoice(pay.invoice_id);
+    const owner = await schoolOwner(tenant, store);
+    const paid = opts.amount == null ? Number(pay.amount) : Number(opts.amount);
+    const ref = `pay:${tenant}:${pay.id}`;
+    if (inv && inv.status !== "issued") { // paid some other way (or cancelled) meanwhile: the money waits in the wallet
+      const k = require("../wallet/rules").keys("billing", ref);
+      const r = await wallet.move(owner, { delta: paid, kind: "topup", area: "billing", ref, receipt: opts.receipt || null, note: `Invoice ${inv.invoice_number} was already ${inv.status === "paid" ? "paid" : "cancelled"}`, actor: opts.by || "mpesa", idem: k.in });
+      await store.setPayment(pay.id, { status: "paid", receipt: opts.receipt || null, note: `Invoice already ${inv.status === "paid" ? "paid" : "cancelled"}: ${P.ksh(paid)} went to the school's Doravo wallet.` });
+      return { ok: true, inWallet: true, balance: r.balance };
+    }
+    return WS().settle({ wallet, owner, area: "billing", ref, price: inv ? Number(inv.total_amount) : paid, paid, receipt: opts.receipt || null, actor: opts.by || "mpesa", label: inv ? `invoice ${inv.invoice_number}` : "",
+      complete: (amt) => complete(tenant, pool, pay, { ...opts, amount: amt }),
+      fail: (msg) => store.setPayment(pay.id, { status: "failed", receipt: opts.receipt || null, note: msg }) });
+  }
+
   async function handleCallback(tenant, parsed) {
     const pool = await getPool(tenant);
     const store = storeOf(pool);
@@ -398,7 +443,7 @@ function createBilling(deps = {}) {
       await store.setPayment(pay.id, { status: parsed.state === "cancelled" ? "cancelled" : "failed", note: parsed.resultDesc }, "pending");
       return { ok: true, state: parsed.state };
     }
-    return complete(tenant, pool, pay, { receipt: parsed.receipt, amount: parsed.amount, by: "mpesa" });
+    return completeVia(tenant, pool, pay, { receipt: parsed.receipt, amount: parsed.amount, by: "mpesa" });
   }
 
   /* the page polls this: asks Safaricom when the callback is late */
@@ -423,7 +468,7 @@ function createBilling(deps = {}) {
       if (!M.stkQuery) return null;
       const q = await M.stkQuery(HOOK_BASE_TENANT, pay.checkout_id);
       if (!q) return null;
-      if (q.state === "success") return complete(tenant, pool, pay, { by: "mpesa-status" });
+      if (q.state === "success") return completeVia(tenant, pool, pay, { by: "mpesa-status" });
       if (q.state === "failed" || q.state === "cancelled") await storeOf(pool).setPayment(pay.id, { status: q.state, note: q.resultDesc }, "pending");
       return q;
     } catch { return null; }
@@ -472,7 +517,7 @@ function createBilling(deps = {}) {
 
   return {
     prices, savePrices, stateOf, invalidate, getSchool, saveSchool, skipPeriod, invoiceNow, overview, ensureRenewal, remind,
-    fulfil, afterPayment, startPayment, buy, complete, handleCallback, paymentStatus, schoolView, runSchool, callbackUrl,
+    fulfil, afterPayment, startPayment, buy, complete, completeVia, handleCallback, paymentStatus, schoolView, runSchool, callbackUrl, walletOf,
   };
 }
 
