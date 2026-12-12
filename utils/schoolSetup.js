@@ -40,6 +40,86 @@ async function ensureCoreTables(pool) {
     IF OBJECT_ID(N'TeacherSubjects', N'U') IS NULL CREATE TABLE TeacherSubjects (id INT IDENTITY(1,1) PRIMARY KEY, teacher_id INT NOT NULL, subject_id INT NOT NULL, class_id INT NOT NULL);`);
 }
 
+/* ---------------------------------------------------------------------------------------------
+   Update 66: a mini school's tables are copies of its HOST's tables (utils/tenancy/mini.js cloneStructure),
+   and a host may have extra NOT NULL columns with no default that this setup does not know about (live:
+   eregi's Classes.yearOfStudy). The setup used to insert only its own columns, so SQL Server refused
+   ("Cannot insert the value NULL into column 'yearOfStudy'"). Before each insert we now read the school's own
+   table (OBJECT_ID resolves in the same schema as the INSERT) and fill every such column with a sensible
+   value. Read once per pool and table for a few minutes.
+--------------------------------------------------------------------------------------------- */
+const NUM_TYPES = new Set(["int", "bigint", "smallint", "tinyint", "decimal", "numeric", "float", "real", "money", "smallmoney"]);
+const TEXT_TYPES = new Set(["nvarchar", "varchar", "nchar", "char", "ntext", "text"]);
+const DATE_TYPES = new Set(["date", "datetime", "datetime2", "smalldatetime", "datetimeoffset"]);
+const REQUIRED_TTL_MS = 5 * 60 * 1000;
+const requiredCache = new WeakMap();
+
+/* "Grade 7" -> 7, "Form 2 East" -> 2, "PP1" -> 1, "Year 13" -> 13; no number (or out of 1..13) -> 1 */
+function yearFromClass(name) {
+  const m = String(name || "").match(/(\d{1,2})/);
+  const n = m ? parseInt(m[1], 10) : 1;
+  return n >= 1 && n <= 13 ? n : 1;
+}
+
+async function requiredColumns(pool, sql, table) {
+  let byTable = requiredCache.get(pool);
+  if (!byTable) { byTable = new Map(); requiredCache.set(pool, byTable); }
+  const hit = byTable.get(table);
+  if (hit && Date.now() - hit.at < REQUIRED_TTL_MS) return hit.cols;
+  let cols = [];
+  try {
+    const r = await pool.request().input("tbl", sql.NVarChar(128), table).query(`SELECT c.name, TYPE_NAME(c.system_type_id) AS type, c.max_length
+      FROM sys.columns c
+      WHERE c.object_id = OBJECT_ID(@tbl) AND c.is_nullable = 0 AND c.is_identity = 0 AND c.is_computed = 0
+        AND c.default_object_id = 0 AND c.system_type_id <> 189`);
+    cols = ((r && r.recordset) || []).filter((c) => c && c.name && c.type);
+  } catch (e) {
+    console.error("[school-setup] could not read the columns of", table, e.message);
+  }
+  byTable.set(table, { at: Date.now(), cols });
+  return cols;
+}
+
+/* A value for one required column we were not given; undefined = leave it (SQL Server will say why). */
+function fillValue(c, ctx = {}) {
+  const n = String(c.name).toLowerCase();
+  const t = String(c.type).toLowerCase();
+  const calendarYear = /year/.test(n) && /academic|session|calendar|intake|school|current/.test(n); // academicYear -> 2026
+  const yearLike = !calendarYear && /year|level|grade|form/.test(n);
+  const year = calendarYear ? new Date().getFullYear() : ctx.yearOfStudy || yearFromClass(ctx.className || ctx.name);
+  if (NUM_TYPES.has(t)) return yearLike || calendarYear ? year : 0;
+  if (t === "bit") return /active|enabled|visible|show|current|open|allow/.test(n) ? true : false;
+  if (DATE_TYPES.has(t)) return new Date();
+  if (t === "uniqueidentifier") return crypto.randomUUID();
+  if (TEXT_TYPES.has(t)) {
+    let v = "";
+    if (yearLike || calendarYear) v = String(year);
+    else if (/status/.test(n)) v = "Active";
+    else if (/code|short|abbr/.test(n)) v = String(ctx.name || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 10);
+    else if (/class|stream/.test(n) && ctx.className) v = ctx.className;
+    else if (/name|title|label|display|desc/.test(n)) v = String(ctx.name || "");
+    const chars = c.max_length > 0 ? (/^n/.test(t) ? c.max_length / 2 : c.max_length) : 0;
+    return chars ? v.slice(0, chars) : v;
+  }
+  return undefined;
+}
+
+const qName = (s) => `[${String(s).replace(/]/g, "]]")}]`;
+
+/* Extra required columns for an INSERT: binds @x0.. on `req`; returns the SQL to append to the column and
+   VALUES lists (both "" when there is nothing extra). `given` = the columns the INSERT already sets. */
+async function requiredExtras(pool, sql, req, table, given, ctx) {
+  const have = new Set(given.map((g) => g.toLowerCase()));
+  const extras = [];
+  for (const c of await requiredColumns(pool, sql, table)) {
+    if (have.has(String(c.name).toLowerCase())) continue;
+    const value = fillValue(c, ctx);
+    if (value !== undefined) extras.push({ col: c.name, value });
+  }
+  extras.forEach((e, i) => req.input(`x${i}`, e.value));
+  return { cols: extras.map((e) => `, ${qName(e.col)}`).join(""), vals: extras.map((e, i) => `, @x${i}`).join("") };
+}
+
 async function markRequired(pool) {
   await ensureSetupTable(pool);
   // update 59: a trial copied from its host may bring the host's row along: start the setup afresh either way
@@ -119,8 +199,10 @@ async function addNames(pool, sql, table, names, max, limit = 60) {
   if (!list.length) throw err(400, table === "Classes" ? "Type at least one class name." : "Type at least one subject.");
   let added = 0;
   for (const n of list) {
-    const r = await pool.request().input("n", sql.NVarChar(max), n)
-      .query(`IF NOT EXISTS (SELECT 1 FROM ${table} WHERE LOWER(LTRIM(RTRIM(name))) = LOWER(@n)) BEGIN INSERT INTO ${table} (name) VALUES (@n); SELECT 1 AS a; END ELSE SELECT 0 AS a;`);
+    const req = pool.request().input("n", sql.NVarChar(max), n);
+    const x = await requiredExtras(pool, sql, req, table, ["name"], table === "Classes" ? { name: n, className: n } : { name: n }); // update 66
+    const r = await req
+      .query(`IF NOT EXISTS (SELECT 1 FROM ${table} WHERE LOWER(LTRIM(RTRIM(name))) = LOWER(@n)) BEGIN INSERT INTO ${table} (name${x.cols}) VALUES (@n${x.vals}); SELECT 1 AS a; END ELSE SELECT 0 AS a;`);
     if (r.recordset && r.recordset[0] && r.recordset[0].a) added += 1;
   }
   return { added, skipped: list.length - added };
@@ -183,18 +265,22 @@ async function addTeacher(pool, sql, body, deps = {}) {
   if (!subject) throw err(400, "Pick the subject this teacher teaches.");
   const password = (deps.password || oneTimePassword)();
   const hash = await require("bcryptjs").hash(password, 10);
-  const ins = await pool.request()
+  const treq = pool.request()
     .input("name", sql.NVarChar(150), v.name).input("subject", sql.NVarChar(150), subject).input("phone", sql.NVarChar(20), v.phone)
-    .input("staffId", sql.NVarChar(50), v.staffId).input("email", sql.NVarChar(160), v.email || null).input("password", sql.NVarChar(200), hash)
-    .query(`INSERT INTO Teachers (name, subject, phone, staffId, email, username, password, role, mustChangePassword)
-      OUTPUT inserted.id VALUES (@name, @subject, @phone, @staffId, @email, @staffId, @password, 'teacher', 1)`);
+    .input("staffId", sql.NVarChar(50), v.staffId).input("email", sql.NVarChar(160), v.email || null).input("password", sql.NVarChar(200), hash);
+  const tx = await requiredExtras(pool, sql, treq, "Teachers", ["name", "subject", "phone", "staffId", "email", "username", "password", "role", "mustChangePassword"], { name: v.name }); // update 66
+  const ins = await treq
+    .query(`INSERT INTO Teachers (name, subject, phone, staffId, email, username, password, role, mustChangePassword${tx.cols})
+      OUTPUT inserted.id VALUES (@name, @subject, @phone, @staffId, @email, @staffId, @password, 'teacher', 1${tx.vals})`);
   const teacherId = ins.recordset[0].id;
   let assigned = 0;
   for (const t of teaches) {
-    const r = await pool.request().input("t", sql.Int, teacherId).input("s", sql.Int, t.subjectId).input("c", sql.Int, t.classId)
+    const areq = pool.request().input("t", sql.Int, teacherId).input("s", sql.Int, t.subjectId).input("c", sql.Int, t.classId);
+    const ax = await requiredExtras(pool, sql, areq, "TeacherSubjects", ["teacher_id", "subject_id", "class_id"], {}); // update 66
+    const r = await areq
       .query(`IF EXISTS (SELECT 1 FROM Subjects WHERE id = @s) AND EXISTS (SELECT 1 FROM Classes WHERE id = @c)
         AND NOT EXISTS (SELECT 1 FROM TeacherSubjects WHERE teacher_id = @t AND subject_id = @s AND class_id = @c)
-        BEGIN INSERT INTO TeacherSubjects (teacher_id, subject_id, class_id) VALUES (@t, @s, @c); SELECT 1 AS a; END ELSE SELECT 0 AS a;`);
+        BEGIN INSERT INTO TeacherSubjects (teacher_id, subject_id, class_id${ax.cols}) VALUES (@t, @s, @c${ax.vals}); SELECT 1 AS a; END ELSE SELECT 0 AS a;`);
     if (r.recordset && r.recordset[0] && r.recordset[0].a) assigned += 1;
   }
   return { id: teacherId, name: v.name, assigned, credentials: { username: v.staffId, password } };
@@ -215,11 +301,13 @@ async function addLearner(pool, sql, body, deps = {}) {
   if (dup.recordset.length || (await usernameTaken(pool, sql, v.admissionNo))) throw err(409, `Admission number ${v.admissionNo} is already used in this school.`);
   const password = (deps.password || oneTimePassword)();
   const hash = await require("bcryptjs").hash(password, 10);
-  const ins = await pool.request()
+  const sreq = pool.request()
     .input("name", sql.NVarChar(150), v.name).input("a", sql.NVarChar(50), v.admissionNo).input("c", sql.NVarChar(100), className)
-    .input("g", sql.NVarChar(10), v.gender).input("y", sql.Int, v.yearOfStudy).input("p", sql.NVarChar(200), hash)
-    .query(`INSERT INTO Students (name, admissionNo, studentClass, gender, yearOfStudy, status, username, password, role, mustChangePassword)
-      OUTPUT inserted.id VALUES (@name, @a, @c, @g, @y, 'active', @a, @p, 'student', 1)`);
+    .input("g", sql.NVarChar(10), v.gender).input("y", sql.Int, v.yearOfStudy).input("p", sql.NVarChar(200), hash);
+  const sx = await requiredExtras(pool, sql, sreq, "Students", ["name", "admissionNo", "studentClass", "gender", "yearOfStudy", "status", "username", "password", "role", "mustChangePassword"], { name: v.name, className, yearOfStudy: v.yearOfStudy }); // update 66
+  const ins = await sreq
+    .query(`INSERT INTO Students (name, admissionNo, studentClass, gender, yearOfStudy, status, username, password, role, mustChangePassword${sx.cols})
+      OUTPUT inserted.id VALUES (@name, @a, @c, @g, @y, 'active', @a, @p, 'student', 1${sx.vals})`);
   return { id: ins.recordset[0].id, name: v.name, className, credentials: { username: v.admissionNo, password } };
 }
 
@@ -309,4 +397,5 @@ async function finish(pool, sql, by) {
 module.exports = {
   ensureSetupTable, ensureCoreTables, markRequired, isRequired, status, saveDetails, addClasses, addSubjects,
   removeClass, removeSubject, addTeacher, addLearner, finish, oneTimePassword, importBatch, IMPORT_MAX_PEOPLE,
+  yearFromClass, fillValue, requiredColumns, // update 66
 };
