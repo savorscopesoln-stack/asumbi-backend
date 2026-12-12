@@ -2,13 +2,13 @@ const { suite, test, assert } = require("./helpers/tinytest");
 suite("assignTeachersBulk.test.js");
 const ctrl = require("../controllers/eAssessment.controller");
 const mkRes = () => { const r = { code: 200, body: null, status(c) { r.code = c; return r; }, json(b) { r.body = b; return r; } }; return r; };
-const mkPool = (inserted) => { const log = []; return { log, request() { const r = { input() { return r; }, async query(q) { log.push(q.replace(/\s+/g, " ").trim()); return /INSERT INTO TeacherSubjects/.test(q) ? { recordset: inserted } : { recordset: [] }; } }; return r; } }; };
+const mkPool = (inserted) => { const log = []; return { log, request() { const r = { input() { return r; }, async query(q) { log.push(q.replace(/\s+/g, " ").trim()); return /INSERT INTO e_assessment_markers/.test(q) ? { recordset: inserted } : { recordset: [] }; } }; return r; } }; };
 
 test("bulk assign: one statement, only integer ids inlined, existing rows skipped, counts reported", async () => {
   const pool = mkPool([{ teacher_id: 1 }, { teacher_id: 1 }, { teacher_id: 2 }]);
   const res = mkRes();
   await ctrl.assignTeachersBulk({ pool, body: { teacher_ids: [1, 2, "2"], subject_ids: [5], class_ids: [7, 8] } }, res);
-  const inserts = pool.log.filter((q) => /INSERT INTO TeacherSubjects/.test(q));
+  const inserts = pool.log.filter((q) => /INSERT INTO e_assessment_markers/.test(q));
   assert.strictEqual(inserts.length, 1, "a single INSERT, not one per combination");
   assert.ok(/t\.id IN \(1,2\)/.test(inserts[0]) && /s\.id IN \(5\)/.test(inserts[0]) && /c\.id IN \(7,8\)/.test(inserts[0]), "ids de-duplicated and inlined");
   assert.ok(/NOT EXISTS/.test(inserts[0]), "existing assignments are skipped");

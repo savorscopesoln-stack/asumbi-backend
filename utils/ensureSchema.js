@@ -504,6 +504,11 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       ["IX_ea_violation_photos_session", "e_assessment_violation_photos", "(session_id)"],
       ["IX_ea_sessions_status_assessment", "e_assessment_exam_sessions", "(status, e_assessment_id) INCLUDE (student_id, last_heartbeat, ended_at, issued_at)"],
       ["IX_ea_sub_assign_teacher", "e_assessment_submission_assignments", "(teacher_id) INCLUDE (submission_id, assigned_at)"],
+      // update 83: the per-assessment submissions list (GET /submissions/:id) timed out at 45 s without these
+      ["IX_ea_violation_photos_assess_student", "e_assessment_violation_photos", "(e_assessment_id, student_id)"],
+      ["IX_ea_submissions_assessment", "e_assessment_submissions", "(e_assessment_id) INCLUDE (student_id, status, score)"],
+      ["IX_ea_answers_return_status", "e_assessment_answers", "(return_status) INCLUDE (submission_id, returned_to)"],
+      ["IX_ea_sub_assign_submission", "e_assessment_submission_assignments", "(submission_id) INCLUDE (teacher_id)"],
     ]) {
       try {
         await pool.request().query(`
@@ -3388,6 +3393,11 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     // versions, adjustment log, ...). Kept in its own module so this
     // already-huge function stays readable; never throws.
     await require("./aiMarkingSchema").ensureAiMarkingSchemaUpgrades(pool);
+
+    // update 83: the e-assessment markers list (not Who teaches what) and the setter-marks-own-assessment columns
+    // (late in the run, so e_assessments.delivery already exists for the backfill)
+    try { await require("./eaMarkers").ensureTable(pool); } catch (e) { console.error("EA MARKERS TABLE:", e.message); }
+    try { await require("./eaSetterMarking").ensureColumns(pool); } catch (e) { console.error("EA SETTER MARKING COLUMNS:", e.message); }
 
     // Missing non-clustered indexes across the app (see utils/indexSpecs.js and
     // migrations/2026-10-19_add_missing_indexes.sql). Runs LAST so every table

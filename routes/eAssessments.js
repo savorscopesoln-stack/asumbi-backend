@@ -52,7 +52,7 @@ const {
   deleteAssessments, deleteAssignments,
 
   // support data
-  getClasses, getSubjects, getTeachers, assignTeacher, assignTeachersBulk, getAssignedTeachers,
+  getClasses, getSubjects, getTeachers, assignTeacher, assignTeachersBulk, getAssignedTeachers, copyMarkersFromTeaching,
 
   // submissions / marking
   getAllSubmissions, getAssessmentSubmissions, getSubmissionForMarking, getAllSubmissionsForMarking,
@@ -135,6 +135,8 @@ router.get("/teachers", protect, requirePage("E-Assessments"), getTeachers);
 router.post("/admin/assign-teacher", protect, requirePage("E-Assessments"), assignTeacher);
 router.post("/admin/assign-teachers-bulk", protect, requirePage("E-Assessments"), assignTeachersBulk);
 router.get("/admin/assigned-teachers", protect, requirePage("E-Assessments"), getAssignedTeachers);
+// update 83: the e-assessment markers list is its own; this copies Who teaches what into it once (then editable)
+router.post("/admin/markers/copy-teaching", protect, requirePage("E-Assessments"), copyMarkersFromTeaching);
 router.get("/admin/pending", protect, requirePage("E-Assessments"), getPendingAssessments);
 router.put("/admin/:id/review", protect, requirePage("E-Assessments"), reviewAssessment);
 router.put("/admin/:id/counts-to-exam", protect, requirePage("E-Assessments"), setCountsToExam); // update 79

@@ -127,7 +127,7 @@ const BODY = { title: "CAT 2", subject: "Mathematics", class_id: 3, total_marks:
 function createPool({ n = 2, hit = 1 } = {}) {
   const st = { inserted: 0, picked: [], counts: null };
   const { pool } = makeMockPool([
-    ["FROM TeacherSubjects ts JOIN Subjects s ON s.id = ts.subject_id WHERE ts.teacher_id = @t", () => [{ n, hit }]],
+    ["FROM e_assessment_markers ts JOIN Subjects s ON s.id = ts.subject_id WHERE ts.teacher_id = @t", () => [{ n, hit }]],
     ["SELECT id, name, status FROM main_examinations WHERE id = @m", () => [{ id: 11, name: "End term", status: "draft" }]],
     ["SELECT ISNULL(SUM(CAST(counts_to_weight AS FLOAT)), 0) AS w", () => [{ w: 0 }]],
     ["FROM exam_subject_sessions xs JOIN e_assessments pe", () => [{ paper_id: 90, lms_weight: 0 }]],

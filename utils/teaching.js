@@ -3,11 +3,13 @@
    One place for the admin to say which teacher teaches which subject in which class (TeacherSubjects) and
    who the class teacher of each class is (ClassTeachers, one per class). Everything else reads these:
      • the timetable generator ("Import teaching assignments"),
-     • marks entry (routes/paperMarks.js) and e-assessment marking allocation,
-     • a teacher's New assessment (only subjects they teach) and Students page (only their students),
+     • paper-and-pen marks entry (routes/paperMarks.js),
+     • a teacher's Students page (only their students),
      • report cards (class teacher's name and signature), attendance check-in, competencies.
-   Removing a teacher from a class/subject behaves like the E-Assessments "Assign teachers" removal: it is kept in
-   the undo history and their unmarked e-assessment work goes back to "unassigned".
+   Removing a teacher from a class/subject is kept in the undo history.
+   Update 83: e-assessments have their OWN list (utils/eaMarkers.js, the E-Assessments "Assign teacher" screen).
+   This list no longer decides e-assessment marking or what a teacher may set, and removing a row here leaves
+   their e-assessment marking alone.
 ========================================================================= */
 const sql = require("mssql");
 const assignmentEngine = require("./assignmentEngine");
@@ -140,7 +142,6 @@ async function removeAssignments(pool, ids, userId) {
         changes: gone.map((x) => ({ kind: "ts_removed", target_id: x.id, teacher_id: x.teacher_id, subject_id: x.subject_id, class_id: x.class_id })),
       });
     } catch (e) { console.error("TEACHING HISTORY ERROR:", e.message); }
-    try { await assignmentEngine.unassignAfterRemoval(pool, gone); } catch (e) { console.error("TEACHING UNASSIGN ERROR:", e.message); }
     await tell(pool, gone, "Teaching assignment removed", "You no longer teach");
   }
   return { ok: true, removed: gone.length };

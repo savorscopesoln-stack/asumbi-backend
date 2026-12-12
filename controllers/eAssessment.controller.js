@@ -19,6 +19,8 @@ const { clockStartSql, secondsLeftSql } = require("../utils/examClock");
 const { queryActivityLog, logActivity } = require("../utils/eAssessmentActivityLog");
 const { generateAttendancePdf } = require("../utils/eAssessmentAttendance");
 const assignmentEngine = require("../utils/assignmentEngine");
+const eaMarkers = require("../utils/eaMarkers"); // update 83: who marks what for e-assessments (not Who teaches what)
+const setterMarking = require("../utils/eaSetterMarking"); // update 83: the teacher who set an approved assessment marks it
 const lmsShare = require("../utils/lmsExamShare"); // LMS coursework share (final mark = paper % + LMS %), applied when marks are released
 const catShare = require("../utils/catExamShare"); // update 79: a teacher's assessment that counts towards a Main Examination
 const { notArchived } = require("../utils/archivedExams");
@@ -31,6 +33,13 @@ const TEACHER_SUB_ACCESS = `(
   EXISTS (SELECT 1 FROM e_assessment_submission_assignments aa WHERE aa.submission_id = s.id AND aa.teacher_id = @teacherId)
   OR EXISTS (SELECT 1 FROM e_assessment_answer_assignments ax0 INNER JOIN e_assessment_answers an0 ON an0.id = ax0.answer_id
              WHERE an0.submission_id = s.id AND ax0.teacher_id = @teacherId))`;
+/* The same check for ONE assessment's list (@assessmentId): the allocations are looked up once
+   for this assessment, not row by row across every assessment (update 83, the submissions timeout). */
+const TEACHER_SUB_ACCESS_ONE = `(
+  s.id IN (SELECT aa.submission_id FROM e_assessment_submission_assignments aa WHERE aa.teacher_id = @teacherId)
+  OR s.id IN (SELECT an0.submission_id FROM e_assessment_answer_assignments ax0
+              INNER JOIN e_assessment_answers an0 ON an0.id = ax0.answer_id
+              WHERE ax0.teacher_id = @teacherId AND ax0.e_assessment_id = @assessmentId))`;
 /* Which answers of such a submission the teacher sees: the ones allocated to
    them; essay answers nobody was allocated stay with a whole-submission
    assignee; auto-marked (non-essay) answers are always visible for context.
@@ -123,7 +132,8 @@ const generateToken = () => {
 
 /* =========================================================================
    UPDATE 79: TEACHERS SET ASSESSMENTS ONLY FOR WHAT THEY TEACH
-   TeacherSubjects (teacher_id, subject_id, class_id) is filled by the admin ("Assign teacher").
+   Update 83: the list is e_assessment_markers (teacher_id, subject_id, class_id), filled on the E-Assessments
+   "Assign teacher" screen. It is no longer Who teaches what (TeacherSubjects), which feeds the timetable.
    -> { none: true } no subject or class assigned at all | { ok: true|false }.
 ========================================================================= */
 const NO_SUBJECTS_MESSAGE = "Ask the admin to assign you your subjects and classes.";
@@ -131,7 +141,7 @@ const teacherTeaches = async (pool, teacherId, subject, classId) => {
   const r = await pool.request().input("t", sql.Int, toInt(teacherId)).input("subj", sql.NVarChar, String(subject || "").trim()).input("c", sql.Int, toInt(classId) || 0).query(`
     SELECT COUNT(*) AS n,
            SUM(CASE WHEN ts.class_id = @c AND UPPER(LTRIM(RTRIM(s.name))) = UPPER(LTRIM(RTRIM(@subj))) THEN 1 ELSE 0 END) AS hit
-    FROM TeacherSubjects ts JOIN Subjects s ON s.id = ts.subject_id
+    FROM e_assessment_markers ts JOIN Subjects s ON s.id = ts.subject_id
     WHERE ts.teacher_id = @t`);
   const row = (r.recordset && r.recordset[0]) || {};
   if (!Number(row.n)) return { none: true, ok: false };
@@ -224,6 +234,11 @@ const createEAssessment = async (req, res) => {
     // "inactive", so the very first click looked like it did nothing.
 
     const assessmentId = result.recordset[0].id;
+    // update 83: remember whether a teacher or an admin made it (a teacher's approved assessment is marked by them)
+    try {
+      await pool.request().input("id", sql.Int, assessmentId).input("r", sql.NVarChar(20), setterMarking.roleOfCreator(req.user))
+        .query(`UPDATE e_assessments SET created_by_role = @r WHERE id = @id`);
+    } catch (e) { console.error("CREATED BY ROLE NOT SAVED:", e.message); }
 
     // update 79: who sits it, and whether it counts towards a Main Examination
     let pickedCount = null;
@@ -533,6 +548,8 @@ const getEAssessments = async (req, res) => {
     // schedule do.
     const isTeacher = req.user?.role === "teacher";
     const isStudent = req.user?.role === "student";
+    // update 83: hand the teacher any new scripts of their own approved assessments
+    if (isTeacher) await setterMarking.allocateToSetter(pool, { teacherId: toInt(req.user.id) });
 
     const request = pool.request();
     if (isTeacher) request.input("teacherId", sql.Int, toInt(req.user.id));
@@ -3580,19 +3597,21 @@ const reviewAssessment = async (req, res) => {
 
     // update 79: approved = it starts counting towards its Main Examination (if set); rejected = it stops
     try { await catShare.refreshCat(pool, assessmentId); } catch (e) { console.error("EXAM SHARE REFRESH (REVIEW) FAILED:", e.message); }
+    // update 83: approved -> the teacher who set it marks every script (no allocation needed). Never throws.
+    const setter = status === "approved" ? await setterMarking.allocateToSetter(pool, { assessmentId }) : { allocated: 0 };
 
     if (existing.recordset.length && existing.recordset[0].teacher_id) {
       const { teacher_id, title } = existing.recordset[0];
       await notifyOne(pool, teacher_id, "Teachers", {
         title: status === "approved" ? "Assessment Approved" : "Assessment Rejected",
         message: status === "approved"
-          ? `Your assessment "${title}" was approved and can now be activated for students.`
+          ? `Your assessment "${title}" was approved and can now be activated for students. You mark it: its scripts come to you automatically.`
           : `Your assessment "${title}" was rejected.${admin_comment ? ` Reason: ${admin_comment}` : ""}`,
         type: "exam",
       });
     }
 
-    res.json({ success: true, message: `Assessment ${status}` });
+    res.json({ success: true, message: `Assessment ${status}`, setter_allocated: setter.allocated });
   } catch (err) {
     console.error("REVIEW ERROR:", err);
     res.status(500).json({ message: "Review failed" });
@@ -4655,12 +4674,13 @@ const assignTeacher = async (req, res) => {
 
     const exists = await pool.request()
       .input("teacher_id", sql.Int, teacher_id).input("subject_id", sql.Int, subject_id).input("class_id", sql.Int, class_id)
-      .query(`SELECT id FROM TeacherSubjects WHERE teacher_id = @teacher_id AND subject_id = @subject_id AND class_id = @class_id`);
+      .query(`SELECT id FROM e_assessment_markers WHERE teacher_id = @teacher_id AND subject_id = @subject_id AND class_id = @class_id`);
     if (exists.recordset.length > 0) return res.status(400).json({ message: "Teacher already assigned" });
 
     await pool.request()
       .input("teacher_id", sql.Int, teacher_id).input("subject_id", sql.Int, subject_id).input("class_id", sql.Int, class_id)
-      .query(`INSERT INTO TeacherSubjects (teacher_id, subject_id, class_id) VALUES (@teacher_id, @subject_id, @class_id)`);
+      .input("by", sql.Int, toInt(req.user?.id) || null)
+      .query(`INSERT INTO e_assessment_markers (teacher_id, subject_id, class_id, created_by) VALUES (@teacher_id, @subject_id, @class_id, @by)`);
 
     const names = await pool.request()
       .input("subject_id", sql.Int, subject_id).input("class_id", sql.Int, class_id)
@@ -4672,7 +4692,7 @@ const assignTeacher = async (req, res) => {
 
     await notifyOne(pool, teacher_id, "Teachers", {
       title: "New Class Allocation",
-      message: `You've been allocated to mark ${subject_name || "a subject"} for ${class_name || "a class"}.`,
+      message: `You've been allocated to mark ${subject_name || "a subject"} e-assessments for ${class_name || "a class"}.`,
       type: "allocation",
     });
 
@@ -4705,12 +4725,12 @@ const assignTeachersBulk = async (req, res) => {
     }
     // Only validated integers are inlined (never user text).
     const r = await pool.request().query(`
-      INSERT INTO TeacherSubjects (teacher_id, subject_id, class_id)
+      INSERT INTO e_assessment_markers (teacher_id, subject_id, class_id)
       OUTPUT inserted.id, inserted.teacher_id, inserted.subject_id, inserted.class_id
       SELECT t.id, s.id, c.id
       FROM Teachers t CROSS JOIN Subjects s CROSS JOIN Classes c
       WHERE t.id IN (${teacherIds.join(",")}) AND s.id IN (${subjectIds.join(",")}) AND c.id IN (${classIds.join(",")})
-        AND NOT EXISTS (SELECT 1 FROM TeacherSubjects x WHERE x.teacher_id = t.id AND x.subject_id = s.id AND x.class_id = c.id)
+        AND NOT EXISTS (SELECT 1 FROM e_assessment_markers x WHERE x.teacher_id = t.id AND x.subject_id = s.id AND x.class_id = c.id)
     `);
     const perTeacher = {};
     for (const row of r.recordset || []) perTeacher[row.teacher_id] = (perTeacher[row.teacher_id] || 0) + 1;
@@ -4720,14 +4740,14 @@ const assignTeachersBulk = async (req, res) => {
       try {
         await notifyOne(pool, Number(tid), "Teachers", {
           title: "New Class Allocation",
-          message: `You've been allocated ${count} new subject/class assignment${count === 1 ? "" : "s"} to mark.`,
+          message: `You've been allocated ${count} new subject/class assignment${count === 1 ? "" : "s"} to mark in E-Assessments.`,
           type: "allocation",
         });
       } catch (_) { /* a failed notification must not undo the assignments */ }
     }
     const batchId = await safeRecord(pool, {
-      kind: "teacher_subject", summary: `Assigned ${created} teacher/subject/class combination(s) to ${Object.keys(perTeacher).length} teacher(s)`, userId: req.user?.id,
-      changes: (r.recordset || []).map((x) => ({ kind: "ts_added", target_id: x.id, teacher_id: x.teacher_id, subject_id: x.subject_id, class_id: x.class_id })),
+      kind: "ea_marker", summary: `E-assessment markers: assigned ${created} teacher/subject/class combination(s) to ${Object.keys(perTeacher).length} teacher(s)`, userId: req.user?.id,
+      changes: (r.recordset || []).map((x) => ({ kind: "em_added", target_id: x.id, teacher_id: x.teacher_id, subject_id: x.subject_id, class_id: x.class_id })),
     });
     res.json({ success: true, created, skipped: combos - created, teachers: Object.keys(perTeacher).length, batch_id: batchId });
   } catch (err) {
@@ -4742,7 +4762,7 @@ const getAssignedTeachers = async (req, res) => {
     const result = await pool.request().query(`
       SELECT ts.id, ts.teacher_id, t.name AS teacher_name, t.email, t.staffId,
              ts.subject_id, s.name AS subject_name, ts.class_id, c.name AS class_name
-      FROM TeacherSubjects ts
+      FROM e_assessment_markers ts
       LEFT JOIN Teachers t ON ts.teacher_id = t.id
       LEFT JOIN Subjects s ON ts.subject_id = s.id
       LEFT JOIN Classes c ON ts.class_id = c.id
@@ -4752,6 +4772,26 @@ const getAssignedTeachers = async (req, res) => {
   } catch (err) {
     console.error("GET ASSIGNED TEACHERS ERROR:", err);
     res.status(500).json({ success: false, message: "Failed to fetch assigned teachers" });
+  }
+};
+
+/* update 83: POST /admin/markers/copy-teaching { teacher_ids? } -> fill the e-assessment markers list from
+   Who teaches what (only rows not on it yet). The admin then edits it here; Who teaches what is not changed. */
+const copyMarkersFromTeaching = async (req, res) => {
+  try {
+    const pool = req.pool;
+    const added = await eaMarkers.copyFromTeaching(pool, { teacherIds: Array.isArray(req.body?.teacher_ids) ? req.body.teacher_ids : null });
+    const batchId = added.length ? await safeRecord(pool, {
+      kind: "ea_marker", summary: `E-assessment markers: copied ${added.length} row(s) from Who teaches what`, userId: req.user?.id,
+      changes: added.map((x) => ({ kind: "em_added", target_id: x.id, teacher_id: x.teacher_id, subject_id: x.subject_id, class_id: x.class_id })),
+    }) : null;
+    res.json({
+      success: true, created: added.length, batch_id: batchId,
+      message: added.length ? `Copied ${added.length} row(s) from Who teaches what. Edit them here as you need.` : "Nothing new to copy: every Who teaches what row is already on this list.",
+    });
+  } catch (err) {
+    console.error("COPY MARKERS FROM TEACHING ERROR:", err);
+    res.status(500).json({ message: "Could not copy from Who teaches what" });
   }
 };
 
@@ -4765,15 +4805,15 @@ const deleteAssignments = async (req, res) => {
     // remember what is being removed so it can be put back with Undo
     const gone = [];
     for (const part of (function* () { for (let i = 0; i < wanted.length; i += 1000) yield wanted.slice(i, i + 1000); })()) {
-      const r = await pool.request().query(`SELECT id, teacher_id, subject_id, class_id FROM TeacherSubjects WHERE id IN (${part.join(",")})`);
+      const r = await pool.request().query(`SELECT id, teacher_id, subject_id, class_id FROM e_assessment_markers WHERE id IN (${part.join(",")})`);
       gone.push(...(r.recordset || []));
     }
     for (const id of ids) {
-      await pool.request().input("id", sql.Int, id).query(`DELETE FROM TeacherSubjects WHERE id = @id`);
+      await pool.request().input("id", sql.Int, id).query(`DELETE FROM e_assessment_markers WHERE id = @id`);
     }
     const batchId = await safeRecord(pool, {
-      kind: "teacher_subject", summary: `Removed ${gone.length} teacher/subject/class assignment(s)`, userId: req.user?.id,
-      changes: gone.map((x) => ({ kind: "ts_removed", target_id: x.id, teacher_id: x.teacher_id, subject_id: x.subject_id, class_id: x.class_id })),
+      kind: "ea_marker", summary: `E-assessment markers: removed ${gone.length} teacher/subject/class assignment(s)`, userId: req.user?.id,
+      changes: gone.map((x) => ({ kind: "em_removed", target_id: x.id, teacher_id: x.teacher_id, subject_id: x.subject_id, class_id: x.class_id })),
     });
 
     // the teacher no longer marks these classes -> their pending submissions go back to "unassigned"
@@ -4983,6 +5023,7 @@ const deleteAssessments = async (req, res) => {
 const getAllSubmissions = async (req, res) => {
   try {
     const pool = req.pool;
+    await setterMarking.allocateToSetter(pool); // update 83: teacher-set approved assessments are marked by their setter
     const result = await pool.request().query(`
       SELECT
   s.id, s.e_assessment_id, s.student_id, s.submitted_at, s.status, s.score,
@@ -5047,10 +5088,16 @@ const getAssessmentSubmissions = async (req, res) => {
     // this join/filter, every teacher saw every submission for the
     // assessment regardless of who admin assigned it to.
     const isTeacher = req.user?.role === "teacher";
+    await setterMarking.allocateToSetter(pool, { assessmentId }); // update 83: the setter marks their approved assessment
 
     const request = pool.request().input("assessmentId", sql.Int, assessmentId);
     if (isTeacher) request.input("teacherId", sql.Int, toInt(req.user.id));
 
+    // update 83: the photo and returned-answer counts used to be correlated subqueries run once per
+    // submission (each one scanned e_assessment_violation_photos, which had no index on
+    // assessment + student), and the teacher filter searched every assessment's allocations. With a
+    // few hundred scripts that hit the 45 s request timeout. Now each count is aggregated ONCE for
+    // this assessment, and the teacher filter is limited to this assessment's allocations.
     const result = await request.query(`
       SELECT
         s.id,
@@ -5065,17 +5112,23 @@ const getAssessmentSubmissions = async (req, res) => {
         s.admin_comment,
         a.total_marks AS total_marks,
         st.name AS student_name,
-        (SELECT COUNT(*) FROM e_assessment_violation_photos vp
-          WHERE vp.e_assessment_id = s.e_assessment_id AND vp.student_id = s.student_id) AS photo_count,
+        ISNULL(vp.n, 0) AS photo_count,
         -- answers the admin pushed back for re-marking (Suggested Remarks) that are still waiting
-        (SELECT COUNT(*) FROM e_assessment_answers ra
-          WHERE ra.submission_id = s.id AND ra.return_status = 'pending'
-          ${isTeacher ? "AND ra.returned_to = @teacherId" : ""}) AS returned_pending
+        ISNULL(rp.n, 0) AS returned_pending
       FROM e_assessment_submissions s
       LEFT JOIN e_assessments a ON a.id = s.e_assessment_id
       LEFT JOIN Students st ON st.id = s.student_id
+      LEFT JOIN (
+        SELECT student_id, COUNT(*) AS n FROM e_assessment_violation_photos
+        WHERE e_assessment_id = @assessmentId GROUP BY student_id
+      ) vp ON vp.student_id = s.student_id
+      LEFT JOIN (
+        SELECT ra.submission_id, COUNT(*) AS n FROM e_assessment_answers ra
+        WHERE ra.return_status = 'pending' ${isTeacher ? "AND ra.returned_to = @teacherId" : ""}
+        GROUP BY ra.submission_id
+      ) rp ON rp.submission_id = s.id
       WHERE s.e_assessment_id = @assessmentId
-      ${isTeacher ? "AND " + TEACHER_SUB_ACCESS : ""}
+      ${isTeacher ? "AND " + TEACHER_SUB_ACCESS_ONE : ""}
       ORDER BY s.id DESC
     `);
     res.json({ success: true, submissions: result.recordset });
@@ -5204,6 +5257,7 @@ const getAllSubmissionsForMarking = async (req, res) => {
     // the assessment. Admin/sub_admin (who don't hit this teacher-only
     // route in practice) fall back to the unfiltered query.
     const isTeacher = req.user?.role === "teacher";
+    await setterMarking.allocateToSetter(pool, { assessmentId: e_assessmentId }); // update 83
     const request = pool.request().input("e_assessmentId", sql.Int, e_assessmentId);
     if (isTeacher) request.input("teacherId", sql.Int, toInt(req.user.id));
 
@@ -6626,14 +6680,7 @@ const updateGradingSystem = async (req, res) => {
    GET  /counts-options                -> { exams } Main Examinations an assessment can count towards
    PUT  /admin/:id/counts-to-exam  { counts_to_exam_id, counts_to_weight } (admins, any time)
 ========================================================================= */
-const teacherPairs = async (pool, teacherId) => {
-  const r = await pool.request().input("t", sql.Int, toInt(teacherId)).query(`
-    SELECT DISTINCT ts.subject_id, s.name AS subject, ts.class_id, c.name AS class_name
-    FROM TeacherSubjects ts JOIN Subjects s ON s.id = ts.subject_id JOIN Classes c ON c.id = ts.class_id
-    WHERE ts.teacher_id = @t
-    ORDER BY c.name, s.name`);
-  return r.recordset || [];
-};
+const teacherPairs = (pool, teacherId) => eaMarkers.pairsFor(pool, toInt(teacherId)); // update 83: the e-assessment list
 
 const getTeacherSetup = async (req, res) => {
   try {
@@ -6800,7 +6847,7 @@ module.exports = {
   getDeviceAccess, allowDevice, revokeDevice, downloadAttendancePdf,
 
   // support data
-  getClasses, getSubjects, getTeachers, assignTeacher, assignTeachersBulk, getAssignedTeachers,
+  getClasses, getSubjects, getTeachers, assignTeacher, assignTeachersBulk, getAssignedTeachers, copyMarkersFromTeaching,
 
   // submissions / marking
   getAllSubmissions, getAssessmentSubmissions, getSubmissionForMarking, getAllSubmissionsForMarking,

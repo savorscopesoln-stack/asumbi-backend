@@ -25,7 +25,8 @@
 const sql = require("mssql");
 
 const MODE = { SUBMISSION: "submission", QUESTION: "question" };
-const KINDS = new Set(["sub", "ans", "ts_added", "ts_removed"]);
+// ts_* = Who teaches what (TeacherSubjects); em_* = the e-assessment markers list (update 83, e_assessment_markers)
+const KINDS = new Set(["sub", "ans", "ts_added", "ts_removed", "em_added", "em_removed"]);
 const CHUNK = 400;
 
 /** "More teachers than submissions -> split by questions." */
@@ -236,6 +237,29 @@ async function undoBatch(pool, batchId, userId) {
     changedSince += part.length - (ins.recordset || []).length;
   }
 
+  // e-assessment markers rows that were ADDED -> remove them; REMOVED -> put them back (update 83)
+  const emAdded = ints(rows.filter((r) => r.kind === "em_added").map((r) => r.target_id));
+  for (const part of chunks(emAdded, 1000)) {
+    const del = await pool.request().query(`DELETE FROM e_assessment_markers OUTPUT deleted.id WHERE id IN (${part.join(",")})`);
+    restored += (del.recordset || []).length;
+    changedSince += part.length - (del.recordset || []).length;
+  }
+  const emRemoved = rows.filter((r) => r.kind === "em_removed" && r.teacher_id && r.subject_id && r.class_id);
+  for (const part of chunks(emRemoved, 300)) {
+    const values = part.map((r) => `(${Number(r.teacher_id)}, ${Number(r.subject_id)}, ${Number(r.class_id)})`).join(",");
+    const ins = await pool.request().query(`
+      INSERT INTO e_assessment_markers (teacher_id, subject_id, class_id)
+      OUTPUT inserted.id
+      SELECT v.t, v.s, v.c
+      FROM (VALUES ${values}) AS v(t, s, c)
+      INNER JOIN Teachers t ON t.id = v.t
+      INNER JOIN Subjects s ON s.id = v.s
+      INNER JOIN Classes c ON c.id = v.c
+      WHERE NOT EXISTS (SELECT 1 FROM e_assessment_markers x WHERE x.teacher_id = v.t AND x.subject_id = v.s AND x.class_id = v.c)`);
+    restored += (ins.recordset || []).length;
+    changedSince += part.length - (ins.recordset || []).length;
+  }
+
   await pool.request().input("id", sql.Int, batchId).input("by", sql.Int, userId || null)
     .query(`UPDATE e_assessment_assignment_batches SET undone_at = GETDATE(), undone_by = @by WHERE id = @id`);
 
@@ -247,7 +271,8 @@ async function undoBatch(pool, batchId, userId) {
    subject/class assignment is removed. Work a teacher has ALREADY marked stays
    with them: only submissions still waiting (status submitted / empty) and
    answers with no mark yet go back to "unassigned".
-   opts: { subjectName, teacherIds?: number[], classNames?: string[] | null }
+   opts: { subjectName, teacherIds?: number[], classNames?: string[] | null, keepOwn?: boolean }
+     keepOwn     — leave the scripts of assessments the teacher set themselves (update 83)
      teacherIds  — only recall from these teachers (default: every teacher)
      classNames  — only recall submissions of students in these classes
                    (default / null: every class)
@@ -268,6 +293,7 @@ async function recallAssigned(pool, opts) {
     ? `AND EXISTS (SELECT 1 FROM Students st WHERE st.id = ${subAlias}.student_id AND st.studentClass IN (${classes.map((_, i) => `@c${i}`).join(",")}))`
     : "";
   const notMarked = (subAlias) => `(${subAlias}.status IS NULL OR ${subAlias}.status = 'submitted')`;
+  const ownClause = (asgAlias) => (opts.keepOwn ? `AND NOT (a.created_by_role = 'teacher' AND a.teacher_id = ${asgAlias}.teacher_id)` : "");
   const perTeacher = {};
   const bump = (rows) => (rows || []).forEach((r) => { perTeacher[r.teacher_id] = (perTeacher[r.teacher_id] || 0) + 1; });
 
@@ -279,6 +305,7 @@ async function recallAssigned(pool, opts) {
     INNER JOIN e_assessments a ON a.id = s.e_assessment_id
     WHERE a.subject = @subject AND ${notMarked("s")}
       ${teachers.length ? `AND aa.teacher_id IN (${teachers.join(",")})` : ""}
+      ${ownClause("aa")}
       ${classClause("s")}`);
   bump(subs.recordset);
 
@@ -291,14 +318,16 @@ async function recallAssigned(pool, opts) {
     INNER JOIN e_assessments a ON a.id = s.e_assessment_id
     WHERE a.subject = @subject AND an.marks_awarded IS NULL AND ${notMarked("s")}
       ${teachers.length ? `AND ax.teacher_id IN (${teachers.join(",")})` : ""}
+      ${ownClause("ax")}
       ${classClause("s")}`);
   bump(ansRes.recordset);
 
   return { submissions: (subs.recordset || []).length, answers: (ansRes.recordset || []).length, perTeacher };
 }
 
-/* A (teacher, subject, class) assignment was removed -> that teacher's pending
-   work for it goes back to unassigned.
+/* A (teacher, subject, class) row of the E-ASSESSMENT MARKERS list was removed -> that teacher's pending
+   work for it goes back to unassigned (update 83: Who teaches what no longer does this). The scripts of an
+   assessment the teacher set themselves stay with them.
    removed: [{ teacher_id, subject_id, class_id }]  (rows already deleted).
    • classes the teacher STILL has for that subject keep their submissions;
    • if the teacher has no class left for the subject, everything pending in
@@ -328,7 +357,7 @@ async function unassignAfterRemoval(pool, removed) {
     const subject = subjectName[g.subject_id];
     if (!subject) continue;
     const left = await pool.request().input("t", sql.Int, g.teacher_id).input("s", sql.Int, g.subject_id)
-      .query(`SELECT c.name FROM TeacherSubjects ts LEFT JOIN Classes c ON c.id = ts.class_id WHERE ts.teacher_id = @t AND ts.subject_id = @s`);
+      .query(`SELECT c.name FROM e_assessment_markers ts LEFT JOIN Classes c ON c.id = ts.class_id WHERE ts.teacher_id = @t AND ts.subject_id = @s`);
     const stillTeaches = new Set((left.recordset || []).map((x) => String(x.name || "").toLowerCase()));
     const fullyRemoved = (left.recordset || []).length === 0;
 
@@ -338,7 +367,7 @@ async function unassignAfterRemoval(pool, removed) {
         .filter((n) => !stillTeaches.has(String(n).toLowerCase()));
       if (!classNames.length) continue;
     }
-    const rec = await recallAssigned(pool, { subjectName: subject, teacherIds: [g.teacher_id], classNames });
+    const rec = await recallAssigned(pool, { subjectName: subject, teacherIds: [g.teacher_id], classNames, keepOwn: true });
     out.submissions += rec.submissions;
     out.answers += rec.answers;
     Object.entries(rec.perTeacher).forEach(([t, n]) => { out.perTeacher[t] = (out.perTeacher[t] || 0) + n; });

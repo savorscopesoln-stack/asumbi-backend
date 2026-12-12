@@ -26,7 +26,7 @@ test("class teacher: one per class; the first row is kept (stamp stays), extras 
   assert.strictEqual(T.pairsLine([1, 2, 3, 4, 5, 6].map((i) => ({ subject: `S${i}`, class_name: "C" })), 4), "S1 in C, S2 in C, S3 in C, S4 in C and 2 more");
 });
 
-test("setCell: removes with undo history + unassigns marking work, adds only real teachers, tells each teacher", async () => {
+test("setCell: removes with undo history (e-assessment marking left alone, update 83), adds only real teachers, tells each teacher", async () => {
   const pool = makeMockPool([
     ["SELECT id, teacher_id FROM TeacherSubjects WHERE class_id = @c AND subject_id = @s", () => [{ id: 11, teacher_id: 5 }, { id: 12, teacher_id: 6 }]],
     ["DELETE FROM TeacherSubjects OUTPUT deleted.id", () => [{ id: 12, teacher_id: 6, subject_id: 2, class_id: 3 }]],
@@ -41,6 +41,7 @@ test("setCell: removes with undo history + unassigns marking work, adds only rea
   assert.ok(sqls.some((q) => /DELETE FROM TeacherSubjects OUTPUT .* WHERE id IN \(12\)/.test(q)), "only teacher 6's entry is removed");
   assert.ok(sqls.some((q) => q.includes("FROM Teachers t CROSS JOIN Subjects s CROSS JOIN Classes c WHERE t.id IN (7) AND s.id IN (2) AND c.id IN (3)")), "teacher 7 added, only if the ids exist");
   assert.ok(sqls.some((q) => /e_assessment_assignment_batches/i.test(q)), "kept in the undo history");
+  assert.ok(!sqls.some((q) => /DELETE aa OUTPUT|DELETE ax OUTPUT|e_assessment_markers/.test(q)), "Who teaches what never takes e-assessment marking back (update 83)");
   assert.ok(sqls.some((q) => /You no longer teach Mathematics in Form 2 East|Notifications/i.test(q)), "the teacher is told");
   const bad = await T.setCell(pool, { classId: "x", subjectId: 2, teacherIds: [] }, 1);
   assert.strictEqual(bad.ok, false);

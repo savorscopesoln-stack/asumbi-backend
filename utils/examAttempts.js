@@ -193,6 +193,8 @@ async function persistAttemptNow(pool, { assessmentId, studentId, answers, auto 
     await transaction.commit();
     // Manual split marking: send this paper's answers to the teachers the admin named.
     await require("./questionSplit").applyRulesToSubmission(pool, submissionId);
+    // update 83: a teacher's approved assessment is marked by that teacher (never throws)
+    await require("./eaSetterMarking").allocateToSetter(pool, { submissionId });
     return { ok: true, submissionId };
   } catch (err) {
     try { await transaction.rollback(); } catch (_) {}

@@ -642,6 +642,8 @@ const pushResults = async (req, res) => {
     }
 
     await transaction.commit();
+    // update 83: a teacher's approved assessment -> the synced scripts go to the teacher who set it (never throws)
+    if (inserted) await require("../utils/eaSetterMarking").allocateToSetter(pool, { assessmentId: assessment_id });
 
     await pool.request()
       .input("device_id", sql.Int, deviceId)
