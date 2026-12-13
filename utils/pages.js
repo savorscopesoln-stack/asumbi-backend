@@ -47,6 +47,9 @@ const PAGE_KEYS = [
   "Discipline",
   "Counselling",
   "Sick bay",
+  // update 93: the librarian (catalogue, lend/return by QR or ISBN, lost books to fees) and the storekeeper (stores, meal cost, assets)
+  "Library",
+  "Stores",
 ];
 
 /* Keep only valid, de-duplicated page keys from whatever was submitted. */

@@ -1300,6 +1300,9 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
     `);
     /* update 91: discipline, counselling and the sick bay (services/care/schema.js). */
     await require("../services/care/schema").ensureCareSchema(pool);
+    /* update 93: the library and stores & assets (services/library/schema.js, services/stores/schema.js). */
+    await require("../services/library/schema").ensureLibrarySchema(pool);
+    await require("../services/stores/schema").ensureStoresSchema(pool);
     /* update 88: a leave whose student was scanned back in is finished ('returned'). Before this the
        gate only wrote reentry_time and the leave kept showing as an active permit. Closes the old ones;
        touches nothing once they are all closed. */
