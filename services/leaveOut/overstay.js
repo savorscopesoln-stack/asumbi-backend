@@ -287,5 +287,6 @@ function startLeaveOverstayScheduler(getPool, listTenantKeys) {
 module.exports = {
   WARN_BEFORE_MS, PARENT_AFTER_MS, STALE_MS, STAGE_COLUMN,
   expectedReturn, dueNotices, officeCanSee, fmtTime,
+  firstName, typeLabel, guardianContacts, schoolContact, // update 89: shared with services/leaveOut/outside.js
   runOverstayChecks, tellParentReturned, startLeaveOverstayScheduler,
 };

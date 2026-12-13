@@ -1015,6 +1015,47 @@ module.exports = (poolPromise, sql) => {
     }
   });
 
+  /* ================= STUDENTS OUTSIDE (update 89) =================
+     Live countdown list for the office, manual SMS reminders and WhatsApp numbers.
+     See services/leaveOut/outside.js. Same role scoping as GET /. */
+  router.get("/outside", authorize(...LEAVE_STAFF_ROLES), async (req, res) => {
+    try {
+      const { listOutside } = require("../services/leaveOut/outside");
+      res.setHeader("Cache-Control", "no-store");
+      res.json(await listOutside(req.pool, { role: req.user.role }));
+    } catch (err) {
+      console.log("LEAVE OUTSIDE ERROR:", err.message);
+      res.status(500).json({ message: "Could not load the students outside", rows: [] });
+    }
+  });
+
+  router.put("/contacts/:studentId", authorize(...LEAVE_STAFF_ROLES), async (req, res) => {
+    try {
+      const { saveContacts } = require("../services/leaveOut/outside");
+      const actorName = await getActorDisplayName(req.pool, req.user);
+      const out = await saveContacts(req.pool, req.params.studentId, req.body, actorName);
+      res.status(out.status).json(out.body);
+    } catch (err) {
+      console.log("LEAVE CONTACTS ERROR:", err.message);
+      res.status(500).json({ message: "Could not save the WhatsApp numbers" });
+    }
+  });
+
+  router.post("/:id/remind", authorize(...LEAVE_STAFF_ROLES), async (req, res) => {
+    try {
+      const { sendReminder } = require("../services/leaveOut/outside");
+      const actorName = await getActorDisplayName(req.pool, req.user);
+      const out = await sendReminder(req.pool, {
+        leaveId: req.params.id, to: req.body && req.body.to, message: req.body && req.body.message,
+        role: req.user.role, actorName, actorId: req.user.id, tenant: req.tenant || "default",
+      });
+      res.status(out.status).json(out.body);
+    } catch (err) {
+      console.log("LEAVE REMIND ERROR:", err.message);
+      res.status(500).json({ message: "The reminder could not be sent" });
+    }
+  });
+
   /* ================= APPROVED LEAVES (report / download) =================
      Every approved / admin_granted leave, resolved to student name +
      admission number server-side so the frontend's CSV export doesn't

@@ -1072,6 +1072,10 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       ["overstay_student_at", "DATETIME NULL"],
       ["overstay_admin_at", "DATETIME NULL"],
       ["overstay_parent_at", "DATETIME NULL"],
+      // update 89: manual SMS reminders from the Students outside panel
+      ["reminder_count", "INT NULL"],
+      ["last_reminder_at", "DATETIME NULL"],
+      ["last_reminder_by_name", "NVARCHAR(200) NULL"],
     ];
     for (const [name, type] of leaveGateColumns) {
       await pool.request().query(`
@@ -1083,6 +1087,19 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
         ALTER TABLE leave_outs ADD ${name} ${type}
       `);
     }
+    /* update 89: WhatsApp numbers for a student and their parent, set from the Students outside panel
+       (services/leaveOut/outside.js). Used for "Chat on WhatsApp" links; one row per student. */
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='student_whatsapp' AND xtype='U')
+      CREATE TABLE student_whatsapp (
+        student_id INT NOT NULL PRIMARY KEY,
+        student_number NVARCHAR(30) NULL,
+        parent_number NVARCHAR(30) NULL,
+        parent_label NVARCHAR(60) NULL,
+        updated_at DATETIME NULL,
+        updated_by_name NVARCHAR(200) NULL
+      )
+    `);
     /* update 88: a leave whose student was scanned back in is finished ('returned'). Before this the
        gate only wrote reentry_time and the leave kept showing as an active permit. Closes the old ones;
        touches nothing once they are all closed. */
