@@ -167,7 +167,8 @@ function appWith({ boarding = true, lib = {} } = {}) {
   const calls = [];
   const fakeAuth = {
     protect: (req, res, next) => { const [role, id] = String(req.headers["x-test-user"] || "").split(":"); if (!role) return res.status(401).json({}); req.user = { role, id: Number(id), username: role }; next(); },
-    requirePage: (page) => (req, res, next) => (req.user.role === "admin" && page === "Registration" ? next() : res.status(403).json({ message: "forbidden" })),
+    requirePage: (page) => (req, res, next) => (((req.user.role === "admin" && ["Registration", "Students"].includes(page)) || (req.user.role === "records" && page === "Students"))
+      ? next() : res.status(403).json({ message: "forbidden" })),
   };
   const photos = {
     runPhotoUpload: async (req) => { if (req.headers["x-photo"]) req.file = { filename: "p.jpg" }; req.body = JSON.parse(req.headers["x-body"] || "{}"); },
@@ -230,4 +231,92 @@ test("routes: duplicate key from SQL Server becomes a clear 409", async () => {
     assert.strictEqual(r.status, 409);
     assert.match((await r.json()).message, /already exists/);
   } finally { srv.close(); }
+});
+
+/* ---------------- update 90: guardian 3 + Students page ▸ Missing details ---------------- */
+test("parseAdmission: up to 3 guardians; guardian 2 and 3 carry an ID number (the gate checks it at pick-up)", () => {
+  const p = adm.parseAdmission({ ...BODY, guardian2_id_no: "2233", guardian3_name: "Aunt Rose", guardian3_relationship: "Aunt", guardian3_phone: "0711 222 333", guardian3_id_no: "998877" });
+  assert.strictEqual(p.details.guardian3_name, "Aunt Rose");
+  assert.strictEqual(p.details.guardian3_id_no, "998877");
+  assert.strictEqual(p.details.guardian2_id_no, "2233");
+  for (const c of ["guardian2_id_no", "guardian3_name", "guardian3_relationship", "guardian3_phone", "guardian3_id_no"]) assert.ok(adm.DETAIL_COLS.includes(c), c);
+  assert.throws(() => adm.parseAdmission({ ...BODY, guardian3_phone: "12345" }), /guardian 3 phone/);
+  const schema = adm.SCHEMA.join("\n");
+  for (const c of ["guardian2_id_no", "guardian3_name", "guardian3_relationship", "guardian3_phone", "guardian3_id_no"]) assert.ok(schema.includes(`N'${c}'`), c);
+});
+
+test("missingOf: every admission-form field; pending admission number and year 0 count as missing", () => {
+  const keys = adm.MISSING_FIELDS.map((f) => f.key);
+  for (const k of ["photoUrl", "admissionNo", "date_of_birth", "upi_no", "residence", "guardian1_phone", "guardian2_id_no", "guardian3_phone", "blood_group", "allergies"]) assert.ok(keys.includes(k), k);
+  assert.strictEqual(new Set(keys).size, keys.length, "no duplicates");
+  const full = Object.fromEntries(adm.MISSING_FIELDS.map((f) => [f.key, "x"]));
+  assert.deepStrictEqual(adm.missingOf({ ...full, yearOfStudy: 2, admissionNo: "A1", admission_no_pending: 0 }), []);
+  const m = adm.missingOf({ ...full, yearOfStudy: 0, admissionNo: "TMP-1", admission_no_pending: 1, guardian3_phone: "  ", allergies: null });
+  assert.deepStrictEqual(m.sort(), ["admissionNo", "allergies", "guardian3_phone", "yearOfStudy"]);
+});
+
+test("parseMissingPatch: only the fields sent; photo/admission no. are never saved here; values checked", () => {
+  const p = adm.parseMissingPatch({ gender: "Female", yearOfStudy: "3", guardian3_phone: "0711222333", blood_group: "O+", residence: "day", date_of_birth: "2010-02-03", photoUrl: "/x.jpg", admissionNo: "HACK", hacker: "1" });
+  assert.deepStrictEqual(p.student, { gender: "Female", yearOfStudy: 3 });
+  assert.deepStrictEqual(p.details, { date_of_birth: "2010-02-03", residence: "day", guardian3_phone: "0711222333", blood_group: "O+" });
+  assert.throws(() => adm.parseMissingPatch({}), /at least one/);
+  assert.throws(() => adm.parseMissingPatch({ guardian1_phone: "" }), /at least one/, "blank is ignored, not a wipe");
+  assert.throws(() => adm.parseMissingPatch({ blood_group: "Z" }), /blood group/);
+  assert.throws(() => adm.parseMissingPatch({ guardian1_email: "nope" }), /guardian 1 email/);
+  assert.throws(() => adm.parseMissingPatch({ date_of_birth: "2999-01-01" }), /date of birth/);
+  assert.throws(() => adm.parseMissingPatch({ gender: "x" }), /gender/);
+});
+
+test("listMissing / patchMissing: leavers excluded; counts per field; saves Students + details in one go", async () => {
+  const m = makeMockPool([
+    ["FROM Students s LEFT JOIN student_admission_details d", () => [
+      { id: 1, name: "Achieng", admissionNo: "A1", studentClass: "Form 1", gender: "Female", yearOfStudy: 1, guardian1_phone: "0711", admission_no_pending: 0 },
+      { id: 2, name: "Baraka", admissionNo: null, studentClass: "Form 1", gender: null, yearOfStudy: 1 },
+    ]],
+    ["SELECT id FROM Students WHERE id = @id", () => [{ id: 2 }]],
+    ["UPDATE Students SET", () => []],
+    ["UPDATE student_admission_details SET", () => []],
+  ]);
+  const out = await adm.listMissing(m.pool, { studentClass: "Form 1", search: "Ba%" });
+  assert.strictEqual(out.total, 2);
+  const q = m.log[0];
+  assert.ok(q.sql.includes("NOT IN (N'graduated'") && q.sql.includes("s.studentClass = @c") && q.sql.includes("d.guardian3_phone"));
+  assert.strictEqual(q.inputs.q, "%Ba[%]%");
+  const f = Object.fromEntries(out.fields.map((x) => [x.key, x]));
+  assert.strictEqual(f.gender.missing, 1); assert.strictEqual(f.admissionNo.missing, 1); assert.strictEqual(f.guardian1_phone.missing, 1);
+  assert.strictEqual(f.photoUrl.editable, false); assert.strictEqual(f.gender.editable, true);
+  assert.ok(out.rows[1].missing.includes("gender") && out.rows[1].admissionNo === null);
+  const r = await adm.patchMissing(m.pool, 2, { gender: "Male", guardian3_name: "Aunt Rose" }, "admin");
+  assert.deepStrictEqual(r.saved, ["gender", "guardian3_name"]);
+  const up = m.log.find((l) => l.matched === "UPDATE student_admission_details SET");
+  assert.ok(up.sql.includes("INSERT INTO student_admission_details (student_id, admitted_by)") && up.sql.includes("guardian3_name = @guardian3_name"));
+  assert.ok(!up.sql.includes("guardian1_phone ="), "untouched fields are left alone");
+  const none = makeMockPool([["SELECT id FROM Students WHERE id = @id", () => []]]);
+  await assert.rejects(adm.patchMissing(none.pool, 9, { gender: "Male" }, "a"), /not found/);
+});
+
+test("routes: Missing details for the Students page (not Registration only); 400 on bad input", async () => {
+  const seen = [];
+  const { app } = appWith({ lib: {
+    listMissing: async (pool, o) => { seen.push(["list", o]); return { fields: [], total: 0, rows: [] }; },
+    patchMissing: async (pool, id, body, by) => { seen.push(["patch", id, body, by]); return { id, saved: ["gender"] }; },
+  } });
+  const { srv, base } = await listen(app);
+  try {
+    const call = (p, u, o = {}) => fetch(base + p, { ...o, headers: { "Content-Type": "application/json", "x-test-user": u, ...(o.headers || {}) } });
+    assert.strictEqual((await call("/api/admissions/missing/list?class=Form%201", "records:4")).status, 200);
+    assert.deepStrictEqual(seen[0], ["list", { studentClass: "Form 1", search: "" }]);
+    assert.strictEqual((await call("/api/admissions/missing/list", "teacher:1")).status, 403);
+    const r = await call("/api/admissions/5/details", "records:4", { method: "PATCH", body: JSON.stringify({ gender: "Male" }) });
+    assert.strictEqual(r.status, 200);
+    assert.match((await r.json()).message, /Saved 1 detail\./);
+    assert.deepStrictEqual(seen[1].slice(1), [5, { gender: "Male" }, "records"]);
+    assert.strictEqual((await call("/api/admissions/x/details", "records:4", { method: "PATCH", body: "{}" })).status, 400);
+  } finally { srv.close(); }
+  const { app: real } = appWith();
+  const s2 = await listen(real);
+  try {
+    const r = await fetch(s2.base + "/api/admissions/5/details", { method: "PATCH", headers: { "Content-Type": "application/json", "x-test-user": "admin:1" }, body: JSON.stringify({ blood_group: "Q" }) });
+    assert.strictEqual(r.status, 400);
+  } finally { s2.srv.close(); }
 });

@@ -42,6 +42,7 @@ router.post("/verify", authorize(...GATE_STAFF_ROLES), async (req, res) => {
     const result = await pool.request().input("code", sql.NVarChar, code).query(`
       SELECT lo.id, lo.student_id, lo.leave_type, lo.status, lo.reason, lo.duration,
              lo.exit_time, lo.reentry_time,
+             lo.pickup_code_hash, lo.pickup_code_sent_at, lo.pickup_code_tries,
              s.name AS student_name, s.admissionNo, s.studentClass,
              s.gender, s.phone, s.email, s.yearOfStudy, s.status AS studentStatus
       FROM leave_outs lo
@@ -74,6 +75,22 @@ router.post("/verify", authorize(...GATE_STAFF_ROLES), async (req, res) => {
       });
     }
 
+    // update 90: safe pick-up check. When the school turned it on (Welfare settings), a student going OUT on
+    // long-stay / emergency (or any) leave needs the parent's SMS code or the collector's ID details first.
+    let pickup = null;
+    if (!isOut) {
+      const P = require("../services/gate/pickup");
+      const { pickup_mode } = await require("../services/welfare/settings").getSettings(pool);
+      if (P.needsPickup(pickup_mode, leave.leave_type)) {
+        const chk = P.checkPickup(leave, req.body.pickup);
+        if (!chk.ok) {
+          if (chk.wrongCode) await P.countWrongTry(pool, leave.id);
+          return res.status(chk.status).json({ message: chk.message, ...(await P.pickupInfo(pool, leave)) });
+        }
+        pickup = chk.fields;
+      }
+    }
+
     const actorName = await getActorDisplayName(pool, req.user);
 
     // Captured explicitly (instead of relying on GETDATE()) so the exact
@@ -87,9 +104,15 @@ router.post("/verify", authorize(...GATE_STAFF_ROLES), async (req, res) => {
         .input("id", sql.Int, leave.id)
         .input("name", sql.NVarChar, actorName)
         .input("exitTime", sql.DateTime, now)
+        .input("pm", sql.NVarChar(10), pickup ? pickup.method : null)
+        .input("cn", sql.NVarChar(150), pickup ? pickup.name : null)
+        .input("ci", sql.NVarChar(40), pickup ? pickup.id_no : null)
+        .input("cr", sql.NVarChar(60), pickup ? pickup.relation : null)
+        .input("cp", sql.NVarChar(30), pickup ? pickup.phone : null)
         .query(`
           UPDATE leave_outs
-          SET exit_time = @exitTime, exit_verified_by_name = @name, gate_status = 'out'
+          SET exit_time = @exitTime, exit_verified_by_name = @name, gate_status = 'out',
+              pickup_method = @pm, collected_by_name = @cn, collected_by_id_no = @ci, collected_by_relation = @cr, collected_by_phone = @cp
           WHERE id = @id AND exit_time IS NULL
         `);
       // Round 8: two desks scanning the same code at once — only the first scan records the exit.
@@ -123,6 +146,8 @@ router.post("/verify", authorize(...GATE_STAFF_ROLES), async (req, res) => {
           exit_time: now.toISOString(),
           expected_return: expectedReturn.toISOString(),
           verified_by: actorName,
+          // update 90: who collected the student (pick-up check), printed on the exit pass
+          pickup: pickup ? { method: pickup.method, name: pickup.name, id_no: pickup.id_no, relation: pickup.relation, phone: pickup.phone } : null,
         },
       });
     }
@@ -198,6 +223,7 @@ router.get("/report", authorize(...GATE_STAFF_ROLES), async (req, res) => {
     const result = await pool.request().input("date", sql.Date, date).query(`
       SELECT lo.id, lo.leave_type, lo.reason, lo.duration, lo.gate_code, lo.gate_status,
              lo.exit_time, lo.exit_verified_by_name,
+             lo.pickup_method, lo.collected_by_name, lo.collected_by_id_no, lo.collected_by_relation,
              lo.reentry_time, lo.reentry_verified_by_name,
              s.name AS student_name, s.admissionNo, s.studentClass,
              s.gender, s.phone, s.email, s.yearOfStudy, s.status AS studentStatus
@@ -215,6 +241,56 @@ router.get("/report", authorize(...GATE_STAFF_ROLES), async (req, res) => {
   } catch (err) {
     console.error("GATE REPORT ERROR:", err);
     res.status(500).json({ date: req.query.date, rows: [] });
+  }
+});
+
+/* =========================================================
+   update 90: SAFE PICK-UP — POST /api/gate/pickup-code { code }
+   Sends a 6-digit pick-up code by SMS to the parent phones recorded at admission.
+========================================================= */
+router.post("/pickup-code", authorize(...GATE_STAFF_ROLES), async (req, res) => {
+  try {
+    const out = await require("../services/gate/pickup").sendPickupCode(req.pool, { gateCode: req.body && req.body.code, tenant: req.tenant || "default" });
+    res.status(out.status).json(out.body);
+  } catch (err) {
+    console.error("GATE PICKUP CODE ERROR:", err.message);
+    res.status(500).json({ message: "The pick-up code could not be sent" });
+  }
+});
+
+/* =========================================================
+   update 90: VISITOR LOG
+   GET  /api/gate/visitors?date=YYYY-MM-DD   that day's visitors + everyone still on site
+   POST /api/gate/visitors                    sign a visitor in
+   PUT  /api/gate/visitors/:id/out            sign them out
+========================================================= */
+router.get("/visitors", authorize(...GATE_STAFF_ROLES), async (req, res) => {
+  try {
+    res.setHeader("Cache-Control", "no-store");
+    res.json(await require("../services/gate/visitors").listVisitors(req.pool, { date: req.query.date }));
+  } catch (err) {
+    console.error("GATE VISITORS ERROR:", err.message);
+    res.status(500).json({ message: "Could not load the visitors", rows: [] });
+  }
+});
+
+router.post("/visitors", authorize(...GATE_STAFF_ROLES), async (req, res) => {
+  try {
+    const out = await require("../services/gate/visitors").signIn(req.pool, req.body, await getActorDisplayName(req.pool, req.user));
+    res.status(out.status).json(out.body);
+  } catch (err) {
+    console.error("GATE VISITOR IN ERROR:", err.message);
+    res.status(500).json({ message: "The visitor could not be signed in" });
+  }
+});
+
+router.put("/visitors/:id/out", authorize(...GATE_STAFF_ROLES), async (req, res) => {
+  try {
+    const out = await require("../services/gate/visitors").signOut(req.pool, req.params.id, await getActorDisplayName(req.pool, req.user));
+    res.status(out.status).json(out.body);
+  } catch (err) {
+    console.error("GATE VISITOR OUT ERROR:", err.message);
+    res.status(500).json({ message: "The visitor could not be signed out" });
   }
 });
 

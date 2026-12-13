@@ -38,7 +38,7 @@ const LEAVE_LINK_BY_SOURCE = {
   Users: "/leave-out",
 };
 
-module.exports = (poolPromise, sql) => {
+module.exports = (poolPromise, sql, deps = {}) => {
 
   /* ================= NAME RESOLUTION HELPER =================
      Every notification / history entry must show the *actual*
@@ -184,10 +184,18 @@ module.exports = (poolPromise, sql) => {
       // anyone. This is a full auto-approval, not just a skipped stage.
       const autoApproved = type === "emergency" && await isAutoApproveStudent(pool, student_id);
 
+      // Update 90: with "Parents approve long-stay leave first" on (Parents ▸ Settings) and a guardian phone on
+      // the admission record, a long-stay request first waits for the parent in the parent portal.
+      let parentGate = { wait: false, phones: [] };
+      if (type === "long") {
+        try { parentGate = await (deps.parentGate || require("../services/parents/portal").parentGateForNewLeave)(pool, student_id); }
+        catch { parentGate = { wait: false, phones: [] }; }
+      }
+
       const initialStatus =
         autoApproved ? "approved" :
         type === "emergency" ? "pending_subadmin2" :
-        type === "long" ? "pending_admin" :
+        type === "long" ? (parentGate.wait ? "pending_parent" : "pending_admin") :
         "pending";
 
       const studentName = await getActorDisplayName(pool, req.user);
@@ -254,6 +262,11 @@ module.exports = (poolPromise, sql) => {
           createdBySource: "Students",
           link: LEAVE_LINK_BY_SOURCE.Users,
         });
+      } else if (type === "long" && initialStatus === "pending_parent") {
+        // The parent decides first; the admins are told when the parent approves (services/parents/portal.js).
+        const tellParents = deps.tellParents || require("../services/parents/portal").tellParentsOfNewLeave;
+        Promise.resolve(tellParents(pool, { tenant: req.tenant || "default", studentName, duration: finalDuration, reason, phones: parentGate.phones }))
+          .catch((e) => console.log("[parents] long-stay SMS failed:", e.message));
       } else if (type === "long") {
         const recipients = await getUsersByRole(pool, "admin");
         await notifyUsers(pool, recipients, {
@@ -741,7 +754,7 @@ module.exports = (poolPromise, sql) => {
       // Which stages this leave_type can currently be rejected from, and
       // who's allowed to reject at that stage.
       const REJECTABLE_STAGES = {
-        long: { pending_admin: ["admin", "module_admin"] },
+        long: { pending_parent: ["admin", "module_admin"], pending_admin: ["admin", "module_admin"] },
         emergency: { pending_subadmin2: ["sub_admin_2", "admin", "module_admin"], pending_final: ["sub_admin", "admin", "module_admin"] },
         short_stay: { pending: ["admin", "sub_admin", "sub_admin_2", "module_admin"] },
       };
@@ -795,6 +808,33 @@ module.exports = (poolPromise, sql) => {
     }
   });
 
+  /* ================= SKIP THE PARENT (update 90) =================
+     A long-stay request waiting for the parent (pending_parent) — the parent cannot be reached, or has
+     already said yes on the phone. An admin moves it on to their own approval; it is recorded.
+  */
+  router.post("/:id/skip-parent", authorize("admin", "module_admin"), async (req, res) => {
+    try {
+      const pool = req.pool;
+      const note = String((req.body && req.body.note) || "").trim().slice(0, 300);
+      const actorName = await getActorDisplayName(pool, req.user);
+      const upd = await pool.request()
+        .input("id", sql.Int, req.params.id)
+        .input("by", sql.NVarChar(150), actorName)
+        .input("note", sql.NVarChar(300), note || null)
+        .query(`
+          UPDATE leave_outs
+          SET status = 'pending_admin', parent_decision = 'skipped', parent_decided_at = GETDATE(),
+              parent_decision_by = CONCAT(N'School: ', @by), parent_note = @note
+          WHERE id = @id AND status = 'pending_parent'
+        `);
+      if (upd.rowsAffected[0] === 0) return res.status(409).json({ message: "This request is no longer waiting for the parent." });
+      res.json({ message: "Moved on without the parent. It is now waiting for your approval.", status: "pending_admin" });
+    } catch (err) {
+      console.log(err);
+      res.status(500).json({ message: "Could not move the request on" });
+    }
+  });
+
   /* ================= STUDENT CANCEL =================
      A student may cancel only their own, still-pending request.
   */
@@ -816,7 +856,7 @@ module.exports = (poolPromise, sql) => {
         return res.status(403).json({ message: "You can only cancel your own leave requests." });
       }
 
-      const CANCELLABLE = ["pending", "pending_subadmin2", "pending_final", "pending_admin"];
+      const CANCELLABLE = ["pending", "pending_parent", "pending_subadmin2", "pending_final", "pending_admin"];
       if (!CANCELLABLE.includes(status)) {
         return res.status(409).json({ message: `This request can no longer be cancelled (currently ${status}).` });
       }
@@ -1041,6 +1081,21 @@ module.exports = (poolPromise, sql) => {
     }
   });
 
+  // update 90: one click reminds every overdue student (same rules as one reminder each)
+  router.post("/outside/remind-overdue", authorize(...LEAVE_STAFF_ROLES), async (req, res) => {
+    try {
+      const { remindAllOverdue } = require("../services/leaveOut/outside");
+      const actorName = await getActorDisplayName(req.pool, req.user);
+      const out = await remindAllOverdue(req.pool, {
+        to: req.body && req.body.to, role: req.user.role, actorName, actorId: req.user.id, tenant: req.tenant || "default",
+      });
+      res.status(out.status).json(out.body);
+    } catch (err) {
+      console.log("LEAVE REMIND ALL ERROR:", err.message);
+      res.status(500).json({ message: "The reminders could not be sent" });
+    }
+  });
+
   router.post("/:id/remind", authorize(...LEAVE_STAFF_ROLES), async (req, res) => {
     try {
       const { sendReminder } = require("../services/leaveOut/outside");
@@ -1109,7 +1164,7 @@ module.exports = (poolPromise, sql) => {
           COUNT(*) AS totalLeaves,
           SUM(CASE WHEN status IN ('approved','admin_granted','returned') THEN 1 ELSE 0 END) AS approvedLeaves,
           SUM(CASE WHEN status='returned' THEN 1 ELSE 0 END) AS returnedLeaves,
-          SUM(CASE WHEN status IN ('pending','pending_subadmin2','pending_final','pending_admin') THEN 1 ELSE 0 END) AS pendingLeaves,
+          SUM(CASE WHEN status IN ('pending','pending_parent','pending_subadmin2','pending_final','pending_admin') THEN 1 ELSE 0 END) AS pendingLeaves,
           SUM(CASE WHEN status IN ('denied','rejected') THEN 1 ELSE 0 END) AS deniedLeaves,
           SUM(CASE WHEN status='expired' THEN 1 ELSE 0 END) AS expiredLeaves,
           SUM(CASE WHEN status='revoked' THEN 1 ELSE 0 END) AS revokedLeaves

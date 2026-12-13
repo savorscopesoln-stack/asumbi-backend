@@ -202,6 +202,7 @@ app.set("tenantRoom", tenantRoom);
 const joinTenantRoom = (socket, token) => {
   try {
     const decoded = jwt.verify(String(token || ""), process.env.JWT_SECRET || "doravo_core_secret");
+    if (decoded?.typ === "parent") return; // update 90: parent portal sign-ins get no school realtime events
     const t = decoded?.tenant || "default";
     if (!hasTenant(t)) return;
     for (const r of socket.rooms) if (String(r).startsWith("tenant:")) socket.leave(r);
@@ -469,6 +470,9 @@ app.use("/api/register", registerRoutes);
 app.use("/api/admissions", require("./routes/admissions")()); // full student admission + hostels (protects internally: Registration page; hostels need the boarding module)
 app.use("/api/meals", protect, moduleGate("boarding"), featureGate("boarding", "meals"), requireFeesCleared("meals"), mealRoutes);
 app.use("/api/gate", protect, moduleGate("boarding"), featureGate("boarding", "gate"), gateRoutes);
+app.use("/api/welfare", protect, require("./routes/welfare")()); // update 90: pick-up check + daily summary settings, student contacts
+app.use("/api/parent", require("./routes/parentPortal")()); // update 90: parent portal (phone + code shown in the child's student account; own auth in middleware/parentAuth.js)
+app.use("/api/parent-office", protect, require("./routes/parentOffice")()); // update 90: staff side — parent messages, notices, settings
 app.use("/api/kitchen", protect, moduleGate("boarding"), featureGate("boarding", "kitchen"), kitchenRoutes);
 app.use("/api/attendance", protect, moduleGate("attendance"), attendanceRoutes);
 // QR + face check-in, RFID card scanning and class reports with face photos (protects internally).
@@ -585,6 +589,7 @@ require("./utils/billing/service").startBillingScheduler(getPool, listTenantKeys
 require("./services/attendanceCheckin/scheduler").startAttendancePhotoCleaner(getPool, listTenantKeys);
 // Update 88: leave-out overstay notices: student 30 min before the return time, office at it, parent a day after.
 require("./services/leaveOut/overstay").startLeaveOverstayScheduler(getPool, jobScope.keysFor("leaveOverstay"));
+require("./services/welfare/dailySummary").startDailySummaryScheduler(getPool, jobScope.keysFor("dailySummary")); // update 90
 // Offline exams: room copies no student upload claimed within 48 h become the submission.
 const offlineExamKeys = jobScope.keysFor("offlineExams");
 setInterval(() => {

@@ -104,13 +104,13 @@ function createRepo(pool) {
       const list = classes.map((c, i) => { req.input(`c${i}`, sql.NVarChar(100), c); return `@c${i}`; }).join(",");
       const r = await req.query(hasDetails
         ? `SELECT s.id, s.name, s.admissionNo, s.studentClass, s.phone, s.email,
-                  d.residence, d.guardian1_name, d.guardian1_phone, d.guardian2_phone, d.guardian1_email
+                  d.residence, d.guardian1_name, d.guardian1_phone, d.guardian2_phone, d.guardian3_phone, d.guardian1_email
              FROM Students s LEFT JOIN student_admission_details d ON d.student_id = s.id
             WHERE s.status <> 'graduated' AND s.studentClass IN (${list})
             ORDER BY s.studentClass, s.name`
         : `SELECT s.id, s.name, s.admissionNo, s.studentClass, s.phone, s.email,
                   CAST(NULL AS NVARCHAR(10)) AS residence, CAST(NULL AS NVARCHAR(150)) AS guardian1_name,
-                  CAST(NULL AS NVARCHAR(30)) AS guardian1_phone, CAST(NULL AS NVARCHAR(30)) AS guardian2_phone,
+                  CAST(NULL AS NVARCHAR(30)) AS guardian1_phone, CAST(NULL AS NVARCHAR(30)) AS guardian2_phone, CAST(NULL AS NVARCHAR(30)) AS guardian3_phone,
                   CAST(NULL AS NVARCHAR(150)) AS guardian1_email
              FROM Students s
             WHERE s.status <> 'graduated' AND s.studentClass IN (${list})

@@ -101,6 +101,10 @@ const protect = (req, res, next) => {
       return res.status(401).json({ success: false, message: "This is a download link, not a login." });
     }
     /* Contributors marketplace (update 33): an independent contributor's login works ONLY on /api/market. */
+    /* Parent portal (update 90): a parent's phone sign-in works ONLY on /api/parent and the fees parent routes. */
+    if (decoded?.typ === "parent") {
+      return res.status(401).json({ success: false, message: "This is a parent portal sign-in, not a school login." });
+    }
     if (decoded?.typ === "market-contributor") {
       return res.status(401).json({ success: false, message: "This is a Doravo contributor login, not a school login." });
     }

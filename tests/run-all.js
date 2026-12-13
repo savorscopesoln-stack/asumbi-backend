@@ -211,6 +211,8 @@ require("./u71Wallet.test.js");
 require("./u72SendMoney.test.js");
 require("./leaveOverstay.test.js"); // update 88: returned leaves closed; overstay notices
 require("./leaveOutside.test.js"); // update 89: students outside — countdown list, SMS reminders, WhatsApp numbers
+require("./welfareGate.test.js"); // update 90: pick-up check, visitor log, daily summary, contacts, remind all overdue
+require("./parentPortal.test.js"); // update 90: parent portal — phone sign-in, children, fees, results, leave approval, messages, notices
 
 // If any test promise never settles, Node's event loop simply empties and the
 // process exits with code 0 and NO summary — a silent false pass. Detect it.

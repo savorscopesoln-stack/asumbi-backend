@@ -117,6 +117,18 @@ function createAdmissionsRouter(deps = {}) {
     if (res.statusCode >= 400 && photoUrl) { try { photos.deletePhotoByUrl(photoUrl); } catch { /* best effort */ } }
   });
 
+  /* ---------------- missing details (update 90: Students page ▸ Missing details) ----------------
+     Same people as the Students page (page key "Students"); saves only the fields sent. */
+  const studentsStaff = [auth.protect, auth.requirePage("Students")];
+  router.get("/missing/list", ...studentsStaff, wrap(async (req) => lib.listMissing(req.pool, {
+    studentClass: String(req.query.class || "").trim(), search: String(req.query.search || "").trim(),
+  })));
+  router.patch("/:id/details", ...studentsStaff, wrap(async (req) => {
+    const sid = id(req.params.id);
+    const r = await lib.patchMissing(req.pool, sid, req.body || {}, actor(req));
+    return { ...r, message: `Saved ${r.saved.length} detail${r.saved.length === 1 ? "" : "s"}.` };
+  }));
+
   /* ---------------- register / record ---------------- */
   router.get("/", ...staff, wrap(async (req) => ({
     students: await lib.listAdmissions(req.pool, {

@@ -28,10 +28,10 @@ async function guardianPhones(pool, studentId) {
   try {
     const r = await pool.request().input("sid", sql.Int, studentId).query(`
       IF OBJECT_ID(N'student_admission_details', N'U') IS NOT NULL
-        SELECT guardian1_phone, guardian2_phone FROM student_admission_details WHERE student_id = @sid
-      ELSE SELECT TOP 0 CAST(NULL AS NVARCHAR(30)) AS guardian1_phone, CAST(NULL AS NVARCHAR(30)) AS guardian2_phone`);
+        SELECT guardian1_phone, guardian2_phone, guardian3_phone FROM student_admission_details WHERE student_id = @sid
+      ELSE SELECT TOP 0 CAST(NULL AS NVARCHAR(30)) AS guardian1_phone, CAST(NULL AS NVARCHAR(30)) AS guardian2_phone, CAST(NULL AS NVARCHAR(30)) AS guardian3_phone`);
     const row = (r.recordset || [])[0];
-    return row ? [row.guardian1_phone, row.guardian2_phone] : [];
+    return row ? [row.guardian1_phone, row.guardian2_phone, row.guardian3_phone] : [];
   } catch (e) {
     return [];
   }

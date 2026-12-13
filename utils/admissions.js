@@ -122,6 +122,11 @@ const SCHEMA = [
    EXEC(N'CREATE UNIQUE INDEX UX_hostel_alloc_bed ON hostel_allocations (room_id, bed_no) WHERE status = N''active''')`,
   `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'UX_hostel_alloc_student' AND object_id = OBJECT_ID(N'hostel_allocations'))
    EXEC(N'CREATE UNIQUE INDEX UX_hostel_alloc_student ON hostel_allocations (student_id) WHERE status = N''active''')`,
+  // update 90: up to 3 guardians — an ID number for guardian 2 and a whole third guardian (safe pick-up checks IDs)
+  ...[["guardian2_id_no", "NVARCHAR(30)"], ["guardian3_name", "NVARCHAR(150)"], ["guardian3_relationship", "NVARCHAR(40)"],
+    ["guardian3_phone", "NVARCHAR(30)"], ["guardian3_id_no", "NVARCHAR(30)"]].map(([c, t]) => `IF OBJECT_ID(N'student_admission_details', N'U') IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'student_admission_details') AND name = N'${c}')
+   ALTER TABLE student_admission_details ADD ${c} ${t} NULL`),
   // Admission number "left for later": make Students.admissionNo NULL-able when nothing depends on it.
   // Same type and length; any failure (index / constraint on the column) is ignored and the placeholder
   // fallback is used instead (see file header).
@@ -217,7 +222,8 @@ function parseAdmission(body = {}, { requireAll = true } = {}) {
   if (requireAll && !g1phone) errs.push("parent / guardian phone");
   const phoneOk = (p) => !p || /^(\+?254|0)[17]\d{8}$/.test(p.replace(/[\s-]/g, ""));
   if (!phoneOk(g1phone)) errs.push("a valid parent / guardian phone (07XX or 01XX)");
-  if (!phoneOk(clean(body.guardian2_phone, 30))) errs.push("a valid second contact phone");
+  if (!phoneOk(clean(body.guardian2_phone, 30))) errs.push("a valid guardian 2 phone");
+  if (!phoneOk(clean(body.guardian3_phone, 30))) errs.push("a valid guardian 3 phone");
   if (!phoneOk(phone)) errs.push("a valid student phone");
   const dob = isoDate(body.date_of_birth);
   if (body.date_of_birth && !dob) errs.push("a valid date of birth");
@@ -242,6 +248,9 @@ function parseAdmission(body = {}, { requireAll = true } = {}) {
     guardian1_alt_phone: d("guardian1_alt_phone", 30), guardian1_email: d("guardian1_email", 150), guardian1_id_no: d("guardian1_id_no", 30),
     guardian1_occupation: d("guardian1_occupation", 100),
     guardian2_name: d("guardian2_name", 150), guardian2_relationship: d("guardian2_relationship", 40), guardian2_phone: d("guardian2_phone", 30),
+    guardian2_id_no: d("guardian2_id_no", 30),
+    guardian3_name: d("guardian3_name", 150), guardian3_relationship: d("guardian3_relationship", 40), guardian3_phone: d("guardian3_phone", 30),
+    guardian3_id_no: d("guardian3_id_no", 30),
     medical_conditions: d("medical_conditions", 500), allergies: d("allergies", 300), special_needs: d("special_needs", 300),
     blood_group: ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].includes(body.blood_group) ? body.blood_group : null,
     notes: d("notes", 1000),
@@ -260,7 +269,8 @@ const DETAIL_COLS = [
   "admission_date", "date_of_birth", "birth_cert_no", "national_id", "upi_no", "nationality", "religion", "previous_school",
   "entry_index_no", "entry_marks", "residence", "home_address", "county", "sub_county",
   "guardian1_name", "guardian1_relationship", "guardian1_phone", "guardian1_alt_phone", "guardian1_email", "guardian1_id_no", "guardian1_occupation",
-  "guardian2_name", "guardian2_relationship", "guardian2_phone", "medical_conditions", "allergies", "special_needs", "blood_group", "notes",
+  "guardian2_name", "guardian2_relationship", "guardian2_phone", "guardian2_id_no",
+  "guardian3_name", "guardian3_relationship", "guardian3_phone", "guardian3_id_no", "medical_conditions", "allergies", "special_needs", "blood_group", "notes",
 ];
 const DATE_COLS = new Set(["admission_date", "date_of_birth"]);
 
@@ -597,6 +607,124 @@ async function updateAdmission(pool, id, parsed, by) {
   });
 }
 
+/* ------------------------------------------------------------------ missing details (update 90)
+   Students page ▸ Missing details: every field of the admission form, which current students have it empty, and a
+   small save that fills ONLY the fields sent (nothing else on the record changes). Photo and admission number have
+   their own flows (record page), so they are listed but not saved here. */
+const MISSING_FIELDS = [
+  // [group, key, label, kind] — kind: s = Students column, d = admission details column, x = listed only
+  ["Student", "photoUrl", "Photo", "x"], ["Student", "admissionNo", "Admission number", "x"],
+  ["Student", "gender", "Gender", "s"], ["Student", "studentClass", "Class", "s"], ["Student", "yearOfStudy", "Year of study", "s"],
+  ["Student", "date_of_birth", "Date of birth", "d"], ["Student", "birth_cert_no", "Birth certificate no.", "d"],
+  ["Student", "upi_no", "UPI / NEMIS no.", "d"], ["Student", "national_id", "National ID", "d"], ["Student", "assessmentNumber", "Assessment number", "s"],
+  ["Student", "nationality", "Nationality", "d"], ["Student", "religion", "Religion", "d"],
+  ["Student", "phone", "Student phone", "s"], ["Student", "email", "Student email", "s"],
+  ["Admission", "admission_date", "Admission date", "d"], ["Admission", "previous_school", "Previous school", "d"],
+  ["Admission", "entry_index_no", "Entry index no.", "d"], ["Admission", "entry_marks", "Entry marks", "d"],
+  ["Admission", "residence", "Boarder or day", "d"],
+  ["Home", "county", "County", "d"], ["Home", "sub_county", "Sub-county", "d"], ["Home", "home_address", "Address / location", "d"],
+  ["Guardian 1", "guardian1_name", "Guardian 1 name", "d"], ["Guardian 1", "guardian1_relationship", "Guardian 1 relationship", "d"],
+  ["Guardian 1", "guardian1_phone", "Guardian 1 phone", "d"], ["Guardian 1", "guardian1_alt_phone", "Guardian 1 alt. phone", "d"],
+  ["Guardian 1", "guardian1_email", "Guardian 1 email", "d"], ["Guardian 1", "guardian1_id_no", "Guardian 1 ID no.", "d"],
+  ["Guardian 1", "guardian1_occupation", "Guardian 1 occupation", "d"],
+  ["Guardian 2", "guardian2_name", "Guardian 2 name", "d"], ["Guardian 2", "guardian2_relationship", "Guardian 2 relationship", "d"],
+  ["Guardian 2", "guardian2_phone", "Guardian 2 phone", "d"], ["Guardian 2", "guardian2_id_no", "Guardian 2 ID no.", "d"],
+  ["Guardian 3", "guardian3_name", "Guardian 3 name", "d"], ["Guardian 3", "guardian3_relationship", "Guardian 3 relationship", "d"],
+  ["Guardian 3", "guardian3_phone", "Guardian 3 phone", "d"], ["Guardian 3", "guardian3_id_no", "Guardian 3 ID no.", "d"],
+  ["Health", "blood_group", "Blood group", "d"], ["Health", "allergies", "Allergies", "d"],
+  ["Health", "medical_conditions", "Medical conditions", "d"], ["Health", "special_needs", "Special needs", "d"],
+].map(([group, key, label, kind]) => ({ group, key, label, kind }));
+const LEFT_SCHOOL = ["graduated", "alumni", "left", "transferred", "expelled", "withdrawn", "inactive", "deleted"];
+const BLOOD = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
+
+const isBlank = (v) => v === null || v === undefined || (typeof v === "string" && !v.trim());
+/* Pure: which fields of one student row (Students + admission details joined) are empty. */
+function missingOf(row) {
+  const out = [];
+  for (const f of MISSING_FIELDS) {
+    if (f.key === "admissionNo") { if (pendingOf(row)) out.push(f.key); continue; }
+    if (f.key === "yearOfStudy") { if (!(Number(row.yearOfStudy) > 0)) out.push(f.key); continue; }
+    if (isBlank(row[f.key])) out.push(f.key);
+  }
+  return out;
+}
+
+async function listMissing(pool, { studentClass = "", search = "" } = {}) {
+  const r = pool.request();
+  const where = [`LOWER(ISNULL(s.status, N'active')) NOT IN (${LEFT_SCHOOL.map((x) => `N'${x}'`).join(", ")})`];
+  if (studentClass) { r.input("c", sql.NVarChar(100), studentClass); where.push("s.studentClass = @c"); }
+  if (search) { r.input("q", sql.NVarChar(120), `%${String(search).slice(0, 100).replace(/[[\]%_]/g, (c) => `[${c}]`)}%`); where.push("(s.name LIKE @q OR s.admissionNo LIKE @q OR s.username LIKE @q)"); }
+  const dCols = MISSING_FIELDS.filter((f) => f.kind === "d").map((f) => `d.${f.key}`).join(", ");
+  const res = await r.query(`
+    SELECT TOP 5000 s.id, s.name, s.admissionNo, s.studentClass, s.gender, s.yearOfStudy, s.phone, s.email, s.assessmentNumber, s.photoUrl,
+           d.admission_no_pending, ${dCols}
+    FROM Students s LEFT JOIN student_admission_details d ON d.student_id = s.id
+    WHERE ${where.join(" AND ")}
+    ORDER BY s.studentClass, s.name`);
+  const counts = Object.fromEntries(MISSING_FIELDS.map((f) => [f.key, 0]));
+  const rows = [];
+  for (const x of res.recordset || []) {
+    const missing = missingOf(x);
+    for (const k of missing) counts[k] += 1;
+    rows.push({ id: x.id, name: x.name, admissionNo: pendingOf(x) ? null : x.admissionNo, studentClass: x.studentClass || null, photoUrl: x.photoUrl || null, missing });
+  }
+  return { fields: MISSING_FIELDS.map((f) => ({ ...f, editable: f.kind !== "x", missing: counts[f.key] })), total: rows.length, rows };
+}
+
+/* Pure: the fields sent by the Missing details form -> { student: {col: value}, details: {col: value} } (blank ones dropped). */
+function parseMissingPatch(body = {}) {
+  const errs = [];
+  const student = {}, details = {};
+  const phoneOk = (p) => /^(\+?254|0)[17]\d{8}$/.test(String(p).replace(/[\s-]/g, ""));
+  const maxOf = { name: 150, relationship: 40, phone: 30, email: 150, id_no: 30, occupation: 100, home_address: 300, previous_school: 200,
+    medical_conditions: 500, allergies: 300, special_needs: 300 };
+  const lenFor = (k) => maxOf[k] || maxOf[k.replace(/^guardian\d_/, "")] || (k === "studentClass" ? 100 : 60);
+  for (const f of MISSING_FIELDS) {
+    if (f.kind === "x" || !(f.key in body)) continue;
+    let v = clean(body[f.key], lenFor(f.key));
+    if (v === null) continue;
+    if (f.key === "gender") { if (!["Male", "Female"].includes(v)) { errs.push("gender (Male or Female)"); continue; } }
+    else if (f.key === "yearOfStudy") { v = parseInt(v, 10); if (!Number.isInteger(v) || v < 1 || v > 12) { errs.push("year of study (1 to 12)"); continue; } }
+    else if (f.key === "date_of_birth" || f.key === "admission_date") {
+      const iso = isoDate(v);
+      if (!iso || (f.key === "date_of_birth" && iso > new Date().toISOString().slice(0, 10))) { errs.push(`a valid ${f.label.toLowerCase()}`); continue; }
+      v = iso;
+    } else if (f.key === "residence") { if (!["boarder", "day"].includes(v)) { errs.push("boarder or day"); continue; } }
+    else if (f.key === "blood_group") { if (!BLOOD.includes(v)) { errs.push("a blood group like O+"); continue; } }
+    else if (/phone$/.test(f.key)) { if (!phoneOk(v)) { errs.push(`a valid ${f.label.toLowerCase()} (07XX or 01XX)`); continue; } }
+    else if (/email$/.test(f.key)) { if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { errs.push(`a valid ${f.label.toLowerCase()}`); continue; } }
+    (f.kind === "s" ? student : details)[f.key] = v;
+  }
+  if (errs.length) throw httpError(400, `Please enter ${errs.join(", ")}.`, "VALIDATION");
+  if (!Object.keys(student).length && !Object.keys(details).length) throw httpError(400, "Fill in at least one detail.", "VALIDATION");
+  return { student, details };
+}
+
+async function patchMissing(pool, id, body, by) {
+  const { student, details } = parseMissingPatch(body);
+  const TYPES = { yearOfStudy: sql.Int, date_of_birth: sql.Date, admission_date: sql.Date };
+  return withTx(pool, async (req) => {
+    const ex = await req().input("id", sql.Int, id).query(`SELECT id FROM Students WHERE id = @id`);
+    if (!ex.recordset.length) throw httpError(404, "Student not found.");
+    const sk = Object.keys(student);
+    if (sk.length) {
+      const q = req().input("id", sql.Int, id);
+      for (const k of sk) q.input(k, TYPES[k] || sql.NVarChar(150), student[k]);
+      await q.query(`UPDATE Students SET ${sk.map((k) => `${k} = @${k}`).join(", ")} WHERE id = @id`);
+    }
+    const dk = Object.keys(details);
+    if (dk.length) {
+      const q = req().input("sid", sql.Int, id).input("by", sql.NVarChar(100), by || null);
+      for (const k of dk) q.input(k, TYPES[k] || sql.NVarChar(1000), details[k]);
+      await q.query(`
+        IF NOT EXISTS (SELECT 1 FROM student_admission_details WHERE student_id = @sid)
+          INSERT INTO student_admission_details (student_id, admitted_by) VALUES (@sid, @by);
+        UPDATE student_admission_details SET ${dk.map((k) => `${k} = @${k}`).join(", ")}, updated_by = @by, updated_at = SYSUTCDATETIME() WHERE student_id = @sid`);
+    }
+    return { id, saved: [...sk, ...dk] };
+  });
+}
+
 /* ------------------------------------------------------------------ hostel admin */
 function parseHostel(body = {}) {
   const name = clean(body.name, 100);
@@ -695,10 +823,11 @@ async function hostelOccupants(pool, hostelId) {
 function resetCaches() { nullableCache = new WeakMap(); }
 
 module.exports = {
+  MISSING_FIELDS, missingOf, listMissing, parseMissingPatch, patchMissing,
   ensureAdmissionsSchema, MODES, HOSTEL_GENDERS,
   settingsRow, numberBase, formatAdmissionNo, newLoginId, parseAdmission, genderFits,
   getSettings, saveSettings, previewNextNumber, takeNextNumber, admitStudent, assignAdmissionNumber,
   listAdmissions, getAdmission, updateAdmission,
   hostelsWithRooms, allocateBed, vacateBed, saveHostel, deleteHostel, addRooms, updateRoom, deleteRoom, hostelOccupants,
-  withTx, httpError, resetCaches, DETAIL_COLS,
+  withTx, httpError, resetCaches, DETAIL_COLS, SCHEMA,
 };

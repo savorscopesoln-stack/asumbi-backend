@@ -1,7 +1,7 @@
 /**
  * In-memory stand-in for services/feeStructures/repo.js — same method names and return shapes.
  *   students: [{ id, name, admissionNo, studentClass, phone, email, status,
- *               residence, guardian1_phone, guardian2_phone, guardian1_email }]
+ *               residence, guardian1_phone, guardian2_phone, guardian3_phone, guardian1_email }]
  */
 function createMemoryStructRepo({ students = [] } = {}) {
   const db = { rows: [], audit: [], students: students.map((s) => ({ status: "active", ...s })) };

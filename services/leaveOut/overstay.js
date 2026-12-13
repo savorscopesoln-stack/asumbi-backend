@@ -111,13 +111,13 @@ async function guardianContacts(pool, studentId) {
   try {
     const r = await pool.request().input("sid", sql.Int, studentId).query(`
       IF OBJECT_ID(N'student_admission_details', N'U') IS NOT NULL
-        SELECT guardian1_name, guardian1_phone, guardian2_phone, guardian1_email FROM student_admission_details WHERE student_id = @sid
+        SELECT guardian1_name, guardian1_phone, guardian2_phone, guardian3_phone, guardian1_email FROM student_admission_details WHERE student_id = @sid
       ELSE SELECT TOP 0 CAST(NULL AS NVARCHAR(150)) AS guardian1_name, CAST(NULL AS NVARCHAR(30)) AS guardian1_phone,
-                        CAST(NULL AS NVARCHAR(30)) AS guardian2_phone, CAST(NULL AS NVARCHAR(150)) AS guardian1_email`);
+                        CAST(NULL AS NVARCHAR(30)) AS guardian2_phone, CAST(NULL AS NVARCHAR(30)) AS guardian3_phone, CAST(NULL AS NVARCHAR(150)) AS guardian1_email`);
     const row = (r.recordset || [])[0] || {};
     const { normalizeKePhone } = require("../studentFees/util");
     const seen = new Set();
-    const phones = [row.guardian1_phone, row.guardian2_phone].filter((p) => {
+    const phones = [row.guardian1_phone, row.guardian2_phone, row.guardian3_phone].filter((p) => {
       const n = normalizeKePhone(p);
       if (!n || seen.has(n)) return false;
       seen.add(n);

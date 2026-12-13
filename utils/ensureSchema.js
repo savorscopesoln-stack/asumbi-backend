@@ -1076,8 +1076,196 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       ["reminder_count", "INT NULL"],
       ["last_reminder_at", "DATETIME NULL"],
       ["last_reminder_by_name", "NVARCHAR(200) NULL"],
+      // update 90: safe pick-up check at the gate (services/gate/pickup.js)
+      ["pickup_code_hash", "NVARCHAR(64) NULL"],
+      ["pickup_code_sent_at", "DATETIME NULL"],
+      ["pickup_code_tries", "INT NULL"],
+      ["pickup_method", "NVARCHAR(10) NULL"],
+      ["collected_by_name", "NVARCHAR(150) NULL"],
+      ["collected_by_id_no", "NVARCHAR(40) NULL"],
+      ["collected_by_relation", "NVARCHAR(60) NULL"],
+      ["collected_by_phone", "NVARCHAR(30) NULL"],
     ];
     for (const [name, type] of leaveGateColumns) {
+      await pool.request().query(`
+        IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='leave_outs' AND xtype='U')
+        AND NOT EXISTS (
+          SELECT * FROM sys.columns
+          WHERE Name = N'${name}' AND Object_ID = Object_ID(N'leave_outs')
+        )
+        ALTER TABLE leave_outs ADD ${name} ${type}
+      `);
+    }
+    /* update 90: Welfare settings (pick-up check, daily summary; services/welfare/settings.js) and the
+       gate's visitor log (services/gate/visitors.js). */
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='welfare_settings' AND xtype='U')
+      CREATE TABLE welfare_settings (
+        id INT NOT NULL PRIMARY KEY,
+        pickup_mode NVARCHAR(20) NULL,
+        summary_on BIT NULL,
+        summary_hour INT NULL,
+        summary_phones NVARCHAR(200) NULL,
+        summary_last_date NVARCHAR(10) NULL,
+        updated_at DATETIME NULL,
+        updated_by_name NVARCHAR(200) NULL
+      )
+    `);
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='gate_visitors' AND xtype='U')
+      CREATE TABLE gate_visitors (
+        id INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+        name NVARCHAR(150) NOT NULL,
+        id_no NVARCHAR(40) NULL,
+        phone NVARCHAR(30) NULL,
+        visiting NVARCHAR(150) NOT NULL,
+        purpose NVARCHAR(200) NOT NULL,
+        vehicle NVARCHAR(20) NULL,
+        badge NVARCHAR(20) NULL,
+        people INT NULL,
+        time_in DATETIME NOT NULL,
+        time_out DATETIME NULL,
+        in_by_name NVARCHAR(200) NULL,
+        out_by_name NVARCHAR(200) NULL
+      )
+    `);
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'IX_gate_visitors_time_in' AND object_id = OBJECT_ID(QUOTENAME(N'gate_visitors')))
+      CREATE INDEX IX_gate_visitors_time_in ON gate_visitors (time_in)
+    `);
+    /* update 90: THE PARENT PORTAL (services/parents/*, routes/parentPortal.js, routes/parentOffice.js).
+       A parent is a guardian phone on the admission record; parent_accounts holds one row per phone that has
+       signed in (keyed by the last 9 digits). */
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='parent_settings' AND xtype='U')
+      CREATE TABLE parent_settings (
+        id INT NOT NULL PRIMARY KEY,
+        portal_on BIT NULL,
+        messages_on BIT NULL,
+        leave_approval BIT NULL,
+        app_first BIT NULL,
+        updated_at DATETIME NULL,
+        updated_by_name NVARCHAR(200) NULL
+      )
+    `);
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='parent_accounts' AND xtype='U')
+      CREATE TABLE parent_accounts (
+        id INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+        phone9 NVARCHAR(9) NOT NULL,
+        name NVARCHAR(150) NULL,
+        created_at DATETIME NOT NULL,
+        last_seen_at DATETIME NULL,
+        notices_seen_at DATETIME NULL,
+        revoked_at DATETIME NULL
+      )
+    `);
+    await pool.request().query(`
+      IF OBJECT_ID(N'parent_accounts', N'U') IS NOT NULL AND NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'UX_parent_accounts_phone9' AND object_id = OBJECT_ID(QUOTENAME(N'parent_accounts')))
+      CREATE UNIQUE INDEX UX_parent_accounts_phone9 ON parent_accounts (phone9)
+    `);
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='parent_login_codes' AND xtype='U')
+      CREATE TABLE parent_login_codes (
+        id INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+        phone9 NVARCHAR(9) NOT NULL,
+        code_hash NVARCHAR(64) NOT NULL,
+        sent_at DATETIME NOT NULL,
+        tries INT NULL,
+        used_at DATETIME NULL,
+        purpose NVARCHAR(40) NULL,
+        code_plain NVARCHAR(6) NULL
+      )
+    `);
+    // purpose NULL = sign-in code (shown in the child's student account); 'leave:<id>' = SMS code to approve / decline that leave.
+    // code_plain: the sign-in code, kept only until it is used so the child's account can show it (never for leave codes).
+    for (const [name, type] of [["purpose", "NVARCHAR(40) NULL"], ["code_plain", "NVARCHAR(6) NULL"]]) {
+      await pool.request().query(`
+        IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='parent_login_codes' AND xtype='U')
+        AND NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'${name}' AND Object_ID = Object_ID(N'parent_login_codes'))
+        ALTER TABLE parent_login_codes ADD ${name} ${type}
+      `);
+    }
+    // Which children's student accounts show a parent's sign-in code.
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='parent_code_students' AND xtype='U')
+      CREATE TABLE parent_code_students (
+        id INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+        code_id INT NOT NULL,
+        student_id INT NOT NULL,
+        parent_label NVARCHAR(200) NULL,
+        created_at DATETIME NOT NULL DEFAULT GETDATE(),
+        hidden_at DATETIME NULL
+      )
+    `);
+    await pool.request().query(`
+      IF OBJECT_ID(N'parent_code_students', N'U') IS NOT NULL AND NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'IX_parent_code_students_student' AND object_id = OBJECT_ID(QUOTENAME(N'parent_code_students')))
+      CREATE INDEX IX_parent_code_students_student ON parent_code_students (student_id, id)
+    `);
+    await pool.request().query(`
+      IF OBJECT_ID(N'parent_login_codes', N'U') IS NOT NULL AND NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'IX_parent_login_codes_phone9' AND object_id = OBJECT_ID(QUOTENAME(N'parent_login_codes')))
+      CREATE INDEX IX_parent_login_codes_phone9 ON parent_login_codes (phone9, id)
+    `);
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='parent_notices' AND xtype='U')
+      CREATE TABLE parent_notices (
+        id INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+        title NVARCHAR(150) NOT NULL,
+        body NVARCHAR(MAX) NOT NULL,
+        audience NVARCHAR(10) NOT NULL,
+        class_name NVARCHAR(100) NULL,
+        created_at DATETIME NOT NULL,
+        created_by_name NVARCHAR(200) NULL,
+        sms_sent INT NULL,
+        deleted_at DATETIME NULL
+      )
+    `);
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='parent_threads' AND xtype='U')
+      CREATE TABLE parent_threads (
+        id INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+        parent_id INT NOT NULL,
+        student_id INT NOT NULL,
+        topic NVARCHAR(20) NOT NULL,
+        class_name NVARCHAR(100) NULL,
+        subject NVARCHAR(150) NULL,
+        status NVARCHAR(10) NOT NULL,
+        created_at DATETIME NOT NULL,
+        last_at DATETIME NOT NULL,
+        staff_unread BIT NULL,
+        parent_unread BIT NULL
+      )
+    `);
+    await pool.request().query(`
+      IF OBJECT_ID(N'parent_threads', N'U') IS NOT NULL AND NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'IX_parent_threads_parent' AND object_id = OBJECT_ID(QUOTENAME(N'parent_threads')))
+      CREATE INDEX IX_parent_threads_parent ON parent_threads (parent_id, last_at)
+    `);
+    await pool.request().query(`
+      IF OBJECT_ID(N'parent_threads', N'U') IS NOT NULL AND NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'IX_parent_threads_last' AND object_id = OBJECT_ID(QUOTENAME(N'parent_threads')))
+      CREATE INDEX IX_parent_threads_last ON parent_threads (last_at)
+    `);
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='parent_thread_messages' AND xtype='U')
+      CREATE TABLE parent_thread_messages (
+        id INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+        thread_id INT NOT NULL,
+        sender NVARCHAR(10) NOT NULL,
+        sender_name NVARCHAR(150) NULL,
+        body NVARCHAR(MAX) NOT NULL,
+        created_at DATETIME NOT NULL
+      )
+    `);
+    await pool.request().query(`
+      IF OBJECT_ID(N'parent_thread_messages', N'U') IS NOT NULL AND NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'IX_parent_thread_messages_thread' AND object_id = OBJECT_ID(QUOTENAME(N'parent_thread_messages')))
+      CREATE INDEX IX_parent_thread_messages_thread ON parent_thread_messages (thread_id, id)
+    `);
+    // The parent's say on a long-stay leave (status pending_parent → pending_admin / rejected).
+    for (const [name, type] of [
+      ["parent_decision", "NVARCHAR(10) NULL"],
+      ["parent_decided_at", "DATETIME NULL"],
+      ["parent_decision_by", "NVARCHAR(150) NULL"],
+      ["parent_note", "NVARCHAR(300) NULL"],
+    ]) {
       await pool.request().query(`
         IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='leave_outs' AND xtype='U')
         AND NOT EXISTS (

@@ -159,7 +159,7 @@ function createFeeStructureService({ repo, tenant = "default", feesService, send
     const parentPhones = new Set(), studentPhones = new Set(), parentEmails = new Set(), studentEmails = new Set();
     let noParentContact = 0;
     for (const r of rows) {
-      const g = [kePhone(r.guardian1_phone), kePhone(r.guardian2_phone)].filter(Boolean);
+      const g = [kePhone(r.guardian1_phone), kePhone(r.guardian2_phone), kePhone(r.guardian3_phone)].filter(Boolean);
       g.forEach((p) => parentPhones.add(p));
       if (emailOk(r.guardian1_email)) parentEmails.add(String(r.guardian1_email).trim().toLowerCase());
       if (!g.length && !emailOk(r.guardian1_email)) noParentContact += 1;
@@ -191,7 +191,7 @@ function createFeeStructureService({ repo, tenant = "default", feesService, send
     const fmt = (p) => { const k = kePhone(p); return k ? `+${k}` : ""; };
     return rows.map((r) => ({
       student: r.name, admissionNo: r.admissionNo || "", studentClass: r.studentClass || "", residence: r.residence || "",
-      guardian: r.guardian1_name || "", guardianPhone: fmt(r.guardian1_phone), guardian2Phone: fmt(r.guardian2_phone),
+      guardian: r.guardian1_name || "", guardianPhone: fmt(r.guardian1_phone), guardian2Phone: fmt(r.guardian2_phone), guardian3Phone: fmt(r.guardian3_phone),
       guardianEmail: emailOk(r.guardian1_email) ? String(r.guardian1_email).trim() : "",
       studentPhone: fmt(r.phone), studentEmail: emailOk(r.email) ? String(r.email).trim() : "",
     }));
@@ -327,6 +327,7 @@ function createFeeStructureService({ repo, tenant = "default", feesService, send
       if (toParents) {
         add(phoneTargets, kePhone(r.guardian1_phone), "parent", r.name);
         add(phoneTargets, kePhone(r.guardian2_phone), "parent", r.name);
+        add(phoneTargets, kePhone(r.guardian3_phone), "parent", r.name);
         if (emailOk(r.guardian1_email)) add(emailTargets, String(r.guardian1_email).trim().toLowerCase(), "parent", r.name);
       }
       if (toStudents) {

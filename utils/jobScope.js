@@ -28,6 +28,7 @@ const JOBS = {
   feeReminders: (p) => on(p, "fees"),
   offlineExams: (p) => on(p, "exams", "exams_offline"),        // room copies of offline exams
   leaveOverstay: (p) => on(p, "boarding"),                     // update 88: overdue leave-out notices
+  dailySummary: (p) => on(p, "boarding"),                      // update 90: daily summary to the principal (Welfare settings)
 };
 // Not limited: the attendance photo cleaner keeps deleting old face photos even after Attendance is switched off.
 

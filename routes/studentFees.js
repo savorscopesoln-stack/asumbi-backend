@@ -114,6 +114,25 @@ function createStudentFeesRouter(deps = {}) {
     await sendStatement(svc(req), Number(req.user.id), res, req);
   }));
 
+  /* ======================= PARENT (update 90) =======================
+     A parent signed in with their phone (routes/parentPortal.js) sees and pays one of THEIR children's fees.
+     The child must be on the parent's number (middleware/parentAuth.js requireChild). The M-Pesa prompt goes to
+     the phone the parent types and is confirmed there with their PIN. */
+  const parentGuards = deps.parentGuards || (() => { const P = require("../middleware/parentAuth"); return [P.protectParent(), P.requireChild]; })();
+  router.get("/parent/:sid", ...parentGuards, wrap((req) => svc(req).studentSummary(req.child.id)));
+  router.post("/parent/:sid/pay/mpesa", ...parentGuards, wrap((req) =>
+    svc(req).startStk(req.child.id, { phone: req.body?.phone, amount: req.body?.amount })));
+  router.get("/parent/:sid/intents/:id", ...parentGuards, wrap((req) => svc(req).intentStatus(req.child.id, id(req.params.id))));
+  router.get("/parent/:sid/statement.pdf", ...parentGuards, wrap(async (req, res) => {
+    await sendStatement(svc(req), req.child.id, res, req);
+  }));
+  router.get("/parent/:sid/payments/:id/receipt.pdf", ...parentGuards, wrap(async (req, res) => {
+    const s = svc(req);
+    const p = await s.getPayment(id(req.params.id));
+    if (!p || p.student_id !== req.child.id || p.status === "unmatched") return res.status(404).json({ message: "Receipt not found." });
+    await sendReceipt(s, p, res, req);
+  }));
+
   /* ======================= ADMIN ======================= */
   router.get("/admin/overview", ...admin, wrap((req) => svc(req).overview()));
   router.get("/admin/classes", ...admin, wrap((req) => svc(req).listClasses()));

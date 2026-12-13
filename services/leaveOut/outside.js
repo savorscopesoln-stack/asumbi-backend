@@ -108,8 +108,8 @@ async function guardiansFor(pool, ids) {
     const ps = ids.map((id, i) => { req.input(`s${i}`, sql.Int, id); return `@s${i}`; });
     const r = await req.query(`
       IF OBJECT_ID(N'student_admission_details', N'U') IS NOT NULL
-        SELECT student_id, guardian1_name, guardian1_phone, guardian2_phone FROM student_admission_details WHERE student_id IN (${ps.join(", ")})
-      ELSE SELECT TOP 0 CAST(NULL AS INT) AS student_id, CAST(NULL AS NVARCHAR(150)) AS guardian1_name, CAST(NULL AS NVARCHAR(30)) AS guardian1_phone, CAST(NULL AS NVARCHAR(30)) AS guardian2_phone`);
+        SELECT student_id, guardian1_name, guardian1_phone, guardian2_phone, guardian3_phone FROM student_admission_details WHERE student_id IN (${ps.join(", ")})
+      ELSE SELECT TOP 0 CAST(NULL AS INT) AS student_id, CAST(NULL AS NVARCHAR(150)) AS guardian1_name, CAST(NULL AS NVARCHAR(30)) AS guardian1_phone, CAST(NULL AS NVARCHAR(30)) AS guardian2_phone, CAST(NULL AS NVARCHAR(30)) AS guardian3_phone`);
     for (const g of r.recordset || []) map.set(Number(g.student_id), g);
   } catch { /* contacts are a convenience; the list still shows */ }
   return map;
@@ -137,7 +137,7 @@ function validPhones(list) {
 /* Pure: one row for the panel. */
 function shapeRow(leave, g, w, school, now) {
   const due = O.expectedReturn(leave);
-  const guardianPhones = validPhones([g && g.guardian1_phone, g && g.guardian2_phone]);
+  const guardianPhones = validPhones([g && g.guardian1_phone, g && g.guardian2_phone, g && g.guardian3_phone]);
   const studentPhone = validPhones([leave.student_phone])[0] || null;
   const waStudent = normalizeWa(w && w.student_number) || normalizeWa(studentPhone);
   const waParent = normalizeWa(w && w.parent_number) || normalizeWa(guardianPhones[0]);
@@ -280,4 +280,27 @@ async function sendReminder(pool, { leaveId, to, message, role, actorName, actor
   };
 }
 
-module.exports = { normalizeWa, validateContacts, defaultMessages, scopeSql, canSeeType, shapeRow, listOutside, saveContacts, sendReminder, REMIND_GAP_MS };
+/* POST /outside/remind-overdue { to } (update 90): the same reminder to every overdue student the role can see.
+   Students reminded less than a minute ago are skipped (the per-leave gap still holds). */
+async function remindAllOverdue(pool, { to, role, actorName, actorId, tenant = "default", now = Date.now(), deps = defaultDeps() }) {
+  const audience = String(to || "").toLowerCase();
+  if (!AUDIENCES.includes(audience)) return { status: 400, body: { message: "Choose who gets the reminder: student, parent or both." } };
+  const r = await pool.request().query(`
+    SELECT TOP ${MAX_ROWS} lo.id, lo.duration, lo.exit_time, lo.last_reminder_at FROM leave_outs lo
+    WHERE lo.exit_time IS NOT NULL AND lo.reentry_time IS NULL AND lo.duration > 0${scopeSql(role)}`);
+  const overdue = (r.recordset || []).filter((l) => { const due = O.expectedReturn(l); return due && now >= due.getTime(); });
+  if (!overdue.length) return { status: 200, body: { message: "Nobody is overdue right now.", done: 0, skipped: 0, failed: 0, sms: 0 } };
+  let done = 0, skipped = 0, failed = 0, sms = 0;
+  for (const l of overdue) {
+    if (l.last_reminder_at && now - new Date(l.last_reminder_at).getTime() < REMIND_GAP_MS) { skipped += 1; continue; }
+    const out = await sendReminder(pool, { leaveId: l.id, to: audience, role, actorName, actorId, tenant, now, deps });
+    if (out.status === 200) { done += 1; sms += out.body.sms || 0; } else if (out.status === 429) skipped += 1; else failed += 1;
+  }
+  const parts = [`Reminded ${done} of ${overdue.length} overdue student${overdue.length === 1 ? "" : "s"}`];
+  if (sms) parts.push(`${sms} SMS sent`);
+  if (skipped) parts.push(`${skipped} skipped (reminded in the last minute)`);
+  if (failed) parts.push(`${failed} could not be reached`);
+  return { status: 200, body: { message: parts.join(". ") + ".", done, skipped, failed, sms, overdue: overdue.length } };
+}
+
+module.exports = { remindAllOverdue, normalizeWa, validateContacts, defaultMessages, scopeSql, canSeeType, shapeRow, listOutside, saveContacts, sendReminder, REMIND_GAP_MS };
