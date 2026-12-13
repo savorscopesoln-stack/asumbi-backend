@@ -144,7 +144,7 @@ async function adminRecipients(pool) {
 }
 
 /* ---------------- the SMS code for a leave decision ----------------
-   The sign-in code is shown in the child's own account, so a child could sign in as the parent. Approving or
+   A child may know the parent's password (update 92: phone + password sign-in), so a child could sign in as the parent. Approving or
    declining leave therefore needs a second code that goes by SMS to the parent's phone on record (the number
    they signed in with). One code per leave; 10 minutes; 5 wrong tries; 60 s between codes; 5 an hour. */
 const LEAVE_CODE_TTL = 10 * 60 * 1000;

@@ -9,6 +9,8 @@
      GET  /settings   PUT /settings
      GET  /threads?status&search     GET /threads/:id     POST /threads/:id/reply     PUT /threads/:id/status
      GET  /notices    POST /notices  DELETE /notices/:id  GET /classes
+     GET  /parent-account?phone=     who has this number, sign-in state (default 1234 / own password / locked)
+     POST /parent-account/reset { phone }   back to 1234 (office)
 ========================================================================= */
 const express = require("express");
 
@@ -71,6 +73,16 @@ function createParentOfficeRouter() {
   router.get("/notices", scoped, office, wrap(async (req) => ({ rows: await P().listNoticesStaff(req.pool) })));
   router.post("/notices", scoped, office, wrap(async (req) => P().postNotice(req.pool, { body: req.body, actorName: await actorName(req.pool, req.user), tenant: req.tenant || "default" })));
   router.delete("/notices/:id", scoped, office, wrap((req) => P().deleteNotice(req.pool, req.params.id)));
+  /* update 92: parent sign-in (phone + password, 1234 the first time). The office looks up a number and can put
+     the parent back to 1234 (they must choose a new password again; signed out everywhere). */
+  const PW = () => require("../services/parents/password");
+  router.get("/parent-account", scoped, office, wrap((req) => PW().accountStatus(req.pool, req.query.phone)));
+  router.post("/parent-account/reset", scoped, office, wrap(async (req) => {
+    const out = await PW().resetToDefault(req.pool, req.body && req.body.phone);
+    if (out.status === 200) console.log("PARENT PASSWORD RESET by", await actorName(req.pool, req.user));
+    return out;
+  }));
+
   router.get("/classes", scoped, office, wrap(async (req) => {
     const r = await req.pool.request().query(`SELECT DISTINCT LTRIM(RTRIM(studentClass)) AS c FROM Students WHERE studentClass IS NOT NULL AND LTRIM(RTRIM(studentClass)) <> N'' ORDER BY c`);
     return { classes: (r.recordset || []).map((x) => x.c) };

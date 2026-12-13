@@ -134,7 +134,18 @@ router.post("/login", loginGuard, async (req, res) => {
     const allKeys = listTenantKeys().filter((k) => k === wantedTenant || !REG.isMini(k) || (REG.isShared && REG.isShared(k)));
     const found = await LL.signInLookup({ username, password, wantedTenant, keys: allKeys, getPool, sql, directory: REG, compare: bcrypt.compare });
     const lookupMs = Date.now() - t0;
-    if (!found.chosen) return res.status(found.status).json({ message: found.message });
+    if (!found.chosen) {
+      /* update 92: PARENTS sign in here too, with the phone number on their child's admission form and their
+         password (1234 the first time, then their own). Only when no staff / student account matched.
+         services/parents/password.js; the answer is { parent: true, sessions, mustChangePassword }. */
+      const PW = require("../services/parents/password");
+      if (found.status === 401 && PW.looksLikePhone(username)) {
+        const out = await PW.passwordSignIn({ phone: username, password });
+        if (out.status === 200) console.log("Parent sign-in:", { schools: out.body.sessions.length, mustChange: out.body.mustChangePassword });
+        return res.status(out.status).json(out.body);
+      }
+      return res.status(found.status).json({ message: found.message });
+    }
     const chosen = found.chosen;
 
     user = await LL.loadAccount({ getPool, tenant: chosen.tenant, source: chosen.source, id: chosen.id });

@@ -1,6 +1,6 @@
 /* Update 90: THE PARENT PORTAL.
-   - Sign-in: phone (any Kenyan format, last 9 digits) + 6-digit code shown in the CHILD'S student account (app + web
-     portal), not SMS; limits; never says whether a number is on record; single-use code; parent token typ "parent".
+   - Sign-in (update 92): phone (any Kenyan format, last 9 digits) + password on the normal sign-in page, see
+     tests/parentPassword.test.js; parent token typ "parent".
    - Leave decisions need a second code sent by SMS to the parent's own phone. Guardian 3 phones count as parents.
    - protect refuses parent tokens; protectParent / requireChild; portal switched off.
    - Settings; attendance summary; results grouping; leave countdown; the parent's say on long-stay leave.
@@ -55,144 +55,7 @@ test("childrenOfPhone: matches guardian 1, its other number and guardian 2 on th
   assert.deepStrictEqual(await I.childrenOfPhone(m.pool, null), []);
 });
 
-/* ---------- request a code ---------- */
-function school(tenant, { kids = [childRow()], last = null, hourN = 0, portal = true, failInsert = false } = {}) {
-  const m = makeMockPool([
-    ["FROM student_admission_details d JOIN Students s", () => kids],
-    ["SELECT MAX(sent_at) AS last_at", () => [{ last_at: last, hour_n: hourN }]],
-    ["INSERT INTO parent_login_codes", () => (failInsert ? (() => { throw new Error("db down"); })() : [{ id: tenant === "a" ? 41 : 42 }])],
-    ["INSERT INTO parent_code_students", () => []],
-    ["FROM SchoolSettings", () => [{ schoolName: tenant === "a" ? "Asumbi Girls" : "Other School" }]],
-  ]);
-  return { tenant, m, portal };
-}
-const depsFor = (schools, sms = [], notes = []) => ({
-  keys: async () => schools.map((s) => s.tenant),
-  getPool: async (k) => schools.find((s) => s.tenant === k).m.pool,
-  portalOn: async (pool) => schools.find((s) => s.m.pool === pool).portal,
-  sendSms: async (tenant, to, text) => { sms.push({ tenant, to, text }); return { sent: true }; },
-  notifyUsers: async (pool, to, o) => { notes.push({ to, o }); },
-});
-
-test("requestCode: NO SMS; the code goes to each child's student account (app + portal) in every school, with a notification", async () => {
-  const a = school("a"), b = school("b", { kids: [childRow({ id: 9, name: "Otieno Jr", which: 3, guardian3_name: "Aunt Rose", guardian3_relationship: "Aunt" })] });
-  const sms = [], notes = [];
-  const r = await I.requestCode({ phone: "0712 345 678", now: NOW, deps: depsFor([a, b], sms, notes), rand: () => 123456 });
-  assert.strictEqual(r.status, 200);
-  assert.strictEqual(r.body.message, I.GENERIC);
-  assert.ok(/child's Doravo account/.test(I.GENERIC) && !/SMS/.test(I.GENERIC.split(".")[0]));
-  assert.strictEqual(sms.length, 0, "sign-in codes are never sent by SMS");
-  for (const s of [a, b]) {
-    const ins = s.m.log.find((l) => l.matched === "INSERT INTO parent_login_codes");
-    assert.ok(ins, s.tenant);
-    assert.strictEqual(ins.inputs.h, I.hashCode("712345678", "123456"));
-    assert.strictEqual(ins.inputs.c, "123456", "kept readable only so the child's account can show it; cleared on use");
-    assert.ok(ins.sql.includes("OUTPUT INSERTED.id") && !ins.sql.includes("purpose"));
-    const link = s.m.log.find((l) => l.matched === "INSERT INTO parent_code_students");
-    assert.strictEqual(link.inputs.cid, s.tenant === "a" ? 41 : 42);
-  }
-  const la = a.m.log.find((l) => l.matched === "INSERT INTO parent_code_students");
-  assert.strictEqual(la.inputs.sid, 7);
-  assert.ok(la.inputs.l.startsWith("Mary Otieno (Mother) ·") && la.inputs.l.endsWith("678") && !la.inputs.l.includes("345"));
-  const lb = b.m.log.find((l) => l.matched === "INSERT INTO parent_code_students");
-  assert.ok(lb.inputs.l.startsWith("Aunt Rose (Aunt)"), "guardian 3 is named to the child");
-  assert.strictEqual(notes.length, 2);
-  assert.deepStrictEqual(notes[0].to, [{ id: 7, source: "Students" }]);
-  assert.strictEqual(notes[0].o.type, "parent_code");
-  assert.ok(notes[0].o.message.includes("123456") && notes[0].o.message.includes("10 minutes"));
-});
-
-test("requestCode: a failing notification does not stop the code (the card still shows it); nothing stored = 503", async () => {
-  const d = depsFor([school("a")]); d.notifyUsers = async () => { throw new Error("push down"); };
-  assert.strictEqual((await I.requestCode({ phone: "0712345678", now: NOW, deps: d })).status, 200);
-  assert.strictEqual((await I.requestCode({ phone: "0712345678", now: NOW, deps: depsFor([school("a", { failInsert: true })]) })).status, 503);
-});
-
-test("studentCodes: only live, unused sign-in codes for THIS student; newest per number; hide is limited to the student", async () => {
-  const m = makeMockPool([
-    ["FROM parent_code_students pcs JOIN parent_login_codes c", () => [{ id: 3, parent_label: "Mary Otieno (Mother) · 07·· ··· 678", code_plain: "123456", sent_at: new Date(NOW - 2 * MIN) }]],
-    ["UPDATE parent_code_students SET hidden_at", () => [{ id: 3 }]],
-  ]);
-  const list = await I.studentCodes(m.pool, 7, NOW);
-  assert.deepStrictEqual(list, [{ id: 3, code: "123456", parent: "Mary Otieno (Mother) · 07·· ··· 678", expires_at: new Date(NOW + 8 * MIN).toISOString() }]);
-  const q = m.log[0];
-  assert.strictEqual(q.inputs.sid, 7);
-  assert.strictEqual(+q.inputs.since, NOW - 10 * MIN);
-  for (const bit of ["c.used_at IS NULL", "c.purpose IS NULL", "pcs.hidden_at IS NULL", "MAX(x.id)"]) assert.ok(q.sql.includes(bit), bit);
-  assert.deepStrictEqual(await I.studentCodes(m.pool, "x", NOW), []);
-  assert.strictEqual(await I.hideStudentCode(m.pool, 7, 3), true);
-  assert.ok(m.log.at(-1).sql.includes("student_id = @sid"));
-});
-
-test("requestCode: an unknown number gets the same answer and nothing is stored; a school with the portal off is skipped", async () => {
-  const a = school("a", { kids: [] }), b = school("b", { portal: false }), sms = [];
-  const r = await I.requestCode({ phone: "0799 000 111", now: NOW, deps: depsFor([a, b], sms) });
-  assert.strictEqual(r.status, 200);
-  assert.strictEqual(r.body.message, I.GENERIC);
-  assert.strictEqual(sms.length, 0);
-  assert.ok(!a.m.log.some((l) => l.matched === "INSERT INTO parent_login_codes"));
-  assert.ok(!b.m.log.length, "portal off: the school is not even searched");
-  const bad = await I.requestCode({ phone: "12", now: NOW, deps: depsFor([a]) });
-  assert.strictEqual(bad.status, 400);
-});
-
-test("requestCode: 60 s between codes and 5 an hour (sign-in codes only: leave codes have their own limit)", async () => {
-  const sms = [];
-  const a = school("a", { last: new Date(NOW - 30000) });
-  const soon = await I.requestCode({ phone: "0712345678", now: NOW, deps: depsFor([a], sms) });
-  assert.strictEqual(soon.status, 429);
-  assert.ok(a.m.log.find((l) => l.matched === "SELECT MAX(sent_at) AS last_at").sql.includes("purpose IS NULL"));
-  const many = await I.requestCode({ phone: "0712345678", now: NOW, deps: depsFor([school("a", { last: new Date(NOW - 5 * MIN), hourN: 5 })], sms) });
-  assert.strictEqual(many.status, 429);
-  assert.strictEqual(sms.length, 0);
-});
-
-/* ---------- verify ---------- */
-function verifySchool(tenant, row, { kids = [childRow()], claimed = true } = {}) {
-  return { tenant, portal: true, m: makeMockPool([
-    ["SELECT TOP 1 id, code_hash, sent_at, tries, used_at FROM parent_login_codes", () => (row ? [row] : [])],
-    ["UPDATE parent_login_codes SET used_at", () => (claimed ? [{ id: row.id }] : [])],
-    ["UPDATE parent_login_codes SET tries", () => []],
-    ["FROM student_admission_details d JOIN Students s", () => kids],
-    ["UPDATE parent_accounts SET last_seen_at = @t", () => [{ id: 31, name: "Mary Otieno" }]],
-    ["FROM SchoolSettings", () => [{ schoolName: "Asumbi Girls", logoUrl: "/l.png" }]],
-  ]) };
-}
-const codeRow = (o = {}) => ({ id: 5, code_hash: I.hashCode("712345678", "123456"), sent_at: new Date(NOW - 2 * MIN), tries: 0, used_at: null, ...o });
-
-test("verifyCode: the right code gives a parent session per school, with the children; token is typ parent", async () => {
-  const a = verifySchool("a", codeRow());
-  const r = await I.verifyCode({ phone: "+254712345678", code: "123 456", now: NOW, deps: depsFor([a]) });
-  assert.strictEqual(r.status, 200);
-  assert.strictEqual(r.body.sessions.length, 1);
-  const s = r.body.sessions[0];
-  assert.strictEqual(s.tenant, "a");
-  assert.strictEqual(s.school.name, "Asumbi Girls");
-  assert.strictEqual(s.parent.id, 31);
-  assert.deepStrictEqual(s.children.map((c) => c.id), [7]);
-  const d = I.verifyParentToken(s.token);
-  assert.strictEqual(d.typ, "parent"); assert.strictEqual(d.pid, 31); assert.strictEqual(d.p9, "712345678"); assert.strictEqual(d.tenant, "a");
-  assert.ok(d.exp - d.iat === 30 * 86400);
-  assert.ok(a.m.log.some((l) => l.matched === "UPDATE parent_login_codes SET used_at"), "marked used");
-});
-
-test("verifyCode: wrong code counts a try; expired, locked, used and no code each say so", async () => {
-  const w = verifySchool("a", codeRow());
-  const wrong = await I.verifyCode({ phone: "0712345678", code: "000000", now: NOW, deps: depsFor([w]) });
-  assert.strictEqual(wrong.status, 400);
-  assert.ok(/not right/.test(wrong.body.message));
-  assert.ok(w.m.log.some((l) => l.matched === "UPDATE parent_login_codes SET tries"));
-  const exp = await I.verifyCode({ phone: "0712345678", code: "123456", now: NOW, deps: depsFor([verifySchool("a", codeRow({ sent_at: new Date(NOW - 11 * MIN) }))]) });
-  assert.ok(/expired/.test(exp.body.message));
-  const locked = await I.verifyCode({ phone: "0712345678", code: "123456", now: NOW, deps: depsFor([verifySchool("a", codeRow({ tries: 5 }))]) });
-  assert.strictEqual(locked.status, 429);
-  const used = await I.verifyCode({ phone: "0712345678", code: "123456", now: NOW, deps: depsFor([verifySchool("a", codeRow({ used_at: new Date(NOW - MIN) }))]) });
-  assert.ok(/Ask for a code/.test(used.body.message));
-  const race = await I.verifyCode({ phone: "0712345678", code: "123456", now: NOW, deps: depsFor([verifySchool("a", codeRow(), { claimed: false })]) });
-  assert.ok(/already been used/.test(race.body.message), "only the request that claims the code wins");
-  assert.strictEqual((await I.verifyCode({ phone: "0712345678", code: "12", now: NOW, deps: depsFor([w]) })).status, 400);
-});
-
+/* update 92: the code-in-the-child's-account sign-in was removed (tests/parentPassword.test.js covers the new sign-in). */
 test("verifyParentToken refuses a staff or student login token", () => {
   assert.throws(() => I.verifyParentToken(jwt.sign({ id: 1, role: "admin", tenant: "a" }, process.env.JWT_SECRET)));
   assert.throws(() => I.verifyParentToken("nonsense"));
@@ -207,7 +70,7 @@ test("protect (staff/student routes) refuses a parent token", () => {
   assert.strictEqual(res.statusCode, 401);
 });
 
-const guardPool = ({ acc = { id: 31, phone9: "712345678", name: "Mary", revoked_at: null, last_seen_at: new Date() }, kids = [childRow()] } = {}) => makeMockPool([
+const guardPool = ({ acc = { id: 31, phone9: "712345678", name: "Mary", revoked_at: null, last_seen_at: new Date(), password_hash: "x", must_change: false }, kids = [childRow()] } = {}) => makeMockPool([
   ["FROM parent_accounts WHERE id = @id AND phone9 = @p", () => (acc ? [acc] : [])],
   ["FROM student_admission_details d JOIN Students s", () => kids],
 ]);
@@ -515,11 +378,12 @@ test("notices: validation; SMS goes to current parents of the audience, skipping
 });
 
 /* ---------- routers ---------- */
-test("parent router: sign-in routes are public; everything else behind the parent guard", () => {
-  const router = require("../routes/parentPortal")({ guard: (req, res, next) => next() });
+test("parent router: no public sign-in routes any more (update 92); everything behind the parent guard", () => {
+  const router = require("../routes/parentPortal")({ guard: (req, res, next) => next(), passwordGuard: (req, res, next) => next() });
   const routes = router.stack.filter((l) => l.route).map((l) => `${Object.keys(l.route.methods)[0]} ${l.route.path} ${l.route.stack.length}`);
-  assert.ok(routes.includes("post /auth/request-code 1"));
-  assert.ok(routes.includes("post /auth/verify 1"));
+  assert.ok(!routes.some((r) => r.startsWith("post /auth/request-code") || r.startsWith("post /auth/verify")));
+  assert.ok(routes.includes("post /auth/password 2"));
+  for (const r of routes) assert.ok(Number(r.split(" ")[2]) >= 2, `${r} is behind a guard`);
   for (const p of ["get /me", "get /notices", "get /messages", "post /messages"]) assert.ok(routes.some((r) => r.startsWith(`${p} `) && Number(r.split(" ")[2]) >= 2), p);
   for (const p of ["/children/:sid/results", "/children/:sid/attendance", "/children/:sid/leave", "/children/:sid/exams"]) {
     const l = router.stack.find((x) => x.route && x.route.path === p);
@@ -598,20 +462,16 @@ test("schema: the parent tables, the unique phone index and the leave columns", 
   for (const c of ["app_first", "notices_seen_at", "revoked_at", "code_hash", "used_at", "sms_sent", "deleted_at", "staff_unread", "parent_unread", "sender_name"]) assert.ok(src.includes(`${c} `), c);
 });
 
-test("update 90b: routes — leave SMS code, decision carries the code, student-only code list; schema for in-app codes", async () => {
+test("update 90b: routes — leave SMS code, decision carries the code (update 92: the student code list is gone)", async () => {
   const router = require("../routes/parentPortal")({ guard: (req, res, next) => next(), studentGuard: [(req, res, next) => { req.user = { id: 7, role: "student" }; next(); }] });
   const route = (p, m) => router.stack.find((l) => l.route && l.route.path === p && l.route.methods[m]);
   assert.ok(route("/children/:sid/leave/:leaveId/code", "post"));
   assert.ok(route("/children/:sid/leave/:leaveId/decision", "post"));
-  assert.ok(route("/student-codes", "get") && route("/student-codes/:id/hide", "post"));
+  assert.ok(!route("/student-codes", "get") && !route("/student-codes/:id/hide", "post"));
   const src = read("routes/parentPortal.js");
   assert.ok(src.includes("code: req.body && req.body.code, p9: req.parent.p9"));
-  assert.ok(src.includes('String(req.user && req.user.role).toLowerCase() === "student"'), "only students read codes");
   const s = read("utils/ensureSchema.js");
-  assert.ok(/name='parent_code_students'[\s\S]{0,80}CREATE TABLE parent_code_students \(/.test(s));
-  for (const c of ["purpose NVARCHAR(40) NULL", "code_plain NVARCHAR(6) NULL", "parent_label ", "hidden_at "]) assert.ok(s.includes(c), c);
-  // the readable copy is cleared the moment the code is used
-  assert.ok(read("services/parents/identity.js").includes("SET used_at = @t, code_plain = NULL"));
+  assert.ok(s.includes("purpose NVARCHAR(40) NULL"));
 });
 
 test("update 90b: every place that collects guardian phones includes guardian 3", () => {

@@ -1164,6 +1164,15 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       IF OBJECT_ID(N'parent_accounts', N'U') IS NOT NULL AND NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name = N'UX_parent_accounts_phone9' AND object_id = OBJECT_ID(QUOTENAME(N'parent_accounts')))
       CREATE UNIQUE INDEX UX_parent_accounts_phone9 ON parent_accounts (phone9)
     `);
+    // update 92: parents sign in on the normal sign-in page with their phone + password (services/parents/password.js).
+    // password_hash NULL = still the default 1234; must_change = they must choose a new one before anything else.
+    for (const [name, type] of [["password_hash", "NVARCHAR(200) NULL"], ["must_change", "BIT NULL"], ["password_set_at", "DATETIME NULL"], ["fail_count", "INT NULL"], ["locked_until", "DATETIME NULL"]]) {
+      await pool.request().query(`
+        IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='parent_accounts' AND xtype='U')
+        AND NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'${name}' AND Object_ID = Object_ID(N'parent_accounts'))
+        ALTER TABLE parent_accounts ADD ${name} ${type}
+      `);
+    }
     await pool.request().query(`
       IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='parent_login_codes' AND xtype='U')
       CREATE TABLE parent_login_codes (
@@ -1177,7 +1186,8 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
         code_plain NVARCHAR(6) NULL
       )
     `);
-    // purpose NULL = sign-in code (shown in the child's student account); 'leave:<id>' = SMS code to approve / decline that leave.
+    // purpose 'leave:<id>' = SMS code to approve / decline that leave. purpose NULL = the old sign-in code (update 90; no longer used
+    // since update 92, parents sign in with phone + password). parent_code_students below is no longer written either.
     // code_plain: the sign-in code, kept only until it is used so the child's account can show it (never for leave codes).
     for (const [name, type] of [["purpose", "NVARCHAR(40) NULL"], ["code_plain", "NVARCHAR(6) NULL"]]) {
       await pool.request().query(`
@@ -1288,6 +1298,8 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
         updated_by_name NVARCHAR(200) NULL
       )
     `);
+    /* update 91: discipline, counselling and the sick bay (services/care/schema.js). */
+    await require("../services/care/schema").ensureCareSchema(pool);
     /* update 88: a leave whose student was scanned back in is finished ('returned'). Before this the
        gate only wrote reentry_time and the leave kept showing as an active permit. Closes the old ones;
        touches nothing once they are all closed. */

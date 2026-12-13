@@ -1,7 +1,8 @@
 /* =========================================================================
    /api/parent — THE PARENT PORTAL (update 90)
-   Public:  POST /auth/request-code { phone }      POST /auth/verify { phone, code }
+   Sign-in (update 92): the normal POST /api/auth/login with the phone number + password (1234 the first time).
    Parent token (middleware/parentAuth.js):
+     POST /auth/password { current, password }    choose a new password (also allowed while still on 1234)
      GET  /me                                     parent, school, children, sections switched on, unread counts
      POST /auth/sign-out-everywhere
      GET  /children/:sid/overview                 fee balance, leave now, attendance rate, next exam
@@ -58,14 +59,14 @@ function createParentPortalRouter(deps = {}) {
     return res.status(403).json({ code: "MODULE_NOT_LICENSED", module: key, message: `${label} is not in use at this school.` });
   };
 
-  /* ---------- sign-in ---------- */
-  router.post("/auth/request-code", wrap(async (req) => {
-    if (limited(req, 10)) return { status: 429, body: { message: "Too many attempts. Please wait a minute and try again." } };
-    return I().requestCode({ phone: req.body && req.body.phone, ...(deps.identityDeps ? { deps: deps.identityDeps } : {}) });
-  }));
-  router.post("/auth/verify", wrap(async (req) => {
+  /* ---------- sign-in (update 92) ----------
+     Parents sign in on the normal sign-in page: POST /api/auth/login { username: phone, password }
+     (routes/auth.js -> services/parents/password.js). The old code-in-the-child's-account sign-in is gone.
+     Here: the parent's own password. Allowed while the parent still has 1234 (that is what it is for). */
+  const passwordGuard = deps.passwordGuard || protectParent({ allowMustChange: true });
+  router.post("/auth/password", passwordGuard, wrap(async (req) => {
     if (limited(req, 20)) return { status: 429, body: { message: "Too many attempts. Please wait a minute and try again." } };
-    return I().verifyCode({ phone: req.body && req.body.phone, code: req.body && req.body.code, ...(deps.identityDeps ? { deps: deps.identityDeps } : {}) });
+    return require("../services/parents/password").changePassword(req.pool, req.parent, req.body || {}, Date.now(), req.tenant || "default");
   }));
 
   /* ---------- the parent ---------- */
@@ -85,9 +86,10 @@ function createParentPortalRouter(deps = {}) {
       tenant: req.parent.tenant,
       school,
       children: req.parent.children,
-      sections: { fees, results: true, report: true, attendance, exams, leave: boarding, notices: true, messages: s.messages_on },
+      sections: { fees, results: true, report: true, attendance, exams, leave: boarding, care: true, notices: true, messages: s.messages_on },
       settings: { messages_on: s.messages_on, leave_approval: s.leave_approval },
       unread,
+      mustChangePassword: !!req.parent.must_change,
     };
   }));
 
@@ -168,20 +170,26 @@ function createParentPortalRouter(deps = {}) {
     return { examination: d.examination, timetable: d.timetable || [] };
   }));
 
+  // update 91: conduct and health the school shared with the parent (suspension, expulsion, sent home and hospital
+  // are always shared; counselling notes never are). Allergies etc. from the health record so the parent can check them.
+  router.get("/children/:sid/care", ...kid, wrap(async (req) => {
+    const D = require("../services/care/discipline");
+    const S = require("../services/care/sickbay");
+    const [incidents, visits, health] = await Promise.all([
+      D.sharedForParent(req.pool, req.child.id).catch(() => []),
+      S.sharedForParent(req.pool, req.child.id).catch(() => []),
+      S.getHealth(req.pool, req.child.id).then((h) => (h.status === 200 ? h.body.health : null)).catch(() => null),
+    ]);
+    return { incidents, visits, health };
+  }));
+
   router.get("/children/:sid/leave", ...kid, needs("boarding", "Leave-outs"), wrap((req) => P().leavesFor(req.pool, req.child.id)));
-  // The child sees the sign-in code, so a leave decision needs a second code sent by SMS to the parent's own phone.
+  // A leave decision needs a code sent by SMS to the parent's own phone (the child may know the parent's password).
   router.post("/children/:sid/leave/:leaveId/code", ...kid, needs("boarding", "Leave-outs"), wrap((req) =>
     P().requestLeaveCode(req.pool, { child: req.child, leaveId: req.params.leaveId, p9: req.parent.p9, tenant: req.tenant || "default" })));
   router.post("/children/:sid/leave/:leaveId/decision", ...kid, needs("boarding", "Leave-outs"), wrap((req) =>
     P().decideLeave(req.pool, { child: req.child, leaveId: req.params.leaveId, decision: req.body && req.body.decision, note: req.body && req.body.note,
       code: req.body && req.body.code, p9: req.parent.p9, parentName: req.parent.name || req.child.parent_name })));
-
-  /* ---------- the child's side: parent sign-in codes shown in the student account (app + web portal) ---------- */
-  const studentOnly = deps.studentGuard || [require("../middleware/authMiddleware").protect, (req, res, next) => (
-    String(req.user && req.user.role).toLowerCase() === "student" ? next() : res.status(403).json({ message: "Students only" }))];
-  router.get("/student-codes", ...studentOnly, wrap(async (req) => ({ codes: await I().studentCodes(req.pool, req.user.id) })));
-  router.post("/student-codes/:id/hide", ...studentOnly, wrap(async (req) => (
-    (await I().hideStudentCode(req.pool, req.user.id, req.params.id)) ? { message: "Hidden." } : { status: 404, body: { message: "Code not found" } })));
 
   /* ---------- notices and messages ---------- */
   router.get("/notices", guard, wrap(async (req) => ({ rows: await P().noticesFor(req.pool, req.parent) })));
