@@ -74,7 +74,11 @@ router.post("/verify", authorize(...KITCHEN_STAFF_ROLES), async (req, res) => {
       `);
     }
 
+    // update 91: allergy warning for the server (from the health record / admission form)
+    const allergies = await require("../services/care/sickbay").allergiesOf(pool, row.student_id);
+
     res.json({
+      allergies,
       message: `${row.slot[0].toUpperCase()}${row.slot.slice(1)} verified for ${row.student_name}.`,
       student_name: row.student_name,
       admissionNo: row.admissionNo,
@@ -84,6 +88,21 @@ router.post("/verify", authorize(...KITCHEN_STAFF_ROLES), async (req, res) => {
   } catch (err) {
     console.error("KITCHEN VERIFY ERROR:", err);
     res.status(500).json({ message: "Verification failed" });
+  }
+});
+
+/* =========================================================
+   GET /api/kitchen/allergies   (update 91)
+   Every current student with allergies on their health record, for the
+   kitchen's allergy list (the meal scan also shows the warning).
+========================================================= */
+router.get("/allergies", authorize(...KITCHEN_STAFF_ROLES), async (req, res) => {
+  try {
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ rows: await require("../services/care/sickbay").healthList(req.pool, { allergiesOnly: true }) });
+  } catch (err) {
+    console.error("KITCHEN ALLERGIES ERROR:", err.message);
+    res.status(500).json({ message: "Could not load the allergy list" });
   }
 });
 

@@ -472,7 +472,8 @@ app.use("/api/meals", protect, moduleGate("boarding"), featureGate("boarding", "
 app.use("/api/gate", protect, moduleGate("boarding"), featureGate("boarding", "gate"), gateRoutes);
 app.use("/api/welfare", protect, require("./routes/welfare")()); // update 90: pick-up check + daily summary settings, student contacts
 app.use("/api/parent", require("./routes/parentPortal")()); // update 90: parent portal (phone + code shown in the child's student account; own auth in middleware/parentAuth.js)
-app.use("/api/parent-office", protect, require("./routes/parentOffice")()); // update 90: staff side — parent messages, notices, settings
+app.use("/api/parent-office", protect, require("./routes/parentOffice")());
+app.use("/api/care", protect, require("./routes/care")()); // update 91: discipline, counselling, sick bay (services/care/*) // update 90: staff side — parent messages, notices, settings
 app.use("/api/kitchen", protect, moduleGate("boarding"), featureGate("boarding", "kitchen"), kitchenRoutes);
 app.use("/api/attendance", protect, moduleGate("attendance"), attendanceRoutes);
 // QR + face check-in, RFID card scanning and class reports with face photos (protects internally).

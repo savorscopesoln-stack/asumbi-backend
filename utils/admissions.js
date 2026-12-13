@@ -124,7 +124,8 @@ const SCHEMA = [
    EXEC(N'CREATE UNIQUE INDEX UX_hostel_alloc_student ON hostel_allocations (student_id) WHERE status = N''active''')`,
   // update 90: up to 3 guardians — an ID number for guardian 2 and a whole third guardian (safe pick-up checks IDs)
   ...[["guardian2_id_no", "NVARCHAR(30)"], ["guardian3_name", "NVARCHAR(150)"], ["guardian3_relationship", "NVARCHAR(40)"],
-    ["guardian3_phone", "NVARCHAR(30)"], ["guardian3_id_no", "NVARCHAR(30)"]].map(([c, t]) => `IF OBJECT_ID(N'student_admission_details', N'U') IS NOT NULL
+    ["guardian3_phone", "NVARCHAR(30)"], ["guardian3_id_no", "NVARCHAR(30)"],
+    ["regular_medication", "NVARCHAR(300)"]].map(([c, t]) => `IF OBJECT_ID(N'student_admission_details', N'U') IS NOT NULL
    AND NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID(N'student_admission_details') AND name = N'${c}')
    ALTER TABLE student_admission_details ADD ${c} ${t} NULL`),
   // Admission number "left for later": make Students.admissionNo NULL-able when nothing depends on it.
@@ -252,6 +253,7 @@ function parseAdmission(body = {}, { requireAll = true } = {}) {
     guardian3_name: d("guardian3_name", 150), guardian3_relationship: d("guardian3_relationship", 40), guardian3_phone: d("guardian3_phone", 30),
     guardian3_id_no: d("guardian3_id_no", 30),
     medical_conditions: d("medical_conditions", 500), allergies: d("allergies", 300), special_needs: d("special_needs", 300),
+    regular_medication: d("regular_medication", 300), // update 91: medicine the student takes (sick bay)
     blood_group: ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].includes(body.blood_group) ? body.blood_group : null,
     notes: d("notes", 1000),
   };
@@ -271,6 +273,7 @@ const DETAIL_COLS = [
   "guardian1_name", "guardian1_relationship", "guardian1_phone", "guardian1_alt_phone", "guardian1_email", "guardian1_id_no", "guardian1_occupation",
   "guardian2_name", "guardian2_relationship", "guardian2_phone", "guardian2_id_no",
   "guardian3_name", "guardian3_relationship", "guardian3_phone", "guardian3_id_no", "medical_conditions", "allergies", "special_needs", "blood_group", "notes",
+  "regular_medication",
 ];
 const DATE_COLS = new Set(["admission_date", "date_of_birth"]);
 
@@ -633,6 +636,7 @@ const MISSING_FIELDS = [
   ["Guardian 3", "guardian3_phone", "Guardian 3 phone", "d"], ["Guardian 3", "guardian3_id_no", "Guardian 3 ID no.", "d"],
   ["Health", "blood_group", "Blood group", "d"], ["Health", "allergies", "Allergies", "d"],
   ["Health", "medical_conditions", "Medical conditions", "d"], ["Health", "special_needs", "Special needs", "d"],
+  ["Health", "regular_medication", "Regular medicine", "d"],
 ].map(([group, key, label, kind]) => ({ group, key, label, kind }));
 const LEFT_SCHOOL = ["graduated", "alumni", "left", "transferred", "expelled", "withdrawn", "inactive", "deleted"];
 const BLOOD = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
@@ -677,7 +681,7 @@ function parseMissingPatch(body = {}) {
   const student = {}, details = {};
   const phoneOk = (p) => /^(\+?254|0)[17]\d{8}$/.test(String(p).replace(/[\s-]/g, ""));
   const maxOf = { name: 150, relationship: 40, phone: 30, email: 150, id_no: 30, occupation: 100, home_address: 300, previous_school: 200,
-    medical_conditions: 500, allergies: 300, special_needs: 300 };
+    medical_conditions: 500, allergies: 300, special_needs: 300, regular_medication: 300 };
   const lenFor = (k) => maxOf[k] || maxOf[k.replace(/^guardian\d_/, "")] || (k === "studentClass" ? 100 : 60);
   for (const f of MISSING_FIELDS) {
     if (f.kind === "x" || !(f.key in body)) continue;

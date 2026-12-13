@@ -42,7 +42,7 @@ router.post("/verify", authorize(...GATE_STAFF_ROLES), async (req, res) => {
     const result = await pool.request().input("code", sql.NVarChar, code).query(`
       SELECT lo.id, lo.student_id, lo.leave_type, lo.status, lo.reason, lo.duration,
              lo.exit_time, lo.reentry_time,
-             lo.pickup_code_hash, lo.pickup_code_sent_at, lo.pickup_code_tries,
+             lo.pickup_code_hash, lo.pickup_code_sent_at, lo.pickup_code_tries, lo.origin, lo.return_not_before,
              s.name AS student_name, s.admissionNo, s.studentClass,
              s.gender, s.phone, s.email, s.yearOfStudy, s.status AS studentStatus
       FROM leave_outs lo
@@ -120,7 +120,8 @@ router.post("/verify", authorize(...GATE_STAFF_ROLES), async (req, res) => {
         return res.status(409).json({ message: `Exit for ${leave.student_name} was just recorded by another scan. Scan again to record re-entry.` });
       }
 
-      const expectedReturn = new Date(now.getTime() + (leave.duration || 0) * 60000);
+      // update 91: duration 0 = no return deadline (expulsion, hospital until discharged): no expected return on the pass
+      const expectedReturn = Number(leave.duration) > 0 ? new Date(now.getTime() + leave.duration * 60000) : null;
 
       return res.json({
         action: "exit",
@@ -144,12 +145,20 @@ router.post("/verify", authorize(...GATE_STAFF_ROLES), async (req, res) => {
           yearOfStudy: leave.yearOfStudy,
           studentStatus: leave.studentStatus,
           exit_time: now.toISOString(),
-          expected_return: expectedReturn.toISOString(),
+          expected_return: expectedReturn ? expectedReturn.toISOString() : null,
+          return_not_before: leave.return_not_before ? new Date(leave.return_not_before).toISOString().slice(0, 10) : null,
           verified_by: actorName,
           // update 90: who collected the student (pick-up check), printed on the exit pass
           pickup: pickup ? { method: pickup.method, name: pickup.name, id_no: pickup.id_no, relation: pickup.relation, phone: pickup.phone } : null,
         },
       });
+    }
+
+    // update 91: a student sent home on suspension (or expelled) who comes back before the return date —
+    // the gate is warned and must confirm (the principal agreed) before re-entry is recorded.
+    const early = require("../services/care/gateCheck").earlyReturn(leave);
+    if (early && !(req.body.confirm_early === true || req.body.confirm_early === "true")) {
+      return res.status(409).json({ code: "EARLY_RETURN", message: early.message, student_name: leave.student_name, return_on: early.return_on, origin: leave.origin });
     }
 
     const upd2 = await pool.request()
