@@ -1,6 +1,6 @@
 {
   "name": "doravo-core-backend",
-  "version": "3.4.11",
+  "version": "3.4.12",
   "description": "Doravo Core Backend",
   "main": "server.js",
   "scripts": {

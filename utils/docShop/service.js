@@ -207,7 +207,7 @@ function basics(b, customer) {
   const className = R.str(b.className, 120);
   if (!subject || !className) throw err(400, "Enter the subject and the class (e.g. Mathematics, Grade 7 East).");
   const term = R.int(b.term); const year = R.int(b.year);
-  if (!(term >= 1 && term <= 4) || !(year >= 2000 && year <= 2100)) throw err(400, "Choose the term and year.");
+  if (!(term >= 1 && term <= F.maxTermForType(R.typeOf(b.type) ? b.type : customer && customer.school_type)) || !(year >= 2000 && year <= 2100)) throw err(400, "Choose the term and year.");
   return { subject, className, term, year, teacher: R.str(b.teacherName, 120) || customer.name, school: R.str(b.schoolName, 160) || customer.school_name || "" };
 }
 function headerFor(b, format, base) {
@@ -230,7 +230,7 @@ function buildScheme(type, b) {
   const { format } = formatFor(type);
   const { design, designKey, custom } = resolveDesign(type, b);
   const term = R.int(b.term, 1);
-  const weeks = Math.max(1, Math.min(20, R.int(b.weeks, F.TERM_WEEKS[term] || 13)));
+  const weeks = Math.max(1, Math.min(20, R.int(b.weeks, F.termWeeksForType(type)[term] || 13)));
   const perWeek = Math.max(1, Math.min(15, R.int(b.lessonsPerWeek, (design && design.lessonsPerWeek) || 5)));
   const startWeek = Math.max(1, Math.min(weeks, R.int(b.startWeek, 1)));
   const breaks = (Array.isArray(b.breaks) ? b.breaks : []).slice(0, 10).map((x) => ({ week: R.int(x && x.week), label: R.str(x && x.label, 60) || "Half-term break" })).filter((x) => x.week >= 1 && x.week <= 20);

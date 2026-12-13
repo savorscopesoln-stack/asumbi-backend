@@ -30,7 +30,9 @@ const TYPES = [
   { key: "american", label: "International: American curriculum" },
 ].map((t) => {
   const f = F.formatForType(t.key);
-  return { ...t, format: f.key, formatLabel: f.label, library: F.LIBRARY_TYPES.has(t.key), system: F.TYPE_SYSTEM[t.key] || null, grades: F.TYPE_GRADES[t.key] || null };
+  // update 84: terms and their default weeks per level (a TTC has Term 1 to Term 9)
+  return { ...t, format: f.key, formatLabel: f.label, library: F.LIBRARY_TYPES.has(t.key), system: F.TYPE_SYSTEM[t.key] || null, grades: F.TYPE_GRADES[t.key] || null,
+    terms: F.termsForType(t.key), termWeeks: F.termWeeksForType(t.key) };
 });
 const TYPE_KEYS = new Set(TYPES.map((t) => t.key));
 const typeOf = (k) => TYPES.find((t) => t.key === String(k || "")) || null;

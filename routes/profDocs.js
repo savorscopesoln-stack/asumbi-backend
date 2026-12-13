@@ -317,11 +317,15 @@ async function context(req) {
   const office = r === "admin" || ((r === "sub_admin" || r === "sub_admin_2" || r === "module_admin") && Array.isArray(req.user?.permissions) && req.user.permissions.includes(PAGE));
   const reviewerEntry = r === "teacher" ? (settings.reviewers || []).find((x) => Number(x.teacherId) === me) : null;
   const semester = /semester/i.test(terms.period || "");
-  const termWeeks = settings.termWeeks && typeof settings.termWeeks === "object" ? settings.termWeeks : semester ? { 1: 18, 2: 18 } : F.TERM_WEEKS;
+  // update 84: a TTC has Term 1 to Term 9; saved weeks win, the terms it has not set yet get the default weeks
+  const typeWeeks = F.termWeeksForType(type);
+  const saved = settings.termWeeks && typeof settings.termWeeks === "object" ? settings.termWeeks : null;
+  const termWeeks = type === "ttc" ? { ...typeWeeks, ...(saved || {}) } : saved || (semester ? { 1: 18, 2: 18 } : typeWeeks);
+  const maxTerm = F.maxTermForType(type);
   return {
     repo, inst, type, format, settings, office, isTeacher: r === "teacher", me,
     reviewer: !!reviewerEntry, reviewSubjects: reviewerEntry ? (reviewerEntry.subjects || []).map(lower).filter(Boolean) : [],
-    termWord: terms.period || "Term", termWeeks, terms: Object.keys(termWeeks).map(Number).filter((n) => n > 0).sort(),
+    termWord: terms.period || "Term", termWeeks, maxTerm, terms: Object.keys(termWeeks).map(Number).filter((n) => n > 0 && n <= maxTerm).sort((a, c) => a - c),
     reviewerTitle: clip(settings.reviewerTitle || "Head of department", 60),
   };
 }
@@ -490,9 +494,9 @@ router.put("/settings", async (req, res) => {
     const b = req.body || {};
     const reviewers = (Array.isArray(b.reviewers) ? b.reviewers : []).slice(0, 100).map((r) => ({ teacherId: toInt(r.teacherId), subjects: (Array.isArray(r.subjects) ? r.subjects : []).slice(0, 40).map((s) => clip(s, 160).trim()).filter(Boolean) })).filter((r) => r.teacherId > 0);
     const termWeeks = {};
-    for (const [k, v] of Object.entries(b.termWeeks && typeof b.termWeeks === "object" ? b.termWeeks : ctx.termWeeks).slice(0, 4)) { const t = toInt(k); const w = toInt(v); if (t >= 1 && t <= 4 && w >= 1 && w <= 20) termWeeks[t] = w; }
-    const breaks = (Array.isArray(b.breaks) ? b.breaks : []).slice(0, 20).map((x) => ({ term: toInt(x.term), week: toInt(x.week), label: clip(x.label || "Half-term break", 80) })).filter((x) => x.term >= 1 && x.week >= 1 && x.week <= 20);
-    const next = { reviewers, reviewerTitle: clip(b.reviewerTitle || "Head of department", 60), termWeeks: Object.keys(termWeeks).length ? termWeeks : F.TERM_WEEKS, breaks };
+    for (const [k, v] of Object.entries(b.termWeeks && typeof b.termWeeks === "object" ? b.termWeeks : ctx.termWeeks).slice(0, ctx.maxTerm)) { const t = toInt(k); const w = toInt(v); if (t >= 1 && t <= ctx.maxTerm && w >= 1 && w <= 20) termWeeks[t] = w; }
+    const breaks = (Array.isArray(b.breaks) ? b.breaks : []).slice(0, 20).map((x) => ({ term: toInt(x.term), week: toInt(x.week), label: clip(x.label || "Half-term break", 80) })).filter((x) => x.term >= 1 && x.term <= ctx.maxTerm && x.week >= 1 && x.week <= 20);
+    const next = { reviewers, reviewerTitle: clip(b.reviewerTitle || "Head of department", 60), termWeeks: Object.keys(termWeeks).length ? termWeeks : F.termWeeksForType(ctx.type), breaks };
     await ctx.repo.saveSettings(next);
     res.json({ settings: next });
   } catch (err) { fail(res, "SETTINGS SAVE", err, "Could not save the settings"); }
@@ -581,7 +585,7 @@ router.post("/docs", async (req, res) => {
     const subject = clip(b.subject, 160).trim(); const className = clip(b.className, 120).trim();
     if (!subject || !className) return res.status(400).json({ message: "Choose the subject and the class." });
     const term = toInt(b.term); const year = toInt(b.year);
-    if (!(term >= 1 && term <= 4) || !(year >= 2000 && year <= 2100)) return res.status(400).json({ message: "Choose the term and year." });
+    if (!(term >= 1 && term <= ctx.maxTerm) || !(year >= 2000 && year <= 2100)) return res.status(400).json({ message: "Choose the term and year." });
     let rows = cleanBody(b.kind, b.rows);
     let autoTitle = null;
     // update 34: a lesson plan can start on its own (no scheme needed) — blank in the school's format, or

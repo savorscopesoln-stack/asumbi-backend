@@ -228,6 +228,13 @@ const LESSON_FROM_ROW = ["strand", "subStrand", "subNo", "slo", "kiq", "resource
 
 /* Default term weeks (Kenyan school calendar; schools edit them). */
 const TERM_WEEKS = { 1: 13, 2: 14, 3: 9 };
+/* Update 84: a teacher training college (DTE) numbers its terms across the whole course, Term 1 to Term 9
+   (three years of three terms). The weeks repeat the school pattern each year; colleges edit them in Settings. */
+const MAX_TERM = 9;
+const TTC_TERM_WEEKS = Object.freeze(Object.fromEntries(Array.from({ length: MAX_TERM }, (_, i) => [i + 1, TERM_WEEKS[(i % 3) + 1]])));
+const termWeeksForType = (type) => (String(type || "") === "ttc" ? { ...TTC_TERM_WEEKS } : { ...TERM_WEEKS });
+const maxTermForType = (type) => (String(type || "") === "ttc" ? MAX_TERM : 4);
+const termsForType = (type) => Object.keys(termWeeksForType(type)).map(Number).sort((a, b) => a - b);
 
 /* The term a teacher is most likely preparing for on `date`: from November it is Term 1 of next year. */
 function defaultTerm(date = new Date()) {
@@ -258,4 +265,4 @@ function withOpener(list, opener) {
   return `${opener}\n${items.map((x, i) => `${letter(i)}) ${verb(x)}`).join("\n")}`;
 }
 
-module.exports = { FORMATS, TYPE_FORMAT, LIBRARY_TYPES, TYPE_SYSTEM, TYPE_GRADES, KINDS, TERM_WEEKS, LESSON_FROM_ROW, formatForType, kindTitle, defaultTerm, sloOpenerOn, sloOpener, withOpener };
+module.exports = { FORMATS, TYPE_FORMAT, LIBRARY_TYPES, TYPE_SYSTEM, TYPE_GRADES, KINDS, TERM_WEEKS, MAX_TERM, TTC_TERM_WEEKS, termWeeksForType, maxTermForType, termsForType, LESSON_FROM_ROW, formatForType, kindTitle, defaultTerm, sloOpenerOn, sloOpener, withOpener };
