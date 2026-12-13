@@ -437,7 +437,7 @@ test("fees: parent routes in /api/student-fees use the parent guard and the chil
 test("wiring: mounts, socket guard, page key, leave routes", () => {
   const server = read("server.js");
   assert.ok(server.includes('app.use("/api/parent", require("./routes/parentPortal")())'));
-  assert.ok(server.includes('app.use("/api/parent-office", protect, require("./routes/parentOffice")())'));
+  assert.ok(server.includes('app.use("/api/parent-office", protect, moduleGate("parents"), featureGate("parents", "portal"), require("./routes/parentOffice")())')); // update 95
   assert.ok(server.includes('if (decoded?.typ === "parent") return;'), "parent tokens get no school realtime room");
   assert.ok(require("../utils/pages").PAGE_KEYS.includes("Parents"));
   assert.ok(read("middleware/authMiddleware.js").includes('decoded?.typ === "parent"'));

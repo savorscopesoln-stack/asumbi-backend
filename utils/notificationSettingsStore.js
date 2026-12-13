@@ -17,7 +17,9 @@ const sql = require("mssql");
 ========================================================================= */
 
 const CACHE_TTL_MS = 30 * 1000;
-let cache = null; // { row, cachedAt }
+/* update 96: one cache entry PER SCHOOL DATABASE (pool). It used to be a single global entry, so for up to 30 s a
+   school's broadcast or OTP could be sent with another school's SMS / email credentials. */
+let caches = new WeakMap(); // pool -> { row, cachedAt }
 
 const SECRET_FIELDS = ["emailPassword", "twilioAuthToken", "atApiKey"];
 const ALL_FIELDS = [
@@ -26,14 +28,16 @@ const ALL_FIELDS = [
   "smsProvider", "atUsername", "atApiKey", "atSenderId", "atSandbox",
 ];
 
-const invalidateCache = () => {
-  cache = null;
+const invalidateCache = (pool) => {
+  if (pool && typeof pool === "object") caches.delete(pool);
+  else caches = new WeakMap();
 };
 
 /* Makes sure the singleton row (id = 1) exists, then returns it raw
    (secrets included) — only ever used internally / by the settings
    controller, never sent back to the browser as-is. */
 const getRawSettings = async (pool, { forceRefresh = false } = {}) => {
+  const cache = pool && typeof pool === "object" ? caches.get(pool) : null;
   if (!forceRefresh && cache && Date.now() - cache.cachedAt < CACHE_TTL_MS) {
     return cache.row;
   }
@@ -45,7 +49,7 @@ const getRawSettings = async (pool, { forceRefresh = false } = {}) => {
 
   const result = await pool.request().query(`SELECT TOP 1 * FROM NotificationSettings WHERE id = 1`);
   const row = result.recordset?.[0] || {};
-  cache = { row, cachedAt: Date.now() };
+  if (pool && typeof pool === "object") caches.set(pool, { row, cachedAt: Date.now() });
   return row;
 };
 
@@ -149,7 +153,7 @@ const updateSettings = async (pool, fields, { updatedByName, clearFields = [] } 
   }
 
   if (!sets.length) {
-    invalidateCache();
+    invalidateCache(pool);
     return getDisplaySettings(pool);
   }
 
@@ -157,11 +161,12 @@ const updateSettings = async (pool, fields, { updatedByName, clearFields = [] } 
   sets.push("updatedAt = GETDATE()", "updatedByName = @updatedByName");
 
   await request.query(`UPDATE NotificationSettings SET ${sets.join(", ")} WHERE id = 1`);
-  invalidateCache();
+  invalidateCache(pool);
   return getDisplaySettings(pool);
 };
 
 module.exports = {
+  getRawSettings,
   getEffectiveConfig,
   getDisplaySettings,
   updateSettings,

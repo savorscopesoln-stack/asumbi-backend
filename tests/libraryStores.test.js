@@ -26,8 +26,9 @@ test("access: Library and Stores pages for office accounts with the page and the
   assert.strictEqual(A.officeHasPage({ id: 2, role: "sub_admin", permissions: ["Library"] }, "Stores"), false);
   assert.strictEqual(A.officeHasPage({ id: 3, role: "teacher", permissions: ["Library"] }, "Library"), false);
   const server = read("server.js");
-  assert.ok(/app\.use\("\/api\/library", protect, require\("\.\/routes\/library"\)\(\)\)/.test(server));
-  assert.ok(/app\.use\("\/api\/stores", protect, require\("\.\/routes\/stores"\)\(\)\)/.test(server));
+  // update 95: Library and Stores & assets are licensed modules of their own
+  assert.ok(/app\.use\("\/api\/library", protect, moduleGate\("library"\), featureGate\("library", "library"\), require\("\.\/routes\/library"\)\(\)\)/.test(server));
+  assert.ok(/app\.use\("\/api\/stores", protect, moduleGate\("stores"\), featureGate\("stores", "stores"\), require\("\.\/routes\/stores"\)\(\)\)/.test(server));
   const schema = read("utils/ensureSchema.js");
   assert.ok(schema.includes('require("../services/library/schema").ensureLibrarySchema(pool)'));
   assert.ok(schema.includes('require("../services/stores/schema").ensureStoresSchema(pool)'));

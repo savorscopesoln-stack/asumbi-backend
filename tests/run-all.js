@@ -216,6 +216,8 @@ require("./parentPortal.test.js"); // update 90: parent portal — phone sign-in
 require("./parentPassword.test.js"); // update 92: parents sign in with phone + password (1234 first), office reset
 require("./studentCare.test.js"); // update 91: discipline, counselling, sick bay, kitchen allergies, gate early return
 require("./libraryStores.test.js"); // update 93: library (QR/ISBN lending, lost books to fees, clearance) + stores, meal cost, assets
+require("./idCards.test.js"); // update 95: ID cards (register, QR codes, reprints, cancel) + module licensing tests in modules.test.js
+require("./u96PasswordReset.test.js"); // update 96: forgot password with a code (school SMS allowance / Doravo Finance), Finance notification settings, Academics licence
 
 // If any test promise never settles, Node's event loop simply empties and the
 // process exits with code 0 and NO summary — a silent false pass. Detect it.

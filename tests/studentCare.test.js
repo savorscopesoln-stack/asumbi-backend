@@ -303,7 +303,7 @@ test("routes: every counselling route is behind the counsellor check; sick bay b
   const sb = src.split("\n").filter((l) => /router\.(get|post|put|delete)\("\/(sickbay|health)/.test(l));
   assert.ok(sb.length >= 5);
   for (const l of sb) assert.ok(l.includes(", sickbay,"), l);
-  assert.ok(read("server.js").includes('app.use("/api/care", protect, require("./routes/care")())'));
+  assert.ok(read("server.js").includes('app.use("/api/care", protect, moduleGate("care"), require("./routes/care")())')); // update 95: licensed module
 });
 
 /* ---------- sick bay ---------- */

@@ -36,6 +36,25 @@ async function saveCore(pool, limits, actorId) {
   return clean;
 }
 
+/* update 95 — STAND-ALONE. Pure: the licence rows for a school that buys only some modules (often just one, e.g.
+   ID cards or the Library). Core (students, staff, settings) is always on; the chosen modules get their top tier with
+   every add-on; every other module is switched off, so the menus show nothing else. Returns null for an unknown or
+   empty choice. */
+function standaloneRows(chosen) {
+  const want = [...new Set((Array.isArray(chosen) ? chosen : []).map(String))];
+  if (!want.length || !want.every((k) => MODULE_DEFS[k] && !MODULE_DEFS[k].always && M.MODULES[k])) return null;
+  const rows = [];
+  for (const key of Object.keys(M.MODULES)) {
+    if (MODULE_DEFS[key].always) continue;
+    if (!want.includes(key)) { rows.push({ moduleKey: key, enabled: false, flags: [] }); continue; }
+    const tiers = Object.keys(M.MODULES[key].tiers);
+    const flags = M.expandFlags(key, { tier: tiers[tiers.length - 1], addons: M.MODULES[key].addons || [] });
+    if (flags === null) return null;
+    rows.push({ moduleKey: key, enabled: true, flags });
+  }
+  return rows;
+}
+
 /* FINANCE — MODULE LICENCES. Same shape as financeTrial.controller.js: the
    institution comes from :tenantKey, its own pool is opened directly, routes are
    protect + financeOnly. */
@@ -136,6 +155,32 @@ function createHandlers({ getPool, assertValidTenant }) {
     }
   };
 
+  /* update 95 — stand-alone: body { modules: ["idcards", ...], smsMonthlyQuota? }. Like applyPlan, but only the
+     chosen modules are on. The plan is saved as "standalone" (the SMS allowance stays as it was unless sent). */
+  const applyStandalone = async (req, res) => {
+    try {
+      const { tenantKey } = req.params;
+      assertValidTenant(tenantKey);
+      const rows = standaloneRows(req.body?.modules);
+      if (!rows) return res.status(400).json({ success: false, message: "Pick at least one module to sell on its own." });
+      const pool = await getPool(tenantKey);
+      await M.ensureTenantModulesSchema(pool);
+      const hasQuota = req.body && Object.prototype.hasOwnProperty.call(req.body, "smsMonthlyQuota");
+      const rawQuota = hasQuota ? req.body.smsMonthlyQuota : (await readCoreLimits(pool, tenantKey)).smsMonthlyQuota;
+      if (hasQuota && rawQuota !== null && rawQuota !== "" && cleanQuota(rawQuota) === null) return res.status(400).json({ success: false, message: "The SMS allowance must be a whole number above 0, or empty for no limit." });
+      const actorId = Number(req.user?.id) || null;
+      const names = rows.filter((r) => r.enabled).map((r) => MODULE_DEFS[r.moduleKey].label).join(", ");
+      for (const r of rows) await M.saveModule(pool, { ...r, limits: {}, note: `Stand-alone: ${names}`.slice(0, 300), actorId });
+      const core = await saveCore(pool, { plan: "standalone", smsMonthlyQuota: rawQuota }, actorId);
+      await logFinanceAudit(pool, { action: "standalone_applied", actorId, actorRole: "finance", details: { modules: rows.filter((r) => r.enabled).map((r) => r.moduleKey), smsMonthlyQuota: core.smsMonthlyQuota } });
+      M.invalidateModuleCache(tenantKey);
+      res.json({ success: true, tenantKey, plan: "standalone", modules: await M.listModules(pool, tenantKey), sms: await smsUsage(pool) });
+    } catch (err) {
+      console.error("FINANCE STANDALONE ERROR:", err);
+      fail(res, err, "Server error applying the stand-alone licence");
+    }
+  };
+
   /* update 13 — one feature of a module on or off for this school. body: { enabled: boolean }
      Writes every page of the feature to tenant_page_access (the same switches as Finance -> Page access), so
      menus, links, Portal pages and the feature's own API (middleware/featureGate.js) all follow. Data is kept. */
@@ -164,11 +209,11 @@ function createHandlers({ getPool, assertValidTenant }) {
     }
   };
 
-  return { getModules, setModule, applyPlan, setFeature };
+  return { getModules, setModule, applyPlan, applyStandalone, setFeature };
 }
 
 const handlers = createHandlers({
   getPool: (...a) => db.getPool(...a),
   assertValidTenant: (...a) => financeController.assertValidTenant(...a),
 });
-module.exports = { ...handlers, createHandlers };
+module.exports = { ...handlers, createHandlers, standaloneRows };

@@ -189,7 +189,7 @@ function defaultDeps() {
       const found = await Promise.all(keys().map(async (tenant) => {
         try {
           const pool = await require("../../config/db").getPool(tenant);
-          if (!(await require("./settings").getParentSettings(pool)).portal_on) return null;
+          if (!(await require("./settings").licensedParentSettings(pool, tenant)).portal_on) return null; // update 95: licence too
           const children = await I.childrenOfPhone(pool, p9);
           return children.length ? { tenant, pool, children } : null;
         } catch {
@@ -204,4 +204,5 @@ function defaultDeps() {
 module.exports = {
   DEFAULT_PASSWORD, MIN_LENGTH, MAX_FAILS, LOCK_MS,
   looksLikePhone, passwordProblem, mustChange, passwordSignIn, changePassword, accountStatus, resetToDefault, readAccount,
+  defaultDeps, // update 96: forgot password finds the parent's schools the same way
 };

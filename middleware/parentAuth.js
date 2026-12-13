@@ -18,7 +18,8 @@ const bearer = (req) => {
 };
 
 function protectParent(deps = {}) {
-  const getSettings = deps.getSettings || ((pool) => require("../services/parents/settings").getParentSettings(pool));
+  // update 95: licence-aware (an unlicensed Parent portal module counts as switched off)
+  const getSettings = deps.getSettings || ((pool, tenant) => require("../services/parents/settings").licensedParentSettings(pool, tenant));
   // update 92: a parent still on 1234 (or reset by the office) can only change the password
   const allowMustChange = !!deps.allowMustChange;
   return async function parentGuard(req, res, next) {
@@ -37,7 +38,7 @@ function protectParent(deps = {}) {
       if (!acc || (acc.revoked_at && d.iat * 1000 < new Date(acc.revoked_at).getTime())) {
         return res.status(401).json({ code: "PARENT_SIGNIN", message: "You were signed out. Please sign in again." });
       }
-      const settings = await getSettings(req.pool);
+      const settings = await getSettings(req.pool, req.tenant || "default");
       if (!settings.portal_on) return res.status(403).json({ code: "PARENT_PORTAL_OFF", message: "The school has switched the parent portal off for now." });
       const children = await I.childrenOfPhone(req.pool, d.p9);
       if (!children.length) return res.status(401).json({ code: "PARENT_SIGNIN", message: "This number is no longer on any student's record. Please contact the school." });

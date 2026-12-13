@@ -290,3 +290,90 @@ test("featureGate: blocks a switched-off feature's API with FEATURE_OFF; partly 
     assert.ok(R.featureForApi(mount) && R.featureForApi(mount).feature.key === f);
   }
 });
+
+/* ---- update 95: every module licensed on its own; a school can buy just one ("stand-alone") ---- */
+const U95 = ["academics", "parents", "care", "library", "stores", "visitors", "idcards"];
+
+test("update 95: the new modules are on by default (no row = every page kept) and in Premium; Standard has the office ones", async () => {
+  for (const k of U95) {
+    assert.ok(R.MODULE_DEFS[k] && R.MODULE_DEFS[k].defaultOn && !R.MODULE_DEFS[k].always, k);
+    assert.ok(R.PLANS.premium.modules[k], `premium has ${k}`);
+  }
+  for (const k of ["academics", "parents", "care", "visitors"]) assert.ok(R.PLANS.standard.modules[k], `standard has ${k}`);
+  assert.ok(R.PLANS.basic.modules.academics, "report cards stay in Basic");
+  const pool = makeMockPool([["FROM tenant_modules", () => []]]).pool;
+  const all = await M.listModules(pool, tenant());
+  for (const k of U95) assert.strictEqual(all[k].enabled, true, k);
+  assert.deepStrictEqual(R.unlicensedPages(all).admin, ["LMS", "Live Classes"]);
+  assert.strictEqual(R.moduleForPage ? R.moduleForPage("admin", "ID Cards") : "idcards", "idcards");
+  // a single module switched off takes exactly its own pages away
+  const off = R.unlicensedPages(await M.listModules(makeMockPool([["FROM tenant_modules", () => [row("care", false), row("idcards", false)]]]).pool, tenant()));
+  for (const k of ["Discipline", "Counselling", "Sick bay", "ID Cards"]) assert.ok(off.admin.includes(k), k);
+  assert.ok(off.teacher.includes("/teacher/discipline") && !off.admin.includes("Library") && !off.admin.includes("Parents"));
+});
+
+test("update 95: their APIs are gated by their own module (parents, care, library, stores, visitors, id-cards)", () => {
+  const s = read("server.js");
+  const want = { "/api/parent-office": "parents", "/api/care": "care", "/api/library": "library", "/api/stores": "stores", "/api/visitors": "visitors", "/api/id-cards": "idcards" };
+  for (const [mount, mod] of Object.entries(want)) {
+    const line = s.split("\n").find((l) => l.startsWith(`app.use("${mount}",`));
+    assert.ok(line && line.includes(`moduleGate("${mod}")`), `${mount} -> ${mod}`);
+  }
+  assert.ok(read("routes/gate.js").includes('moduleGate("visitors")'), "the Gate page's visitor book follows the Visitor book licence");
+});
+
+test("update 95: an unlicensed Parent portal counts as switched off (sign-in, guard, leave waiting for a parent)", async () => {
+  const S = require("../services/parents/settings");
+  const pool = (licensed) => makeMockPool([
+    ["FROM tenant_modules", () => (licensed ? [] : [row("parents", false)])],
+    ["FROM parent_settings", () => [{ portal_on: 1, messages_on: 1, leave_approval: 1, app_first: 1 }]],
+  ]).pool;
+  assert.strictEqual((await S.licensedParentSettings(pool(true), tenant())).portal_on, true);
+  const off = await S.licensedParentSettings(pool(false), tenant());
+  assert.strictEqual(off.portal_on, false);
+  assert.strictEqual(off.licensed, false);
+  const P = require("../services/parents/portal");
+  assert.strictEqual((await P.parentGateForNewLeave(pool(false), 7, tenant())).wait, false);
+  assert.ok(read("middleware/parentAuth.js").includes("licensedParentSettings"));
+  assert.ok(read("services/parents/password.js").includes("licensedParentSettings(pool, tenant)"));
+  assert.ok(read("routes/leaveOutRoutes.js").includes('parentGateForNewLeave)(pool, student_id, req.tenant || "default")'));
+});
+
+test("update 95: stand-alone — only the chosen module(s) on with every add-on, all others off, plan \"standalone\"", async () => {
+  const { standaloneRows } = require("../controllers/financeModules.controller");
+  const rows = standaloneRows(["idcards"]);
+  const on = rows.filter((r) => r.enabled).map((r) => r.moduleKey);
+  assert.deepStrictEqual(on, ["idcards"]);
+  assert.ok(!rows.some((r) => r.moduleKey === "core"), "core is never written as a module row here");
+  assert.strictEqual(rows.length, Object.keys(R.MODULE_DEFS).filter((k) => !R.MODULE_DEFS[k].always).length);
+  const ex = standaloneRows(["exams", "lms"]);
+  assert.ok(ex.find((r) => r.moduleKey === "exams").flags.includes("exams_offline"), "top tier + add-ons");
+  assert.ok(ex.find((r) => r.moduleKey === "lms").enabled && ex.find((r) => r.moduleKey === "lms").flags.length > 0);
+  for (const bad of [[], ["core"], ["gold"], null]) assert.strictEqual(standaloneRows(bad), null, JSON.stringify(bad));
+  // through the handler
+  const saved = {};
+  const { pool } = makeMockPool([
+    ["MERGE tenant_modules", (inp) => { saved[inp.k] = { enabled: !!inp.en, flags: JSON.parse(inp.fl), limits: JSON.parse(inp.li) }; return []; }],
+    ["FROM tenant_modules", () => Object.entries(saved).map(([k, v]) => row(k, v.enabled, v.flags, v.limits))],
+  ]);
+  const out = await withStubs(async (C) => callCtl(C.applyStandalone, { params: { tenantKey: "sa-t" }, body: { modules: ["library"], smsMonthlyQuota: 200 } }))(pool);
+  assert.strictEqual(out.status, 200, JSON.stringify(out.body));
+  assert.strictEqual(saved.library.enabled, true);
+  for (const k of ["exams", "fees", "attendance", "academics", "boarding", "guides", "idcards", "parents"]) assert.strictEqual(saved[k].enabled, false, k);
+  assert.deepStrictEqual(saved.core.limits, { plan: "standalone", smsMonthlyQuota: 200 });
+  const pages = R.unlicensedPages(await M.listModules(pool, tenant()));
+  assert.ok(!pages.admin.includes("Library") && pages.admin.includes("Marks") && pages.admin.includes("Fees") && pages.admin.includes("Visitors"));
+  const bad = await withStubs(async (C) => callCtl(C.applyStandalone, { params: { tenantKey: "sa-t" }, body: { modules: [] } }))(pool);
+  assert.strictEqual(bad.status, 400);
+  assert.ok(read("routes/finance.js").includes('router.put("/institutions/:tenantKey/standalone", applyStandalone)'));
+});
+
+test("update 95: /api/visitors — the principal and office accounts with Visitors or Gate; everyone else refused", () => {
+  const { canUseVisitors } = require("../routes/visitors");
+  assert.strictEqual(canUseVisitors({ role: "admin" }), true);
+  assert.strictEqual(canUseVisitors({ role: "sub_admin", permissions: ["Visitors"] }), true);
+  assert.strictEqual(canUseVisitors({ role: "sub_admin_2", permissions: ["Gate"] }), true);
+  assert.strictEqual(canUseVisitors({ role: "sub_admin", permissions: ["Library"] }), false);
+  assert.strictEqual(canUseVisitors({ role: "teacher", permissions: ["Visitors"] }), false);
+  assert.strictEqual(canUseVisitors({ role: "student" }), false);
+});

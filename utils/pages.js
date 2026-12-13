@@ -50,6 +50,9 @@ const PAGE_KEYS = [
   // update 93: the librarian (catalogue, lend/return by QR or ISBN, lost books to fees) and the storekeeper (stores, meal cost, assets)
   "Library",
   "Stores",
+  // update 95: the visitor book on its own page (reception / gate) and the ID cards module
+  "Visitors",
+  "ID Cards",
 ];
 
 /* Keep only valid, de-duplicated page keys from whatever was submitted. */

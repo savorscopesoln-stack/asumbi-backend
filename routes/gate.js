@@ -273,6 +273,9 @@ router.post("/pickup-code", authorize(...GATE_STAFF_ROLES), async (req, res) => 
    POST /api/gate/visitors                    sign a visitor in
    PUT  /api/gate/visitors/:id/out            sign them out
 ========================================================= */
+// update 95: the visitor book is its own licensed module ("visitors"); the Gate page keeps it only while it is licensed
+router.use("/visitors", (req, res, next) => require("../middleware/moduleGate").moduleGate("visitors")(req, res, next));
+
 router.get("/visitors", authorize(...GATE_STAFF_ROLES), async (req, res) => {
   try {
     res.setHeader("Cache-Control", "no-store");

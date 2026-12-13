@@ -238,8 +238,9 @@ async function decideLeave(pool, { child, leaveId, decision, note, parentName, p
 }
 
 /* Called when a student asks for long-stay leave: does it wait for the parent first? */
-async function parentGateForNewLeave(pool, studentId) {
-  const s = await require("./settings").getParentSettings(pool);
+async function parentGateForNewLeave(pool, studentId, tenant) {
+  const S = require("./settings");
+  const s = tenant ? await S.licensedParentSettings(pool, tenant) : await S.getParentSettings(pool); // update 95: licence too
   if (!s.portal_on || !s.leave_approval) return { wait: false, phones: [] };
   const g = await require("../leaveOut/overstay").guardianContacts(pool, studentId);
   return { wait: g.phones.length > 0, phones: g.phones };

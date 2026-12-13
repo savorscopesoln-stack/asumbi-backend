@@ -247,6 +247,34 @@ const sendSms = async ({ to, message }, pool) => {
   return result;
 };
 
+/* update 96: send with a configuration the caller already chose (password-reset OTPs: the school's own settings, else
+   Doravo Finance's, else the server's). No SMS allowance here: the caller charges the right party itself. */
+const smsConfigured = (cfg) => !!(cfg && ((cfg.atUsername && cfg.atApiKey) || (cfg.twilioAccountSid && cfg.twilioAuthToken && cfg.twilioSmsFrom)));
+const emailReady = (cfg) => !!(cfg && cfg.emailHost && cfg.emailUser && cfg.emailPassword);
+const sendSmsWith = async ({ to, message, cfg }) => {
+  const phone = normalizePhone(to);
+  if (!phone) return { ok: false, reason: "No/invalid phone number on file" };
+  if (!smsConfigured(cfg)) return { ok: false, skipped: true, reason: "SMS is not set up" };
+  const atOk = !!(cfg.atUsername && cfg.atApiKey);
+  const twOk = !!(cfg.twilioAccountSid && cfg.twilioAuthToken && cfg.twilioSmsFrom);
+  let provider = pickSmsProvider(cfg);
+  if (provider === "africastalking" && !atOk) provider = "twilio"; // the chosen provider is not filled in: use the one that is
+  if (provider === "twilio" && !twOk) provider = "africastalking";
+  return provider === "africastalking"
+    ? atSendRaw({ to: phone, message, cfg })
+    : twilioSendRaw({ to: phone, from: cfg.twilioSmsFrom, body: message, cfg });
+};
+const sendEmailWith = async ({ to, subject, message, cfg }) => {
+  if (!to) return { ok: false, reason: "No email address on file" };
+  if (!emailReady(cfg)) return { ok: false, skipped: true, reason: "Email (SMTP) is not set up" };
+  try {
+    await buildTransporter(cfg).sendMail({ from: cfg.emailFrom || cfg.emailUser, to, subject: subject || "Notification", text: message });
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, reason: err.message };
+  }
+};
+
 const sendWhatsapp = async ({ to, message }, pool) => {
   const phone = normalizePhone(to);
   if (!phone) return { ok: false, reason: "No/invalid phone number on file" };
@@ -264,5 +292,6 @@ module.exports = {
   atConfigured,
   pickSmsProvider,
   normalizePhone,
+  sendSmsWith, sendEmailWith, smsConfigured, emailReady, envOnlyConfig, // update 96: password-reset OTPs
   atSendRaw, // update 62: Doravo's own SMS (utils/signup/sms.js) sends with its own account, not a school's
 };

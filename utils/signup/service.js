@@ -701,7 +701,8 @@ async function retrySignup(store, id, ctx) {
 }
 
 /* ---------------- feature requests ---------------- */
-const MODULE_KEYS = ["lms", "exams", "attendance", "fees", "boarding", "council", "practicum", "website", "guides", "timetable", "live"];
+// update 95: every licensable module (the registry is the one list)
+const MODULE_KEYS = Object.entries(require("../moduleRegistry").MODULE_DEFS).filter(([, d]) => !d.always).map(([k]) => k);
 const PORTALS = ["admin", "teacher", "student"];
 
 async function requestFeature(store, { tenant, schoolName, user, body }) {

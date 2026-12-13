@@ -33,7 +33,7 @@ const {
 } = require("../controllers/aiMarkingFinance.controller");
 const { getTrial, setTrial, clearTrial } = require("../controllers/financeTrial.controller");
 const billingCtl = require("../controllers/financeBilling.controller"); // update 68: automatic billing
-const { getModules, setModule, applyPlan, setFeature } = require("../controllers/financeModules.controller");
+const { getModules, setModule, applyPlan, applyStandalone, setFeature } = require("../controllers/financeModules.controller");
 const { getPages, setPages } = require("../controllers/financePageAccess.controller");
 const analytics = require("../controllers/aiMarkingAnalytics.controller");
 const { finance: aiFinanceLimit } = require("../middleware/aiMarkingRateLimit");
@@ -109,6 +109,7 @@ router.get("/institutions/:tenantKey/modules", getModules);
 router.put("/institutions/:tenantKey/modules/:moduleKey", setModule);
 router.put("/institutions/:tenantKey/modules/:moduleKey/features/:featureKey", setFeature); // update 13: one feature of a module
 router.put("/institutions/:tenantKey/plan", applyPlan); // M10: Basic / Standard / Premium
+router.put("/institutions/:tenantKey/standalone", applyStandalone); // update 95: only the chosen module(s) + core basics
 
 /* Institution type (TTC, Junior School, Senior School, TVET, TTI): report wording, layout, grading presets
    and rubric templates for that kind of institution — utils/institutionProfiles.js. */
@@ -134,6 +135,10 @@ router.use("/wallets", require("./wallet.hooks").createWalletDeskRouter());
 /* update 72: send refunds and creator payouts with M-Pesa (B2C to a phone, B2B to a till or paybill).
    Finance presses "Send by M-Pesa" and types the Finance password again. See routes/sendMoney.js. */
 router.use("/send-money", require("./sendMoney").createSendMoneyRouter());
+
+/* update 96: Doravo's own SMS gateway and email for password-reset codes (Doravo's portals, and schools without their
+   own settings), plus the log of every code sent. See routes/financeNotify.js. */
+router.use("/notify-settings", require("./financeNotify").createFinanceNotifyRouter());
 
 
 module.exports = router;

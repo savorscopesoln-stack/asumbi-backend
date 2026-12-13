@@ -2,7 +2,7 @@
    MODULE REGISTRY  (one list; menus, page locks, API gates and plans read it)
 
    Doravo is sold as Core + separately licensed modules (MODULES.md, decisions M1–M10):
-     core        always on: people, academics & report cards (M2), notifications, SMS with a quota (M9)
+     core        always on: people, notifications, settings, SMS with a quota (M9); academics left Core in update 95
      exams       Examinations: E-Assessments, Main Examinations, Marking Board, Examination Wallet
                  add-ons: exams_ai (AI Marking), exams_offline (Secure Offline Exams + Invigilation) (M3)
      lms         Learning (LMS) with its own tiers/add-ons (unchanged; fails CLOSED as before)
@@ -12,6 +12,10 @@
      council     Student Council (M4)
      practicum   Practicum (M4)
      website     School Website (admin editing; the public site keeps working)
+     academics   update 95: Academics & report cards (left Core so a school can buy a single module)
+     parents     update 95: Parent portal        care      Student care (discipline, counselling, sick bay)
+     library     update 95: Library              stores    Stores & assets
+     visitors    update 95: Visitor book         idcards   ID cards (designs, printing, QR verification)
      timetable   Timetabling: class timetable generator, course bulletin + registration, paper exam timetable
      live        Live Classes (update 35): sold separately, defaultOn false (fails closed). Public classes sold by
                  creators do not need it; school classrooms do.
@@ -232,6 +236,102 @@ const MODULE_DEFS = {
       { key: "editor", label: "Website editor", desc: "Edit the school's public website.", pages: { admin: ["Website"] } },
     ],
   },
+  /* update 95: every module can be licensed on its own, and a school can buy just one ("stand-alone": core basics
+     plus that module). Academics and report cards left Core for that, so a one-module school (e.g. ID cards only)
+     sees nothing else. All of these are defaultOn: a school with no row keeps every page it had (M5). */
+  academics: {
+    label: "Academics & report cards",
+    desc: "Marks entry, report cards, report centre, competencies, CBET mark sheet and professional documents (schemes, lesson plans, records of work).",
+    defaultOn: true,
+    tiers: { base: [] },
+    addons: [],
+    pages: {
+      admin: ["Marks", "Reports", "Professional Documents"],
+      student: ["/student/marks", "/student/report"],
+      teacher: ["/teacher/marks", "/teacher/assessments", "/teacher/reports", "/teacher/competencies", "/teacher/cbet-marks", "/teacher/professional-documents"],
+    },
+    features: [
+      { key: "marks", label: "Marks and report cards", desc: "Marks entry, report cards, the report centre, competencies and the CBET mark sheet.",
+        pages: { admin: ["Marks", "Reports"], student: ["/student/marks", "/student/report"], teacher: ["/teacher/marks", "/teacher/assessments", "/teacher/reports", "/teacher/competencies", "/teacher/cbet-marks"] },
+        offNote: "Teachers cannot enter marks and students lose their marks and report cards. Marks already entered are kept." },
+      { key: "profdocs", label: "Professional documents", desc: "Schemes of work, lesson plans and records of work, with the review queue.",
+        pages: { admin: ["Professional Documents"], teacher: ["/teacher/professional-documents"] }, api: ["/api/prof-docs"] },
+    ],
+  },
+  parents: {
+    label: "Parent portal",
+    desc: "Parents sign in with their phone: fees, results, leave, conduct and health, notices and messages to the school.",
+    defaultOn: true,
+    tiers: { base: [] },
+    addons: [],
+    pages: { admin: ["Parents"], teacher: ["/teacher/parent-messages"] },
+    features: [
+      { key: "portal", label: "Parent portal and messages", desc: "The Parents page, the parent portal and messages from parents to the class teacher.",
+        pages: { admin: ["Parents"], teacher: ["/teacher/parent-messages"] }, api: ["/api/parent-office"],
+        offNote: "Parents can no longer sign in, and long-stay leave no longer waits for a parent." },
+    ],
+  },
+  care: {
+    label: "Student care",
+    desc: "Discipline cases and suspensions, private counselling notes and the sick bay with health records.",
+    defaultOn: true,
+    tiers: { base: [] },
+    addons: [],
+    pages: { admin: ["Discipline", "Counselling", "Sick bay"], teacher: ["/teacher/discipline"] },
+    features: [
+      { key: "discipline", label: "Discipline", desc: "Incidents, actions and suspensions; class teachers and invigilators record cases.",
+        pages: { admin: ["Discipline"], teacher: ["/teacher/discipline"] } },
+      { key: "counselling", label: "Counselling", desc: "Private counselling notes for the counsellor and the principal.", pages: { admin: ["Counselling"] } },
+      { key: "sickbay", label: "Sick bay", desc: "Clinic visits, health records, allergies and hospital referrals.", pages: { admin: ["Sick bay"] },
+        offNote: "Sick bay visits can no longer be recorded. Allergy warnings already saved still show in the kitchen." },
+    ],
+  },
+  library: {
+    label: "Library",
+    desc: "Book catalogue with QR stickers, lend and return by scan, overdue lists, lost books charged to fees, graduation clearance.",
+    defaultOn: true,
+    tiers: { base: [] },
+    addons: [],
+    pages: { admin: ["Library"] },
+    features: [
+      { key: "library", label: "Library", desc: "The librarian's Library page.", pages: { admin: ["Library"] }, api: ["/api/library"] },
+    ],
+  },
+  stores: {
+    label: "Stores & assets",
+    desc: "Deliveries, issues to the kitchen and departments, stock counts, meal cost per student and the asset register.",
+    defaultOn: true,
+    tiers: { base: [] },
+    addons: [],
+    pages: { admin: ["Stores"] },
+    features: [
+      { key: "stores", label: "Stores & assets", desc: "The storekeeper's Stores page.", pages: { admin: ["Stores"] }, api: ["/api/stores"] },
+    ],
+  },
+  visitors: {
+    label: "Visitor book",
+    desc: "Sign visitors in and out at the gate or reception, see who is still on site and print the day's list.",
+    defaultOn: true,
+    tiers: { base: [] },
+    addons: [],
+    pages: { admin: ["Visitors"] },
+    features: [
+      { key: "visitors", label: "Visitor book", desc: "The Visitors page (and the visitor book in the Gate page).", pages: { admin: ["Visitors"] }, api: ["/api/visitors"],
+        offNote: "Visitors can no longer be signed in. The visitor records are kept." },
+    ],
+  },
+  idcards: {
+    label: "ID cards",
+    desc: "Student and staff ID cards: over 100 designs, details from the system or typed in, QR verification, PVC printer and A4 sheets.",
+    defaultOn: true,
+    tiers: { base: [] },
+    addons: [],
+    pages: { admin: ["ID Cards"] },
+    features: [
+      { key: "cards", label: "ID cards", desc: "Design, print, reissue and cancel ID cards.", pages: { admin: ["ID Cards"] }, api: ["/api/id-cards"],
+        offNote: "No new cards can be printed. Cards already printed still verify by their QR code." },
+    ],
+  },
 };
 
 /* Bundled plans (M10). Applying a plan writes one row per module; Finance can still adjust single modules
@@ -239,21 +339,23 @@ const MODULE_DEFS = {
 const PLANS = {
   basic: {
     label: "Basic",
-    desc: "Core (students, staff, academics and report cards, notifications) plus Attendance, Fees and the interactive guides.",
-    modules: { attendance: {}, fees: {}, guides: {} },
+    desc: "Core (students, staff, notifications) plus Academics and report cards, Attendance, Fees and the interactive guides.",
+    modules: { academics: {}, attendance: {}, fees: {}, guides: {} },
     smsMonthlyQuota: 1000,
   },
   standard: {
     label: "Standard",
-    desc: "Basic plus Examinations, Learning (LMS base), Boarding & Welfare, Timetabling, Voting and the Website.",
-    modules: { attendance: {}, fees: {}, guides: {}, exams: {}, lms: { tier: "base" }, boarding: {}, council: {}, website: {}, timetable: {} },
+    desc: "Basic plus Examinations, Learning (LMS base), Boarding & Welfare, Timetabling, Voting, the Website, the Parent portal, Student care and the Visitor book.",
+    modules: { academics: {}, attendance: {}, fees: {}, guides: {}, exams: {}, lms: { tier: "base" }, boarding: {}, council: {}, website: {}, timetable: {},
+      parents: {}, care: {}, visitors: {} },
     smsMonthlyQuota: 5000,
   },
   premium: {
     label: "Premium",
-    desc: "Everything: Standard plus AI Marking, Secure Offline Exams, Practicum and LMS standard with all add-ons.",
+    desc: "Everything: Standard plus AI Marking, Secure Offline Exams, Practicum, LMS standard with all add-ons, the Library, Stores & assets and ID cards.",
     modules: {
       attendance: {}, fees: {}, guides: {}, boarding: {}, council: {}, website: {}, practicum: {}, timetable: {},
+      academics: {}, parents: {}, care: {}, library: {}, stores: {}, visitors: {}, idcards: {},
       exams: { addons: ["exams_ai", "exams_offline"] },
       lms: { tier: "standard", addons: ["lms_offline", "lms_guardian", "lms_live", "lms_scorm"] },
     },

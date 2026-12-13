@@ -188,7 +188,7 @@ module.exports = (poolPromise, sql, deps = {}) => {
       // the admission record, a long-stay request first waits for the parent in the parent portal.
       let parentGate = { wait: false, phones: [] };
       if (type === "long") {
-        try { parentGate = await (deps.parentGate || require("../services/parents/portal").parentGateForNewLeave)(pool, student_id); }
+        try { parentGate = await (deps.parentGate || require("../services/parents/portal").parentGateForNewLeave)(pool, student_id, req.tenant || "default"); }
         catch { parentGate = { wait: false, phones: [] }; }
       }
 

@@ -442,11 +442,15 @@ app.get("/", (req, res) => {
 const { moduleGate } = require("./middleware/moduleGate");
 const { featureGate } = require("./middleware/featureGate"); // update 13: one feature of a module switched off by Finance
 app.use("/api/auth/passkey", require("./routes/passkey"));
+app.use("/api/auth/forgot", require("./routes/passwordReset").createPasswordResetRouter()); // update 96: forgot password with a one-time code (every sign-in page)
 app.use("/api/auth/app-key", require("./routes/appKey")); // update 77: fingerprint / face sign-in in the Android app
 app.use("/api/auth", authRoutes);
 app.use("/api/exam-mode", require("./routes/examMode")); // update 10: exam mode (GET /status is public: every device of the school saves it)
 app.use("/api/offline-school", require("./routes/offlineSchool")); // update 10: offline-ready school, computer keys, clashes
-app.use("/api/assessments", protect, assessmentsRoutes);
+/* update 96: Academics & report cards is licensed on its own (update 95) — its APIs answer 403 MODULE_NOT_LICENSED when it is off.
+   /api/marks/* and /api/progress-reports are defined inline further down; this gate runs before them. Ranks stay in Core. */
+app.use(["/api/marks", "/api/progress-reports"], moduleGate("academics"));
+app.use("/api/assessments", protect, moduleGate("academics"), assessmentsRoutes);
 app.use("/api/practicum", protect, moduleGate("practicum"), requireFeesCleared("practicum"), practicumRoutes);
 app.use("/api/timetable", protect, moduleGate("timetable"), require("./routes/timetable")); // class timetables, course bulletin + registration, paper exam timetable
 app.use("/api/leave-outs", protect, moduleGate("boarding"), featureGate("boarding", "leave"), requireFeesCleared("leave", { writesOnly: true }), leaveOutRoutes);
@@ -472,10 +476,12 @@ app.use("/api/meals", protect, moduleGate("boarding"), featureGate("boarding", "
 app.use("/api/gate", protect, moduleGate("boarding"), featureGate("boarding", "gate"), gateRoutes);
 app.use("/api/welfare", protect, require("./routes/welfare")()); // update 90: pick-up check + daily summary settings, student contacts
 app.use("/api/parent", require("./routes/parentPortal")()); // update 90: parent portal (phone + code shown in the child's student account; own auth in middleware/parentAuth.js)
-app.use("/api/parent-office", protect, require("./routes/parentOffice")());
-app.use("/api/care", protect, require("./routes/care")()); // update 91: discipline, counselling, sick bay (services/care/*) // update 90: staff side — parent messages, notices, settings
-app.use("/api/library", protect, require("./routes/library")()); // update 93: the library (Library page; services/library/*)
-app.use("/api/stores", protect, require("./routes/stores")()); // update 93: stores, meal cost, asset register (Stores page; services/stores/*)
+app.use("/api/parent-office", protect, moduleGate("parents"), featureGate("parents", "portal"), require("./routes/parentOffice")());
+app.use("/api/care", protect, moduleGate("care"), require("./routes/care")()); // update 91: discipline, counselling, sick bay (services/care/*) // update 90: staff side — parent messages, notices, settings
+app.use("/api/library", protect, moduleGate("library"), featureGate("library", "library"), require("./routes/library")()); // update 93: the library (Library page; services/library/*)
+app.use("/api/stores", protect, moduleGate("stores"), featureGate("stores", "stores"), require("./routes/stores")());
+app.use("/api/visitors", protect, moduleGate("visitors"), featureGate("visitors", "visitors"), require("./routes/visitors")()); // update 95: the visitor book on its own page (module "visitors")
+app.use("/api/id-cards", protect, moduleGate("idcards"), featureGate("idcards", "cards"), require("./routes/idCards")()); // update 95: ID cards (services/idcards/*) // update 93: stores, meal cost, asset register (Stores page; services/stores/*)
 app.use("/api/kitchen", protect, moduleGate("boarding"), featureGate("boarding", "kitchen"), kitchenRoutes);
 app.use("/api/attendance", protect, moduleGate("attendance"), attendanceRoutes);
 // QR + face check-in, RFID card scanning and class reports with face photos (protects internally).
@@ -550,12 +556,12 @@ app.use("/api/student-council", moduleGate("council"), requireFeesCleared("counc
 // ranks (admin-managed titles for teachers and students) and notes on exam analysis reports.
 app.use("/api/graduation", require("./routes/graduation"));
 app.use("/api/ranks", require("./routes/ranks"));
-app.use("/api/report-notes", require("./routes/reportNotes"));
+app.use("/api/report-notes", moduleGate("academics"), require("./routes/reportNotes")); // update 96: academics
 // CBE core competencies and values (class teacher / office), CBET unit mark sheet (TVET), multi-exam progress reports.
-app.use("/api/competencies", require("./routes/competencies"));
-app.use("/api/cbet-marks", require("./routes/cbetMarks"));
+app.use("/api/competencies", moduleGate("academics"), require("./routes/competencies")); // update 96: academics
+app.use("/api/cbet-marks", moduleGate("academics"), require("./routes/cbetMarks")); // update 96: academics
 // Update 27: professional documents (schemes of work, lesson plans, records of work) with HoD / Deputy approval. Core: no module gate.
-app.use("/api/prof-docs", protect, require("./routes/profDocs"));
+app.use("/api/prof-docs", protect, moduleGate("academics"), featureGate("academics", "profdocs"), require("./routes/profDocs")); // update 96: academics / professional documents
 app.use("/api/dashboard", require("./routes/dashboards")()); // update 34: Student / Teacher / Admin dashboard charts (protects internally)
 app.use("/api/teacher", require("./routes/teacherMyStudents")()); // update 79: a teacher's own students + the subjects they teach them (protects internally)
 app.use("/api/teaching", require("./routes/teaching")()); // update 80: who teaches what + one class teacher per class (Teachers page; protects internally)

@@ -31,6 +31,16 @@ async function getParentSettings(pool) {
   }
 }
 
+/* Update 95: the Parent portal is its own licensed module ("parents"). When Doravo Finance has not licensed it the
+   school's own switch does not matter: the portal counts as off (no sign-in, leave never waits for a parent). */
+async function parentsLicensed(pool, tenant) {
+  try { return await require("../../utils/tenantModules").isModuleActive(pool, tenant || "default", "parents"); } catch { return true; }
+}
+async function licensedParentSettings(pool, tenant) {
+  const [s, on] = await Promise.all([getParentSettings(pool), parentsLicensed(pool, tenant)]);
+  return on ? s : { ...s, portal_on: false, licensed: false };
+}
+
 /* Pure: only booleans are accepted; missing keys keep the current value. */
 function validateParentSettings(body, current = shape(null)) {
   const b = body && typeof body === "object" && !Array.isArray(body) ? body : {};
@@ -62,4 +72,4 @@ async function saveParentSettings(pool, body, actorName) {
   return { status: 200, body: { message: "Parent portal settings saved", settings: await getParentSettings(pool) } };
 }
 
-module.exports = { DEFAULTS, shape, getParentSettings, validateParentSettings, saveParentSettings };
+module.exports = { DEFAULTS, shape, getParentSettings, parentsLicensed, licensedParentSettings, validateParentSettings, saveParentSettings };
