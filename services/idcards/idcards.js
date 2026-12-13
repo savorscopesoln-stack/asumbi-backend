@@ -166,7 +166,7 @@ function userHolder(u) {
   return {
     key: `user:${u.id}`, type: "staff", id: u.id, source: "user",
     name: clean(u.name || u.username, 200), number: "", classRole: OFFICE_ROLE_LABEL[String(u.role || "").toLowerCase()] || "Staff",
-    gender: "", residence: "", extra: "", hasPhoto: false, photo: null,
+    gender: "", residence: "", extra: "", hasPhoto: !!u.photoUrl, photo: u.photoUrl ? `/id-cards/photo/user/${u.id}` : null,
   };
 }
 
@@ -200,7 +200,11 @@ async function listPeople(pool, { type = "student", search = "", className = "",
       const ur = pool.request();
       let uw = "u.role IN ('admin','module_admin','sub_admin','sub_admin_2')";
       if (q) { ur.input("q", sql.NVarChar(80), `%${q}%`); uw += " AND (u.name LIKE @q OR u.username LIKE @q)"; }
-      users = ((await ur.query(`SELECT TOP 300 u.id, u.name, u.username, u.role FROM Users u WHERE ${uw} ORDER BY u.name`)).recordset || []).map(userHolder);
+      // update 97: office accounts' own photo (My photo, /api/me/photo) is used on their card too
+      const pick = async (cols) => ((await ur.query(`SELECT TOP 300 ${cols} FROM Users u WHERE ${uw} ORDER BY u.name`)).recordset || []);
+      let rows;
+      try { rows = await pick("u.id, u.name, u.username, u.role, u.photoUrl"); } catch { rows = await pick("u.id, u.name, u.username, u.role"); } // older Users table
+      users = rows.map(userHolder);
     } catch { users = []; }
     people = [...teachers, ...users];
   } else {
@@ -229,8 +233,11 @@ async function holderByKey(pool, key) {
   if (!m) return null;
   const id = Number(m[2]);
   const table = { student: "Students", teacher: "Teachers", user: "Users" }[m[1]];
-  const cols = m[1] === "user" ? "id, name, username, role" : "*";
-  const r = await pool.request().input("id", sql.Int, id).query(`SELECT TOP 1 ${cols} FROM ${table} WHERE id = @id`);
+  const one = (cols) => pool.request().input("id", sql.Int, id).query(`SELECT TOP 1 ${cols} FROM ${table} WHERE id = @id`);
+  let r;
+  if (m[1] === "user") {
+    try { r = await one("id, name, username, role, photoUrl"); } catch { r = await one("id, name, username, role"); } // older Users table
+  } else r = await one("*");
   const row = (r.recordset || [])[0];
   if (!row) return null;
   return m[1] === "student" ? studentHolder(row) : m[1] === "teacher" ? teacherHolder(row) : userHolder(row);
@@ -410,17 +417,30 @@ async function summary(pool) {
   return { counts, settings, school: sch, classes: cls };
 }
 
-/* Where a holder's photo file is on disk (for streaming to the card designer). */
+/* Pure-ish: a stored picture address -> the file on disk (null when it is not one of our uploads).
+   update 97: also takes a full address ("https://host/uploads/...") or "/api/uploads/...". */
+function diskPathOf(url) {
+  if (!url) return null;
+  let u = String(url).trim().split("?")[0].split("#")[0];
+  if (/^data:/i.test(u)) return null;
+  u = u.replace(/^https?:\/\/[^/]+/i, "").replace(/^\/?api(?=\/uploads\/)/i, "");
+  if (!/^\/?uploads\//i.test(u)) return null;
+  return require("../../utils/reportExport").urlToDiskPath(u);
+}
+
+/* Where a holder's photo file is on disk (sent to the card designer). kind: student | teacher | user */
+const PHOTO_TABLE = { student: "Students", teacher: "Teachers", user: "Users" };
 async function photoPath(pool, kind, id) {
   const n = Number(id);
-  if (!["student", "teacher"].includes(kind) || !Number.isInteger(n) || n < 1) return null;
-  const r = await pool.request().input("id", sql.Int, n).query(`SELECT TOP 1 photoUrl FROM ${kind === "student" ? "Students" : "Teachers"} WHERE id = @id`);
+  if (!PHOTO_TABLE[kind] || !Number.isInteger(n) || n < 1) return null;
+  let r;
+  try { r = await pool.request().input("id", sql.Int, n).query(`SELECT TOP 1 photoUrl FROM ${PHOTO_TABLE[kind]} WHERE id = @id`); } catch { return null; }
   const url = ((r.recordset || [])[0] || {}).photoUrl;
-  return url ? require("../../utils/reportExport").urlToDiskPath(url) : null;
+  return diskPathOf(url);
 }
 
 module.exports = {
   DEFAULT_SETTINGS, STATUSES, TEMPLATE_RE, shapeSettings, validateSettings, getSettings, saveSettings, school,
   studentHolder, teacherHolder, userHolder, manualHolder, verifyLines, sameCard, shapeCard, isCurrent,
-  listPeople, classes, holderByKey, activeCardsFor, issueCards, listCards, getCard, revokeCard, summary, photoPath,
+  listPeople, classes, holderByKey, activeCardsFor, issueCards, listCards, getCard, revokeCard, summary, photoPath, diskPathOf,
 };

@@ -113,11 +113,11 @@ function harness(opts = {}) {
     async sendEmailWith({ to, message, cfg }) { sent.push({ channel: "email", to, message, cfg }); return { ok: true }; },
   };
   const accounts = (portal) => ({
-    async find({ username, contact }) {
+    async find({ username, school }) {
       const acc = (opts.accounts || {})[`${portal}:${username}`];
       if (!acc) return { status: "none" };
       if (acc.refuse) return { status: "refuse", message: acc.refuse };
-      if (portal === "school" && acc.source !== "Parents" && !R.contactMatches(acc, contact)) return { status: "none" };
+      if (acc.tenants && !school) return { status: "choose", tenants: acc.tenants };
       return { status: "ok", account: { portal, payer: portal === "school" ? "school" : "doravo", label: username, ...acc } };
     },
     passwordProblem: (_a, pw) => R.passwordProblem(portal, pw),
@@ -231,18 +231,37 @@ test("school: a parent with children in two schools — the first school's SMS i
   assert.match(h.sent[0].message, /^School B/);
 });
 
-test("nobody matches -> the same answer as a match, and its request id never works", async () => {
+test("update 97: a typed number is ignored - the code goes only to the number on record", async () => {
+  const h = harness({ accounts: { "school:ADM7": STUDENT }, schoolOwn: { a: OWN_AT } });
+  const r = await h.svc.request({ portal: "school", username: "ADM7", contact: "0799999999" });
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(h.sent.length, 1);
+  assert.strictEqual(R.phone9(h.sent[0].to), R.phone9(STUDENT.phone));
+  assert.strictEqual(r.body.sentTo, R.maskPhone(STUDENT.phone));
+});
+
+test("update 97: no account -> a plain 404, nothing sent, nothing charged", async () => {
   const h = harness({ accounts: { "school:ADM7": STUDENT } });
-  const wrongPhone = await h.svc.request({ portal: "school", username: "ADM7", contact: "0799999999" });
-  const noUser = await h.svc.request({ portal: "school", username: "nobody", contact: "0712345678" });
-  for (const r of [wrongPhone, noUser]) {
-    assert.strictEqual(r.status, 200);
-    assert.ok(r.body.requestId);
-    const c = await h.svc.complete({ requestId: r.body.requestId, code: "123456", password: "abcdef1" });
-    assert.strictEqual(c.status, 400);
-  }
+  const r = await h.svc.request({ portal: "school", username: "nobody" });
+  assert.strictEqual(r.status, 404);
+  assert.strictEqual(r.body.code, "NO_ACCOUNT");
+  assert.match(r.body.message, /couldn't find an account/);
+  const t = await h.svc.request({ portal: "tdocs", username: "0700000000" });
+  assert.match(t.body.message, /Teacher Docs/);
   assert.strictEqual(h.sent.length, 0);
   assert.deepStrictEqual(h.reserved, []);
+});
+
+test("update 97: one username in two schools -> choose the school, then the code is sent", async () => {
+  const h = harness({ accounts: { "school:1024": { ...STUDENT, tenants: ["a", "b"] } }, schoolOwn: { a: OWN_AT } });
+  const r = await h.svc.request({ portal: "school", username: "1024" });
+  assert.strictEqual(r.status, 409);
+  assert.strictEqual(r.body.code, "CHOOSE_SCHOOL");
+  assert.deepStrictEqual(r.body.schools.map((x) => x.key), ["a", "b"]);
+  assert.strictEqual(h.sent.length, 0);
+  const ok = await h.svc.request({ portal: "school", username: "1024", school: "a" });
+  assert.strictEqual(ok.status, 200);
+  assert.strictEqual(h.sent.length, 1);
 });
 
 test("an account with no phone on record is told to ask the school admin", async () => {
@@ -330,16 +349,29 @@ test("school finder: students match on their own phone; office staff on email; t
     { tenant: "eregi", source: "Users", id: 3, username: "clerk", role: "sub_admin", email: null },
     { tenant: "eregi", source: "Students", id: 8, username: "ADM8", Phone: null },
   ]));
-  const s = await A.find({ username: "ADM7", contact: "254712345678" });
+  const s = await A.find({ username: "ADM7" });
   assert.strictEqual(s.status, "ok");
   assert.strictEqual(s.account.tenant, "eregi");
   assert.strictEqual(s.account.phoneOnly, true);
-  assert.strictEqual((await A.find({ username: "admin", contact: "owner@doravo.co.ke" })).status, "none");
-  assert.strictEqual((await A.find({ username: "finance.boss", contact: "x@y.co" })).status, "none");
-  assert.strictEqual((await A.find({ username: "bursar", contact: "bursar@eregi.ac.ke" })).status, "ok");
-  assert.match((await A.find({ username: "clerk", contact: "a@b.co" })).message, /no email address/);
-  assert.match((await A.find({ username: "ADM8", contact: "0712345678" })).message, /no phone number/);
-  assert.strictEqual((await A.find({ username: "ADM7", contact: "0700000000" })).status, "none");
+  assert.strictEqual(s.account.phone, "0712345678");
+  assert.strictEqual((await A.find({ username: "admin" })).status, "none");
+  assert.strictEqual((await A.find({ username: "finance.boss" })).status, "none");
+  assert.strictEqual((await A.find({ username: "bursar" })).account.email, "bursar@eregi.ac.ke");
+  assert.match((await A.find({ username: "clerk" })).message, /no email address/);
+  assert.match((await A.find({ username: "ADM8" })).message, /no phone number/);
+});
+
+test("update 97 school finder: the same username in two schools -> choose; with the school -> that account", async () => {
+  const A = schoolAccounts(schoolDeps([
+    { tenant: "default", source: "Students", id: 3, username: "1024", Phone: "0711111111" },
+    { tenant: "eregi", source: "Students", id: 9, username: "1024", Phone: "0722222222" },
+  ]));
+  const c = await A.find({ username: "1024" });
+  assert.strictEqual(c.status, "choose");
+  assert.deepStrictEqual(c.tenants.sort(), ["default", "eregi"]);
+  const e = await A.find({ username: "1024", school: "eregi" });
+  assert.strictEqual(e.status, "ok");
+  assert.strictEqual(e.account.phone, "0722222222");
 });
 
 test("school finder: a parent is found by phone number in the schools where their children are", async () => {
@@ -348,7 +380,7 @@ test("school finder: a parent is found by phone number in the schools where thei
   assert.strictEqual(p.status, "ok");
   assert.strictEqual(p.account.source, "Parents");
   assert.strictEqual(p.account.schools[0].tenant, "eregi");
-  assert.strictEqual((await A.find({ username: "0712000111", contact: "0799999999" })).status, "none");
+  assert.strictEqual((await A.find({ username: "0712000111", contact: "0799999999" })).account.phone, "0712000111", "a typed number is ignored");
   assert.strictEqual((await A.find({ username: "0733000000" })).status, "none");
   assert.ok(A.passwordProblem({ source: "Parents", ref: "712000111" }, "1234"), "parents keep their own rules (not 1234)");
 });

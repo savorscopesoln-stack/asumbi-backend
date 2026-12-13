@@ -170,3 +170,52 @@ test("routes: the principal and office accounts with the ID Cards page only; lic
   assert.ok(/idcard_settings/.test(schema) && /idcard_cards/.test(schema) && !/dbo\./.test(schema));
   assert.ok(require("../utils/docKit/registry").TYPES["id-card"], "the registry knows ID cards");
 });
+
+/* ---------------- update 97: the photos and the logo really reach the card designer ---------------- */
+test("update 97: the photo route sends the WHOLE picture (it used to answer 200 with 0 bytes, so cards showed a silhouette)", async () => {
+  const http = require("http");
+  const express = require("express");
+  const dir = path.join(__dirname, "..", "uploads", "zz-u97-test", "photos");
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, "1-photo.jpg");
+  const bytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0, ...Array.from({ length: 300 }, (_, i) => i % 251), 0xff, 0xd9]);
+  fs.writeFileSync(file, bytes);
+  let photoUrl = "/uploads/zz-u97-test/photos/1-photo.jpg";
+  const pool = { request() { const q = { input() { return q; }, async query(s) {
+    if (/FROM SchoolSettings/.test(s)) return { recordset: [{ schoolName: "Eregi", logoUrl: photoUrl }] };
+    return { recordset: [{ photoUrl }] };
+  } }; return q; } };
+  const app = express();
+  app.use((req, _res, next) => { req.pool = pool; req.user = { id: 1, role: "admin", source: "Users" }; next(); });
+  app.use("/api/id-cards", require("../routes/idCards")({ actorName: async () => "Office" }));
+  const server = http.createServer(app);
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const base = `http://127.0.0.1:${server.address().port}/api/id-cards`;
+  try {
+    for (const p of ["/photo/student/7", "/photo/teacher/5", "/photo/user/3", "/logo"]) {
+      const r = await fetch(base + p);
+      assert.strictEqual(r.status, 200, p);
+      assert.strictEqual(r.headers.get("content-type"), "image/jpeg", p);
+      assert.ok(Buffer.from(await r.arrayBuffer()).equals(bytes), `${p}: every byte arrives`);
+    }
+    photoUrl = "https://api.doravo.co.ke/uploads/zz-u97-test/photos/1-photo.jpg"; // a full address also works
+    assert.strictEqual((await fetch(base + "/photo/student/7")).status, 200);
+    photoUrl = "/uploads/zz-u97-test/photos/missing.jpg";
+    assert.strictEqual((await fetch(base + "/photo/student/7")).status, 404);
+    assert.strictEqual((await fetch(base + "/photo/parent/7")).status, 404, "unknown kind");
+  } finally {
+    server.close();
+    fs.rmSync(path.join(__dirname, "..", "uploads", "zz-u97-test"), { recursive: true, force: true });
+  }
+});
+
+test("update 97: picture addresses -> files; office accounts use their own photo", () => {
+  assert.strictEqual(I.diskPathOf(null), null);
+  assert.strictEqual(I.diskPathOf("data:image/png;base64,AAAA"), null);
+  assert.strictEqual(I.diskPathOf("/uploads/../server.js"), null);
+  assert.strictEqual(I.diskPathOf("/etc/passwd"), null);
+  const u = I.userHolder({ id: 3, name: "Jane Bursar", username: "bursar", role: "sub_admin", photoUrl: "/uploads/eregi/photos/b.jpg" });
+  assert.deepStrictEqual([u.hasPhoto, u.photo], [true, "/id-cards/photo/user/3"]);
+  assert.deepStrictEqual([I.userHolder({ id: 4, username: "clerk", role: "sub_admin" }).photo], [null]);
+  assert.ok(read("services/idcards/idcards.js").includes("u.id, u.name, u.username, u.role, u.photoUrl"), "the staff list reads Users.photoUrl");
+});

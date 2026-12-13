@@ -1,7 +1,10 @@
 /* =========================================================================
    FORGOT PASSWORD WITH A ONE-TIME CODE (update 96) — the two steps.
 
-   1. request({ portal, username, contact, school }, ip)
+   1. request({ portal, username, school }, ip)
+        update 97: only the sign-in name is typed. The code goes ONLY to the phone (or email) saved on the
+        account, and the answer shows it masked. One username in several schools -> 409 CHOOSE_SCHOOL with
+        { schools: [{ key, name }] }; the person picks one and asks again with school = key.
         finds the account (accounts.js), picks SMS or email (rules.chooseChannel), picks the gateway,
         charges the right party, stores a hashed code and sends it.
           school accounts: gateway = the school's own Notification Settings, else Doravo Finance's
@@ -11,15 +14,20 @@
           Doravo's portals: Finance's settings (else DORAVO_SMS_* / EMAIL_*); Doravo pays. Every code is
             written to pf_otp_ledger with the cost of one SMS from Finance's settings.
         -> { status, body } body = { requestId, channel, sentTo, minutes, message }
-        When nothing matches, the answer looks the same (a request id that can never be completed), so the
-        form cannot be used to find out who has an account.
+        No account -> 404 NO_ACCOUNT with a plain message (limits per account and per device still apply).
    2. complete({ requestId, code, password })
         checks the code (10 minutes, 5 tries, one use), saves the new password (accounts.js apply).
 ========================================================================= */
 const R = require("./rules");
 const P = require("./platform");
 
-const SENT = "If the details match an account, a code has been sent.";
+/* update 97: an honest answer when no account matches (the code only ever goes to the number on record) */
+const NOT_FOUND = {
+  school: "We couldn't find an account with that username. Type it exactly as you sign in (parents: the phone number on the admission form).",
+  tdocs: "We couldn't find a Teacher Docs account with that phone number.",
+  market: "We couldn't find a contributor account with that email.",
+  live: "We couldn't find a learner account with that phone number.",
+};
 
 function createPasswordReset(deps = {}) {
   const now = deps.now || (() => Date.now());
@@ -66,22 +74,31 @@ function createPasswordReset(deps = {}) {
     }
   }
 
-  function fakeAnswer(portal) {
-    return { status: 200, body: { requestId: R.requestId(portal, null, R.makeKey()), channel: "sms", sentTo: "", minutes: R.CODE_MINUTES, message: SENT } };
+  function notFound(portal) {
+    return { status: 404, body: { code: "NO_ACCOUNT", message: NOT_FOUND[portal] || NOT_FOUND.school } };
   }
 
   async function request(input = {}, ip = null) {
     const portal = String(input.portal || "school").toLowerCase();
     if (!R.PORTALS.includes(portal)) return { status: 400, body: { message: "Unknown sign-in page." } };
     const username = String(input.username || "").trim();
-    const contact = String(input.contact || "").trim();
-    if (!username || username.length > 200 || contact.length > 254) {
+    if (!username || username.length > 200) {
       return { status: 400, body: { message: portal === "school" ? "Enter your username (parents: your phone number)." : "Enter the phone number or email you sign in with." } };
     }
     const ad = adapter(portal);
-    const found = await ad.find({ username, contact, school: input.school });
+    const school = String(input.school || "").trim().toLowerCase().slice(0, 64);
+    const found = await ad.find({ username, school });
     if (found.status === "refuse") return { status: 409, body: { message: found.message } };
-    if (found.status !== "ok") return fakeAnswer(portal);
+    if (found.status === "choose") {
+      const schools = [];
+      for (const t of found.tenants || []) {
+        let name = "";
+        try { const pool = await ad.poolOf(t); name = pool ? await schoolName(pool) : ""; } catch { name = ""; }
+        schools.push({ key: t, name: String(name || t).slice(0, 80) });
+      }
+      return { status: 409, body: { code: "CHOOSE_SCHOOL", message: "This username is used in more than one school. Choose your school.", schools } };
+    }
+    if (found.status !== "ok") return notFound(portal);
     const acct = found.account;
     const finance = await financeSettings();
     if (portal !== "school" && finance.platformOn === false) {
@@ -93,7 +110,7 @@ function createPasswordReset(deps = {}) {
     const schoolPools = isSchool
       ? (acct.schools && acct.schools.length ? acct.schools : [{ tenant: acct.tenant, pool: await ad.poolOf(acct.tenant) }]).filter((s) => s.pool)
       : [];
-    if (isSchool && !schoolPools.length) return fakeAnswer(portal);
+    if (isSchool && !schoolPools.length) return notFound(portal);
     const codePool = isSchool ? schoolPools[0].pool : await platformPool();
     const codeTenant = isSchool ? schoolPools[0].tenant : null;
     const codes = codesFor(codePool);
@@ -183,4 +200,4 @@ function createPasswordReset(deps = {}) {
   return { request, complete, schoolGateway };
 }
 
-module.exports = { createPasswordReset, SENT };
+module.exports = { createPasswordReset, NOT_FOUND };

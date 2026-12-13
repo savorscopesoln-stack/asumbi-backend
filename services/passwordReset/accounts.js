@@ -1,10 +1,12 @@
 /* =========================================================================
    FORGOT PASSWORD (update 96): finding the account and saving the new password, per portal.
 
-   find({ username, contact, school }) ->
+   find({ username, school }) ->
      { status: "ok", account }   account = { portal, source, ref, tenant, label, phone, email, phoneOnly, payer, schools? }
-     { status: "none" }          nothing matches (the caller answers the same way as a match, so nobody learns which accounts exist)
+     { status: "none" }          no account with that sign-in name
+     { status: "choose", tenants } the username is used in more than one school (school only): ask which one
      { status: "refuse", message }
+   update 97: nothing else is typed. The code goes only to the phone / email saved on the account.
    apply(account, password) -> saves the new password, clears wrong-password locks and ends old sign-ins where the portal can.
 
    school  — office staff (email only), teachers (phone or email), students (their own phone only) in every school;
@@ -40,7 +42,9 @@ function schoolAccounts(deps = {}) {
     return db().listTenantKeys().filter((k) => k === wanted || !reg || !reg.isMini(k) || (reg.isShared && reg.isShared(k)));
   }
 
-  async function find({ username, contact, school }) {
+  /* update 97: no phone / email is typed any more. The code goes ONLY to the phone (or email) saved on the
+     account. One username in several schools -> { status: "choose", tenants } so the person picks the school. */
+  async function find({ username, school }) {
     let u = String(username || "").trim();
     if (!u || u.length > 200) return { status: "none" };
     if (isFinance(u)) return { status: "none" };
@@ -50,38 +54,35 @@ function schoolAccounts(deps = {}) {
     if (at > 0 && reg && reg.isMini(u.slice(at + 1).toLowerCase())) { wanted = u.slice(at + 1).toLowerCase(); u = u.slice(0, at); }
     const keys = keysFor(wanted);
     const cands = await LL().findCandidates({ username: u, keys, getPool: db().getPool, sql, wantedTenant: wanted });
-    if (cands.length) {
-      let anyContact = false;
-      let staffOnly = true;
-      let considered = 0;
-      for (const c of cands) {
-        const row = await LL().loadAccount({ getPool: db().getPool, tenant: c.tenant, source: c.source, id: c.id });
-        if (!row) continue;
-        let rec;
-        if (c.source === "Users") {
-          if (row.isMaster || String(row.role || "").toLowerCase() === "finance") continue; // protected: answered like no account
-          rec = { phone: null, email: row.email || null };
-        } else if (c.source === "Students") {
-          staffOnly = false;
-          rec = { phone: row.Phone || row.phone || null, email: null, phoneOnly: true };
-        } else {
-          staffOnly = false;
-          rec = { phone: row.phone || row.Phone || null, email: row.email || null };
-        }
-        considered++;
-        if (R.phone9(rec.phone) || R.cleanEmail(rec.email)) anyContact = true;
-        if (R.contactMatches(rec, contact)) {
-          return { status: "ok", account: { portal: "school", source: c.source, ref: String(c.id), tenant: c.tenant, label: `${c.source} #${c.id}`,
-            ...rec, payer: "school", username: u } };
-        }
+    const found = [];
+    for (const c of cands) {
+      if (wanted && c.tenant !== wanted) continue; // the school the person picked
+      const row = await LL().loadAccount({ getPool: db().getPool, tenant: c.tenant, source: c.source, id: c.id });
+      if (!row) continue;
+      let rec;
+      if (c.source === "Users") {
+        if (row.isMaster || String(row.role || "").toLowerCase() === "finance") continue; // protected: answered like no account
+        rec = { phone: null, email: row.email || null };
+      } else if (c.source === "Students") {
+        rec = { phone: row.Phone || row.phone || null, email: null, phoneOnly: true };
+      } else {
+        rec = { phone: row.phone || row.Phone || null, email: row.email || null };
       }
-      if (considered && !anyContact) return { status: "refuse", message: staffOnly ? NO_CONTACT_STAFF : NO_CONTACT_SCHOOL };
-      return { status: "none" };
+      found.push({ c, rec });
     }
-    /* parents: the phone number is the sign-in name; a typed contact must be that number */
+    if (found.length > 1) return { status: "choose", tenants: [...new Set(found.map((f) => f.c.tenant))] };
+    if (found.length === 1) {
+      const { c, rec } = found[0];
+      if (!R.phone9(rec.phone) && !(rec.phoneOnly ? null : R.cleanEmail(rec.email))) {
+        return { status: "refuse", message: c.source === "Users" ? NO_CONTACT_STAFF : NO_CONTACT_SCHOOL };
+      }
+      return { status: "ok", account: { portal: "school", source: c.source, ref: String(c.id), tenant: c.tenant, label: `${c.source} #${c.id}`,
+        ...rec, payer: "school", username: u } };
+    }
+    if (cands.length) return { status: "none" };
+    /* parents: the phone number is the sign-in name, so the code goes back to that same number */
     if (looksLikePhone(u)) {
       const p9 = R.phone9(u);
-      if (contact && String(contact).trim() && R.phone9(contact) !== p9) return { status: "none" };
       let schools = [];
       try { schools = await parentSchools(p9); } catch { schools = []; }
       if (wanted) schools = schools.filter((s) => s.tenant === wanted);
@@ -160,7 +161,7 @@ function platformAccounts(portal, deps = {}) {
   };
   const TABLE = { tdocs: "ds_customers", market: "mkt_contributors", live: "live_learners" }[portal];
 
-  async function find({ username, contact }) {
+  async function find({ username }) {
     const pool = await poolFor();
     let row = null;
     if (portal === "market") {
@@ -180,8 +181,7 @@ function platformAccounts(portal, deps = {}) {
     }
     const rec = { phone: row.phone || null, email: row.email || null };
     if (!R.phone9(rec.phone) && !R.cleanEmail(rec.email)) return { status: "refuse", message: NO_CONTACT_PLATFORM };
-    // the sign-in name is already the phone (tdocs, live) or the email (market); the contact box is optional, but must match if typed
-    if (contact && String(contact).trim() && !R.contactMatches(rec, contact)) return { status: "none" };
+    // the sign-in name is already the phone (tdocs, live) or the email (market); the code goes to the contact saved on the account
     return { status: "ok", account: { portal, source: portal, ref: String(row.id), tenant: null, label: `${R.PORTAL_LABEL[portal]} #${row.id}`, ...rec, payer: "doravo" } };
   }
 

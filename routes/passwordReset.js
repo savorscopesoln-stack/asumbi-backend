@@ -2,7 +2,7 @@
    FORGOT PASSWORD (update 96) — mounted at /api/auth/forgot (server.js). Public, no sign-in.
    /api/auth is never closed by the billing gate, so a school whose bill is overdue can still reset passwords.
 
-   POST /request   { portal: "school"|"tdocs"|"market"|"live", username, contact, school? }
+   POST /request   { portal: "school"|"tdocs"|"market"|"live", username, school? }  (update 97: no typed phone; the code goes to the number on record)
                    -> { requestId, channel: "sms"|"email", sentTo, minutes, message }
    POST /complete  { requestId, code, password } -> { ok, message }
 

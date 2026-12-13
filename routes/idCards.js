@@ -4,7 +4,7 @@
      GET  /summary                         counts, settings, school details, classes
      GET/PUT /settings                     default designs, expiry dates, back text, signatory, signature
      GET  /people?type=student|staff&search=&class=   who can get a card (+ their active card)
-     GET  /photo/:kind/:id                 a student's / teacher's photo (for drawing the card in the browser)
+     GET  /photo/:kind/:id                 a student's / teacher's / office account's photo (kind student|teacher|user)
      GET  /logo                            the school logo
      POST /issue { holders:[{key, override?} | {manual:{...}}], templateId?, expiresOn? }   cards + QR codes
      GET  /cards?status=active|replaced|revoked|all&search=&type=     the register
@@ -41,12 +41,19 @@ function createIdCardsRouter(deps = {}) {
   const revokeCode = (req) => (deps.revokeCode ? (code, why) => deps.revokeCode(req, code, why)
     : async (code, why) => registry().sqlRepo(req.pool).revoke(code, why, { id: req.user && req.user.id, name: await actor(req) }));
 
-  const sendImage = (res, disk) => {
-    if (!disk || !fs.existsSync(disk)) return { status: 404, body: { message: "No picture." } };
+  /* update 97 fix: the picture used to be STREAMED while wrap() went on and ended the reply at once, so the
+     browser got "200 image/jpeg" with 0 bytes and every card drew the grey silhouette (and no logo). The
+     file is now read first and sent whole, so the reply is complete before wrap() looks at it. */
+  const sendImage = async (res, disk) => {
+    if (!disk) return { status: 404, body: { message: "No picture." } };
+    let buf;
+    try { buf = await fs.promises.readFile(disk); } catch { return { status: 404, body: { message: "No picture." } }; }
+    if (!buf.length) return { status: 404, body: { message: "No picture." } };
     const ext = require("path").extname(disk).toLowerCase();
     res.setHeader("Content-Type", MIME[ext] || "application/octet-stream");
     res.setHeader("Cache-Control", "private, max-age=600");
-    fs.createReadStream(disk).pipe(res);
+    res.setHeader("Content-Length", String(buf.length));
+    res.end(buf);
     return undefined;
   };
 
@@ -61,7 +68,7 @@ function createIdCardsRouter(deps = {}) {
   router.get("/photo/:kind/:id", wrap("load the photo", async (req, res) => sendImage(res, await S().photoPath(req.pool, req.params.kind, req.params.id))));
   router.get("/logo", wrap("load the logo", async (req, res) => {
     const sch = await S().school(req.pool);
-    return sendImage(res, sch.logoUrl ? require("../utils/reportExport").urlToDiskPath(sch.logoUrl) : null);
+    return sendImage(res, sch.logoUrl ? S().diskPathOf(sch.logoUrl) : null);
   }));
 
   router.post("/issue", wrap("make the cards", async (req) => S().issueCards(req.pool, req.body, { actorName: await actor(req), register: register(req), revokeCode: revokeCode(req) })));
