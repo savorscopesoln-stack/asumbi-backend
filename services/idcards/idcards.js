@@ -4,7 +4,9 @@
    A4 sheets). This service supplies the details and keeps the register:
      - people     students (admission no., class, gender, day/boarding, photo) and staff (teachers: staff no.,
                   subject, photo; office accounts) — or details typed in by hand ("manual")
-     - settings   the default designs, expiry dates, back text, the signatory and signature image
+     - settings   the default designs, expiry dates, back text, the signatory and signature image; update 98:
+                  the security features (guilloche, microtext, hologram seal, ghost photo, watermark, stamp) and
+                  an optional background picture (served by GET /background, never inside the settings reply)
      - issue      every printed card gets a verification code (the document registry, type "id-card"): the QR on
                   the back opens /verify/doc/:school/:code and shows "valid" with the masked name, class or
                   role and expiry. Printing the same card again reuses its code; a changed card (new expiry,
@@ -21,6 +23,13 @@ const dayStr = (d) => (d ? (d instanceof Date ? d.toISOString().slice(0, 10) : S
 const iso = (d) => (d ? new Date(d).toISOString() : null);
 const TEMPLATE_RE = /^[a-z0-9-]{2,40}$/;
 const SIGNATURE_MAX = 250 * 1024; // a data URL; a signature scan is a few KB
+/* update 98: a background picture for the cards (a data URL, scaled down in the browser to about 1400 px). Kept
+   in the settings JSON but never sent with the settings: GET /id-cards/background serves it, the settings only
+   say hasBackground + backgroundVersion (so a change shows at once and the summary stays small). */
+const BACKGROUND_MAX = 900 * 1024;
+const IMAGE_DATA_RE = /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/;
+/* update 98: the security features printed on every card (each can be switched off in the settings). */
+const SECURITY_KEYS = ["secGuilloche", "secMicrotext", "secHologram", "secGhost", "secWatermark", "secStamp"];
 const STATUSES = ["active", "replaced", "revoked"];
 
 /* ---------------------------------------------------------------- settings */
@@ -39,6 +48,18 @@ const DEFAULT_SETTINGS = Object.freeze({
   showResidence: true,
   printFormat: "pvc",         // pvc = one CR80 card per page; a4 = sheets of 10 (landscape) / 9 (portrait)
   mirrorBacks: true,          // A4: the back sheet is mirrored so it lines up when printed on both sides
+  // update 98: security features (on unless switched off)
+  secGuilloche: true,         // fine guilloche line-work (rosettes and waves) under the details
+  secMicrotext: true,         // tiny repeated school-name text around the photo and on the back
+  secHologram: true,          // a rainbow "hologram" seal over the corner of the photo
+  secGhost: true,             // a small faded second copy of the photo on the back
+  secWatermark: true,         // the school logo, very faint, behind the details
+  secStamp: true,             // the school stamp (School settings) over the signature on the back
+  // update 98: optional background picture
+  backgroundImage: "",        // data:image/jpeg;base64,... ("" = none)
+  backgroundStrength: 30,     // 10..60: how much of the picture shows through (the rest is a wash so text stays clear)
+  backgroundSides: "front",   // front | both
+  backgroundFor: "all",       // all | student | staff
 });
 
 /* Pure: settings from the stored JSON, with defaults for anything missing or wrong. */
@@ -72,10 +93,26 @@ function validateSettings(body, current = { ...DEFAULT_SETTINGS }, { lenient = f
   if (b.signature !== undefined) {
     const s = String(b.signature || "");
     if (!s) out.signature = "";
-    else if (/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(s) && s.length <= SIGNATURE_MAX) out.signature = s;
+    else if (IMAGE_DATA_RE.test(s) && s.length <= SIGNATURE_MAX) out.signature = s;
     else bad("The signature must be a PNG or JPG picture under 180 KB.");
   }
-  for (const k of ["showGender", "showResidence", "mirrorBacks"]) {
+  if (b.backgroundImage !== undefined) {
+    const s = String(b.backgroundImage || "");
+    if (!s) out.backgroundImage = "";
+    else if (IMAGE_DATA_RE.test(s) && s.length <= BACKGROUND_MAX) out.backgroundImage = s;
+    else bad("The background must be a JPG or PNG picture under 650 KB.");
+  }
+  if (b.backgroundStrength !== undefined) {
+    const n = Number(b.backgroundStrength);
+    if (Number.isFinite(n) && n >= 10 && n <= 60) out.backgroundStrength = Math.round(n); else bad("The background strength is 10 to 60.");
+  }
+  if (b.backgroundSides !== undefined) {
+    if (["front", "both"].includes(b.backgroundSides)) out.backgroundSides = b.backgroundSides; else bad("The background goes on the front or both sides.");
+  }
+  if (b.backgroundFor !== undefined) {
+    if (["all", "student", "staff"].includes(b.backgroundFor)) out.backgroundFor = b.backgroundFor; else bad("The background is for all, student or staff cards.");
+  }
+  for (const k of ["showGender", "showResidence", "mirrorBacks", ...SECURITY_KEYS]) {
     if (b[k] === undefined) continue;
     if (typeof b[k] === "boolean") out[k] = b[k]; else bad(`${k} must be true or false.`);
   }
@@ -85,18 +122,38 @@ function validateSettings(body, current = { ...DEFAULT_SETTINGS }, { lenient = f
   return errors.length ? { ok: false, errors, value: out } : { ok: true, value: out };
 }
 
-async function getSettings(pool) {
+/* Pure (update 98): the settings as sent to the browser: the background picture itself is left out (it has its own
+   route); hasBackground + backgroundVersion (changes with the picture) take its place. */
+function publicSettings(s) {
+  const { backgroundImage, ...rest } = s || {};
+  const has = !!backgroundImage;
+  return { ...rest, hasBackground: has, backgroundVersion: has ? require("crypto").createHash("sha1").update(backgroundImage).digest("hex").slice(0, 12) : "" };
+}
+
+/* full: true keeps the background data URL (only for saving and for GET /background). */
+async function getSettings(pool, { full = false } = {}) {
+  let out;
   try {
     const r = await pool.request().query(`SELECT TOP 1 settings_json, updated_at, updated_by_name FROM idcard_settings WHERE id = 1`);
     const row = (r.recordset || [])[0];
-    return { ...shapeSettings(row && row.settings_json), updatedAt: iso(row && row.updated_at), updatedBy: (row && row.updated_by_name) || null };
+    out = { ...shapeSettings(row && row.settings_json), updatedAt: iso(row && row.updated_at), updatedBy: (row && row.updated_by_name) || null };
   } catch {
-    return { ...shapeSettings(null), updatedAt: null, updatedBy: null };
+    out = { ...shapeSettings(null), updatedAt: null, updatedBy: null };
   }
+  return full ? out : publicSettings(out);
+}
+
+/* The background picture as { mime, buf }, or null. */
+async function backgroundImage(pool) {
+  const s = await getSettings(pool, { full: true });
+  const m = /^data:(image\/(?:png|jpeg));base64,(.+)$/.exec(s.backgroundImage || "");
+  if (!m) return null;
+  const buf = Buffer.from(m[2], "base64");
+  return buf.length ? { mime: m[1], buf } : null;
 }
 
 async function saveSettings(pool, body, actorName) {
-  const { updatedAt, updatedBy, ...current } = await getSettings(pool); // eslint-disable-line no-unused-vars
+  const { updatedAt, updatedBy, ...current } = await getSettings(pool, { full: true }); // eslint-disable-line no-unused-vars
   const v = validateSettings(body, current);
   if (!v.ok) return { status: 400, body: { message: v.errors.join(" "), errors: v.errors } };
   await pool.request()
@@ -116,9 +173,10 @@ async function school(pool) {
     return {
       name: s.schoolName || "", motto: s.motto || "", address: s.address || "", phone: s.phone || "", email: s.email || "",
       website: s.website || "", hasLogo: !!s.logoUrl, logoUrl: s.logoUrl || null,
+      hasStamp: !!s.stampUrl, stampUrl: s.stampUrl || null, // update 98: the school stamp goes over the signature
     };
   } catch {
-    return { name: "", motto: "", address: "", phone: "", email: "", website: "", hasLogo: false, logoUrl: null };
+    return { name: "", motto: "", address: "", phone: "", email: "", website: "", hasLogo: false, logoUrl: null, hasStamp: false, stampUrl: null };
   }
 }
 
@@ -440,7 +498,8 @@ async function photoPath(pool, kind, id) {
 }
 
 module.exports = {
-  DEFAULT_SETTINGS, STATUSES, TEMPLATE_RE, shapeSettings, validateSettings, getSettings, saveSettings, school,
+  DEFAULT_SETTINGS, STATUSES, TEMPLATE_RE, SECURITY_KEYS, BACKGROUND_MAX, shapeSettings, validateSettings, publicSettings, getSettings,
+  saveSettings, backgroundImage, school,
   studentHolder, teacherHolder, userHolder, manualHolder, verifyLines, sameCard, shapeCard, isCurrent,
   listPeople, classes, holderByKey, activeCardsFor, issueCards, listCards, getCard, revokeCard, summary, photoPath, diskPathOf,
 };

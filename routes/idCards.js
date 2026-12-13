@@ -5,7 +5,9 @@
      GET/PUT /settings                     default designs, expiry dates, back text, signatory, signature
      GET  /people?type=student|staff&search=&class=   who can get a card (+ their active card)
      GET  /photo/:kind/:id                 a student's / teacher's / office account's photo (kind student|teacher|user)
-     GET  /logo                            the school logo
+     GET  /logo                            the school logo (School settings → logo; ?v= the logo address, so a new logo shows)
+     GET  /stamp                           the school stamp (School settings → stamp), printed over the signature (update 98)
+     GET  /background                      the card background picture uploaded in the ID card settings (update 98)
      POST /issue { holders:[{key, override?} | {manual:{...}}], templateId?, expiresOn? }   cards + QR codes
      GET  /cards?status=active|replaced|revoked|all&search=&type=     the register
      GET  /cards/:id                       one card (reprint)
@@ -57,7 +59,7 @@ function createIdCardsRouter(deps = {}) {
     return undefined;
   };
 
-  router.use((req, res, next) => { if (!/^\/(photo|logo)/.test(req.path)) res.setHeader("Cache-Control", "no-store"); next(); });
+  router.use((req, res, next) => { if (!/^\/(photo|logo|stamp|background)/.test(req.path)) res.setHeader("Cache-Control", "no-store"); next(); });
   router.use(office);
 
   router.get("/summary", wrap("load ID cards", (req) => S().summary(req.pool)));
@@ -69,6 +71,19 @@ function createIdCardsRouter(deps = {}) {
   router.get("/logo", wrap("load the logo", async (req, res) => {
     const sch = await S().school(req.pool);
     return sendImage(res, sch.logoUrl ? S().diskPathOf(sch.logoUrl) : null);
+  }));
+  router.get("/stamp", wrap("load the stamp", async (req, res) => {
+    const sch = await S().school(req.pool);
+    return sendImage(res, sch.stampUrl ? S().diskPathOf(sch.stampUrl) : null);
+  }));
+  router.get("/background", wrap("load the background", async (req, res) => {
+    const bg = await S().backgroundImage(req.pool);
+    if (!bg) return { status: 404, body: { message: "No background picture." } };
+    res.setHeader("Content-Type", bg.mime);
+    res.setHeader("Cache-Control", "private, max-age=600");
+    res.setHeader("Content-Length", String(bg.buf.length));
+    res.end(bg.buf);
+    return undefined;
   }));
 
   router.post("/issue", wrap("make the cards", async (req) => S().issueCards(req.pool, req.body, { actorName: await actor(req), register: register(req), revokeCode: revokeCode(req) })));
