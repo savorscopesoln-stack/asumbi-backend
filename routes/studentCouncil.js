@@ -127,6 +127,34 @@ router.post("/elections", protect, officerOnly, async (req, res) => {
   }
 });
 
+// DELETE /api/student-council/elections/:id — update 86: delete an election and everything in it (officer).
+// Refused while voting is open; close voting first.
+router.delete("/elections/:id", protect, officerOnly, async (req, res) => {
+  try {
+    const pool = req.pool;
+    const id = toInt(req.params.id);
+    if (!id) return res.status(400).json({ message: "Invalid election id" });
+    const election = await getElection(pool, id);
+    if (!election) return res.status(404).json({ message: "Election not found" });
+    if (election.status === "VOTING_OPEN") return res.status(409).json({ message: "Voting is open. Close voting before deleting this election." });
+    await pool.request().input("id", sql.Int, id).query(`
+      IF OBJECT_ID(N'election_vote_items', N'U') IS NOT NULL DELETE FROM election_vote_items WHERE electionId = @id;
+      IF OBJECT_ID(N'election_votes', N'U') IS NOT NULL DELETE FROM election_votes WHERE electionId = @id;
+      IF OBJECT_ID(N'election_ballots', N'U') IS NOT NULL DELETE FROM election_ballots WHERE electionId = @id;
+      IF OBJECT_ID(N'election_running_mates', N'U') IS NOT NULL DELETE FROM election_running_mates WHERE candidateId IN (SELECT id FROM election_candidates WHERE electionId = @id);
+      IF OBJECT_ID(N'election_candidates', N'U') IS NOT NULL DELETE FROM election_candidates WHERE electionId = @id;
+      IF OBJECT_ID(N'election_applications', N'U') IS NOT NULL DELETE FROM election_applications WHERE electionId = @id;
+      IF OBJECT_ID(N'election_parties', N'U') IS NOT NULL DELETE FROM election_parties WHERE electionId = @id;
+      IF OBJECT_ID(N'election_posts', N'U') IS NOT NULL DELETE FROM election_posts WHERE electionId = @id;
+      IF OBJECT_ID(N'election_blacklist', N'U') IS NOT NULL DELETE FROM election_blacklist WHERE election_id = @id;
+      DELETE FROM election_elections WHERE id = @id;`);
+    res.json({ ok: true, message: "Election deleted" });
+  } catch (err) {
+    console.log("ELECTION DELETE ERROR:", err);
+    res.status(500).json({ message: "Failed to delete election" });
+  }
+});
+
 // GET /api/student-council/elections/:id — detail + overview stats (officer)
 router.get("/elections/:id", protect, officerOnly, async (req, res) => {
   try {

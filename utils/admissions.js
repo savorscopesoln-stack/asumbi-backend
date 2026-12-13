@@ -668,6 +668,22 @@ async function deleteRoom(pool, roomId) {
   return { deleted: true };
 }
 
+/* update 86: delete a hostel. Refused while students live in it; closed (kept for records) when it has past allocations. */
+async function deleteHostel(pool, hostelId) {
+  const h = await pool.request().input("h", sql.Int, hostelId).query(`SELECT id FROM hostels WHERE id = @h`);
+  if (!h.recordset.length) throw httpError(404, "Hostel not found.");
+  const occ = await pool.request().input("h", sql.Int, hostelId).query(`SELECT COUNT(*) AS n FROM hostel_allocations WHERE hostel_id = @h AND status = N'active'`);
+  const n = Number((occ.recordset[0] || {}).n) || 0;
+  if (n > 0) throw httpError(409, `${n} student${n === 1 ? " is" : "s are"} allocated to this hostel. Move them first.`);
+  const hist = await pool.request().input("h", sql.Int, hostelId).query(`SELECT COUNT(*) AS n FROM hostel_allocations WHERE hostel_id = @h`);
+  if (Number((hist.recordset[0] || {}).n) > 0) {
+    await pool.request().input("h", sql.Int, hostelId).query(`UPDATE hostel_rooms SET active = 0 WHERE hostel_id = @h; UPDATE hostels SET active = 0 WHERE id = @h;`);
+    return { closed: true };
+  }
+  await pool.request().input("h", sql.Int, hostelId).query(`DELETE FROM hostel_rooms WHERE hostel_id = @h; DELETE FROM hostels WHERE id = @h;`);
+  return { deleted: true };
+}
+
 async function hostelOccupants(pool, hostelId) {
   const r = await pool.request().input("h", sql.Int, hostelId).query(`
     SELECT a.student_id, a.bed_no, a.allocated_at, r.id AS room_id, r.name AS room, s.name, s.admissionNo, s.studentClass, s.gender
@@ -683,6 +699,6 @@ module.exports = {
   settingsRow, numberBase, formatAdmissionNo, newLoginId, parseAdmission, genderFits,
   getSettings, saveSettings, previewNextNumber, takeNextNumber, admitStudent, assignAdmissionNumber,
   listAdmissions, getAdmission, updateAdmission,
-  hostelsWithRooms, allocateBed, vacateBed, saveHostel, addRooms, updateRoom, deleteRoom, hostelOccupants,
+  hostelsWithRooms, allocateBed, vacateBed, saveHostel, deleteHostel, addRooms, updateRoom, deleteRoom, hostelOccupants,
   withTx, httpError, resetCaches, DETAIL_COLS,
 };

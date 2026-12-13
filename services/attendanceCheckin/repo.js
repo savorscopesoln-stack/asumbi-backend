@@ -248,6 +248,14 @@ function createRepo(pool) {
     async deleteCheckin(id) {
       await q().input("id", sql.Int, id).query(`DELETE FROM att_checkins WHERE id = @id`);
     },
+    /* update 86: delete a register and every check-in on it; returns the photo paths so the caller can remove the files. */
+    async deleteSession(id) {
+      const r = await q().input("id", sql.Int, id).query(`
+        SELECT photo_path FROM att_checkins WHERE session_id = @id AND photo_path IS NOT NULL;
+        DELETE FROM att_checkins WHERE session_id = @id;
+        DELETE FROM att_sessions WHERE id = @id;`);
+      return (r.recordset || []).map((x) => x.photo_path).filter(Boolean);
+    },
     async checkinsForSessions(ids) {
       if (!ids.length) return [];
       const out = [];

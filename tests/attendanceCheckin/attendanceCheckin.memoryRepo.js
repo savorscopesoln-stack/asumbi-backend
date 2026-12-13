@@ -48,6 +48,12 @@ function createMemoryRepo({ students = [], classTeachers = {} } = {}) {
         },
       }));
     },
+    async deleteSession(id) {
+      const photos = db.checkins.filter((c) => c.session_id === Number(id) && c.photo_path).map((c) => c.photo_path);
+      db.checkins = db.checkins.filter((c) => c.session_id !== Number(id));
+      db.sessions = db.sessions.filter((s) => s.id !== Number(id));
+      return photos;
+    },
     async updateSessionWindow(id, { closes_at, closed_at, closed_by }) {
       const s = db.sessions.find((x) => x.id === id);
       if (closes_at) s.closes_at = closes_at;

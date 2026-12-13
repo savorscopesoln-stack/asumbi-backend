@@ -304,6 +304,14 @@ function createCheckinService({ repo, tenant = "default", files, now = () => Dat
     return publicSession(await repo.getSession(s.id), { canManage: true });
   }
 
+  /* update 86: a register can be deleted by whoever may manage it (opener, class teacher or admin). */
+  async function deleteSession(id, actor) {
+    const { s } = await loadManaged(id, actor);
+    const photos = await repo.deleteSession(s.id);
+    for (const rel of photos || []) { try { await store.remove(rel); } catch { /* the file may already be gone */ } }
+    return { ok: true, id: s.id, removedPhotos: (photos || []).length };
+  }
+
   async function reopenSession(id, minutes, actor) {
     const { s } = await loadManaged(id, actor);
     const m = Math.round(Number(minutes) || 15);
@@ -683,7 +691,7 @@ function createCheckinService({ repo, tenant = "default", files, now = () => Dat
     getSettings, saveSettings, staffContext,
     listClasses: () => repo.listClasses(),
     searchStudents: (o) => repo.searchStudents(o),
-    createSession, listSessions, sessionDetail, qrFor, closeSession, reopenSession, markStudent,
+    createSession, listSessions, sessionDetail, qrFor, closeSession, reopenSession, deleteSession, markStudent,
     studentToday, verifyScan, completeCheckin, studentHistory,
     rfidScan, assignCard, setCardActive, removeCard, listCards: (o) => repo.listCards(o),
     report, photoFor, photoBytes, purgePhotos,

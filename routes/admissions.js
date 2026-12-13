@@ -86,6 +86,7 @@ function createAdmissionsRouter(deps = {}) {
   router.get("/hostels/list", ...staff, wrap(async (req) => { await needBoarding(req); return { hostels: await lib.hostelsWithRooms(req.pool) }; }));
   router.post("/hostels/list", ...staff, wrap(async (req) => { await needBoarding(req); return lib.saveHostel(req.pool, null, req.body || {}); }));
   router.put("/hostels/:hid", ...staff, wrap(async (req) => { await needBoarding(req); return lib.saveHostel(req.pool, id(req.params.hid), req.body || {}); }));
+  router.delete("/hostels/:hid", ...staff, wrap(async (req) => { await needBoarding(req); return lib.deleteHostel(req.pool, id(req.params.hid)); }));
   router.post("/hostels/:hid/rooms", ...staff, wrap(async (req) => { await needBoarding(req); return lib.addRooms(req.pool, id(req.params.hid), req.body || {}); }));
   router.get("/hostels/:hid/occupants", ...staff, wrap(async (req) => { await needBoarding(req); return { occupants: await lib.hostelOccupants(req.pool, id(req.params.hid)) }; }));
   router.put("/rooms/:rid", ...staff, wrap(async (req) => { await needBoarding(req); return lib.updateRoom(req.pool, id(req.params.rid), req.body || {}); }));

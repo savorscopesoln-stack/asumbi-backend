@@ -292,6 +292,14 @@ router.put("/admin/rooms/:id", ...staff, wrap(async (req, res) => {
   res.json({ ok: true, room_key: key });
 }));
 
+router.delete("/admin/rooms/:id", ...staff, wrap(async (req, res) => {
+  const id = toInt(req.params.id);
+  const room = id && (await repo.getRoom(req.pool, id));
+  if (!room) return res.status(404).json({ message: "Room not found" });
+  await repo.deleteRoom(req.pool, id);
+  res.json({ ok: true, id });
+}));
+
 router.post("/admin/copies/:id/submit", ...staff, wrap(async (req, res) => {
   const id = toInt(req.params.id);
   if (!id) return res.status(400).json({ message: "Invalid copy" });

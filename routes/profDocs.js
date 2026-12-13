@@ -421,7 +421,7 @@ router.get("/meta", async (req, res) => {
     res.json({
       type: ctx.type, formatKey: ctx.format.key, format: ctx.format, kinds: Object.fromEntries(Object.keys(F.KINDS).map((k) => [k, F.kindTitle(ctx.format, k)])),
       termWord: ctx.termWord, termWeeks: ctx.termWeeks, terms: ctx.terms, breaks: ctx.settings.breaks || [], defaultTerm: def,
-      library: F.LIBRARY_TYPES.has(ctx.type), office: ctx.office, reviewer: ctx.reviewer, canReview: ctx.office || ctx.reviewer, isTeacher: ctx.isTeacher, reviewerTitle: ctx.reviewerTitle,
+      library: F.LIBRARY_TYPES.has(ctx.type), office: ctx.office, reviewer: ctx.reviewer, canReview: ctx.office || ctx.reviewer, isTeacher: ctx.isTeacher, isAdmin: role(req) === "admin", reviewerTitle: ctx.reviewerTitle,
       schoolName: ctx.inst.schoolName || "",
     });
   } catch (err) { fail(res, "META", err, "Could not load professional documents"); }

@@ -121,6 +121,7 @@ function createAttendanceCheckinRouter(deps = {}) {
   router.get("/sessions/:id", ...staff, wrap((req) => svc(req).sessionDetail(id(req.params.id), actor(req))));
   router.get("/sessions/:id/qr", ...staff, wrap((req, res) => { res.set("Cache-Control", "no-store"); return svc(req).qrFor(id(req.params.id), actor(req)); }));
   router.post("/sessions/:id/close", ...staff, wrap((req) => svc(req).closeSession(id(req.params.id), actor(req))));
+  router.delete("/sessions/:id", ...staff, wrap((req) => svc(req).deleteSession(id(req.params.id), actor(req))));
   router.post("/sessions/:id/reopen", ...staff, wrap((req) => svc(req).reopenSession(id(req.params.id), req.body?.minutes, actor(req))));
   router.post("/sessions/:id/mark", ...staff, wrap((req) => svc(req).markStudent(id(req.params.id), id(req.body?.student_id), { status: req.body?.status, note: req.body?.note }, actor(req))));
 

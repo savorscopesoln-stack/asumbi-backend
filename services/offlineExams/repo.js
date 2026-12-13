@@ -294,6 +294,14 @@ async function updateRoom(pool, id, fields) {
   await req.query(`UPDATE offline_exam_rooms SET ${sets.join(", ")} WHERE id = @id`);
 }
 
+/* update 86: delete an exam room (invigilator laptop). Uploaded copies and events keep their data; only the room link is cleared. */
+async function deleteRoom(pool, id) {
+  await pool.request().input("id", sql.Int, id).query(`
+    UPDATE offline_exam_copies SET room_id = NULL WHERE room_id = @id;
+    UPDATE offline_exam_events SET room_id = NULL WHERE room_id = @id;
+    DELETE FROM offline_exam_rooms WHERE id = @id;`);
+}
+
 /* ---------------- uploaded copies ---------------- */
 async function getCopy(pool, assessmentId, studentId, source) {
   const r = await pool.request().input("aid", sql.Int, assessmentId).input("sid", sql.Int, studentId)
@@ -704,7 +712,7 @@ module.exports = {
   getStudent, hasSubmission, recordDownload,
   listStaffPapers, setOfflineMode,
   listMainExams, getMainExam, listMainExamSessions, getSettings, setSetting,
-  createRoom, listRooms, getRoomByTokenHash, getRoom, updateRoom,
+  createRoom, listRooms, getRoomByTokenHash, getRoom, updateRoom, deleteRoom,
   getCopy, upsertCopy, setCopyStatus, listCopies, getCopyById,
   insertEvents, listEvents, listDownloads,
   listGroups, getGroup, createGroup, updateGroup, deleteGroup,

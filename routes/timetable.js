@@ -125,6 +125,11 @@ async function setStore(pool, key, value, by) {
             ELSE INSERT INTO tt_store (store_key, value, updated_by) VALUES (@k, @v, @b)`);
 }
 
+/* update 86: remove a stored value (used to delete the exam timetable or its setup). */
+async function delStore(pool, key) {
+  await pool.request().input("k", sql.NVarChar(40), key).query(`DELETE FROM tt_store WHERE store_key = @k`);
+}
+
 /* A starting week: Monday to Friday, eight 40-minute lessons with two breaks and lunch. */
 function defaultProject() {
   const P = (label, start, end, kind = "lesson") => ({ label, start, end, kind });
@@ -661,6 +666,27 @@ router.post("/exams/publish", office, async (req, res) => {
     if (result.published) await announce(req, "Exam timetable published", "The examination timetable has been published. Check your papers, dates and venues (teachers: your invigilation duties).", { students: true, teachers: true });
     res.json({ ok: true, published: result.published });
   } catch (err) { fail(res, "EXAMS PUBLISH", err, "Could not publish the exam timetable"); }
+});
+
+/* update 86: delete the generated exam timetable (unpublish it first). */
+router.delete("/exams/result", office, async (req, res) => {
+  try {
+    const result = await getStore(req.pool, "exam_result", null);
+    if (!result) return res.status(404).json({ message: "There is no exam timetable to delete." });
+    if (result.published) return res.status(409).json({ message: "Unpublish the exam timetable before deleting it." });
+    await delStore(req.pool, "exam_result");
+    res.json({ ok: true });
+  } catch (err) { fail(res, "EXAMS DELETE", err, "Could not delete the exam timetable"); }
+});
+
+/* update 86: clear the exam setup (sittings, venues, invigilators, paper choices) to start again. */
+router.delete("/exams/project", office, async (req, res) => {
+  try {
+    const result = await getStore(req.pool, "exam_result", null);
+    if (result && result.published) return res.status(409).json({ message: "Unpublish the exam timetable before clearing the setup." });
+    await delStore(req.pool, "exam_project");
+    res.json({ ok: true, project: examDefaults() });
+  } catch (err) { fail(res, "EXAMS CLEAR", err, "Could not clear the exam setup"); }
 });
 
 /* ============================ PERSONAL VIEWS ============================ */

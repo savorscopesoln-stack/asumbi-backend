@@ -70,12 +70,13 @@ test("the admin's decision wins over the automatic check", () => {
   assert.strictEqual(cleanDecision("whatever"), "auto");
 });
 
-test("summariseMarks averages per subject and floors like the report cards", () => {
+// the house rounding rule (NEXT_SESSION: "ROUNDING RULE CHANGED") is the nearest whole number, as on the report cards
+test("summariseMarks averages per subject and rounds like the report cards", () => {
   const m = summariseMarks([
-    { subject: "Maths", pct: 80 }, { subject: "maths", pct: 61 }, { subject: "English", pct: 39.9 }, { subject: "History", pct: null },
+    { subject: "Maths", pct: 80 }, { subject: "maths", pct: 61 }, { subject: "English", pct: 39.4 }, { subject: "History", pct: null },
   ], 40);
-  assert.deepStrictEqual(m.subjects.map((s) => [s.subject, s.pct]), [["English", 39], ["History", null], ["Maths", 70]]);
-  assert.strictEqual(m.mean, 54);
+  assert.deepStrictEqual(m.subjects.map((s) => [s.subject, s.pct]), [["English", 39], ["History", null], ["Maths", 71]]);
+  assert.strictEqual(m.mean, 55);
   assert.deepStrictEqual(m.failed, ["English"]);
   assert.deepStrictEqual(m.missing, ["History"]);
 });
