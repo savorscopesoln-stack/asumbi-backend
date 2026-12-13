@@ -583,6 +583,8 @@ require("./services/studentFees/scheduler").startFeeReminderScheduler(getPool, j
 require("./utils/billing/service").startBillingScheduler(getPool, listTenantKeys);
 // Deletes check-in face photos after the retention period (default 7 days); attendance rows stay.
 require("./services/attendanceCheckin/scheduler").startAttendancePhotoCleaner(getPool, listTenantKeys);
+// Update 88: leave-out overstay notices: student 30 min before the return time, office at it, parent a day after.
+require("./services/leaveOut/overstay").startLeaveOverstayScheduler(getPool, jobScope.keysFor("leaveOverstay"));
 // Offline exams: room copies no student upload claimed within 48 h become the submission.
 const offlineExamKeys = jobScope.keysFor("offlineExams");
 setInterval(() => {

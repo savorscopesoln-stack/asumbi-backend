@@ -209,6 +209,7 @@ require("./u67SweepSafeDefaults.test.js");
 require("./u68AutoBilling.test.js");
 require("./u71Wallet.test.js");
 require("./u72SendMoney.test.js");
+require("./leaveOverstay.test.js"); // update 88: returned leaves closed; overstay notices
 
 // If any test promise never settles, Node's event loop simply empties and the
 // process exits with code 0 and NO summary — a silent false pass. Detect it.

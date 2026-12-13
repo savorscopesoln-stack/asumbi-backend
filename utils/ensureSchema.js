@@ -1068,6 +1068,10 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       ["exit_verified_by_name", "NVARCHAR(200) NULL"],
       ["reentry_time", "DATETIME NULL"],
       ["reentry_verified_by_name", "NVARCHAR(200) NULL"],
+      // update 88: overstay notices (services/leaveOut/overstay.js), each sent once
+      ["overstay_student_at", "DATETIME NULL"],
+      ["overstay_admin_at", "DATETIME NULL"],
+      ["overstay_parent_at", "DATETIME NULL"],
     ];
     for (const [name, type] of leaveGateColumns) {
       await pool.request().query(`
@@ -1079,6 +1083,14 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
         ALTER TABLE leave_outs ADD ${name} ${type}
       `);
     }
+    /* update 88: a leave whose student was scanned back in is finished ('returned'). Before this the
+       gate only wrote reentry_time and the leave kept showing as an active permit. Closes the old ones;
+       touches nothing once they are all closed. */
+    await pool.request().query(`
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='leave_outs' AND xtype='U')
+      UPDATE leave_outs SET status = 'returned', gate_status = 'returned'
+      WHERE reentry_time IS NOT NULL AND status IN ('approved','admin_granted','expired')
+    `);
 
     /* ---------------- leave_outs code-verification columns (Sub-Admin 1 gate) ----------------
        gate_code is now generated the moment a leave is SUBMITTED, not

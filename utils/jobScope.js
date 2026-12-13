@@ -27,6 +27,7 @@ const JOBS = {
   aiMarking: (p) => on(p, "exams", "exams_ai"),                // AI marking add-on
   feeReminders: (p) => on(p, "fees"),
   offlineExams: (p) => on(p, "exams", "exams_offline"),        // room copies of offline exams
+  leaveOverstay: (p) => on(p, "boarding"),                     // update 88: overdue leave-out notices
 };
 // Not limited: the attendance photo cleaner keeps deleting old face photos even after Attendance is switched off.
 

@@ -391,6 +391,7 @@ module.exports = (poolPromise, sql) => {
       // a learner asking for someone else's permit gets the same answer as a missing one
       if (!leave || (isStudent && Number(leave.student_id) !== Number(req.user.id))) return res.status(404).json({ message: "Permit not found" });
       const { buildLeavePermitPdf, permitFacts, VALID } = require("../services/leaveOut/permitPdf");
+      if (String(leave.status || "") === "returned") return res.status(409).json({ message: "This leave is finished (the student has returned), so the permit is no longer valid." });
       if (!VALID.has(String(leave.status || ""))) return res.status(409).json({ message: "This leave is not approved, so there is no permit to print." });
       const facts = permitFacts(leave);
       const reg = require("../utils/docKit/registry");
@@ -931,6 +932,10 @@ module.exports = (poolPromise, sql) => {
       if (data.status === "revoked") {
         return res.status(400).json({ message: "Already revoked" });
       }
+      // update 88: the student already went out and came back; nothing is left to revoke.
+      if (data.status === "returned") {
+        return res.status(409).json({ message: "This leave is finished: the student has returned." });
+      }
 
       // Sub-admins may never revoke a Long-Stay Leave (same rule as
       // approve/deny) — only Admin (and module_admin, full admin
@@ -978,14 +983,19 @@ module.exports = (poolPromise, sql) => {
 
       const existing = await pool.request()
         .input("id", sql.Int, req.params.id)
-        .query(`SELECT student_id FROM leave_outs WHERE id=@id`);
+        .query(`SELECT student_id, status FROM leave_outs WHERE id=@id`);
+
+      // update 88: a finished leave (student back through the gate) is not expired afterwards.
+      if (existing.recordset.length && existing.recordset[0].status === "returned") {
+        return res.status(409).json({ message: "This leave is finished: the student has returned." });
+      }
 
       await pool.request()
         .input("id", sql.Int, req.params.id)
         .query(`
           UPDATE leave_outs
           SET status='expired'
-          WHERE id=@id
+          WHERE id=@id AND status <> 'returned'
         `);
 
       if (existing.recordset.length) {
@@ -1018,7 +1028,8 @@ module.exports = (poolPromise, sql) => {
       const pool = req.pool; // tenant-resolved by server.js DB middleware
       const role = req.user.role;
 
-      let where = "WHERE lo.status IN ('approved','admin_granted')";
+      // update 88: 'returned' = approved, used and the student scanned back in; still an approved record.
+      let where = "WHERE lo.status IN ('approved','admin_granted','returned')";
       if (role === "sub_admin_2") where += " AND lo.leave_type = 'emergency'";
       else if (role === "sub_admin") where += " AND lo.leave_type <> 'long'";
 
@@ -1055,7 +1066,8 @@ module.exports = (poolPromise, sql) => {
         SELECT 
           student_id,
           COUNT(*) AS totalLeaves,
-          SUM(CASE WHEN status IN ('approved','admin_granted') THEN 1 ELSE 0 END) AS approvedLeaves,
+          SUM(CASE WHEN status IN ('approved','admin_granted','returned') THEN 1 ELSE 0 END) AS approvedLeaves,
+          SUM(CASE WHEN status='returned' THEN 1 ELSE 0 END) AS returnedLeaves,
           SUM(CASE WHEN status IN ('pending','pending_subadmin2','pending_final','pending_admin') THEN 1 ELSE 0 END) AS pendingLeaves,
           SUM(CASE WHEN status IN ('denied','rejected') THEN 1 ELSE 0 END) AS deniedLeaves,
           SUM(CASE WHEN status='expired' THEN 1 ELSE 0 END) AS expiredLeaves,

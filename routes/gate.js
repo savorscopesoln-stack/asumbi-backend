@@ -55,19 +55,26 @@ router.post("/verify", authorize(...GATE_STAFF_ROLES), async (req, res) => {
 
     const leave = result.recordset[0];
 
-    if (!["approved", "admin_granted"].includes(leave.status)) {
-      return res.status(400).json({
-        message: `This leave has not been approved yet (currently ${leave.status}). The code isn't valid at the gate until it's approved.`,
-      });
-    }
-
-    const actorName = await getActorDisplayName(pool, req.user);
-
     if (leave.reentry_time) {
       return res.status(409).json({
         message: `This code was already fully used — ${leave.student_name} already exited and returned.`,
       });
     }
+
+    // update 88: a student who is OUT can always be scanned back in, even if the leave was expired or
+    // revoked while they were away (before this they were turned away at the gate and stayed "out").
+    // Going OUT still needs an approved leave.
+    const isOut = !!leave.exit_time;
+    if (!isOut && !["approved", "admin_granted"].includes(leave.status)) {
+      const pending = String(leave.status || "").startsWith("pending");
+      return res.status(400).json({
+        message: pending
+          ? `This leave has not been approved yet (currently ${leave.status}). The code isn't valid at the gate until it's approved.`
+          : `This leave is ${leave.status}, so the code can't be used to go out.`,
+      });
+    }
+
+    const actorName = await getActorDisplayName(pool, req.user);
 
     // Captured explicitly (instead of relying on GETDATE()) so the exact
     // same timestamp we just wrote to the DB is also what we hand back to
@@ -126,7 +133,9 @@ router.post("/verify", authorize(...GATE_STAFF_ROLES), async (req, res) => {
       .input("reentryTime", sql.DateTime, now)
       .query(`
         UPDATE leave_outs
-        SET reentry_time = @reentryTime, reentry_verified_by_name = @name, gate_status = 'returned'
+        SET reentry_time = @reentryTime, reentry_verified_by_name = @name, gate_status = 'returned',
+            -- update 88: the leave is finished, so it no longer shows as an active permit (a revoked one stays revoked)
+            status = CASE WHEN status IN ('approved','admin_granted','expired') THEN 'returned' ELSE status END
         WHERE id = @id AND reentry_time IS NULL
       `);
     if (Array.isArray(upd2.rowsAffected) && upd2.rowsAffected[0] === 0) {
@@ -136,6 +145,9 @@ router.post("/verify", authorize(...GATE_STAFF_ROLES), async (req, res) => {
     const expectedReturn = leave.exit_time
       ? new Date(new Date(leave.exit_time).getTime() + (leave.duration || 0) * 60000)
       : null;
+
+    // update 88: the parent was told the student was overdue, so tell them the student is back (SMS, best effort, not awaited).
+    require("../services/leaveOut/overstay").tellParentReturned(pool, leave.id, { tenant: req.tenant || "default" }).catch(() => {});
 
     return res.json({
       action: "reentry",
