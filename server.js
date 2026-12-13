@@ -485,7 +485,9 @@ app.use("/api/main-exams", moduleGate("exams"), mainExamsRoutes); // already pro
 app.use("/api/paper-marks", moduleGate("exams"), require("./routes/paperMarks")); // paper-and-pen main exams: teachers enter marks (protects internally: teachers + admins)
 app.use("/api/combined-results", moduleGate("exams"), require("./routes/combinedResults"));
 // LMS coursework share in an assessment (e.g. LMS 30% + paper 70%). Needs BOTH modules. Staff only (protects internally). Rules: utils/lmsExamShare.js
-app.use("/api/lms-exam-share", moduleGate("exams"), moduleGate("lms"), require("./routes/lmsExamShare")); // staff only (protects internally): every paper of one main exam combined, for the report pages
+app.use("/api/lms-exam-share", moduleGate("exams"), moduleGate("lms"), require("./routes/lmsExamShare"));
+// update 85: joint exams — the school's teachers set one main exam together (a paper per subject, marking schemes as separate documents). Staff only (protects internally).
+app.use("/api/joint-exams", moduleGate("exams"), require("./routes/jointExams")()); // staff only (protects internally): every paper of one main exam combined, for the report pages
 app.use("/api/lms-verify", require("./routes/lmsVerify")); // PUBLIC certificate check (L7.5a): the code is the credential; rate limited, uniform 404
 app.use("/api/fees-verify", require("./routes/feesVerify")); // PUBLIC fee-receipt check (round 7): the printed code is the credential; rate limited, uniform valid:false
 app.use("/api/doc-verify", require("./routes/docVerify")); // PUBLIC document check (update 16): report cards, transcripts, exam reports, certificates; rate limited, uniform valid:false

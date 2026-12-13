@@ -74,7 +74,8 @@ require("./catExamShare.test.js"); // update 79
 require("./teaching.test.js"); // update 80
 require("./eaTeacherOwner.test.js"); // update 81
 require("./u83SubmissionsList.test.js");
-require("./u84TermFit.test.js"); // update 83: submissions list timeout
+require("./u84TermFit.test.js"); // update 84: schemes of work fill the term exactly; TTC Term 1-9
+require("./u85JointExams.test.js"); // update 85: marketplace ZIP downloads + joint exams (marking schemes as separate documents)
 require("./sqlAggregateSubquery.test.js");
 require("./admissions.test.js");
 // Were outside this list (they passed standalone but never ran with npm test).

@@ -31,13 +31,13 @@ function fmtDuration(min) {
 }
 
 /** { meta, content, licence:{code, schoolName}, institution, imagePath(name) -> abs path|null, scheme:boolean } -> Buffer */
-function buildPaperPdf({ meta, content, licence = {}, institution = {}, imagePath = () => null, scheme = false, security = { protect: false } }) {
+function buildPaperPdf({ meta, content, licence = {}, institution = {}, imagePath = () => null, scheme = false, security = { protect: false }, footer = null }) {
   const total = R.totalMarks(content);
   const h = headerLines({ ...meta, totalMarks: total }, institution);
   const qs = content.questions || [];
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: "A4", margins: { top: 50, bottom: 60, left: 54, right: 54 }, bufferPages: true,
-      info: { Title: `${h.title}${scheme ? " — Marking scheme" : ""}`, Author: institution.schoolName || "", Creator: "Doravo Core marketplace" } });
+      info: { Title: `${h.title}${scheme ? " — Marking scheme" : ""}`, Author: institution.schoolName || "", Creator: footer != null ? "Doravo Core" : "Doravo Core marketplace" } });
     void security;
     const F = registerFonts(doc);
     const chunks = [];
@@ -117,7 +117,7 @@ function buildPaperPdf({ meta, content, licence = {}, institution = {}, imagePat
       for (let p = range.start; p < range.start + range.count; p++) {
         doc.switchToPage(p);
         const fy = doc.page.height - 40;
-        const lic = [licence.schoolName ? `Licensed to ${licence.schoolName}` : null, licence.code ? `Licence ${licence.code}` : null, "Doravo Contributors Marketplace"].filter(Boolean).join(" · ");
+        const lic = footerLine(licence, footer);
         const old = doc.page.margins.bottom; doc.page.margins.bottom = 0;
         doc.font(F.body).fontSize(7.5).fillColor(MUTED).text(safeText(lic), L, fy, { width: W - 60, lineBreak: false });
         doc.text(`Page ${p - range.start + 1} of ${range.count}`, L + W - 60, fy, { width: 60, align: "right", lineBreak: false });
@@ -128,6 +128,13 @@ function buildPaperPdf({ meta, content, licence = {}, institution = {}, imagePat
   });
 }
 
+/* The line at the foot of every page: the marketplace licence line, or (update 85) the caller's own
+   text — a joint exam set by the school's teachers is not a marketplace item and carries no licence. */
+function footerLine(licence = {}, footer = null) {
+  if (footer != null) return String(footer);
+  return [licence.schoolName ? `Licensed to ${licence.schoolName}` : null, licence.code ? `Licence ${licence.code}` : null, "Doravo Contributors Marketplace"].filter(Boolean).join(" · ");
+}
+
 /* ---------- Word ---------- */
 const esc = (s) => String(s == null ? "" : s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 function run(text, { bold = false, size = 22, color } = {}) {
@@ -135,7 +142,7 @@ function run(text, { bold = false, size = 22, color } = {}) {
 }
 const para = (text, o = {}) => `<w:p><w:pPr>${o.center ? '<w:jc w:val="center"/>' : ""}${o.indent ? `<w:ind w:left="${o.indent}"/>` : ""}<w:spacing w:before="${o.before || 0}" w:after="${o.after ?? 80}"/></w:pPr>${run(text, o)}${o.tail ? run(o.tail, o.tailStyle || {}) : ""}</w:p>`;
 
-async function buildPaperDocx({ meta, content, licence = {}, institution = {}, scheme = false }) {
+async function buildPaperDocx({ meta, content, licence = {}, institution = {}, scheme = false, footer = null }) {
   const total = R.totalMarks(content);
   const h = headerLines({ ...meta, totalMarks: total }, institution);
   const parts = [];
@@ -164,7 +171,7 @@ async function buildPaperDocx({ meta, content, licence = {}, institution = {}, s
       for (let k = 0; k < n; k++) parts.push(para(".".repeat(110), { size: 20, color: "A8A29E", indent: 400, after: 60 }));
     }
   });
-  const lic = [licence.schoolName ? `Licensed to ${licence.schoolName}` : null, licence.code ? `Licence ${licence.code}` : null, "Doravo Contributors Marketplace"].filter(Boolean).join(" · ");
+  const lic = footerLine(licence, footer);
   parts.push(para(lic, { size: 16, color: "78716C", before: 300 }));
   const body = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>${parts.join("")}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="900" w:right="1000" w:bottom="900" w:left="1000" w:header="400" w:footer="400" w:gutter="0"/></w:sectPr></w:body></w:document>`;
@@ -180,4 +187,4 @@ async function buildPaperDocx({ meta, content, licence = {}, institution = {}, s
 
 const fileSafe = (s) => String(s || "paper").replace(/[^\w .-]+/g, "_").trim().slice(0, 80) || "paper";
 
-module.exports = { buildPaperPdf, buildPaperDocx, fmtDuration, fileSafe };
+module.exports = { buildPaperPdf, buildPaperDocx, fmtDuration, fileSafe, footerLine };

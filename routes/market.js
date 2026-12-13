@@ -27,6 +27,7 @@ const R = require("../utils/market/rules");
 const S = require("../utils/market/service");
 const P = require("../utils/market/paper");
 const D = require("../utils/market/deliver");
+const B = require("../utils/market/bundle"); // update 85: many papers in one ZIP, marking schemes as separate documents
 
 const MKT_TYP = "market-contributor";
 const marketSecret = () => `${process.env.JWT_SECRET || "doravo_core_secret"}::${MKT_TYP}`;
@@ -198,8 +199,29 @@ function createMarketRouter(deps = {}) {
     const it = await S.getMyItem(req.mpool, req.contributor, toId(req.params.id));
     const meta = R.cleanMeta(it.working.meta), content = R.cleanContent(it.working.content);
     const scheme = req.query.scheme === "1";
+    if (req.query.format === "docx") { // update 85: the contributor's own editable copy
+      const buf = await P.buildPaperDocx({ meta, content, scheme, institution: { schoolName: "" }, footer: contributorFooter(req.contributor) });
+      return sendFile(res, buf, DOCX, `${P.fileSafe(meta.title)}${scheme ? " - marking scheme" : ""}.docx`);
+    }
     const pdf = await P.buildPaperPdf({ meta, content, scheme, imagePath, institution: { schoolName: "SAMPLE SCHOOL (preview)" }, licence: { schoolName: "preview only", code: "DCL-PREV-IEW0" } });
     sendFile(res, pdf, "application/pdf", `${P.fileSafe(meta.title)}${scheme ? " - marking scheme" : ""} (preview).pdf`);
+  }));
+  // update 85: download several of MY items at once — a ZIP with each paper and its marking scheme as separate documents.
+  router.get("/studio/items-zip", ...studioC, wrap(async (req, res) => {
+    const ids = B.parseIds(req.query.ids);
+    if (!ids.length) return res.status(400).json({ message: "Choose at least one item." });
+    const entries = [];
+    for (const id of ids) {
+      const it = await S.getMyItem(req.mpool, req.contributor, id);
+      const meta = R.cleanMeta(it.working.meta), content = R.cleanContent(it.working.content);
+      entries.push({ name: meta.title || it.item.title, meta, content });
+    }
+    const footer = contributorFooter(req.contributor);
+    const buf = await B.buildBundle(entries, { format: B.cleanFormat(req.query.format), docs: B.cleanDocs(req.query.docs),
+      build: (e, { scheme, ext }) => (ext === "docx"
+        ? P.buildPaperDocx({ meta: e.meta, content: e.content, scheme, institution: { schoolName: "" }, footer })
+        : P.buildPaperPdf({ meta: e.meta, content: e.content, scheme, imagePath, institution: { schoolName: "" }, footer })) });
+    sendFile(res, buf, "application/zip", entries.length === 1 ? `${P.fileSafe(entries[0].name)}.zip` : `My marketplace items (${entries.length}).zip`);
   }));
   router.post("/studio/images", ...studioC, wrap(async (req, res) => {
     await runUpload(imageUpload.array("images", 6))(req, res);
@@ -300,10 +322,28 @@ function createMarketRouter(deps = {}) {
     const base = `${P.fileSafe(x.meta.title)}${scheme ? " - marking scheme" : ""}`;
     if (req.query.format === "docx") {
       const buf = await P.buildPaperDocx({ meta: x.meta, content: x.content, licence, institution: inst, scheme });
-      return sendFile(res, buf, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", `${base}.docx`);
+      return sendFile(res, buf, DOCX, `${base}.docx`);
     }
     const pdf = await P.buildPaperPdf({ meta: x.meta, content: x.content, licence, institution: inst, scheme, imagePath });
     sendFile(res, pdf, "application/pdf", `${base}.pdf`);
+  }));
+  // update 85: download several bought items at once — a ZIP; every paper and its marking scheme are separate
+  // documents (PDF, Word or both), each with the school letterhead and its own licence line.
+  router.get("/shop/library-zip", ...shop, wrap(async (req, res) => {
+    const ids = B.parseIds(req.query.ids);
+    if (!ids.length) return res.status(400).json({ message: "Choose at least one item from your library." });
+    const inst = await institutionOf(req.pool).catch(() => ({}));
+    const schoolName = inst.schoolName || req.buyerTenant;
+    const entries = [];
+    for (const id of ids) {
+      const x = await S.licencedContent(req.mpool, req.buyerTenant, id); // 404 for anything the school does not own
+      entries.push({ name: x.meta.title, meta: x.meta, content: x.content, licence: { code: x.licence.code, schoolName } });
+    }
+    const buf = await B.buildBundle(entries, { format: B.cleanFormat(req.query.format), docs: B.cleanDocs(req.query.docs),
+      build: (e, { scheme, ext }) => (ext === "docx"
+        ? P.buildPaperDocx({ meta: e.meta, content: e.content, licence: e.licence, institution: inst, scheme })
+        : P.buildPaperPdf({ meta: e.meta, content: e.content, licence: e.licence, institution: inst, scheme, imagePath })) });
+    sendFile(res, buf, "application/zip", entries.length === 1 ? `${P.fileSafe(entries[0].name)}.zip` : `Marketplace papers (${entries.length}).zip`);
   }));
   router.post("/shop/library/:id/deliver", ...shop, json, wrap(async (req, res) => {
     const x = await S.licencedContent(req.mpool, req.buyerTenant, toId(req.params.id));
@@ -318,7 +358,12 @@ function createMarketRouter(deps = {}) {
       out = await D.deliverToQuestionBank({ pool: req.pool, user, meta: x.meta, content: x.content, licence: x.licence });
       if (!out.created) return res.status(400).json({ message: out.failed[0] ? `No question could be added: ${out.failed[0].error}` : "No question could be added.", ...out });
       await S.recordDelivery(req.mpool, { licenceId: x.licence.id, tenant: req.buyerTenant, target, refId: null, user: { id: user.id, name: user.username } });
-    } else return res.status(400).json({ message: "Choose where to put it: E-Assessments or the question bank." });
+    } else if (target === "joint-exam") {
+      // update 85: add every question (with its marking guide) to a subject paper of a joint exam
+      const JX = require("../utils/jointExams/service");
+      out = await JX.addQuestions(req.pool, user, toId(req.body.examId), toId(req.body.paperId), x.content.questions, { source: "marketplace" });
+      await S.recordDelivery(req.mpool, { licenceId: x.licence.id, tenant: req.buyerTenant, target, refId: Number(req.body.examId) || null, user: { id: user.id, name: user.username } });
+    } else return res.status(400).json({ message: "Choose where to put it: E-Assessments, the question bank or a joint exam." });
     res.status(201).json({ ok: true, target, ...out });
   }));
   router.post("/shop/items/:id/rate", ...shop, json, wrap(async (req, res) => res.json(await S.rateItem(req.mpool, await who(req), toId(req.params.id), req.body || {}))));
@@ -411,6 +456,8 @@ function toId(v) {
   if (!Number.isInteger(n) || n <= 0) throw Object.assign(new Error("Not found."), { status: 404 });
   return n;
 }
+const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const contributorFooter = (c) => { const n = c && (c.display_name || c.displayName); return `Contributor copy${n ? ` · ${n}` : ""} · Doravo Contributors Marketplace`; };
 function sendFile(res, buf, type, filename) {
   res.setHeader("Content-Type", type);
   res.setHeader("Cache-Control", "private, no-store");
