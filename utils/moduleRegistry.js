@@ -292,9 +292,11 @@ const MODULE_DEFS = {
     defaultOn: true,
     tiers: { base: [] },
     addons: [],
-    pages: { admin: ["Library"] },
+    pages: { admin: ["Library"], student: ["/student/library"], teacher: ["/teacher/library"] },
     features: [
       { key: "library", label: "Library", desc: "The librarian's Library page.", pages: { admin: ["Library"] }, api: ["/api/library"] },
+      // update 99: free online story books, activities, past papers and open textbooks for teachers and students
+      { key: "shelf", label: "Free resources", desc: "Teachers and students open free online books, activities and past papers picked for the school type.", pages: { student: ["/student/library"], teacher: ["/teacher/library"] }, api: ["/api/library-shelf"] },
     ],
   },
   stores: {

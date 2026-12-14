@@ -15,6 +15,10 @@
      POST /loans/:id/lost { kind: lost|damaged, amount, note, confirm: true }  → fees (studentFees addCharges)
      GET  /students?search=             student search    GET /students/:id  books out + history
      GET  /clearance                    graduation candidates + books out     POST /clearance
+   update 99 (services/library/shelf.js):
+     (the free online resources for everyone are at /api/library-shelf, routes/libraryShelf.js)
+     GET  /suggested?type=              suggested books for the school type (+ which are already in the catalogue)
+     POST /suggested { items: [{ id, copies, shelf? }] }   add the picked ones to the catalogue
 ========================================================================= */
 const express = require("express");
 
@@ -23,6 +27,7 @@ function createLibraryRouter(deps = {}) {
   const A = () => require("../services/care/access");
   const C = () => require("../services/care/common");
   const L = () => require("../services/library/library");
+  const S = () => require("../services/library/shelf");
 
   const wrap = (label, fn) => async (req, res) => {
     try {
@@ -54,6 +59,9 @@ function createLibraryRouter(deps = {}) {
 
   router.use((req, res, next) => { res.setHeader("Cache-Control", "no-store"); next(); });
   router.use(librarian);
+
+  router.get("/suggested", wrap("load the suggested books", (req) => S().suggested(req.pool, { type: req.query.type })));
+  router.post("/suggested", wrap("add the books", async (req) => S().addSuggested(req.pool, req.body, await actor(req))));
 
   router.get("/summary", wrap("load the library", (req) => L().summary(req.pool)));
   router.get("/settings", wrap("load the settings", (req) => L().getSettings(req.pool)));

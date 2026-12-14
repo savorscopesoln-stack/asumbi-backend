@@ -14,7 +14,7 @@
 const sql = require("mssql");
 const C = require("../care/common");
 
-const CATEGORIES = [["textbook", "Textbook"], ["reader", "Set book / reader"], ["reference", "Reference"], ["revision", "Revision book"], ["fiction", "Story book"], ["other", "Other"]];
+const CATEGORIES = [["textbook", "Textbook"], ["reader", "Set book / reader"], ["reference", "Reference"], ["revision", "Revision book"], ["fiction", "Story book"], ["activity", "Activity book"], ["other", "Other"]]; // update 99: activity books
 const CATEGORY_LABEL = Object.fromEntries(CATEGORIES);
 const CONDITIONS = [["new", "New"], ["good", "Good"], ["fair", "Fair"], ["poor", "Poor"]];
 const CONDITION_LABEL = Object.fromEntries(CONDITIONS);

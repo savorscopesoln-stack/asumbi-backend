@@ -479,6 +479,7 @@ app.use("/api/parent", require("./routes/parentPortal")()); // update 90: parent
 app.use("/api/parent-office", protect, moduleGate("parents"), featureGate("parents", "portal"), require("./routes/parentOffice")());
 app.use("/api/care", protect, moduleGate("care"), require("./routes/care")()); // update 91: discipline, counselling, sick bay (services/care/*) // update 90: staff side — parent messages, notices, settings
 app.use("/api/library", protect, moduleGate("library"), featureGate("library", "library"), require("./routes/library")()); // update 93: the library (Library page; services/library/*)
+app.use("/api/library-shelf", protect, moduleGate("library"), featureGate("library", "shelf"), require("./routes/libraryShelf")()); // update 99: free online resources for teachers and students
 app.use("/api/stores", protect, moduleGate("stores"), featureGate("stores", "stores"), require("./routes/stores")());
 app.use("/api/visitors", protect, moduleGate("visitors"), featureGate("visitors", "visitors"), require("./routes/visitors")()); // update 95: the visitor book on its own page (module "visitors")
 app.use("/api/id-cards", protect, moduleGate("idcards"), featureGate("idcards", "cards"), require("./routes/idCards")()); // update 95: ID cards (services/idcards/*) // update 93: stores, meal cost, asset register (Stores page; services/stores/*)
