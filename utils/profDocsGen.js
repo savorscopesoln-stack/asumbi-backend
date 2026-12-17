@@ -86,8 +86,8 @@ function generateScheme(p) {
         exp: ask ? ASK.askExperiences({ exp: spread(sub.exp || [], n, i), pool: sub.exp, slo: sub.slo, topic: sub.name, index: i, vary: true, subject, designKey, used }, p.format) : spread(sub.exp || [], n, i),
         kiq: spread(sub.kiq || [], n, i).slice(0, 2),
         // update 47: CBE rows open the resources with the KICD-approved course book and the curriculum design (page when matched)
-        resources: clip([bookRef, ownResources ? (defaults.resources || "") : LIBR.resourcesFor(family, `${designKey}|${sub.no}|${i}`, sw, p.format && p.format.key === "dte", { namedBooks: !!bookRef })].filter(Boolean).join("; "), 600),
-        assessment: clip(ownAssessment ? (defaults.assessment || "") : LIBR.assessmentFor(i, n, `${designKey}|${sub.no}`, sw), 300),
+        resources: clip([bookRef, sub.resources || (ownResources ? (defaults.resources || "") : LIBR.resourcesFor(family, `${designKey}|${sub.no}|${i}`, sw, p.format && p.format.key === "dte", { namedBooks: !!bookRef }))].filter(Boolean).join("; "), 600),
+        assessment: clip(sub.assessment || (ownAssessment ? (defaults.assessment || "") : LIBR.assessmentFor(i, n, `${designKey}|${sub.no}`, sw)), 300),
         ...(defaults.trainer ? { trainer: clip(defaults.trainer, 300) } : {}),
         ...(defaults.references ? { references: clip(defaults.references, 300) } : {}),
         ...(defaults.differentiation ? { differentiation: clip(defaults.differentiation, 300) } : {}),
@@ -320,6 +320,7 @@ function cleanDesign(d) {
       no: clip(sb.no || `${i + 1}.${j + 1}`, 16), name: clip(sb.name, 200).trim() || `Sub strand ${j + 1}`,
       lessons: Math.max(1, Math.min(60, toInt(sb.lessons, 2))),
       slo: list(sb.slo), exp: list(sb.exp), kiq: list(sb.kiq).slice(0, 6),
+      ...(sb.resources ? { resources: clip(sb.resources, 600) } : {}), ...(sb.assessment ? { assessment: clip(sb.assessment, 300) } : {}),
       competencies: list(sb.competencies).slice(0, 8), values: list(sb.values).slice(0, 8), pcis: list(sb.pcis).slice(0, 8), links: list(sb.links).slice(0, 8),
     })),
   }));
