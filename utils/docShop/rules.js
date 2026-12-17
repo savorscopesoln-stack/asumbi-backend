@@ -111,7 +111,7 @@ const customerView = (c) => (c ? {
    Scheme / record: the first `previewRows` lessons in full; the rest keep the week, lesson, strand and
    sub strand (so the teacher sees the whole term and can pick lesson plans) and every other cell is locked.
    Lesson plan: the details and the first item of each section; the steps show their stage names only. */
-const OUTLINE_KEYS = new Set(["week", "lesson", "strand", "subStrand", "subNo", "part", "break", "topic", "unit", "date"]);
+const OUTLINE_KEYS = new Set(["week", "lesson", "strand", "subStrand", "subNo", "part", "break", "lessonMarker", "topic", "unit", "date"]);
 const LOCK = "🔒";
 function maskRows(rows, previewRows) {
   let shown = 0;

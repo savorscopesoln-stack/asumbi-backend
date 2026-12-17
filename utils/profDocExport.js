@@ -57,6 +57,7 @@ function tableRows(doc, format) {
     const o = {};
     for (const c of cols) {
       if (c.key === "sign") o.sign = r.covered ? "✓" : "";
+      else if (c.key === "lesson" && r.lessonMarker) o.lesson = `${flat(r.lesson)}\n${r.lessonMarker}`;
       else if (c.key === "subStrand" && r.part && doc.kind === "scheme") o.subStrand = `${r.subNo ? `${r.subNo} ` : ""}${r.subStrand || ""}${r.part ? ` (${r.part})` : ""}`.trim();
       else if (c.key === "slo" && opener) o.slo = F.withOpener((Array.isArray(r.slo) ? r.slo : r.slo ? [r.slo] : []).map(unlabel), opener) ?? flat(r.slo);
       else o[c.key] = flat(r[c.key]);

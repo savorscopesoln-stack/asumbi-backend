@@ -55,7 +55,7 @@ function generateScheme(p) {
   const weeks = Math.max(1, Math.min(20, toInt(p.weeks, 13)));
   const perWeek = Math.max(1, Math.min(15, toInt(p.lessonsPerWeek, 5)));
   const startWeek = Math.max(1, Math.min(weeks, toInt(p.startWeek, 1)));
-  const breaks = new Map((Array.isArray(p.breaks) ? p.breaks : []).filter((b) => b && toInt(b.week) >= 1).map((b) => [toInt(b.week), clip(b.label || "No teaching", 80)]));
+  const breaks = new Map((Array.isArray(p.breaks) ? p.breaks : []).filter((b) => b && toInt(b.week) >= 1).map((b) => [toInt(b.week), clip(b.label || "No teaching", 120)]));
   const defaults = p.defaults || {};
   const override = p.lessonsOverride && typeof p.lessonsOverride === "object" ? p.lessonsOverride : {};
   // update 38: CBE and DTE lessons always carry Knowledge, Skill and Attitude experiences (at least 3)
@@ -117,7 +117,7 @@ function generateScheme(p) {
 function recordFromScheme(schemeRows) {
   return (schemeRows || []).map((r) => (r.break
     ? { week: r.week, break: r.break }
-    : { week: r.week, lesson: r.lesson, date: "", strand: r.strand || "", subStrand: r.subStrand || "", workDone: list(r.slo).slice(0, 3).join("; "), reflection: "", covered: false }));
+    : { week: r.week, lesson: r.lesson, ...(r.lessonMarker ? { lessonMarker: r.lessonMarker } : {}), date: "", strand: r.strand || "", subStrand: r.subStrand || "", workDone: list(r.slo).slice(0, 3).join("; "), reflection: "", covered: false }));
 }
 
 /** A lesson plan pre-filled from one scheme lesson. */
@@ -271,7 +271,7 @@ function compliance({ assignments, docs, term, year }) {
 }
 
 /* ---------- input limits ---------- */
-const ROW_KEYS = ["week", "lesson", "break", "strand", "subStrand", "subNo", "part", "slo", "exp", "kiq", "resources", "assessment", "reflection", "trainer", "references",
+const ROW_KEYS = ["week", "lesson", "break", "lessonMarker", "strand", "subStrand", "subNo", "part", "slo", "exp", "kiq", "resources", "assessment", "reflection", "trainer", "references",
   "differentiation", "atl", "date", "workDone", "covered", "competencies", "values", "pcis", "links"];
 const LIST_KEYS = new Set(["slo", "exp", "kiq", "competencies", "values", "pcis", "links"]);
 function cleanRows(rows) {

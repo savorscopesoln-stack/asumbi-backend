@@ -220,6 +220,7 @@ require("./idCards.test.js"); // update 95: ID cards (register, QR codes, reprin
 require("./u96PasswordReset.test.js"); // update 96: forgot password with a code (school SMS allowance / Doravo Finance), Finance notification settings, Academics licence
 require("./u98IdCardDesign.test.js"); // update 98: ID card security features, background picture, stamp, logo from School settings
 require("./u99LibraryResources.test.js"); // update 99: library resources by school type (free shelf for everyone, suggested books, Activity book category)
+require("./u100TeacherDates.test.js");
 
 // If any test promise never settles, Node's event loop simply empties and the
 // process exits with code 0 and NO summary — a silent false pass. Detect it.

@@ -219,10 +219,42 @@ function headerFor(b, format, base) {
   if (h.coursebook) extra.coursebook = R.str(h.coursebook, 300);
   return { ...extra, teacher: base.teacher, school: base.school, subject: base.subject, className: base.className };
 }
-function blankRows(format, { weeks, perWeek, startWeek }) {
+function blankRows(format, { weeks, perWeek, startWeek, breaks }) {
   const rows = [];
-  for (let w = Math.max(1, startWeek); w <= weeks && rows.length < 400; w += 1) for (let l = 1; l <= perWeek; l += 1) rows.push({ week: String(w), lesson: String(l) });
+  const off = new Map((breaks || []).map((b) => [b.week, b.label]));
+  for (let w = Math.max(1, startWeek); w <= weeks && rows.length < 400; w += 1) {
+    if (off.has(w)) rows.push({ week: w, break: off.get(w) });
+    else for (let l = 1; l <= perWeek; l += 1) rows.push({ week: String(w), lesson: String(l) });
+  }
   return rows;
+}
+// The dates are teacher-supplied, not inferred from a timetable. A break occupies an entire selected week.
+function calendarOptions(b, weeks, startWeek) {
+  const validDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
+  const raw = Array.isArray(b.breaks) ? b.breaks : [];
+  if (raw.length > 20) throw err(400, "Add no more than 20 breaks.");
+  const used = new Set();
+  const breaks = raw.map((x) => {
+    const week = R.int(x && x.week), start = R.str(x && x.startDate, 10), end = R.str(x && x.endDate, 10);
+    if (week < startWeek || week > weeks || used.has(week)) throw err(400, "Choose a different week within the teaching term for each break.");
+    used.add(week);
+    if ((start || end) && (!validDate(start) || !validDate(end) || start > end)) throw err(400, "Enter valid break start and end dates in order.");
+    const label = R.str(x && x.label, 60) || "Break";
+    return { week, label: start ? `${label} (${start} to ${end})` : label };
+  });
+  const first = R.str(b.firstLastWeekDate, 10), last = R.str(b.lastLastWeekDate, 10);
+  if ((first && !validDate(first)) || (last && !validDate(last)) || (first && last && first > last)) throw err(400, "Enter valid last-week lesson dates in order.");
+  if ((first || last) && used.has(weeks)) throw err(400, "The final week is marked as a break, so it cannot have lesson dates.");
+  return { breaks, first, last };
+}
+function markLastWeek(rows, weeks, perWeek, first, last) {
+  return rows.map((r) => {
+    if (r.break || Number(r.week) !== weeks) return r;
+    const markers = [];
+    if (Number(r.lesson) === 1 && first) markers.push(`First lesson of last week: ${first}`);
+    if (Number(r.lesson) === perWeek && last) markers.push(`Last lesson of last week: ${last}`);
+    return markers.length ? { ...r, lessonMarker: markers.join("; ") } : r;
+  });
 }
 
 /* ---------------- schemes ---------------- */
@@ -233,16 +265,17 @@ function buildScheme(type, b) {
   const weeks = Math.max(1, Math.min(20, R.int(b.weeks, F.termWeeksForType(type)[term] || 13)));
   const perWeek = Math.max(1, Math.min(15, R.int(b.lessonsPerWeek, (design && design.lessonsPerWeek) || 5)));
   const startWeek = Math.max(1, Math.min(weeks, R.int(b.startWeek, 1)));
-  const breaks = (Array.isArray(b.breaks) ? b.breaks : []).slice(0, 10).map((x) => ({ week: R.int(x && x.week), label: R.str(x && x.label, 60) || "Half-term break" })).filter((x) => x.week >= 1 && x.week <= 20);
+  const { breaks, first, last } = calendarOptions(b, weeks, startWeek);
   if (!design) {
     if (!b.blank) throw err(400, "Pick a curriculum design, type your own topics, or start a blank scheme.");
-    return { format, design: null, designKey: null, custom: null, weeks, perWeek, startWeek, out: { rows: G.cleanRows(blankRows(format, { weeks, perWeek, startWeek })), totalLessons: 0, placedLessons: 0, capacity: 0, unplaced: [] } };
+    return { format, design: null, designKey: null, custom: null, weeks, perWeek, startWeek, out: { rows: G.cleanRows(markLastWeek(blankRows(format, { weeks, perWeek, startWeek, breaks }), weeks, perWeek, first, last)), totalLessons: 0, placedLessons: 0, capacity: (weeks - startWeek + 1 - breaks.length) * perWeek, unplaced: [] } };
   }
   const out = G.generateScheme({
     design, subNos: Array.isArray(b.subNos) && b.subNos.length ? b.subNos.slice(0, 200).map(String) : null, lessonsOverride: b.lessonsOverride && typeof b.lessonsOverride === "object" ? b.lessonsOverride : null,
     weeks, lessonsPerWeek: perWeek, startWeek, breaks, defaults: format.defaults, format,
     coursebook: R.str((b.header && b.header.coursebook) || b.coursebook || "", 300), // update 47
   });
+  out.rows = markLastWeek(out.rows, weeks, perWeek, first, last);
   return { format, design, designKey, custom, weeks, perWeek, startWeek, out };
 }
 /* Preview (nothing saved) or save (`save: true`). The preview never carries the full content. */
