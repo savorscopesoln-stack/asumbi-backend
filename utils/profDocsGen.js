@@ -99,25 +99,31 @@ function generateScheme(p) {
   const total = queue.length;
   const rows = [];
   let q = 0;
-  for (let w = startWeek; w <= weeks; w++) {
-    if (breaks.has(w)) { rows.push({ week: w, break: breaks.get(w) }); continue; }
-    for (let l = 1; l <= perWeek; l++) {
-      if (q < queue.length) rows.push({ week: w, lesson: l, ...queue[q++] });
-      else rows.push({ week: w, lesson: l, strand: "", subStrand: "Revision / catch-up", slo: [], exp: [], kiq: [], resources: "", assessment: "", reflection: "" });
+  const schedule = Array.isArray(p.scheduleSlots) ? p.scheduleSlots : (() => {
+    const a = [];
+    for (let w = startWeek; w <= weeks; w++) {
+      if (breaks.has(w)) { a.push({ week: w, break: breaks.get(w) }); continue; }
+      for (let l = 1; l <= perWeek; l++) a.push({ week: w, lesson: l });
     }
+    return a;
+  })();
+  for (const slot of schedule) {
+    if (slot.break) { rows.push({ week: slot.week, break: clip(slot.break, 250) }); continue; }
+    const {week, lesson} = slot;
+    if (q < queue.length) rows.push({ week, lesson, ...queue[q++] });
+    else rows.push({ week, lesson, strand: "", subStrand: "Revision / catch-up", slo: [], exp: [], kiq: [], resources: "", assessment: "", reflection: "" });
   }
-  // what did not fit, by sub-strand
   const left = new Map();
   for (const x of queue.slice(q)) { const k = x.subNo; left.set(k, { no: k, name: x.subStrand, lessons: (left.get(k) || { lessons: 0 }).lessons + 1 }); }
-  const teachingWeeks = weeks - startWeek + 1 - [...breaks.keys()].filter((w) => w >= startWeek && w <= weeks).length;
-  return { rows, totalLessons: total, placedLessons: q, capacity: teachingWeeks * perWeek, unplaced: [...left.values()] };
+  const capacity = schedule.filter(x => !x.break).length;
+  return { rows, totalLessons: total, placedLessons: q, capacity, unplaced: [...left.values()] };
 }
 
 /** A record of work from a scheme: one row per lesson, to be dated and reflected on as the term runs. */
 function recordFromScheme(schemeRows) {
   return (schemeRows || []).map((r) => (r.break
     ? { week: r.week, break: r.break }
-    : { week: r.week, lesson: r.lesson, ...(r.lessonMarker ? { lessonMarker: r.lessonMarker } : {}), date: "", strand: r.strand || "", subStrand: r.subStrand || "", workDone: list(r.slo).slice(0, 3).join("; "), reflection: "", covered: false }));
+    : { week: r.week, lesson: r.lesson, ...(r.lessonMarker ? { lessonMarker: r.lessonMarker } : {}), ...(r.periods ? { periods: r.periods } : {}), date: "", strand: r.strand || "", subStrand: r.subStrand || "", workDone: list(r.slo).slice(0, 3).join("; "), reflection: "", covered: false }));
 }
 
 /** A lesson plan pre-filled from one scheme lesson. */
@@ -271,7 +277,7 @@ function compliance({ assignments, docs, term, year }) {
 }
 
 /* ---------- input limits ---------- */
-const ROW_KEYS = ["week", "lesson", "break", "lessonMarker", "strand", "subStrand", "subNo", "part", "slo", "exp", "kiq", "resources", "assessment", "reflection", "trainer", "references",
+const ROW_KEYS = ["week", "lesson", "break", "lessonMarker", "periods", "teachingPeriods", "strand", "subStrand", "subNo", "part", "slo", "exp", "kiq", "resources", "assessment", "reflection", "trainer", "references",
   "differentiation", "atl", "date", "workDone", "covered", "competencies", "values", "pcis", "links"];
 const LIST_KEYS = new Set(["slo", "exp", "kiq", "competencies", "values", "pcis", "links"]);
 function cleanRows(rows) {
@@ -283,6 +289,8 @@ function cleanRows(rows) {
       if (r[k] === undefined) continue;
       if (k === "week" || k === "lesson") o[k] = r[k] === "" || r[k] == null ? "" : clip(r[k], 12);
       else if (k === "covered") o[k] = !!r[k];
+      else if (k === "periods") o[k] = Number(r[k]) === 2 ? 2 : 1;
+      else if (k === "teachingPeriods") o[k] = Math.max(0, Math.min(2, toInt(r[k], 0)));
       else if (LIST_KEYS.has(k)) o[k] = list(r[k]);
       else o[k] = clip(r[k], k === "date" ? 20 : MAX_TEXT);
     }

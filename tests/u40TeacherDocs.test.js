@@ -23,12 +23,12 @@ async function newCustomer(store, o = {}) { return S.signup(store, { ...SIGN, ..
 const okStk = (calls) => async (tenant, p) => { calls.push({ tenant, ...p }); return { checkoutRequestId: `ws_CO_${calls.length}`, merchantRequestId: `m${calls.length}`, customerMessage: "Check your phone" }; };
 
 /* ---------------- rules ---------------- */
-test("rules: ten levels map to the right formats; default prices 100 / 50 / 20 and Finance can change them", () => {
+test("rules: eleven levels map to the right formats; default prices 100 / 50 / 20 and Finance can change them", () => {
   const map = Object.fromEntries(R.TYPES.map((t) => [t.key, t.format]));
   assert.strictEqual(map.primary, "cbe"); assert.strictEqual(map.junior, "cbe"); assert.strictEqual(map.senior, "cbe");
   assert.strictEqual(map.ttc, "dte"); assert.strictEqual(map.tvet, "cbet"); assert.strictEqual(map.tti, "knec");
   assert.strictEqual(map.cambridge, "cambridge");
-  assert.strictEqual(R.TYPES.length, 10);
+  assert.strictEqual(R.TYPES.length, 11); assert.strictEqual(map.eight44, "eight44");
   assert.ok(R.TYPES.find((t) => t.key === "junior").library && R.TYPES.find((t) => t.key === "ttc").library && !R.TYPES.find((t) => t.key === "tvet").library);
   assert.deepStrictEqual([R.priceFor("scheme", SET), R.priceFor("record", SET), R.priceFor("lesson_plan", SET)], [100, 50, 20]);
   const s2 = R.mergeSettings({ prices: { scheme: 150, record: -5, lesson_plan: "abc" } });
@@ -312,7 +312,7 @@ test("router: public meta/signup/login, own token only, 402 file before paying, 
   const J = (method, path, body, tok, extra = {}) => fetch(`${base}${path}`, { method, headers: { "Content-Type": "application/json", ...(tok ? { Authorization: `Bearer ${tok}` } : {}), ...extra }, body: body ? JSON.stringify(body) : undefined });
   try {
     const meta = await (await J("GET", "/public/meta")).json();
-    assert.strictEqual(meta.prices.scheme, 100); assert.ok(meta.formats.cbe && meta.formats.dte && meta.types.length === 10);
+    assert.strictEqual(meta.prices.scheme, 100); assert.ok(meta.formats.cbe && meta.formats.dte && meta.types.length === 11);
     const su = await J("POST", "/public/signup", SIGN);
     assert.strictEqual(su.status, 201);
     const { token, customer } = await su.json();

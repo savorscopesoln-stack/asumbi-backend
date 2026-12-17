@@ -8,6 +8,7 @@ const bcrypt = require("bcryptjs");
 const R = require("./rules");
 const F = require("../profDocFormats");
 const G = require("../profDocsGen");
+const SCH = require("./schedule");
 const LIB = require("../curriculumLibrary");
 
 const err = R.err;
@@ -219,42 +220,14 @@ function headerFor(b, format, base) {
   if (h.coursebook) extra.coursebook = R.str(h.coursebook, 300);
   return { ...extra, teacher: base.teacher, school: base.school, subject: base.subject, className: base.className };
 }
-function blankRows(format, { weeks, perWeek, startWeek, breaks }) {
-  const rows = [];
-  const off = new Map((breaks || []).map((b) => [b.week, b.label]));
-  for (let w = Math.max(1, startWeek); w <= weeks && rows.length < 400; w += 1) {
-    if (off.has(w)) rows.push({ week: w, break: off.get(w) });
-    else for (let l = 1; l <= perWeek; l += 1) rows.push({ week: String(w), lesson: String(l) });
-  }
-  return rows;
-}
-// The dates are teacher-supplied, not inferred from a timetable. A break occupies an entire selected week.
-function calendarOptions(b, weeks, startWeek) {
+function markLastWeek(rows, lastWeek, first, last) {
   const validDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
-  const raw = Array.isArray(b.breaks) ? b.breaks : [];
-  if (raw.length > 20) throw err(400, "Add no more than 20 breaks.");
-  const used = new Set();
-  const breaks = raw.map((x) => {
-    const week = R.int(x && x.week), start = R.str(x && x.startDate, 10), end = R.str(x && x.endDate, 10);
-    if (week < startWeek || week > weeks || used.has(week)) throw err(400, "Choose a different week within the teaching term for each break.");
-    used.add(week);
-    if ((start || end) && (!validDate(start) || !validDate(end) || start > end)) throw err(400, "Enter valid break start and end dates in order.");
-    const label = R.str(x && x.label, 60) || "Break";
-    return { week, label: start ? `${label} (${start} to ${end})` : label };
-  });
-  const first = R.str(b.firstLastWeekDate, 10), last = R.str(b.lastLastWeekDate, 10);
   if ((first && !validDate(first)) || (last && !validDate(last)) || (first && last && first > last)) throw err(400, "Enter valid last-week lesson dates in order.");
-  if ((first || last) && used.has(weeks)) throw err(400, "The final week is marked as a break, so it cannot have lesson dates.");
-  return { breaks, first, last };
-}
-function markLastWeek(rows, weeks, perWeek, first, last) {
-  return rows.map((r) => {
-    if (r.break || Number(r.week) !== weeks) return r;
-    const markers = [];
-    if (Number(r.lesson) === 1 && first) markers.push(`First lesson of last week: ${first}`);
-    if (Number(r.lesson) === perWeek && last) markers.push(`Last lesson of last week: ${last}`);
-    return markers.length ? { ...r, lessonMarker: markers.join("; ") } : r;
-  });
+  const positions = rows.map((r, i) => r.break || Number(r.week) !== lastWeek ? -1 : i).filter(i => i >= 0);
+  if ((first || last) && !positions.length) throw err(400, "The final week has no teaching lessons for these dates.");
+  if (first) rows[positions[0]].lessonMarker = `First lesson of last week: ${first}`;
+  if (last) { const row = rows[positions[positions.length-1]]; row.lessonMarker = [row.lessonMarker, `Last lesson of last week: ${last}`].filter(Boolean).join("; "); }
+  return rows;
 }
 
 /* ---------------- schemes ---------------- */
@@ -265,17 +238,25 @@ function buildScheme(type, b) {
   const weeks = Math.max(1, Math.min(20, R.int(b.weeks, F.termWeeksForType(type)[term] || 13)));
   const perWeek = Math.max(1, Math.min(15, R.int(b.lessonsPerWeek, (design && design.lessonsPerWeek) || 5)));
   const startWeek = Math.max(1, Math.min(weeks, R.int(b.startWeek, 1)));
-  const { breaks, first, last } = calendarOptions(b, weeks, startWeek);
+  const startLesson = b.startLesson == null ? 1 : Number(b.startLesson);
+  const endWeek = b.endWeek == null ? weeks : Number(b.endWeek);
+  const endLesson = b.endLesson == null ? perWeek : Number(b.endLesson);
+  const schedule = SCH.makeSchedule({ weeks, perWeek, startWeek, startLesson, endWeek, endLesson, breaks: b.breaks || [], doubleLessons: b.doubleLessons || [] });
+  const first = R.str(b.firstLastWeekDate, 10), last = R.str(b.lastLastWeekDate, 10);
+  let out;
   if (!design) {
     if (!b.blank) throw err(400, "Pick a curriculum design, type your own topics, or start a blank scheme.");
-    return { format, design: null, designKey: null, custom: null, weeks, perWeek, startWeek, out: { rows: G.cleanRows(markLastWeek(blankRows(format, { weeks, perWeek, startWeek, breaks }), weeks, perWeek, first, last)), totalLessons: 0, placedLessons: 0, capacity: (weeks - startWeek + 1 - breaks.length) * perWeek, unplaced: [] } };
+    out = { rows: schedule.slots.map(x => ({...x})), totalLessons: 0, placedLessons: 0, capacity: schedule.capacity, unplaced: [] };
+  } else {
+    out = G.generateScheme({
+      design, subNos: Array.isArray(b.subNos) && b.subNos.length ? b.subNos.slice(0, 200).map(String) : null, lessonsOverride: b.lessonsOverride && typeof b.lessonsOverride === "object" ? b.lessonsOverride : null,
+      weeks, lessonsPerWeek: perWeek, startWeek, scheduleSlots: schedule.slots, defaults: format.defaults, format,
+      coursebook: R.str((b.header && b.header.coursebook) || b.coursebook || "", 300),
+    });
   }
-  const out = G.generateScheme({
-    design, subNos: Array.isArray(b.subNos) && b.subNos.length ? b.subNos.slice(0, 200).map(String) : null, lessonsOverride: b.lessonsOverride && typeof b.lessonsOverride === "object" ? b.lessonsOverride : null,
-    weeks, lessonsPerWeek: perWeek, startWeek, breaks, defaults: format.defaults, format,
-    coursebook: R.str((b.header && b.header.coursebook) || b.coursebook || "", 300), // update 47
-  });
-  out.rows = markLastWeek(out.rows, weeks, perWeek, first, last);
+  out.rows = SCH.mergePairs(markLastWeek(out.rows, endWeek, first, last), schedule.pairs);
+  out.rows = G.cleanRows(out.rows);
+
   return { format, design, designKey, custom, weeks, perWeek, startWeek, out };
 }
 /* Preview (nothing saved) or save (`save: true`). The preview never carries the full content. */
@@ -392,7 +373,7 @@ async function planFromScheme(store, customer, schemeId, rowIndex) {
   const design = designOfDoc(s);
   const hit = design ? findSub(design, row.subNo) : null;
   const extra = hit ? { competencies: hit.sb.competencies, values: hit.sb.values, pcis: hit.sb.pcis, links: hit.sb.links, pool: hit.sb.exp, sloAll: hit.sb.slo } : {};
-  const plan = G.lessonPlanFromRow({ ...row, ...extra }, format, { minutes: lessonMinutes(design, format), subject: (design && design.subject) || s.subject, designKey: s.design_key || "" });
+  const plan = G.lessonPlanFromRow({ ...row, ...extra }, format, { minutes: lessonMinutes(design, format) * (Number(row.periods) === 2 ? 2 : 1), subject: (design && design.subject) || s.subject, designKey: s.design_key || "" });
   plan.fields.week = String(row.week || ""); plan.fields.lessonNo = String(row.lesson || "");
   const id = await store.insertDoc({
     customer_id: customer.id, kind: "lesson_plan", school_type: s.school_type, format: s.format, subject: s.subject, class_name: s.class_name, term: s.term, year: s.year,

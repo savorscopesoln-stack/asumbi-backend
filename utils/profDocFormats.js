@@ -201,7 +201,9 @@ const FORMATS = {
 };
 
 // Institution type (utils/institutionProfiles.js) -> format
-const TYPE_FORMAT = { primary: "cbe", junior: "cbe", senior: "cbe", ttc: "dte", tvet: "cbet", tti: "knec", cambridge: "cambridge", edexcel: "edexcel", ib: "ib", american: "american" };
+// Dedicated 8-4-4 teacher-facing format, based on the topic-based layout.
+FORMATS.eight44 = { ...FORMATS.knec, key: "eight44", label: "Kenya 8-4-4", authority: "Kenya 8-4-4 syllabus supplied by the teacher", words: { ...FORMATS.knec.words, learner: "learner", teacher: "Teacher" } };
+const TYPE_FORMAT = { eight44: "eight44", primary: "cbe", junior: "cbe", senior: "cbe", ttc: "dte", tvet: "cbet", tti: "knec", cambridge: "cambridge", edexcel: "edexcel", ib: "ib", american: "american" };
 // Built-in KICD curriculum library applies to these types (ttc: the DTE designs); the rest bring their own syllabus (school library).
 const LIBRARY_TYPES = new Set(["primary", "junior", "senior", "ttc"]);
 // Which built-in designs each library type sees: KICD CBE school designs, or the KICD Diploma in Teacher

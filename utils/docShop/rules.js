@@ -18,6 +18,7 @@ const KIND_WORD = { scheme: "scheme of work", record: "record of work", lesson_p
 
 /* The levels a customer can choose. `library` = the built-in KICD designs fill the documents in. */
 const TYPES = [
+  { key: "eight44", label: "Kenya 8-4-4 (primary / secondary)" },
   { key: "primary", label: "Primary school (CBE Grades 1–6)" },
   { key: "junior", label: "Junior school (CBE Grades 7–9)" },
   { key: "senior", label: "Senior school (CBE Grades 10–12)" },
@@ -77,7 +78,7 @@ function lessonCount(rows) {
   if (!Array.isArray(rows)) return 0;
   return rows.filter((r) => r && typeof r === "object" && !r.break && (
     String(r.strand || "").trim() || (String(r.subStrand || "").trim() && !FILLER.test(String(r.subStrand).trim())) || (Array.isArray(r.slo) && r.slo.some((x) => String(x || "").trim()))
-  )).length;
+  )).reduce((n, r) => n + (Number(r.periods) === 2 ? (r.teachingPeriods == null ? 2 : Math.max(0, Math.min(2, Number(r.teachingPeriods) || 0))) : 1), 0);
 }
 
 /* ---------------- accounts ---------------- */
@@ -111,13 +112,15 @@ const customerView = (c) => (c ? {
    Scheme / record: the first `previewRows` lessons in full; the rest keep the week, lesson, strand and
    sub strand (so the teacher sees the whole term and can pick lesson plans) and every other cell is locked.
    Lesson plan: the details and the first item of each section; the steps show their stage names only. */
-const OUTLINE_KEYS = new Set(["week", "lesson", "strand", "subStrand", "subNo", "part", "break", "lessonMarker", "topic", "unit", "date"]);
+const OUTLINE_KEYS = new Set(["week", "lesson", "strand", "subStrand", "subNo", "part", "break", "lessonMarker", "periods", "topic", "unit", "date"]);
 const LOCK = "🔒";
 function maskRows(rows, previewRows) {
   let shown = 0;
   return (Array.isArray(rows) ? rows : []).map((r) => {
     if (r && r.break) return r;
-    if (shown < previewRows) { shown += 1; return r; }
+    const count = Number(r && r.periods) === 2 ? 2 : 1;
+    if (shown + count <= previewRows) { shown += count; return r; }
+    shown += count;
     const out = { locked: true };
     for (const [k, v] of Object.entries(r || {})) out[k] = OUTLINE_KEYS.has(k) ? v : Array.isArray(v) ? [LOCK] : v === "" || v == null || typeof v === "boolean" ? v : LOCK;
     return out;
