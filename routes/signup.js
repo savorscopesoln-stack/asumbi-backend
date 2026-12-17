@@ -57,7 +57,7 @@ function registryCtx(reg, db) {
     perHost: () => reg().perHost(),
     setMiniStatus: (k, status, opts) => reg().setMiniStatus(k, status, opts), // update 60: demo schools end / come back
     removeMini: (k, opts) => reg().removeMini(k, opts), // update 62: a demo school deleted by its admin or Finance
-    sms: require("../utils/signup/sms").platformSms(), // update 62: Doravo's own SMS
+    sms: require("../utils/signup/sms").platformSms(process.env, { category: "demo", getSettings: async () => (await require("../services/passwordReset/platform").platformStore()()).get() }),
     candidates: () => db().listTenantKeys().filter((k) => !reg().isMini(k) && !(reg().isSuspended && reg().isSuspended(k))).sort(),
   };
 }

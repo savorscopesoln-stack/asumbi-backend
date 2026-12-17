@@ -80,7 +80,7 @@ function createBilling(deps = {}) {
   const wallet = () => deps.walletLedger || require("../../services/walletLedger.service");
   const aiLedger = () => deps.aiLedger || require("../../services/aiMarkingLedger.service");
   const mpesa = () => deps.mpesa || require("../../services/studentFees/providers/mpesa");
-  const sms = () => deps.sms || require("../signup/sms").platformSms();
+  const sms = () => deps.sms || require("../signup/sms").platformSms(process.env, { category: "billing", getSettings: async () => (await require("../../services/passwordReset/platform").platformStore()()).get() });
   const notifyOffice = deps.notifyOffice || ((pool, page, opts) => require("../notify").notifyOffice(pool, page, opts));
   const catalogTenant = () => String(process.env.CATALOG_DB_TENANT || process.env.FESTIVE_DB_TENANT || process.env.DOCSHOP_DB_TENANT || "default").toLowerCase();
   const priceStore = deps.priceStore || (async () => ST.priceStore(await getPool(catalogTenant())));

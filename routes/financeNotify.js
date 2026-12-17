@@ -50,7 +50,7 @@ function createFinanceNotifyRouter(deps = {}) {
     const cfg = P.toCfg(s)[channel];
     if (channel === "sms" && !R.phone9(to)) return res.status(400).json({ message: "Type the phone number to send the test SMS to." });
     if (channel === "email" && !R.cleanEmail(to)) return res.status(400).json({ message: "Type the email address to send the test to." });
-    if (!cfg) return res.status(400).json({ message: channel === "sms" ? "Save the SMS gateway details first." : "Save the email (SMTP) details first." });
+    if (!cfg) return res.status(400).json({ message: channel === "sms" ? (s.smsCredentialSource === "server" ? "Server SMS selected: set DORAVO_SMS_USERNAME and DORAVO_SMS_API_KEY on the backend and restart it." : "Save the SMS gateway details first.") : "Save the email (SMTP) details first." });
     const text = `${s.brand || "Doravo"}: this is a test from Doravo Finance. Password reset codes will be sent like this.`;
     const r = channel === "sms"
       ? await NC().sendSmsWith({ to, message: text, cfg })

@@ -56,7 +56,7 @@ function createPasswordReset(deps = {}) {
     let raw = {};
     try { raw = (await schoolRaw(pool)) || {}; } catch { raw = {}; }
     const own = { ...raw, smsProvider: raw.smsProvider || (raw.atUsername ? "africastalking" : raw.twilioAccountSid ? "twilio" : null) };
-    const fin = finance.schoolFallback === false ? { sms: null, email: null } : P.toCfg(finance, {});
+    const fin = finance.schoolFallback === false ? { sms: null, email: null } : P.toCfg(finance, finance.smsCredentialSource === "server" ? process.env : {});
     const env = NC().envOnlyConfig();
     const sms = NC().smsConfigured(own) ? { ...own, from: "school" } : fin.sms ? { ...fin.sms, from: "finance" } : NC().smsConfigured(env) ? { ...env, from: "server" } : null;
     const email = NC().emailReady(own) ? { ...own, from: "school" } : fin.email ? { ...fin.email, from: "finance" } : NC().emailReady(env) ? { ...env, from: "server" } : null;

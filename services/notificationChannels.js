@@ -176,6 +176,9 @@ const atSendRaw = async ({ to, message, cfg }) => {
     return { ok: false, skipped: true, reason: "Africa's Talking is not configured yet — add it under Notification Settings" };
   }
 
+  if (cfg.atSandbox && String(cfg.atUsername).trim().toLowerCase() !== "sandbox") return { ok: false, reason: "Sandbox requires username sandbox and a sandbox API key. Check the server environment." };
+  if (!cfg.atSandbox && String(cfg.atUsername).trim().toLowerCase() === "sandbox") return { ok: false, reason: "Username sandbox needs the sandbox endpoint and its matching key. Check the server environment." };
+  const safe = (value) => String(value || "").split(String(cfg.atApiKey)).join("[redacted]").slice(0, 200);
   const host = cfg.atSandbox ? "api.sandbox.africastalking.com" : "api.africastalking.com";
   const form = new URLSearchParams();
   form.append("username", cfg.atUsername);
@@ -199,10 +202,10 @@ const atSendRaw = async ({ to, message, cfg }) => {
     try { data = JSON.parse(raw); } catch { /* AT returns plain text on auth errors */ }
 
     if (!res.ok) {
-      if (res.status === 401) {
-        return { ok: false, reason: "Africa's Talking rejected the credentials — check the username and API key" };
+      if (res.status === 401 || res.status === 403) {
+        return { ok: false, reason: `Africa's Talking HTTP ${res.status}: check that the username and key belong to the selected ${cfg.atSandbox ? "sandbox" : "live"} application, and that the account can use SMS` };
       }
-      return { ok: false, reason: (data && (data.message || data.errorMessage)) || raw?.slice(0, 200) || `Africa's Talking HTTP ${res.status}` };
+      return { ok: false, reason: safe((data && (data.message || data.errorMessage)) || raw || `Africa's Talking HTTP ${res.status}`) };
     }
 
     const smsData = data?.SMSMessageData;
@@ -210,14 +213,14 @@ const atSendRaw = async ({ to, message, cfg }) => {
     if (!recipient) {
       // No recipient rows usually means the whole request was refused
       // (e.g. "InvalidSenderId", "Invalid phone number").
-      return { ok: false, reason: smsData?.Message || "Africa's Talking did not accept the message" };
+      return { ok: false, reason: safe(smsData?.Message || "Africa's Talking did not accept the message") };
     }
     if (!AT_OK_CODES.has(Number(recipient.statusCode))) {
-      return { ok: false, reason: `Africa's Talking: ${recipient.status || "failed"} (code ${recipient.statusCode})` };
+      return { ok: false, reason: safe(`Africa's Talking: ${recipient.status || "failed"} (code ${recipient.statusCode})`) };
     }
     return { ok: true, messageId: recipient.messageId, cost: recipient.cost };
   } catch (err) {
-    return { ok: false, reason: err.message };
+    return { ok: false, reason: safe(err.message) };
   }
 };
 

@@ -31,6 +31,7 @@ IF OBJECT_ID('pf_otp_ledger', 'U') IS NULL
 const catalogTenant = () => String(process.env.CATALOG_DB_TENANT || process.env.FESTIVE_DB_TENANT || process.env.DOCSHOP_DB_TENANT || "default").toLowerCase();
 
 const DEFAULTS = Object.freeze({
+  smsCredentialSource: "auto", demoSmsOn: true, billingSmsOn: true,
   smsProvider: "", atUsername: "", atApiKey: "", atSenderId: "", atSandbox: false,
   twilioAccountSid: "", twilioAuthToken: "", twilioSmsFrom: "",
   emailHost: "", emailPort: 587, emailSecure: false, emailUser: "", emailPassword: "", emailFrom: "",
@@ -50,7 +51,11 @@ function clean(patch, current = {}) {
     out[k] = v;
   }
   for (const k of SECRETS) if (src[`clear_${k}`] === true) out[k] = "";
-  for (const k of ["atSandbox", "emailSecure", "platformOn", "schoolFallback"]) if (k in src) out[k] = src[k] === true || src[k] === "true";
+  if ("smsCredentialSource" in src) {
+    if (!["auto", "server", "finance"].includes(src.smsCredentialSource)) problems.push("Choose a valid SMS credential source.");
+    else out.smsCredentialSource = src.smsCredentialSource;
+  }
+  for (const k of ["atSandbox", "emailSecure", "platformOn", "schoolFallback", "demoSmsOn", "billingSmsOn"]) if (k in src) out[k] = src[k] === true || src[k] === "true";
   if ("emailPort" in src) {
     const n = Number(src.emailPort);
     if (!Number.isInteger(n) || n < 1 || n > 65535) problems.push("The email port must be a number from 1 to 65535.");
@@ -73,7 +78,12 @@ function view(s) {
   const out = {};
   for (const [k, d] of Object.entries(DEFAULTS)) if (!SECRETS.includes(k)) out[k] = v[k] ?? d;
   for (const k of SECRETS) out[`${k}Set`] = !!v[k];
-  out.smsReady = !!toCfg(v).sms;
+  const effective = toCfg(v).sms;
+  out.smsReady = !!effective;
+  out.smsSource = effective ? (effective.fromServer ? "server" : "finance") : "none";
+  out.smsProviderEffective = effective ? effective.smsProvider : "";
+  out.smsSandboxEffective = effective && effective.smsProvider === "africastalking" ? !!effective.atSandbox : null;
+  out.serverAtReady = !!(String(process.env.DORAVO_SMS_USERNAME || "").trim() && String(process.env.DORAVO_SMS_API_KEY || "").trim());
   out.emailReady = !!toCfg(v).email;
   return out;
 }
@@ -86,14 +96,17 @@ function toCfg(s, env = process.env) {
   const tw = { smsProvider: "twilio", twilioAccountSid: v.twilioAccountSid, twilioAuthToken: v.twilioAuthToken, twilioSmsFrom: v.twilioSmsFrom };
   const atOk = !!(v.atUsername && v.atApiKey);
   const twOk = !!(v.twilioAccountSid && v.twilioAuthToken && v.twilioSmsFrom);
-  if (v.smsProvider === "twilio" && twOk) sms = tw;
+  const serverUsername = String(env.DORAVO_SMS_USERNAME || "").trim();
+  const serverKey = String(env.DORAVO_SMS_API_KEY || "").trim();
+  const serverAt = serverUsername && serverKey ? { smsProvider: "africastalking", atUsername: serverUsername, atApiKey: serverKey,
+    atSenderId: String(env.DORAVO_SMS_SENDER || "").trim() || undefined, atSandbox: /^(1|true|yes)$/i.test(String(env.DORAVO_SMS_SANDBOX || "")), fromServer: true } : null;
+  // Explicit server selection is atomic and fail-closed: never mix with stale Finance credentials.
+  if (v.smsCredentialSource === "server") sms = serverAt;
+  else if (v.smsProvider === "twilio" && twOk) sms = tw;
   else if (v.smsProvider === "africastalking" && atOk) sms = at;
   else if (atOk) sms = at;
   else if (twOk) sms = tw;
-  else if (env.DORAVO_SMS_USERNAME && env.DORAVO_SMS_API_KEY) {
-    sms = { smsProvider: "africastalking", atUsername: String(env.DORAVO_SMS_USERNAME).trim(), atApiKey: String(env.DORAVO_SMS_API_KEY).trim(),
-      atSenderId: String(env.DORAVO_SMS_SENDER || "").trim() || undefined, atSandbox: /^(1|true|yes)$/i.test(String(env.DORAVO_SMS_SANDBOX || "")), fromServer: true };
-  }
+  else if (v.smsCredentialSource !== "finance") sms = serverAt;
   let email = null;
   if (v.emailHost && v.emailUser && v.emailPassword) {
     email = { emailHost: v.emailHost, emailPort: v.emailPort || 587, emailSecure: !!v.emailSecure, emailUser: v.emailUser, emailPassword: v.emailPassword, emailFrom: v.emailFrom || v.emailUser };

@@ -241,7 +241,7 @@ function buildScheme(type, b) {
   const startLesson = b.startLesson == null ? 1 : Number(b.startLesson);
   const endWeek = b.endWeek == null ? weeks : Number(b.endWeek);
   const endLesson = b.endLesson == null ? perWeek : Number(b.endLesson);
-  const schedule = SCH.makeSchedule({ weeks, perWeek, startWeek, startLesson, endWeek, endLesson, breaks: b.breaks || [], doubleLessons: b.doubleLessons || [] });
+  const schedule = SCH.makeSchedule({ weeks, perWeek, startWeek, startLesson, endWeek, endLesson, breaks: b.breaks || [], doubleLessons: b.doubleLessons || [], weekOneMonday: b.weekOneMonday || "", lessonDays: b.lessonDays || [] });
   const first = R.str(b.firstLastWeekDate, 10), last = R.str(b.lastLastWeekDate, 10);
   let out;
   if (!design) {

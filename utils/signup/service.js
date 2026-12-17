@@ -660,7 +660,7 @@ async function deskOverview(store, ctx) {
         + list.reduce((a, r) => a + (r.convert_status === "paid" ? Number(r.convert_amount || 0) : 0), 0) // update 62: + conversions
         - list.reduce((a, r) => a + (r.refund_status === "paid" ? Number(r.refund_amount || 0) : 0), 0) }, // and less refunds sent
     openRequests: (await store.listRequests({ status: "open", limit: 300 })).length,
-    smsReady: !!(ctx.sms && ctx.sms.configured),
+    smsReady: !!(ctx.sms && (ctx.sms.ready ? await ctx.sms.ready() : ctx.sms.configured)),
   };
 }
 
