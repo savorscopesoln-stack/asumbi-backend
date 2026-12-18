@@ -1,0 +1,560 @@
+{
+ "key": "pp1-christian-religious-education-activities",
+ "system": "cbe",
+ "grade": -1,
+ "level": "PP1",
+ "band": "pre-primary",
+ "subject": "Christian Religious Education Activities",
+ "lessonsPerWeek": 3,
+ "lessonMinutes": 30,
+ "edition": "Pre-Primary curriculum design (revised 2024)",
+ "source": "KICD curriculum design",
+ "built": "u106-pp",
+ "sourceNote": "Read from the KICD Pre-Primary 1 curriculum design (revised 2024) supplied by the school. Where the summary of strands and the detailed tables differ, the detailed tables are followed; the summary value is kept in each sub-strand's source.",
+ "strands": [
+  {
+   "no": "1.0",
+   "name": "Creation",
+   "subs": [
+    {
+     "no": "1.1",
+     "name": "Our God",
+     "lessons": 7,
+     "slo": [
+      "identify three qualities of God",
+      "practice saying short prayers",
+      "appreciate God as a loving heavenly father"
+     ],
+     "exp": [
+      "say the name of God in their mother tongue or language of catchment area",
+      "use gestures to describe God; Mungu ni mkuu na wa ajabu sana kwamba hawezi kuonekana kwa macho ya duniani. (God is so great and so wonderful that He cannot be seen by earthly eyes)",
+      "sing songs about God in groups",
+      "in turns, say what they know about God (/loving, creator, and provider)",
+      "listen to a recorded clip of a short prayer",
+      "say a short prayer to God in groups",
+      "sing songs in groups"
+     ],
+     "kiq": [
+      "How do you describe God?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: Speaking skills are developed as learners say the name of God in their mother tongue or language of catchment area."
+     ],
+     "values": [
+      "Unity: Learners collaborate with each other as they sing songs about God."
+     ],
+     "pcis": [
+      "Self-esteem is enhanced as learners become aware of Gods' love for them."
+     ],
+     "links": [
+      "Environmental Activities: The concept of God as a provider relates to the concept in Environmental Activities on things provided to him or her at home."
+     ],
+     "resources": "Good News Bible; The Children's Bible; ICT devices; Flashcards; Picture cut-outs; Picture books; Modelling materials (clay, dough, and plasticine); Colouring materials (coloured pencils/chalk/crayons); Wall charts; Musical instruments (e.g, shakers, drums, etc); Improvised costumes and materials for role-play",
+     "assessment": "Oral questions; Observations; Portfolios; Checklists; Observation schedules; Anecdotal records; Portfolio; Questions and answers",
+     "page": 193,
+     "source": {
+      "pages": [
+       203,
+       204
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "1.2",
+     "name": "God Our Creator",
+     "lessons": 8,
+     "slo": [
+      "mention three things created by God",
+      "name the first human beings created by God",
+      "tell the story of Adam and Eve",
+      "appreciate self as God's creation"
+     ],
+     "exp": [
+      "take a nature walk to observe things created by God in their environment",
+      "observe safety measures as they take the nature walk",
+      "talk about things created by God",
+      "sing a song about things created by God",
+      "mention the names of the first human beings",
+      "observe pictures of Adam and Eve",
+      "colour drawn pictures of Adam and Eve",
+      "in groups, sing songs about self"
+     ],
+     "kiq": [
+      "Who created you?"
+     ],
+     "competencies": [
+      "Learning to learn: Learners develop listening skills as they listen to the story of Adam and Eve."
+     ],
+     "values": [
+      "Respect: Learners take turns to share materials as they colour drawn pictures of Adam and Eve."
+     ],
+     "pcis": [
+      "Safety measures: Learners are guided to observe safety measures as they take a nature walk."
+     ],
+     "links": [
+      "Environmental Activities: The concept of God as our creator relates to the concept of 'Myself' in Environmental Activities."
+     ],
+     "resources": "Good News Bible; The Children's Bible; ICT devices; Flashcards; Picture cut-outs; Picture books; Modelling materials (clay, dough, and plasticine); Colouring materials (coloured pencils/chalk/crayons); Wall charts; Musical instruments (e.g, shakers, drums, etc); Improvised costumes and materials for role-play",
+     "assessment": "Oral questions; Observations; Portfolios; Checklists; Observation schedules; Anecdotal records; Portfolio; Questions and answers",
+     "page": 195,
+     "source": {
+      "pages": [
+       205
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "1.3",
+     "name": "God our Loving Father",
+     "lessons": 8,
+     "slo": [
+      "tell three ways God shows His love to us",
+      "dramatize God's love through a simple play",
+      "appreciate God as a loving heavenly father"
+     ],
+     "exp": [
+      "listen to a song about God's love for children",
+      "sing a short song about God's love for little children",
+      "say what God has given them; for example, family, good health and food",
+      "colour drawn pictures of Jesus blessing little children",
+      "observe pictures of Jesus blessing little children",
+      "perform a simple roleplay on God's love for little children",
+      "watch or listen to the Bible story in; Mark 10:13-16"
+     ],
+     "kiq": [
+      "How does God show His love to us?"
+     ],
+     "competencies": [
+      "Self-efficacy: Learners develop self-esteem as they sing a song about God as a loving father."
+     ],
+     "values": [
+      "Respect is acquired as learners take turns to talk about God's love."
+     ],
+     "pcis": [
+      "Self-esteem: Learners develop the skill of belonging as they learn that God is a loving heavenly father."
+     ],
+     "links": [
+      "Environmental Activities: The concept of God as a loving Father relates to the concept of family members in Environmental Activities."
+     ],
+     "resources": "Good News Bible; The Children's Bible; ICT devices; Flashcards; Picture cut-outs; Picture books; Modelling materials (clay, dough, and plasticine); Colouring materials (coloured pencils/chalk/crayons); Wall charts; Musical instruments (e.g, shakers, drums, etc); Improvised costumes and materials for role-play",
+     "assessment": "Oral questions; Observations; Portfolios; Checklists; Observation schedules; Anecdotal records; Portfolio; Questions and answers",
+     "page": 196,
+     "source": {
+      "pages": [
+       206
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "2.0",
+   "name": "The Bible",
+   "subs": [
+    {
+     "no": "2.1",
+     "name": "A Holy Book",
+     "lessons": 7,
+     "slo": [
+      "identify the Holy Bible from other books",
+      "demonstrate three ways of handling the Bible",
+      "respect the Bible as a Holy book"
+     ],
+     "exp": [
+      "observe the actual Bible or drawn picture of a Holy Bible",
+      "colour a drawn picture of the Holy Bible",
+      "select the Holy Bible from other books",
+      "in pairs or groups, role-play ways of handling the holy Bible with respect",
+      "tell why they should respect the Holy Bible",
+      "sing songs related to the Holy Bible in groups"
+     ],
+     "kiq": [
+      "Why is the Holy Bible different from other books?"
+     ],
+     "competencies": [
+      "Critical thinking and Problem solving: The learners develop the skill of following simple instructions as they select the Holy Bible from other books."
+     ],
+     "values": [
+      "Responsibility: Learners display accountability as they practice how to handle the Holy Bible."
+     ],
+     "pcis": [
+      "Citizenship: Learners develop responsibility as they acquire knowledge of how to respect the Holy Bible."
+     ],
+     "links": [
+      "Language Activities: The concept of handling the Bible relates to the concept of book handling in Language Activities."
+     ],
+     "resources": "Good News Bible; The Children's Bible; ICT devices; Flashcards; Picture cut-outs; Picture books; Modelling materials (clay, dough, and plasticine); Colouring materials (coloured pencils/chalk/crayons); Wall charts; Musical instruments (e.g, shakers, drums, etc); Improvised costumes and materials for role-play",
+     "assessment": "Oral questions; Observations; Portfolios; Checklists; Observation schedules; Anecdotal records; Portfolio; Questions and answers",
+     "page": 198,
+     "source": {
+      "pages": [
+       208
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "2.2",
+     "name": "Bible Story: David and Goliath",
+     "lessons": 6,
+     "slo": [
+      "retell the story of David and Goliath",
+      "observe drawn pictures of David and Goliath",
+      "desire to trust in God always"
+     ],
+     "exp": [
+      "observe pictures of David and Goliath",
+      "share materials to colour drawn pictures of David and Goliath",
+      "listen to the story of David and Goliath; 1Samuel 17:41-49",
+      "watch a video clip about the story of David and Goliath",
+      "retell the story of David and Goliath",
+      "sing simple songs about David and Goliath"
+     ],
+     "kiq": [
+      "How did David show his trust in God?"
+     ],
+     "competencies": [
+      "Self-efficacy: Learners confidently expresses self as they retell the Bible story about David and Goliath."
+     ],
+     "values": [
+      "Unity: Learners cooperate with others as they sing songs about the story of David and Goliath."
+     ],
+     "pcis": [
+      "Citizenship: Learners portray integrity skills as they share materials with others to colour drawn pictures of David and Goliath."
+     ],
+     "links": [
+      "Language Activities: The concept of listening to Bible stories relates to the concept of storytelling in Language Activities."
+     ],
+     "resources": "Good News Bible; The Children's Bible; ICT devices; Flashcards; Picture cut-outs; Picture books; Modelling materials (clay, dough, and plasticine); Colouring materials (coloured pencils/chalk/crayons); Wall charts; Musical instruments (e.g, shakers, drums, etc); Improvised costumes and materials for role-play",
+     "assessment": "Oral questions; Observations; Portfolios; Checklists; Observation schedules; Anecdotal records; Portfolio; Questions and answers",
+     "page": 199,
+     "source": {
+      "pages": [
+       209
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "3.0",
+   "name": "The Life of Jesus Christ",
+   "subs": [
+    {
+     "no": "3.1",
+     "name": "The Birth of Jesus Christ",
+     "lessons": 8,
+     "slo": [
+      "identify the parents of Jesus Christ from a chart",
+      "tell the story of the birth of Jesus Christ",
+      "recognise that Jesus is the Son of God"
+     ],
+     "exp": [
+      "observe drawn pictures of the parents of Jesus Christ",
+      "identify the parents of Jesus from pictures or charts provided",
+      "observe drawn pictures about the birth of Jesus Christ; Luke 2:4-7",
+      "watch a video clip on the birth of Jesus Christ",
+      "take a gallery walk at the CRE learning corner, to observe pictures about the birth of Jesus Christ",
+      "in groups, sing songs about the birth of Jesus Christ"
+     ],
+     "kiq": [
+      "Why is the birth Jesus important to us?"
+     ],
+     "competencies": [
+      "Learning to learn: The skill of putting ideas together is nurtured as learners sing songs about the birth of Jesus Christ."
+     ],
+     "values": [
+      "Responsibility: Learners take a gallery walk at the CRE learning corner, to observe pictures about the birth of Jesus Christ."
+     ],
+     "pcis": [
+      "Safety and Security: Learners follow safety precautions as they take a gallery walk to observe pictures about the birth of Jesus Christ."
+     ],
+     "links": [
+      "Environmental Activities: The concept of the family of Jesus relates to the concept of family in Environmental Activities."
+     ],
+     "resources": "Good News Bible; The Children's Bible; ICT devices; Flashcards; Picture cut-outs; Picture books; Modelling materials (clay, dough, and plasticine); Colouring materials (coloured pencils/chalk/crayons); Wall charts; Musical instruments (e.g, shakers, drums, etc); Improvised costumes and materials for role-play",
+     "assessment": "Oral questions; Observations; Portfolios; Checklists; Observation schedules; Anecdotal records; Portfolio; Questions and answers",
+     "page": 201,
+     "source": {
+      "pages": [
+       211
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "3.2",
+     "name": "The Wise Men",
+     "lessons": 7,
+     "slo": [
+      "identify two ways the wise men celebrated the birth of Jesus",
+      "observe drawn pictures about the wise men",
+      "appreciate the birth of Jesus Christ our saviour"
+     ],
+     "exp": [
+      "share stories about how he or she celebrates birthdays",
+      "listen to the Bible verse in Matthew 2:11",
+      "watch a video clip of the wise men",
+      "observe drawn pictures about the wise men",
+      "colour drawn pictures of the the gifts given to Baby Jesus",
+      "role-play the visit of the wise men",
+      "sing songs about the birth of Jesus Christ"
+     ],
+     "kiq": [
+      "How ts the birth of Jesus celebrated today?"
+     ],
+     "competencies": [
+      "Learning to learn: Learners acquire social skills as they role-play the visit of the wise men."
+     ],
+     "values": [
+      "Respect is nurtured as learners take turns to say how the wise men celebrated the birth of Jesus Christ."
+     ],
+     "pcis": [
+      "Self-esteem: Learners demonstrate positive interaction skills with peers, as they share stories about how they celebrate their birthdays."
+     ],
+     "links": [
+      "Environmental Activities: The concept of celebrating the birth of Jesus Christ relates to the concept of family in Environmental Activities."
+     ],
+     "resources": "Good News Bible; The Children's Bible; ICT devices; Flashcards; Picture cut-outs; Picture books; Modelling materials (clay, dough, and plasticine); Colouring materials (coloured pencils/chalk/crayons); Wall charts; Musical instruments (e.g, shakers, drums, etc); Improvised costumes and materials for role-play",
+     "assessment": "Oral questions; Observations; Portfolios; Checklists; Observation schedules; Anecdotal records; Portfolio; Questions and answers",
+     "page": 202,
+     "source": {
+      "pages": [
+       212
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "4.0",
+   "name": "Christian Values",
+   "subs": [
+    {
+     "no": "4.1",
+     "name": "Love for God",
+     "lessons": 7,
+     "slo": [
+      "identify three ways of loving God",
+      "practice saying the first commandment",
+      "desire to love God as guided by the Bible"
+     ],
+     "exp": [
+      "perform a simple role play about, three ways of loving God",
+      "listen to the Bible verse in Matthew 22:37- 38",
+      "use gestures to show how to love God according Matthew 22:37-38",
+      "listen and repeat the words in Exodus 20:3",
+      "participate in singing games about loving God our heavenly father"
+     ],
+     "kiq": [
+      "How do you show love for God?"
+     ],
+     "competencies": [
+      "Communication: Learners develop communication skills as they listen to and repeat the Bible verses aloud."
+     ],
+     "values": [
+      "Love: is developed as learners sing simple short songs about love for God."
+     ],
+     "pcis": [
+      "Social cohesion: is enhanced as learners participate in singing games and as they perform a roleplay in groups."
+     ],
+     "links": [
+      "Creative Activities: The skill of singing is applied as learners participate in singing games about loving God our heavenly father."
+     ],
+     "resources": "Good News Bible; The Children's Bible; ICT devices; Flashcards; Picture cut-outs; Picture books; Modelling materials (clay, dough, and plasticine); Colouring materials (coloured pencils/chalk/crayons); Wall charts; Musical instruments (e.g, shakers, drums, etc); Improvised costumes and materials for role-play",
+     "assessment": "Oral questions; Observations; Portfolios; Checklists; Observation schedules; Anecdotal records; Portfolio; Questions and answers",
+     "page": 204,
+     "source": {
+      "pages": [
+       214
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "4.2",
+     "name": "Love for Neighbour",
+     "lessons": 9,
+     "slo": [
+      "tell three ways of showing love to his or her classmates",
+      "mention a simple Bible verse on love for neighbour",
+      "appreciate their neighbours"
+     ],
+     "exp": [
+      "say the names of their deskmates",
+      "tell stories about the neighbours they interact or play with at home",
+      "listen to a pre-recorded verse from Matthew 22:39B",
+      "repeat saying 'Matthew 22:39 B' aloud",
+      "take turns to say how they treat their classmates",
+      "say how they treat their neighbours (age-mates) at home",
+      "perform singing games about love for neighbour",
+      "observe pictures of children showing kindness to others"
+     ],
+     "kiq": [
+      "Why should you love your neighbour?"
+     ],
+     "competencies": [
+      "Citizenship: Learners develop compassion and empathy skills as they say how they treat their neighbours (age-mates) at school and home."
+     ],
+     "values": [
+      "Love: Learners portray a caring attitude as they take turns to talk about ways they treat their classmates at school."
+     ],
+     "pcis": [
+      "Citizenship: Learners portray social skills as they perform singing games about love for their neighbour."
+     ],
+     "links": [
+      "Environmental Activities: The concept of love for God and neighbour relates to the concept of good neighbourhood in Environmental Activities."
+     ],
+     "resources": "Good News Bible; The Children's Bible; ICT devices; Flashcards; Picture cut-outs; Picture books; Modelling materials (clay, dough, and plasticine); Colouring materials (coloured pencils/chalk/crayons); Wall charts; Musical instruments (e.g, shakers, drums, etc); Improvised costumes and materials for role-play",
+     "assessment": "Oral questions; Observations; Portfolios; Checklists; Observation schedules; Anecdotal records; Portfolio; Questions and answers",
+     "page": 205,
+     "source": {
+      "pages": [
+       215
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "4.3",
+     "name": "Sharing with Others",
+     "lessons": 8,
+     "slo": [
+      "list items they share with others at home and school",
+      "tell two importance of sharing with others",
+      "share items with the needy"
+     ],
+     "exp": [
+      "mention items that can be shared at home",
+      "talk about items that can be shared at school",
+      "say why they should share items with others",
+      "listen to the Bible verse in Hebrews 13:16 A",
+      "repeat saying Hebrews 13:16 A aloud",
+      "observe pictures of children sharing items with others",
+      "stick cut-out pictures of things he or she can share with others on plain pieces of paper",
+      "role-play sharing with others",
+      "sing simple songs about sharing with others"
+     ],
+     "kiq": [
+      "Why should you share items with others?"
+     ],
+     "competencies": [
+      "Creativity and Imagination: Learners develop new ideas as they learn how to stick cut-out pictures of things that can be shared."
+     ],
+     "values": [
+      "Unity: Learners collaborate with others to sing songs on sharing."
+     ],
+     "pcis": [
+      "Citizenship: Learners show willingness to share with others as they mention items they share at home and school."
+     ],
+     "links": [
+      "Environmental Activities: The concept of sharing with others relates to the concept of responsibility in Environmental Activities."
+     ],
+     "resources": "Good News Bible; The Children's Bible; ICT devices; Flashcards; Picture cut-outs; Picture books; Modelling materials (clay, dough, and plasticine); Colouring materials (coloured pencils/chalk/crayons); Wall charts; Musical instruments (e.g, shakers, drums, etc); Improvised costumes and materials for role-play",
+     "assessment": "Oral questions; Observations; Portfolios; Checklists; Observation schedules; Anecdotal records; Portfolio; Questions and answers",
+     "page": 206,
+     "source": {
+      "pages": [
+       216
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "5.0",
+   "name": "The Church",
+   "subs": [
+    {
+     "no": "5.1",
+     "name": "A house of God",
+     "lessons": 7,
+     "slo": [
+      "state one difference between the church and other buildings",
+      "observe church buildings in the school neighbourhood",
+      "respect the Church as a house of God"
+     ],
+     "exp": [
+      "take a nature walk in the school neighbourhood",
+      "tell the difference between the church and other buildings in the neighbourhood",
+      "name two items found in the church",
+      "f in turns, role-play how they behave in church",
+      "colour a drawn picture of a church",
+      "r? in groups, sing songs familiar to them"
+     ],
+     "kiq": [
+      "What is a church?"
+     ],
+     "competencies": [
+      "Self-efficacy: Learners display self-esteem as they demonstrate how they behave in church."
+     ],
+     "values": [
+      "Unity: is enhanced as learners work together in pairs and groups.",
+      "Ne Patriotism: Learners are aware of their responsibilities and behave well in Church."
+     ],
+     "pcis": [
+      "Safety and Security: Learners are accompanied by their teachers as they take a nature walk around the school to observe church buildings."
+     ],
+     "links": [
+      "Environmental Activities: The concept of the church as a house of God relates to the concept of structures/buildings at home and school in Environmental Activities."
+     ],
+     "resources": "Good News Bible; The Children's Bible; ICT devices; Flashcards; Picture cut-outs; Picture books; Modelling materials (clay, dough, and plasticine); Colouring materials (coloured pencils/chalk/crayons); Wall charts; Musical instruments (e.g, shakers, drums, etc); Improvised costumes and materials for role-play",
+     "assessment": "Oral questions; Observations; Portfolios; Checklists; Observation schedules; Anecdotal records; Portfolio; Questions and answers",
+     "page": 208,
+     "source": {
+      "pages": [
+       218
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "5.2",
+     "name": "Church Activities",
+     "lessons": 8,
+     "slo": [
+      "mention four activities they do in church",
+      "dramatize the activities they do in church",
+      "desire to participate in church activities"
+     ],
+     "exp": [
+      "in turns, mention the activities they do in Church",
+      "observe charts of children participating in various church activities",
+      "in groups, dramatize activities they do in church"
+     ],
+     "kiq": [
+      "Why should you participate in church activities?"
+     ],
+     "competencies": [
+      "Learning to learn: Learners learn new ideas as they dramatize the activities they do in church.",
+      "Communication and Collaboration: Learners develop communication skills as they get involved in Church activities."
+     ],
+     "values": [
+      "Responsibility: is nurtured as learners dramatize activities they do in church."
+     ],
+     "pcis": [
+      "Group dynamics: Learners take turns to participate in different tasks or activities."
+     ],
+     "links": [
+      "Creative Activities: The concept of activities done in church such as singing and dancing relate to the concept of singing and dancing in Creative Activities."
+     ],
+     "resources": "Good News Bible; The Children's Bible; ICT devices; Flashcards; Picture cut-outs; Picture books; Modelling materials (clay, dough, and plasticine); Colouring materials (coloured pencils/chalk/crayons); Wall charts; Musical instruments (e.g, shakers, drums, etc); Improvised costumes and materials for role-play",
+     "assessment": "Oral questions; Observations; Portfolios; Checklists; Observation schedules; Anecdotal records; Portfolio; Questions and answers",
+     "page": 209,
+     "source": {
+      "pages": [
+       219
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -54,7 +54,7 @@ function hasBooks(designKey) {
 /** "KICD Curriculum Design, Grade 7 Mathematics, p. 23" (page only when it was matched from the PDF). */
 function designRef(design, sub, sw) {
   if (!design || !design.key || design.system && design.system !== "cbe") return "";
-  const level = design.level || (design.grade ? `Grade ${design.grade}` : "");
+  const level = design.level || (Number(design.grade) === -1 ? "PP1" : design.grade != null && Number(design.grade) === 0 ? "PP2" : design.grade ? `Grade ${design.grade}` : "");
   const name = [level, design.subject].filter(Boolean).join(" ");
   const page = sub && Number(sub.page) > 0 ? Number(sub.page) : 0;
   if (sw) return `Mtaala wa KICD (Curriculum Design) ${name.replace(/^Grade /, "Gredi ya ")}${page ? `, uk. ${page}` : ""}`;

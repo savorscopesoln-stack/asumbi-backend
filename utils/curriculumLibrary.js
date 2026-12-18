@@ -73,7 +73,7 @@ function builtinFor(type, TYPE_GRADES, TYPE_SYSTEM = {}) {
   if (system !== "cbe") return builtinForSystem(system);
   const band = TYPE_GRADES[type];
   if (!band) return [];
-  return builtinForSystem("cbe").filter((d) => d.grade >= band[0] && d.grade <= band[1]);
+  return builtinForSystem("cbe").filter((d) => d.grade != null && d.grade >= band[0] && d.grade <= band[1]);
 }
 
 /** Summary row of a design (what lists show). */

@@ -390,3 +390,23 @@ test("wiring: /api/doc-shop mounted, its hook before the body parser, hook URL u
   assert.ok(s.includes('app.use("/api/doc-shop", require("./routes/docShop")());'));
   assert.ok(createHooks.docShopHookUrl().endsWith(`/api/doc-shop/hooks/stk/${hookToken("market", "docs-stk")}`));
 });
+
+test('PP2 typed-topic scheme keeps early-years experiences through preview, payment unlock and lesson plan', async () => {
+  const store=ST.memoryStore(); const c=await newCustomer(store,{schoolType:'primary'});
+  const body={type:'primary',subject:'Environmental Activities',className:'PP2 West',term:1,year:2027,weeks:2,lessonsPerWeek:5,
+    design:{subject:'Environmental Activities',strands:[{name:'Myself',subs:[{no:'1.1',name:'Body parts',lessons:10,slo:['Name body parts'],exp:['Sing a body-parts song'],kiq:['Which parts?']}]}]}};
+  const prev=await S.generateScheme(store,c,body,SET);
+  assert.ok(R.lockedCount(prev.rows)>0); assert.strictEqual(store._state.docs.length,0);
+  const saved=await S.generateScheme(store,c,{...body,save:true},SET);
+  const full=store._state.docs.find(d=>d.id===saved.id);
+  assert.deepStrictEqual(full.rows[0].exp,['Sing a body-parts song']);
+  assert.strictEqual((await S.readDoc(store,c,saved.id,SET)).locked,true);
+  const order=await S.startPayment(store,c,saved.id,'0712345678',SET,{stkPush:okStk([]),callbackUrl:'https://x/cb'});
+  assert.strictEqual((await S.handleStkCallback(store,{checkoutRequestId:'ws_CO_1',state:'success',receipt:'TKPP20001',amount:100,paidAt:new Date()})).ok,true);
+  assert.strictEqual((await S.readDoc(store,c,saved.id,SET)).locked,false);
+  const created=await S.planFromScheme(store,c,saved.id,0);
+  const plan=store._state.docs.find(d=>d.id===created.id);
+  assert.deepStrictEqual(plan.rows.sections.exp,['Sing a body-parts song']);
+  assert.ok(!/essay|dictionary|research/i.test(JSON.stringify(plan.rows)));
+  assert.ok(order.orderId);
+});

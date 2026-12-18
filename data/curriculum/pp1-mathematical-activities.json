@@ -1,0 +1,776 @@
+{
+ "key": "pp1-mathematical-activities",
+ "system": "cbe",
+ "grade": -1,
+ "level": "PP1",
+ "band": "pre-primary",
+ "subject": "Mathematical Activities",
+ "lessonsPerWeek": 5,
+ "lessonMinutes": 30,
+ "edition": "Pre-Primary curriculum design (revised 2024)",
+ "source": "KICD curriculum design",
+ "built": "u106-pp",
+ "sourceNote": "Read from the KICD Pre-Primary 1 curriculum design (revised 2024) supplied by the school. Where the summary of strands and the detailed tables differ, the detailed tables are followed; the summary value is kept in each sub-strand's source.",
+ "strands": [
+  {
+   "no": "1.0",
+   "name": "Pre-Number Activities",
+   "subs": [
+    {
+     "no": "1.1",
+     "name": "Sorting and Grouping",
+     "lessons": 8,
+     "slo": [
+      "identify different play objects in the immediate environment",
+      "list similarities among play objects in the immediate environment",
+      "tell differences among play objects in the immediate environment",
+      "group play objects according to a given attribute",
+      "enjoy grouping play objects in the immediate environment"
+     ],
+     "exp": [
+      "collect play objects from the immediate environment as they observe safety",
+      "talk about play objects with different attributes (wood blocks, balls, toys, and bottle tops)",
+      "work with others to identify similarities of play objects",
+      "work with others to identify differences among play objects",
+      "team up with peers to share play objects and sort and group them according to a given attribute",
+      "relate a given attribute to other objects in the immediate environment",
+      "sing songs related to sorting and grouping objects",
+      "collect and store play objects used in sorting and grouping in their respective learning corners as they observe safety",
+      "group pictures of objects according to one attribute using digital devices or other resources"
+     ],
+     "kiq": [
+      "Which objects do you play with?",
+      "How can you group objects you play with?"
+     ],
+     "competencies": [
+      "Critical thinking and Problem solving: Learner sorts and groups play objects according to colour, size, or shape."
+     ],
+     "values": [
+      "Love: Learner shares play objects doing sorting and grouping activities..."
+     ],
+     "pcis": [
+      "Safety: The learner carefully collects play objects to use in sorting and grouping activities."
+     ],
+     "links": [
+      "The learner is able to relate names of colours of play objects to colour vocabulary in Language Activities."
+     ],
+     "examples": "colour, size, shape",
+     "resources": "Locally available materials of different colours, and sizes such as flowers pebbles, shells, paper cut-outs, bottle tops, seeds, feathers, fruits, beads, shapes, pictures, and computers",
+     "page": 97,
+     "source": {
+      "pages": [
+       107,
+       108
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "1.2",
+     "name": "Matching and Pairing",
+     "lessons": 8,
+     "slo": [
+      "list different clothes worn every day",
+      "identify similarities among clothes worn every day",
+      "state differences among clothes worm every day",
+      "match clothes worn every day",
+      "appreciate the use of different clothes worn every day"
+     ],
+     "exp": [
+      "collect clothes/picture cut-outs of clothes worn every day and talk about the similarities",
+      "talk about the differences of clothes worn every day",
+      "collaborate with others in matching and pairing clothes according to a given attribute",
+      "relate clothes to their everyday use",
+      "sing songs or recite poems on use of clothes worn every day",
+      "match and pair pictures of clothes according to a given attribute using digital devices or other resources"
+     ],
+     "kiq": [
+      "How can you match clothes worn every day?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: Learner talks to and works with others while matching and pairing pictures of different clothes."
+     ],
+     "values": [
+      "Unity: learner works amicably with others to accomplish the task of matching and pairing clothes and shares with others."
+     ],
+     "pcis": [
+      "Personal health: Learner relates clothes to their use in everyday life for personal health (sweater to keep one warm so that they do not become sick)."
+     ],
+     "links": [
+      "The learner is able to relate matching and pairing of clothes worn every day to their uses as in Environmental Activities."
+     ],
+     "examples": "sameness/ likeness, use",
+     "resources": "Different types of clothes (shorts, shirts, dresses, socks, and sweater) and their pictures",
+     "page": 99,
+     "source": {
+      "pages": [
+       109,
+       110
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "1.3",
+     "name": "Ordering",
+     "lessons": 8,
+     "slo": [
+      "identify play objects of different sizes",
+      "arrange play objects according to size in ascending order",
+      "arrange play objects according to size in descending order",
+      "appreciate different play objects in the immediate environment"
+     ],
+     "exp": [
+      "talk about different play objects in the immediate environment",
+      "arrange play objects according to size up to three objects",
+      "team up with peers to arrange up to three play objects according to size in ascending order",
+      "work with others to arrange up to three play objects according to size in descending order",
+      "arrange pictures of play objects in ascending and descending order using digital devices or other resources"
+     ],
+     "kiq": [
+      "How can you arrange play objects?"
+     ],
+     "competencies": [
+      "Critical thinking and Problem solving: Learner arranges play objects according to size in ascending and descending order."
+     ],
+     "values": [
+      "Responsibility: Learner works harmoniously with others to accomplish the task of arranging play objects."
+     ],
+     "pcis": [
+      "Safety: Learner carefully manipulates concrete objects while arranging play objects."
+     ],
+     "links": [
+      "The learner is able to relate vocabularies like big. small. tall. short to how they are read in Language Activities."
+     ],
+     "examples": "small, big, short, long, tall",
+     "resources": "Sticks, wood blocks, plastic bottles, and bottle tops",
+     "page": 101,
+     "source": {
+      "pages": [
+       111,
+       112
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "1.4",
+     "name": "Patterns",
+     "lessons": 8,
+     "slo": [
+      "identify similarities among play objects in the immediate environment",
+      "state differences among play objects in the immediate environment",
+      "make patterns using play objects according to a given attribute",
+      "enjoy making patterns using different play objects found in the immediate environment"
+     ],
+     "exp": [
+      "collect play objects from the immediate environment",
+      "observe and talk about play objects in the immediate environment",
+      "work with peers to arrange different play objects to make a pattern according to a given attribute",
+      "fill in the missing play objects in a pattern",
+      "make patterns using digital devices or other resources"
+     ],
+     "kiq": [
+      "How can you make a pattern with play objects?"
+     ],
+     "competencies": [
+      "Creativity and Imagination: Learner arranges different play objects creatively to make patterns."
+     ],
+     "values": [
+      "Love: Learner shares play materials while working together harmoniously to make patterns."
+     ],
+     "pcis": [
+      "Safety: Learner carefully uses play objects from the immediate environment to make patterns."
+     ],
+     "links": [
+      "The learner is able to relate making patterns to picture and pattern making in Creative Activities."
+     ],
+     "examples": "colour, shape",
+     "resources": "Flash cards, wood blocks, bottle tops, bottles, sticks, and beads",
+     "page": 103,
+     "source": {
+      "pages": [
+       113
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "2.0",
+   "name": "Numbers",
+   "subs": [
+    {
+     "no": "2.1",
+     "name": "Rote Counting",
+     "lessons": 8,
+     "slo": [
+      "rote count numbers -10 for developing numeracy skills",
+      "rote count numbers 1-10 using actions",
+      "enjoy rote counting in everyday life"
+     ],
+     "exp": [
+      "rote count numbers 1-10",
+      "team up with peers to rote count numbers 1-10 using actions (walking, clapping, nodding, tapping, hopping, or stamping) as they mention family members",
+      "collaborate with others to perform singing games or rhymes related to rote counting",
+      "listen to radio and television educational programs on rote counting",
+      "watch video clips on rote counting using actions"
+     ],
+     "kiq": [
+      "How can you count numbers 1-10?"
+     ],
+     "competencies": [
+      "Self-efficacy:Learner perform singing games or rhymes related to rote counting."
+     ],
+     "values": [
+      "Respect: Learner take turns while rote counting numbers 1-10."
+     ],
+     "pcis": [
+      "Safety: Learner carefully does rote counting for numbers 1-10 using actions."
+     ],
+     "links": [
+      "The learner is able to relate singing and reciting rhymes on rote counting numbers 1-10 using actions to singing games in Creative Activities."
+     ],
+     "examples": "rote count numbers I- 10",
+     "page": 106,
+     "source": {
+      "pages": [
+       116,
+       117
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "2.2",
+     "name": "Number Recognition",
+     "lessons": 10,
+     "slo": [
+      "identify number symbols 1-9 for developing numeracy skills",
+      "arrange number flash cards 1-9 for developing symbolic representation of numbers",
+      "appreciate use of numbers in everyday life experiences"
+     ],
+     "exp": [
+      "observe and talk about numbers on number flash cards or number charts",
+      "talk about numbers found on objects in the home environment",
+      "work with others to identify numbers on flash cards or charts",
+      "sing and dance to songs related to numbers while holding number cards and model numbers",
+      "collaborate with peers to play number recognition games (fishing game)",
+      "identify and type number symbols using digital devices",
+      "form number symbols using other devices"
+     ],
+     "kiq": [
+      "Which number can you see on the flash card?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: Learner talks to and listens to each other while collaboratively playing number recognition games."
+     ],
+     "values": [
+      "Love: Learner shares materials and work together as they play number games."
+     ],
+     "pcis": [
+      "Self-esteem: Learner's self-esteem is enhanced as they sing and dance to songs related to number recognition."
+     ],
+     "links": [
+      "The learner is able to relate the names of number symbols to reading similar vocabulary in Language Activities."
+     ],
+     "examples": "number symbols 1-9",
+     "resources": "Number flash cards, charts, calendar, clay, and plasticine",
+     "page": 108,
+     "source": {
+      "pages": [
+       118,
+       119
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "2.3",
+     "name": "Counting Concrete Objects",
+     "lessons": 10,
+     "slo": [
+      "identify concrete objects found at home",
+      "count concrete objects 1-9",
+      "match number symbols 1-9 with a group of concrete objects",
+      "enjoy counting concrete objects in everyday life"
+     ],
+     "exp": [
+      "collect concrete objects found at home",
+      "talk about concrete objects used by family members",
+      "count concrete objects used by family members (plates, spoons, cups/mugs, sufuria, jugs, dishes, and basins)",
+      "play counting games involving counting objects used by family members for numbers",
+      "work with peers to match numerals with concrete objects used by family members for numbers",
+      "count family members at home and report the number",
+      "count pictures of concrete objects using digital devices or other resources",
+      "play video games on counting"
+     ],
+     "kiq": [
+      "How many objects can you see?",
+      "Which number matches the objects you have seen?"
+     ],
+     "competencies": [
+      "Critical thinking and Problem solving: Learner counts concrete objects and matches them to the corresponding number symbols."
+     ],
+     "values": [
+      "Unity: Learner works harmoniously with others to match concrete objects to the corresponding number symbols."
+     ],
+     "pcis": [
+      "Safety: Learner carefully collects concrete objects from home environment."
+     ],
+     "links": [
+      "The learner is able to relate counting games to singing games in Creative Activities."
+     ],
+     "examples": "count concrete objects 1-9",
+     "resources": "Plates, spoons, cups or mugs, sufuria, jugs, dishes, and basins",
+     "page": 110,
+     "source": {
+      "pages": [
+       120,
+       121
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "2.4",
+     "name": "Number Sequencing",
+     "lessons": 10,
+     "slo": [
+      "identify number symbols 1-9 for number ordering",
+      "arrange number cards in sequence 1-9",
+      "enjoy arranging numbers in sequence in their day-to-day life experiences"
+     ],
+     "exp": [
+      "randomly pick number cut-outs/number cards in turns from a pile and identify the number",
+      "arrange numbers in sequence",
+      "work with others to complete missing numbers in sequence by placing the appropriate number cards or cut-outs",
+      "sing songs on number sequence with peers as they mention their family members",
+      "complete number sequencing puzzles",
+      "arrange numbers in sequence using digital devices or other resources"
+     ],
+     "kiq": [
+      "Which number can you see on this card?",
+      "Which number comes after this number?"
+     ],
+     "competencies": [
+      "Critical thinking and Problem solving: Learner arranges numbers in sequence and completes number puzzles."
+     ],
+     "values": [
+      "Peace: Learner harmoniously sings songs with others on number sequence 1-9."
+     ],
+     "pcis": [
+      "Hygiene: Learner observes hygiene as they sequence number cards: not to put cards in the mouth because they may be dirty."
+     ],
+     "links": [
+      "The learner is able to relate singing songs on number sequence to singing games in Creative Activities."
+     ],
+     "examples": "sequence numbers 1-9",
+     "resources": "Number cards, number chart, and number cut-outs",
+     "page": 112,
+     "source": {
+      "pages": [
+       122
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "2.5",
+     "name": "Number Writing",
+     "lessons": 10,
+     "slo": [
+      "identify number symbols 1-9 for symbolic representation",
+      "form number symbols 1-9 on a surface",
+      "write number symbols 1-9 on a surface",
+      "appreciate the use of numbers in the family"
+     ],
+     "exp": [
+      "observe number cut-outs and talk about number formation",
+      "cooperate with others to trace numbers on number cut-outs",
+      "join dots to form number symbols",
+      "collaborate with peers to model number symbols",
+      "work with others to write number symbols on a surface",
+      "write the number of their family members",
+      "use digital devices or other resources to form number symbols",
+      "type number symbols using a digital device"
+     ],
+     "kiq": [
+      "How do we form these number symbols (1, 2, 3, 4, 5, 6, 7, 8, 9)?"
+     ],
+     "competencies": [
+      "Creativity and Imagination: Learner uses different ways like modelling and tracing to form number symbols."
+     ],
+     "values": [
+      "Respect: Learner takes turns while writing number symbols on surfaces."
+     ],
+     "pcis": [
+      "Hygiene: Learner observes hygiene as they use plasticine/clay to model number symbols."
+     ],
+     "links": [
+      "The learner is able to relate modelling of number symbols to modelling objects in Creative Activities."
+     ],
+     "examples": "write number symbols 1-9",
+     "resources": "Plasticine, pebbles, number charts, number flash cards, dice, writing surfaces, chalk, and counters(sticks)",
+     "page": 113,
+     "source": {
+      "pages": [
+       123,
+       124
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "3.0",
+   "name": "Measurement",
+   "subs": [
+    {
+     "no": "3.1",
+     "name": "Sides of Objects",
+     "lessons": 10,
+     "slo": [
+      "identify concrete objects found at home",
+      "tell sides of concrete objects found at home",
+      "compare sides of concrete objects found at home",
+      "enjoy comparing sides of concrete objects at home"
+     ],
+     "exp": [
+      "talk about concrete objects found at home",
+      "identify sides of concrete objects found at home (newspaper, magazine, table, ruler, rectangular shaped mirror, and any 2-D object) as they observe safety",
+      "compare sides of concrete objects found at home",
+      "work with others to compare sides of concrete objects found at home",
+      "collaborate with others to measure sides of concrete objects using arbitrary units (sticks, foot, hand-span) - not exceeding 9 counts",
+      "play with concrete objects with different sides",
+      "watch a video clip of pictures of concrete objects with long and short sides"
+     ],
+     "kiq": [
+      "How can you tell the long or short side of an object?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: Learner talks to and collaborates with each other to compare sides of concrete objects."
+     ],
+     "values": [
+      "Love: Learner shares play objects while counting sides of concrete objects."
+     ],
+     "pcis": [
+      "Safety: Learner carefully identifies sides of concrete objects."
+     ],
+     "links": [
+      "The learner is able to relate use of vocabularies acquired like long and short to similar words in Language Activities."
+     ],
+     "examples": "long, short",
+     "resources": "Newspaper, magazine, ruler, rectangular shaped mirror, and table (any 2-D object)",
+     "page": 116,
+     "source": {
+      "pages": [
+       126,
+       127
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "3.2",
+     "name": "Mass (Heavy and Light)",
+     "lessons": 10,
+     "slo": [
+      "identify concrete objects found at home",
+      "differentiate the mass of concrete objects found at home",
+      "appreciate effects of lifting heavy or light concrete objects found at home on their health"
+     ],
+     "exp": [
+      "talk about concrete objects found at home",
+      "lift heavy and light concrete objects found at home (spoon, pans, cups, plates, and sufuria)",
+      "work jointly with others to identify heavy and light concrete objects found at home",
+      "team up with peers to play games involving lifting of heavy and light concrete objects carefully (play on a see saw; back-to-back lifting)",
+      "learners to watch a video on lifting heavy and light concrete objects"
+     ],
+     "kiq": [
+      "How can you tell the object is heavy/light?"
+     ],
+     "competencies": [
+      "Learning to learn: Learner lifts heavy and light concrete objects and learn that they have different mass (heavy or light)."
+     ],
+     "values": [
+      "Unity: Learner harmoniously works jointly with each other and takes turns in lifting concrete objects."
+     ],
+     "pcis": [
+      "Safety: Learner carefully plays games involving lifting of heavy and light objects."
+     ],
+     "links": [
+      "The learner is able to relate use of new vocabularies like heavy and light to their use in Language Activities."
+     ],
+     "examples": "heavy, light",
+     "resources": "Spoons, pans, cups, plates, sufuria, and bar soap",
+     "page": 118,
+     "source": {
+      "pages": [
+       128
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "3.3",
+     "name": "Capacity (how much a container can hold)",
+     "lessons": 10,
+     "slo": [
+      "identify containers of different sizes",
+      "compare capacity of different containers",
+      "appreciate sizes of different containers in the immediate environment"
+     ],
+     "exp": [
+      "observe and talk about containers of different sizes",
+      "fill and empty small and big containers using sand or water",
+      "fill and empty big and small containers and tell how many small ones can fill a big one - up to 9 counts",
+      "team up with others to fill and empty big and small containers and tell how many small containers fill a big one",
+      "watch a video on filling and emptying containers"
+     ],
+     "kiq": [
+      "How many small containers can fill the big container?"
+     ],
+     "competencies": [
+      "Critical thinking and Problem solving: Learner finds out how many small containers can fill a big one."
+     ],
+     "values": [
+      "Responsibility: Learner fills and empties containers without spilling over water or sand. The learner also teams up with others to accomplish filling and emptying activities."
+     ],
+     "pcis": [
+      "Hygiene: Learner observes hygiene as they do filling and emptying activities (not to drink dirty water)."
+     ],
+     "links": [
+      "The learner is able to relate water and sand concepts to similar concepts in natural resources in Environmental Activities."
+     ],
+     "examples": "how much a container can hold",
+     "resources": "Containers of various sizes, water and sand",
+     "page": 119,
+     "source": {
+      "pages": [
+       129,
+       130
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "3.4",
+     "name": "Time (Daily Routines)",
+     "lessons": 10,
+     "slo": [
+      "identify daily routine activities done before going to school",
+      "arrange pictures of daily activities in order",
+      "enjoy arranging pictures of daily activities in order"
+     ],
+     "exp": [
+      "talk about four daily routine activities done at home before going to school",
+      "talk about four activities related to time",
+      "arrange four pictures of activities done every day",
+      "work with others to arrange four pictures of activities done every day",
+      "sing songs on activities done every day, and the need not to be late for home",
+      "watch a video on activities of the daily routine"
+     ],
+     "kiq": [
+      "What do you do in the morning before you go to school?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: Learner talks to and works with each other as they arrange pictures of various daily activities."
+     ],
+     "values": [
+      "Respect: Learner takes turns to arrange pictures of different daily activities in sequence."
+     ],
+     "pcis": [
+      "Safety: Learner sings songs on the need of being at home at the right time (avoiding being late)."
+     ],
+     "links": [
+      "7 a a The learner is able to relate arranging of pictures on daily activities in sequence to pre-writing skills in Language Activities."
+     ],
+     "examples": "morning, noon, evening, night",
+     "resources": "Pictures and picture cut-outs showing children doing different activities at different times of the day. (morning, noon. & evening)",
+     "page": 121,
+     "source": {
+      "pages": [
+       131
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "3.5",
+     "name": "Money (Kenyan currency -Ksh.1 coins)",
+     "lessons": 10,
+     "slo": [
+      "identify Kenyan currency in one-shilling coin used at home",
+      "count money in one-shilling coin up to 9",
+      "enjoy counting money in Ksh. 1 coin up to 9"
+     ],
+     "exp": [
+      "look at and talk about the Kenyan sh.1 coin",
+      "identify Kenyan sh.1 coins from a variety of Kenyan sh. coins",
+      "collaborate with others to count money in 1-shilling coin up to 9 in turns",
+      "trace the Kenyan one-shilling coin",
+      "watch a video on pictures of Kenyan one shilling coins"
+     ],
+     "kiq": [
+      "What can you see on the coin?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: Learner talks and listens to each other while counting Ksh.1 coins in groups."
+     ],
+     "values": [
+      "Respect: Learner takes turns while counting Ksh.1 coins."
+     ],
+     "pcis": [
+      "Financial literacy: Learner talks about Ksh.1 coin."
+     ],
+     "links": [
+      "The learner is able to relate tracing Ksh.1 coin to colouring in Creative Activities."
+     ],
+     "examples": "Ksh.1 coins",
+     "resources": "Ksh.1 coins, papers, and pencils",
+     "page": 122,
+     "source": {
+      "pages": [
+       132
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "3.6",
+     "name": "Area (Surface of Objects)",
+     "lessons": 10,
+     "slo": [
+      "identify surfaces of concrete objects found at home",
+      "count small similar objects that cover a given surface of concrete objects",
+      "appreciate different surfaces in the environment"
+     ],
+     "exp": [
+      "observe and identify different surfaces of concrete objects found at home (tables, chairs,and stools)",
+      "cover surfaces of concrete objects (stool, chair, and table) found at home using smaller objects. (bottle tops, small blocks, and exercise books)",
+      "work with others to cover surfaces of concrete objects found at home (chair, table, and stool) using smaller objects",
+      "team up with others to count small similar objects that cover a given surface of concrete objects - counts not to exceed 9",
+      "shade or colour surfaces of drawn objects",
+      "shade or colour drawn pictures using digital devices or other resources"
+     ],
+     "kiq": [
+      "How many small similar objects can cover given surfaces?",
+      "Which of the given surfaces is big or small?"
+     ],
+     "competencies": [
+      "Critical thinking and Problem solving: Learner covers surfaces of objects using small similar objects and count the number of small similar objects used to cover a given surface."
+     ],
+     "values": [
+      "Love: Learner shares concrete objects as they cover different surfaces."
+     ],
+     "pcis": [
+      "Hygiene: Learner avoids putting small objects used in covering surfaces in the mouth because they are dirty."
+     ],
+     "links": [
+      "The learner is able to relate new vocabulary acquired like \"big\" and \"small\" to reading and speaking in Language Activities."
+     ],
+     "examples": "surfaces of concrete objects",
+     "resources": "Tables, chairs, desks, stool, and bottle tops",
+     "page": 123,
+     "source": {
+      "pages": [
+       133,
+       134
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "4.0",
+   "name": "Geometry",
+   "subs": [
+    {
+     "no": "4.1",
+     "name": "Lines",
+     "lessons": 4,
+     "slo": [
+      "identify lines on concrete objects found at school",
+      "form lines using concrete objects",
+      "enjoy forming lines using concrete objects"
+     ],
+     "exp": [
+      "collect concrete objects found at school",
+      "observe objects and talk about lines on the objects found at school (books, charts, and chalk boards)",
+      "cooperate with others to form lines by arranging up to 9 concrete objects one after the other from left to right, modelling, and joining dots as they observe hygiene",
+      "watch videos of children singing while moving on a straight and wavy lines"
+     ],
+     "kiq": [
+      "What can you see on the objects?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: Learner talks to and works with one another to form lines."
+     ],
+     "values": [
+      "Unity: Learner cooperates with one another while working in groups to form lines."
+     ],
+     "pcis": [
+      "Hygiene: Learner to avoid putting learning materials in their mouth while forming lines."
+     ],
+     "links": [
+      "The learner is able to relate joining dots to form lines to joining dots to form pictures in Creative Activities."
+     ],
+     "examples": "straight, wavy",
+     "resources": "Books, charts, chalk boards, ropes, strings",
+     "page": 127,
+     "source": {
+      "pages": [
+       137
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "4.2",
+     "name": "Shapes",
+     "lessons": 6,
+     "slo": [
+      "identify shapes on concrete objects found at school",
+      "form shapes using concrete objects",
+      "appreciate shapes of concrete objects found at school"
+     ],
+     "exp": [
+      "observe objects in school and talk about shapes on the objects (books, black board, roof, window, clock, counting sticks, and wood blocks)",
+      "work with others to form shapes by arranging concrete objects one after the other, and modelling or joining dots as they observe hygiene",
+      "collaborate with others to colour pictures of drawn shapes",
+      "watch videos clips of shapes on digital devices or other resources"
+     ],
+     "kiq": [
+      "Which objects can you see?",
+      "How do these objects look like?"
+     ],
+     "competencies": [
+      "Imagination and Creativity: Learner forms different shapes by modelling, joining dots or counting sticks."
+     ],
+     "values": [
+      "Responsibility: Learner works with each other to form shapes."
+     ],
+     "pcis": [
+      "Safety and hygiene: Learner to avoid putting learning materials in their mouth."
+     ],
+     "links": [
+      "The learner is able to relate colouring of pictures of shapes, joining dots to form shapes, and modelling shapes to colouring, joining dots. and modelling in Creative Activities."
+     ],
+     "examples": "rectangles, circles",
+     "resources": "Books, black board, roof, window, clock, and counting sticks",
+     "page": 128,
+     "source": {
+      "pages": [
+       138
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  }
+ ]
+}

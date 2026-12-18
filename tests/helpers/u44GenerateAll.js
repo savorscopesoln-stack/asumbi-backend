@@ -10,7 +10,7 @@ const LABELLED = /^(Knowledge|Skills?|Attitudes?|Maarifa|Ujuzi|Mtazamo)\s*:/;
 const cbe = F.formatForType("junior");
 const dte = F.formatForType("ttc");
 const out = { lessons: 0, four: 0, unbalanced: [], labelled: [], over6: [], sameAsPrevious: [], lines: 0, repeats: 0 };
-for (const row of LIB.builtinIndex()) {
+for (const row of LIB.builtinIndex().filter((d) => d.band !== "pre-primary")) {   // PP: u106PrePrimaryLevels.test.js
   const format = row.system === "dte" ? dte : cbe;
   const gen = G.generateScheme({ design: LIB.builtinDesign(row.key), weeks: 14, lessonsPerWeek: 5, format, defaults: format.defaults });
   const seen = new Map();

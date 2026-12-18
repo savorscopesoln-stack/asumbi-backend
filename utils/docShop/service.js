@@ -172,7 +172,7 @@ function library(type) {
   const t = R.typeOf(type);
   if (!t || !t.library) return [];
   const band = t.grades;
-  return LIB.builtinForSystem(t.system).map((d) => ({ ...LIB.summarise(d), recommended: t.system === "cbe" ? !!band && d.grade >= band[0] && d.grade <= band[1] : true }))
+  return LIB.builtinForSystem(t.system).map((d) => ({ ...LIB.summarise(d), recommended: t.system === "cbe" ? !!band && d.grade != null && d.grade >= band[0] && d.grade <= band[1] : true }))
     .sort((a, b) => (b.recommended - a.recommended) || ((a.grade ?? 99) - (b.grade ?? 99)) || String(a.category || "").localeCompare(String(b.category || "")) || a.subject.localeCompare(b.subject));
 }
 function builtinDesign(type, key) {
@@ -250,7 +250,7 @@ function buildScheme(type, b) {
   } else {
     out = G.generateScheme({
       design, subNos: Array.isArray(b.subNos) && b.subNos.length ? b.subNos.slice(0, 200).map(String) : null, lessonsOverride: b.lessonsOverride && typeof b.lessonsOverride === "object" ? b.lessonsOverride : null,
-      weeks, lessonsPerWeek: perWeek, startWeek, scheduleSlots: schedule.slots, defaults: format.defaults, format,
+      weeks, lessonsPerWeek: perWeek, startWeek, scheduleSlots: schedule.slots, defaults: format.defaults, format, className: R.str(b.className, 120),
       coursebook: R.str((b.header && b.header.coursebook) || b.coursebook || "", 300),
     });
   }
@@ -304,7 +304,7 @@ async function createLessonPlan(store, customer, body) {
     seed = { strand: hit.sb.strand || hit.st.name, subStrand: hit.sb.name, subNo: hit.sb.no, slo: hit.sb.slo, exp: hit.sb.exp, kiq: hit.sb.kiq, competencies: hit.sb.competencies, values: hit.sb.values, pcis: hit.sb.pcis, links: hit.sb.links, pool: hit.sb.exp, sloAll: hit.sb.slo };
   } else if (b.topic) seed = { subStrand: R.str(b.topic, 200) };
   else throw err(400, "Pick the topic from a curriculum design, or type the topic.");
-  const plan = G.cleanPlan(G.lessonPlanFromRow(seed, format, { minutes: R.int(b.minutes, 0) || lessonMinutes(design, format), subject: (design && design.subject) || base.subject, designKey, design: seed.subNo ? design : null, coursebook: R.str((b.header && b.header.coursebook) || b.coursebook || "", 200) }));
+  const plan = G.cleanPlan(G.lessonPlanFromRow(seed, format, { minutes: R.int(b.minutes, 0) || lessonMinutes(design, format), subject: (design && design.subject) || base.subject, className: base.className, designKey, design: seed.subNo ? design : null, coursebook: R.str((b.header && b.header.coursebook) || b.coursebook || "", 200) }));
   const id = await store.insertDoc({
     customer_id: customer.id, kind: "lesson_plan", school_type: type, format: format.key, subject: base.subject, class_name: base.className, term: base.term, year: base.year,
     title: `${F.kindTitle(format, "lesson_plan")}: ${seed.subStrand} (${base.className})`.slice(0, 200), design_key: designKey, design: custom, source_id: null, row_index: null,
@@ -373,7 +373,7 @@ async function planFromScheme(store, customer, schemeId, rowIndex) {
   const design = designOfDoc(s);
   const hit = design ? findSub(design, row.subNo) : null;
   const extra = hit ? { competencies: hit.sb.competencies, values: hit.sb.values, pcis: hit.sb.pcis, links: hit.sb.links, pool: hit.sb.exp, sloAll: hit.sb.slo } : {};
-  const plan = G.lessonPlanFromRow({ ...row, ...extra }, format, { minutes: lessonMinutes(design, format) * (Number(row.periods) === 2 ? 2 : 1), subject: (design && design.subject) || s.subject, designKey: s.design_key || "" });
+  const plan = G.lessonPlanFromRow({ ...row, ...extra }, format, { minutes: lessonMinutes(design, format) * (Number(row.periods) === 2 ? 2 : 1), subject: (design && design.subject) || s.subject, design, className: s.class_name, designKey: s.design_key || "" });
   plan.fields.week = String(row.week || ""); plan.fields.lessonNo = String(row.lesson || "");
   const id = await store.insertDoc({
     customer_id: customer.id, kind: "lesson_plan", school_type: s.school_type, format: s.format, subject: s.subject, class_name: s.class_name, term: s.term, year: s.year,

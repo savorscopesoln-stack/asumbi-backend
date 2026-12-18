@@ -1,0 +1,567 @@
+{
+ "key": "pp2-creative-activities",
+ "system": "cbe",
+ "grade": 0,
+ "level": "PP2",
+ "band": "pre-primary",
+ "subject": "Creative Activities",
+ "lessonsPerWeek": 6,
+ "lessonMinutes": 30,
+ "edition": "Pre-Primary curriculum design (revised 2024)",
+ "source": "KICD curriculum design",
+ "built": "u106-pp",
+ "sourceNote": "Read from the KICD Pre-Primary 2 curriculum design (revised 2024) supplied by the school. Where the summary of strands and the detailed tables differ, the detailed tables are followed; the summary value is kept in each sub-strand's source.",
+ "strands": [
+  {
+   "no": "1.0",
+   "name": "Our Neighbourhood",
+   "subs": [
+    {
+     "no": "1.1",
+     "name": "Doodling",
+     "lessons": 15,
+     "slo": [
+      "identify materials used in doodling",
+      "make simple pictures of plants in the neighbourhood using doodling technique",
+      "perform action songs about things found in the neighbourhood for fun",
+      "appreciate own and others' doodles"
+     ],
+     "exp": [
+      "collect materials used in doodling",
+      "pick and name materials used in doodling in tus",
+      "pick and share materials equitably for use in doodling",
+      "make simple pictures of plants in the neighbourhood",
+      "sing action songs about things found in the neighbourhood",
+      "collaboratively, perform body movement as they sing about things found in the neighbourhood",
+      "display their works and talk about their pictures"
+     ],
+     "kiq": [
+      "How does one make a doodle?",
+      "Why is doodling a necessary skill?"
+     ],
+     "competencies": [
+      "Creativity and Imagination: Learner undertakes group activities to explore new ideas in doodling.",
+      "Learning to learn: Learner carries out new activities with peers when performing body movements as they sing."
+     ],
+     "values": [
+      "Respect: Learner appreciates others' opinions when developing simple pictures of things found in their neighbourhood in pairs.",
+      "Love: Learner puts the interest of others first when sharing materials used in doodling."
+     ],
+     "pcis": [
+      "Social awareness: Learner develops life skills of social awareness as they relate well with others when performing body movements in groups."
+     ],
+     "links": [
+      "Environmental conservation: Learner is able to relate collection of materials from the environment in art to the importance of conserving environment in Environmental Activities."
+     ],
+     "examples": "Doodle pictures of plants in the neighbourhood, Action songs- things found in the neighbourhood",
+     "resources": "Coloured pencils, crayons, charcoal sticks, sticks; Chalk powder, brushes, containers, charcoal dust, brick powder, ash, digital devices",
+     "assessment": "Observation schedule; Oral questions; Portfolio; Checklist",
+     "page": 164,
+     "source": {
+      "pages": [
+       174,
+       175
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "1.2",
+     "name": "Painting",
+     "lessons": 20,
+     "slo": [
+      "identify materials used for painting in the neighbourhood",
+      "paint picture cut-outs of items found in the neighbourhood",
+      "make patterns using painted picture cut- outs of items found in the neighbourhood",
+      "sing an action song about things found in the neighbourhood for enjoyment",
+      "appreciate own and others' painted work for enjoyment"
+     ],
+     "exp": [
+      "collect and name materials used for painting",
+      "watch a demonstration or video clips showing how painting is done",
+      "pick and share painting materials",
+      "use materials to paint picture cut outs of items found in the neighbourhood (observe safety by avoiding licking paints, and use paints responsibly)",
+      "take turns to make random patterns using the painted cut-out pictures",
+      "collaboratively, sing action song on things found in the neighbourhood",
+      "wash brushes and other painting materials after use for storage without damaging the bristle",
+      "display their painted pictures to peers",
+      "keep the painted pictures in their portfolio or files"
+     ],
+     "kiq": [
+      "How docs one paint on a surface?",
+      "Why do we paint objects?"
+     ],
+     "competencies": [
+      "Self-efficacy: Learner identifies general features of their school when painting picture cut-outs of items found in the classroom.",
+      "Digital literacy: Learner connects to and uses the digital devices when watching video clips showing how painting is done."
+     ],
+     "values": [
+      "Unity: Learner takes turns while using sharing the paints.",
+      "Responsibility: Learner engages in assigned activities when washing brushes and other painting materials."
+     ],
+     "pcis": [
+      "Social cohesion: Learner develops social cohesion as he or she acknowledges diversity when painting picture cut-outs in groups."
+     ],
+     "links": [
+      "Learner connects washing brushes and other painting materials to hygiene in Environmental Activities."
+     ],
+     "examples": "Paint items found in the neighbourhood, Action song",
+     "resources": "Coloured pencils, crayons, charcoal sticks, sticks; Chalk powder, brushes, containers, charcoal dust, brick powder, ash, digital devices",
+     "assessment": "Observation schedule; Oral questions; Portfolio; Checklist",
+     "page": 166,
+     "source": {
+      "pages": [
+       176,
+       177
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "2.0",
+   "name": "Our School",
+   "subs": [
+    {
+     "no": "2.1",
+     "name": "Mosaic",
+     "lessons": 15,
+     "slo": [
+      "identify materials for making mosaic pictures",
+      "make mosaic pictures based on buildings found in the school compound",
+      "perform singing game for fun about buildings found in our school",
+      "appreciate making mosaics from locally available materials"
+     ],
+     "exp": [
+      "collect materials for making mosaic pictures in school",
+      "pick and name the collected materials for making mosaic",
+      "work collaboratively to make mosaic pictures using one of the collected materials while observing safety",
+      "sing action songs about things found in school while displaying their mosaic work",
+      "march and engage in a fun game with peers as they showcase their mosaic artwork"
+     ],
+     "kiq": [
+      "How do we make a mosaic picture?",
+      "When can we say a picture is made of a mosaic?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: Learners work in groups when making mosaic pictures of buildings found in school.",
+      "Citizenship: Learner appreciates interaction with others when making a mosaic of buildings found in school."
+     ],
+     "values": [
+      "Patriotism: Learners show love for their school as they appreciate mosaic work of objects found in the school.",
+      "Unity: Learner collaborates with others when making mosaic work in groups."
+     ],
+     "pcis": [
+      "Safety: Learner observes safety of self and materials used when collecting materials found in school and making mosaic pictures."
+     ],
+     "links": [
+      "Language Activities: Learner relates new terms in mosaic technique to vocabulary acquisition in Language Activities."
+     ],
+     "examples": "Pictures of school compound, Singing game buildings found in school",
+     "resources": "Scissors, glue, sand, grass, feathers, papers, paper bags, sacks, old small pieces of clothes, digital devices, tyres, ropes, hula hoops, swings, crayons, coloured pencils, manila papers, plain drawing books",
+     "assessment": "Observation schedule; Oral questions; Portfolio; Checklist",
+     "page": 169,
+     "source": {
+      "pages": [
+       179,
+       180
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "2.2",
+     "name": "Swinging and Stretching",
+     "lessons": 15,
+     "slo": [
+      "differentiate swinging and stretching activities",
+      "perform swinging activities in school for gross motor development",
+      "perform stretching activities in school for gross motor development",
+      "perform a singing game while swinging and stretching for fun",
+      "appreciate own and others' pictures"
+     ],
+     "exp": [
+      "watch a demonstration or video clips on swinging and stretching activities",
+      "demonstrate swinging",
+      "practise swinging the arms, waist, shoulders, and head while observing safety",
+      "demonstrate stretching",
+      "practise stretching hands and legs in different directions",
+      "collaboratively engage in a fun singing game while swinging and stretching",
+      "display and talk about own and others performance in swinging and stretching"
+     ],
+     "kiq": [
+      "How do you stretch and swing?",
+      "Why do you stretch or swing?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: Learner listens and talks clearly when talking about safety during swinging and stretching.",
+      "Digital literacy: Learner manipulates digital devices to watch videos of learners performing swinging and stretching activities."
+     ],
+     "values": [
+      "Responsibility: Learner takes care of materials used when colouring.",
+      "Unity: Learners work in groups when colouring drawn pictures of learners swinging or stretching."
+     ],
+     "pcis": [
+      "Safety: Learner takes care of own and others safety during the outdoor swinging and stretching activities."
+     ],
+     "links": [
+      "Environmental Activities: Learner appreciates safety within the environment when performing swinging and stretching which is equally enhanced in Environmental Activities."
+     ],
+     "examples": "Swinging activities, Stretching activities, Singing game",
+     "resources": "Scissors, glue, sand, grass, feathers, papers, paper bags, sacks, old small pieces of clothes, digital devices, tyres, ropes, hula hoops, swings, crayons, coloured pencils, manila papers, plain drawing books",
+     "assessment": "Observation schedule; Oral questions; Portfolio; Checklist",
+     "page": 171,
+     "source": {
+      "pages": [
+       181,
+       182
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "2.3",
+     "name": "Body Percussions",
+     "lessons": 20,
+     "slo": [
+      "identify parts of the body that can be used as percussion in performance of music in school",
+      "perform rhythm patterns using body percussion when singing in school",
+      "perform movements using rhythm patterns of body percussions",
+      "colour drawn pictures of parts of the body used as body percussions",
+      "appreciate own and other's efforts in body percussion"
+     ],
+     "exp": [
+      "watch a demonstration or video clips of performance of music using body percussion",
+      "name parts of the body that can be used to perform music",
+      "practise rhythmic patterns while clapping, stumping and snapping",
+      "practise singing while clapping, stumping and snapping in groups",
+      "colour drawn pictures of hands, feet, fingers and display",
+      "talk about own and others performance"
+     ],
+     "kiq": [
+      "How can we use parts of our body to create musical rhythms?",
+      "How can your clapping make a rhythm?"
+     ],
+     "competencies": [
+      "Learning to learn: Learner works collaboratively with others when identifying parts of the body used as percussions.",
+      "Digital literacy: Learner operates digital devices when recording performances of musical rhythms using body percussions."
+     ],
+     "values": [
+      "Social justice: Learners fosters inclusivity when performing musical rhythms in turns.",
+      "Respect: Learner appreciates diverse opinions of others when colouring parts of the body used as percussions."
+     ],
+     "pcis": [
+      "Self-awareness: Learner appreciate body parts used as body percussion while producing musical rhythm."
+     ],
+     "links": [
+      "Mathematical Activities: Learner applies the concept of body percussion in number counting and recognition in Mathematical Activities."
+     ],
+     "examples": "Body parts for, clapping, Stumping, Snapping, Rhythm patterns, Body movements, colouring",
+     "resources": "Scissors, glue, sand, grass, feathers, papers, paper bags, sacks, old small pieces of clothes, digital devices, tyres, ropes, hula hoops, swings, crayons, coloured pencils, manila papers, plain drawing books",
+     "assessment": "Observation schedule; Oral questions; Portfolio; Checklist",
+     "page": 173,
+     "source": {
+      "pages": [
+       183,
+       184
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "3.0",
+   "name": "Our Market",
+   "subs": [
+    {
+     "no": "3.1",
+     "name": "Colouring",
+     "lessons": 10,
+     "slo": [
+      "identify colours of items or objects found in the market",
+      "colour the drawn pictures of items or objects found in the market",
+      "perform a singing game about things found in the market",
+      "appreciate own and others coloured pictures of objects found in the market"
+     ],
+     "exp": [
+      "watch video clips showing colours of common items or objects found in the market",
+      "collect and name materials used for colouring",
+      "pick and share equitably the colouring materials",
+      "mention items or objects found in the market",
+      "collaboratively, colour pictures of items or objects found in the market",
+      "practise a singing game about things found in the market",
+      "display and talk about their coloured pictures and store them safely",
+      "engage in role play activities that involves objects found in the market",
+      "display and talk about their coloured pictures",
+      "clean their working areas and dispose waste appropriately"
+     ],
+     "kiq": [
+      "Why do people go to the market?",
+      "Why do we apply colour on drawn pictures?"
+     ],
+     "competencies": [
+      "Creativity and Imagination: Learner undertakes group activities and exchange new ideas when colouring pictures of items found in the market.",
+      "Digital literacy: Learner manipulates digital devices when watching video clips showing different colours of common items found in the market."
+     ],
+     "values": [
+      "Patriotism: Learner respects peers when colouring pictures in groups.",
+      "Responsibility: Learner cares for colours and their coloured work when colouring."
+     ],
+     "pcis": [
+      "Environmental conservation: Learner demonstrates proper waste disposal when cleaning their working areas."
+     ],
+     "links": [
+      "Environmental Activities: Learner cleans working spaces and disposes waste appropriately for safety which relates well with Environmental Activities."
+     ],
+     "examples": "Colouring of things found in the market (fruits, clothes, vehicles), Singing game",
+     "resources": "Crayons, leaves, pencils, charcoal, pictures of different fruits, real fruits",
+     "assessment": "Observation schedule",
+     "page": 177,
+     "source": {
+      "pages": [
+       187,
+       188
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "3.2",
+     "name": "Musical Rhymes",
+     "lessons": 15,
+     "slo": [],
+     "exp": [],
+     "kiq": [],
+     "competencies": [],
+     "values": [],
+     "pcis": [],
+     "links": [],
+     "source": {
+      "note": "Listed in the summary of strands (15 lessons) but the printed design has no detailed table for it; add your own outcomes and experiences.",
+      "summaryOnly": true
+     }
+    }
+   ]
+  },
+  {
+   "no": "4.0",
+   "name": "Animals",
+   "subs": [
+    {
+     "no": "4.1",
+     "name": "Modelling",
+     "lessons": 20,
+     "slo": [
+      "identify materials for modelling",
+      "model domestic animals using rolling technique for skill acquisition",
+      "perform fun game activities while reciting rhymes about domestic animals for fun",
+      "appreciate modelling domestic animals using rolling technique"
+     ],
+     "exp": [
+      "collect materials used in modelling",
+      "name materials used in modelling",
+      "share materials used in modelling",
+      "observe modelled items of domestic animals",
+      "collaboratively model domestic animals using rolling technique",
+      "play fun games while reciting rhymes about domestic animals",
+      "collect used and unused materials and put them in appropriate places",
+      "display and talk about their modelled work"
+     ],
+     "kiq": [
+      "Why do we model?",
+      "How do we model domestic animals?"
+     ],
+     "competencies": [
+      "Citizenship: Learner appreciates the use of locally available materials when collecting modelling materials.",
+      "Critical thinking and Problem solving: Learner keenly observes the modelled items and applies the rolling technique when modelling."
+     ],
+     "values": [
+      "Love: Learner shares equitably modelling materials among themselves before modelling.",
+      "Responsibility: Learner becomes keen to appropriately keep used and unused materials. and their modelled work."
+     ],
+     "pcis": [
+      "Animal welfare: Learner appreciates animals as they play fun games and recite rhymes on domestic animals during modelling."
+     ],
+     "links": [
+      "Language Activities: Learner is able to identify domestic animals in Environmental Activities and can recite rhymes in Language Activities."
+     ],
+     "examples": "domestic animals, Fun games",
+     "resources": "Plasticine, clay, water, paper mache, digital devices, crayons, coloured pencils, charcoal, manila paper",
+     "assessment": "Observation schedule; Oral questions; Portfolio; Checklist",
+     "page": 180,
+     "source": {
+      "pages": [
+       190,
+       191
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "4.2",
+     "name": "Walking and Hopping",
+     "lessons": 15,
+     "slo": [
+      "differentiate walking and hopping activities",
+      "imitate walking and hopping animals for enjoyment",
+      "colour pictures of animals that can walk or hop for fun",
+      "appreciate walking and hopping animals fer enjoyment"
+     ],
+     "exp": [
+      "watch a demonstration or videos of animals that walk and those that hop",
+      "demonstrate walking animals",
+      "demonstrate hopping animals",
+      "imitate walking animals",
+      "imitate hopping animals",
+      "recite rhymes about animals while imitating how they walk and hop",
+      "colour the provide picture outline of animals that hops or walk",
+      "display and talk about their coloured pictures of animals"
+     ],
+     "kiq": [
+      "Why do animals walk or hop?",
+      "When can one hop?"
+     ],
+     "competencies": [
+      "Self-efficacy: Learner shows interest in watching videos of animals walking and hopping.",
+      "Digital literacy: Learner connects to, and uses the internet when watching videos of animals walking and hopping."
+     ],
+     "values": [
+      "Peace: Learner respects diversity of how animals walk or hop.",
+      "Respect: Learner appreciates animals when they imitate how they walk or hop."
+     ],
+     "pcis": [
+      "Animal welfare: Learner demonstrates safety of domestic animals."
+     ],
+     "links": [
+      "Language activities: Learner demonstrates interest in reciting rhymes in Language Activities."
+     ],
+     "examples": "Domestic animals- walking and hopping",
+     "resources": "Plasticine, clay, water, paper mache, digital devices, crayons, coloured pencils, charcoal, manila paper",
+     "assessment": "Observation schedule; Oral questions; Portfolio; Checklist",
+     "page": 182,
+     "source": {
+      "pages": [
+       192
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "5.0",
+   "name": "Weather",
+   "subs": [
+    {
+     "no": "5.1",
+     "name": "Paper Pleating",
+     "lessons": 15,
+     "slo": [
+      "identify materials used in paper pleating",
+      "make a paper fan using pleating technique for skill acquisition",
+      "perform action songs about sunny days using the paper fan",
+      "appreciate making of paper fans for use during sunny days"
+     ],
+     "exp": [
+      "observe from actual samples of pleats or watch video clips of paper pleated images",
+      "mention materials used in paper pleating",
+      "share materials used in making paper pleats equitably with peers",
+      "collaboratively, make paper fans using paper pleating technique",
+      "sing action songs about sunny days",
+      "role-play using paper fans with peers as they march",
+      "collect waste paper from the working area and dispose them appropriately",
+      "display and talk about their paper craft work"
+     ],
+     "kiq": [
+      "What materials do we use in paper pleating?",
+      "Why is a paper fan needed during sunny days?"
+     ],
+     "competencies": [
+      "Learning to learn: Learner carries out activities with others when paper pleating hence learning from each other.",
+      "Digital literacy: Learner manipulates the digital devices when observing paper pleating images and watching paper pleating videos."
+     ],
+     "values": [
+      "Responsibility: Learner engages in assigned roles and duties when creating paper pleats in groups.",
+      "Unity: Learner embraces others when creating paper pleats with peers."
+     ],
+     "pcis": [
+      "Disaster risk reduction. Learner demonstrates proper waste disposal when collecting waste paper in the working areca."
+     ],
+     "links": [
+      "Mathematical Activities: Learner pleats papers in different shapes to make fans which relates to paper fan numbers in Mathematical Activities."
+     ],
+     "examples": "Sunny- making a paper fan, Action song about sunny days",
+     "resources": "Paper, ruler, scissors, pencil, digital devices",
+     "assessment": "Observation schedule; Oral questions; Portfolio; Checklist",
+     "page": 185,
+     "source": {
+      "pages": [
+       195,
+       196
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "6.0",
+   "name": "Water",
+   "subs": [
+    {
+     "no": "6.1",
+     "name": "Water play",
+     "lessons": 20,
+     "slo": [
+      "identify safety measures when squeezing water and bubbling activities",
+      "perform squeezing water and bubbling activities for fun",
+      "colour drawings of materials used in squeezing water and bubbling activities",
+      "appreciate playing with water while observing safety"
+     ],
+     "exp": [
+      "watch a demonstration or videos of learners playing with water",
+      "observe safety measures while playing with water as a basic survival skill",
+      "collect and name materials for carrying out squeezing water and bubbling activities",
+      "use the sponges to squeeze water to other containers",
+      "make bubbles using water",
+      "use straws to make bubbles",
+      "make bubbles using hands",
+      "colour drawings of materials used in squeezing and bubbling as they sing songs",
+      "talk about their experiences when playing with water"
+     ],
+     "kiq": [
+      "How do you make bubbles?",
+      "Why is safety necessary when playing with water?"
+     ],
+     "competencies": [
+      "Citizenship: Learner observes safety while using water and appreciates using water responsibly.",
+      "Self-efficacy: Learner ability to bubble and squeeze water during play build own confidence in handling water."
+     ],
+     "values": [
+      "Responsibility: Learners uses water in appropriate manner while water playing.",
+      "Social Justice: Learner shares resources for use in water play equitably."
+     ],
+     "pcis": [
+      "Water safety: Learner plays with water to appreciate and learn about safety while water playing."
+     ],
+     "links": [
+      "Environmental Activities: Learner learns about uses of water."
+     ],
+     "examples": "Water play activities, Colour drawings, Water safety",
+     "resources": "Water, straws, detergents, containers, sponge (improvised from old mattresses, blankets, clothes)",
+     "assessment": "Observation schedule; Oral questions; Portfolio; Checklist",
+     "page": 188,
+     "source": {
+      "pages": [
+       198,
+       199
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  }
+ ]
+}

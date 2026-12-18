@@ -1,0 +1,520 @@
+{
+ "key": "pp2-christian-religious-education-activities",
+ "system": "cbe",
+ "grade": 0,
+ "level": "PP2",
+ "band": "pre-primary",
+ "subject": "Christian Religious Education Activities",
+ "lessonsPerWeek": 3,
+ "lessonMinutes": 30,
+ "edition": "Pre-Primary curriculum design (revised 2024)",
+ "source": "KICD curriculum design",
+ "built": "u106-pp",
+ "sourceNote": "Read from the KICD Pre-Primary 2 curriculum design (revised 2024) supplied by the school. Where the summary of strands and the detailed tables differ, the detailed tables are followed; the summary value is kept in each sub-strand's source.",
+ "strands": [
+  {
+   "no": "1.0",
+   "name": "Creation",
+   "subs": [
+    {
+     "no": "1.1",
+     "name": "God the Creator",
+     "lessons": 9,
+     "slo": [
+      "name five things created by God",
+      "draw two things created by God in their environment",
+      "values God's creation by keeping the environment clean"
+     ],
+     "exp": [
+      "take turns to talk about things found in the school environment",
+      "take a nature walk in the school environment and identify things created by God",
+      "observe road safety rules as they take the nature walk",
+      "collect some flowers or seeds found in the school environment and display them in the CRE learning corner",
+      "picture read the story of creation from the children's Bible",
+      "draw the sun, moon and stars to appreciate God's creation",
+      "colour the sun moon and stars",
+      "recite a memory verse from Genesis 1:25",
+      "in groups, sing simple songs related to creation story",
+      "say simple prayers to thank God for His creation",
+      "use appropriate protection equipment, such as gloves as they clean or collect litter from the school or home environment"
+     ],
+     "kiq": [
+      "How do we appreciate God's creation?"
+     ],
+     "competencies": [
+      "Creativity and Imagination: Learners develop Communication and self-expression skills as they undertake tasks that encourage the artistic expression of ideas by drawing the sun. moon and stars."
+     ],
+     "values": [
+      "Unity: Cooperation is enhanced as learners in groups identify things created by God in the school environment."
+     ],
+     "pcis": [
+      "Environmental awareness: Learners identify things created by God in the environment."
+     ],
+     "links": [
+      "Environmental Activities: The concept of God as the creator of plants and animals relates to the concept of plants and animals in Environmental Activities."
+     ],
+     "resources": "Good News Bible; The Children's Bible; ICT devices; Flashcards; Picture cut-outs; Picture books; Modelling materials (clay, dough, plasticine); Colouring materials (Coloured pencils/chalk/crayons); Wall charts; Musical instruments (c.g, shakers, drums etc); Improvised costumes and materials for role- play",
+     "assessment": "Oral questions; Observations; Portfolios; Checklists; Observation schedules; Anecdotal records; Portfolio; Written tests; Questions and answers",
+     "page": 232,
+     "source": {
+      "pages": [
+       242,
+       243
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "1.2",
+     "name": "Caring for God's Creation",
+     "lessons": 9,
+     "slo": [
+      "take care of self and others at home and school",
+      "list three plants found at home and school",
+      "mention three animals found at home or school",
+      "tell three ways of caring for God's creation",
+      "ce) desire to care for God's creation"
+     ],
+     "exp": [
+      "take turns to talk about ways they care for self",
+      "care for self by carrying out basic hygiene practices",
+      "care for others by informing the teacher about learners who are not feeling well or absent from school",
+      "ensure that their classmates/desk mates are safe and well",
+      "mention three plants found at home or school",
+      "draw and colour plants in the school environment",
+      "list three animals found at home or in the school environment",
+      "model animals in the school environment",
+      "observe drawn pictures based on Genesis 2:15",
+      "say what they have observed from the pictures",
+      "watch video clips of animals and plants created by God",
+      "sing songs about God's creation",
+      "in pairs recite, simple poems about caring for God's creation"
+     ],
+     "kiq": [
+      "How do you take care of God's creation?"
+     ],
+     "competencies": [
+      "Learning to learn: Learners develop the skill of learning independently as they demonstrate how to care for self by carrying out basic hygiene practices."
+     ],
+     "values": [
+      "Integrity: Learners demonstrate accountability as they care for self and others."
+     ],
+     "pcis": [
+      "Environmental issues and Environmental conservation: Learners acquire skills of responsibility as they recite simple poems about caring for God's creation.",
+      "Disaster risk reduction and Safety: Learners develop awareness on safe ways to handle plants and animals in their environment."
+     ],
+     "links": [
+      "Environmental Activities: The concept of plants and animals relates to the concept of plants and animals in Environmental Activities."
+     ],
+     "resources": "Good News Bible; The Children's Bible; ICT devices; Flashcards; Picture cut-outs; Picture books; Modelling materials (clay, dough, plasticine); Colouring materials (Coloured pencils/chalk/crayons); Wall charts; Musical instruments (c.g, shakers, drums etc); Improvised costumes and materials for role- play",
+     "assessment": "Oral questions; Observations; Portfolios; Checklists; Observation schedules; Anecdotal records; Portfolio; Written tests; Questions and answers",
+     "page": 234,
+     "source": {
+      "pages": [
+       244,
+       245
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "2.0",
+   "name": "The Holy Bible",
+   "subs": [
+    {
+     "no": "2.1",
+     "name": "Handling the Holy Bible",
+     "lessons": 8,
+     "slo": [
+      "mention five ways of handling the Holy Bible",
+      "handle the Holy Bible with care and respect",
+      "appreciate the Bible as a Holy book"
+     ],
+     "exp": [
+      "tell how they handle the Holy Bible",
+      "ensure their hands are clean as they open the Holy Bible",
+      "censure they do not scribble inside the Holy Bible",
+      "ensure they do not tear pages from the Holy Bible",
+      "watch a video clip on proper ways of handling the Holy Bible",
+      "draw and colour the holy Bible",
+      "identify how and where to keep the holy Bible",
+      "sing songs about the Holy Bible"
+     ],
+     "kiq": [
+      "How should you handle the Holy Bible?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: The skill of speaking engagingly is developed as learners share experiences of how they handle the Holy Bible.",
+      "Creativity and Imagination: The skill of communication and self-expression is enhanced as learners undertake tasks that encourage the artistic expression of ideas by drawing and colouring the Holy Bible."
+     ],
+     "values": [
+      "Responsibility: Accountability is developed as learners identify how and where to keep the Holy Bible.",
+      "Respect is developed as learners accept and appreciate diverse opinions."
+     ],
+     "pcis": [
+      "Citizenship: Integrity is portrayed as learners handle the Holy Bible with respect, even when no onc is watching."
+     ],
+     "links": [
+      "Language Activities: The concept of handling the Holy Bible relates to the concept of book handling in Language Activities."
+     ],
+     "resources": "Good News Bible; The Children's Bible; ICT devices; Flashcards; Picture cut-outs; Picture books; Modelling materials (clay, dough, plasticine); Colouring materials (Coloured pencils/chalk/crayons); Wall charts; Musical instruments (c.g, shakers, drums etc); Improvised costumes and materials for role- play",
+     "assessment": "Oral questions; Observations; Portfolios; Checklists; Observation schedules; Anecdotal records; Portfolio; Written tests; Questions and answers",
+     "page": 237,
+     "source": {
+      "pages": [
+       247,
+       248
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "2.2",
+     "name": "Bible Story; Noah and the boat",
+     "lessons": 9,
+     "slo": [
+      "state three actions that show obedience to parents",
+      "tell three ways he or she obeys God",
+      "retell the story of Noah and the boat",
+      "desire to obey the teachings of God"
+     ],
+     "exp": [
+      "tell how they obey their parents at home",
+      "mention three actions that show obedience to teachers",
+      "mention three ways that show obedience to God",
+      "picture-read the story of Noah from the Children's Bible",
+      "watch a video clip on the story of Noah in Genesis 6:14, 17,18,19,20",
+      "colour drawn pictures of a boat",
+      "name some of the animals that went into the boat",
+      "match drawn pictures of animals that went into the boat",
+      "trace pictures of birds that went into the boat from picture cut-outs",
+      "sing songs related to Noah and the boat"
+     ],
+     "kiq": [
+      "How did Noah obey God?"
+     ],
+     "competencies": [
+      "Self-efficacy: Self-confidence- the learners demonstrate confidence as they talk about obedience.",
+      "Critical thinking and Problem solving: Learners develop active listening and communication skills as they follow simple instructions such as, picture-reading the story of Noah and the boat from the Children's Bible."
+     ],
+     "values": [
+      "Peace: Learners portray respect for self and others as they take turns to talk about obeying parents."
+     ],
+     "pcis": [
+      "Environmental issues: Learners are familiarised with some of the animals that went into the boat."
+     ],
+     "links": [
+      "Language Activities: The concept of listening to Bible stories relates to the concept of storytelling in Language Activities."
+     ],
+     "resources": "Good News Bible; The Children's Bible; ICT devices; Flashcards; Picture cut-outs; Picture books; Modelling materials (clay, dough, plasticine); Colouring materials (Coloured pencils/chalk/crayons); Wall charts; Musical instruments (c.g, shakers, drums etc); Improvised costumes and materials for role- play",
+     "assessment": "Oral questions; Observations; Portfolios; Checklists; Observation schedules; Anecdotal records; Portfolio; Written tests; Questions and answers",
+     "page": 239,
+     "source": {
+      "pages": [
+       249,
+       250
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "3.0",
+   "name": "The Life of Jesus Christ",
+   "subs": [
+    {
+     "no": "3.1",
+     "name": "The Birth of Jesus Christ",
+     "lessons": 9,
+     "slo": [
+      "dramatise the birth of Jesus Christ",
+      "tell one importance of the birth of Jesus Christ",
+      "recognise that Jesus Christ is the son of God"
+     ],
+     "exp": [
+      "picture- read the story of the birth of Jesu Christ: Luke 2: 7-13",
+      "role-play the events that took place during the birth of Jesus Christ",
+      "in turns talk about one importance of the birth of Jesus Christ",
+      "watch a video clip about the birth of Jesus Christ",
+      "colour drawn pictures about events that took place during the birth of Jesus Christ",
+      "sing songs about the birth of Jesus Christ"
+     ],
+     "kiq": [
+      "Why ts the birth of Jesus Christ important?"
+     ],
+     "competencies": [
+      "Creativity and Imagination: Self-expression is developed as learners undertake tasks that encourage artistic expression of ideas by drawing and colouring pictures about the birth of Jesus Christ."
+     ],
+     "values": [
+      "Unity: Cooperation is enhanced as learners share drawing and colouring materials with each other."
+     ],
+     "pcis": [
+      "Social cohesion: Learners demonstrates cohesion as they share items willingly."
+     ],
+     "links": [
+      "Environmental Activities: The concept of the birth of Jesus Christ relates to the concept of family in Environmental Activities."
+     ],
+     "resources": "Good News Bible; The Children's Bible; ICT devices; Flashcards; Picture cut-outs; Picture books; Modelling materials (clay, dough, plasticine); Colouring materials (Coloured pencils/chalk/crayons); Wall charts; Musical instruments (c.g, shakers, drums etc); Improvised costumes and materials for role- play",
+     "assessment": "Oral questions; Observations; Portfolios; Checklists; Observation schedules; Anecdotal records; Portfolio; Written tests; Questions and answers",
+     "page": 242,
+     "source": {
+      "pages": [
+       252
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "3.2",
+     "name": "Celebrating the Birth of Jesus",
+     "lessons": 9,
+     "slo": [
+      "tell how they celebrate the birth of Jesus Christ",
+      "observe pictures of the wise men",
+      "sing songs related to the birth of Jesus Christ"
+     ],
+     "exp": [
+      "share experiences of how they celebrate their birthdays",
+      "tell how they celebrate Christmas",
+      "sing and dance to pre-recorded Christmas carols",
+      "picture-read the visit of the wise men: Matthew 2:9- 11",
+      "colour drawn pictures of the wise men",
+      "colour drawn pictures of gifts presented to baby Jesus",
+      "in groups, sing songs about the birth of baby Jesus",
+      "recite a poem about baby Jesus",
+      "record each other as they recite the poem",
+      "improvise cards with a Bible message on the birth of Jesus Christ",
+      "display the cards in the CRE learning corner"
+     ],
+     "kiq": [
+      "Why do Christians celebrate the birth of Jesus Christ?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: Teamwork is enhanced as learners recognise and value ideas of others and contribute to group tasks."
+     ],
+     "values": [
+      "Responsibility: Self-drive is portrayed as learners work together to improvise cards with a Bible message."
+     ],
+     "pcis": [
+      "Information technology- digital literacy: learners acquire digital literacy skills as they record each other using digital devices."
+     ],
+     "links": [
+      "Environmental Activities: the concept of celebrating the birth of Jesus Christ relates to the concept of family in Environmental Activities."
+     ],
+     "resources": "Good News Bible; The Children's Bible; ICT devices; Flashcards; Picture cut-outs; Picture books; Modelling materials (clay, dough, plasticine); Colouring materials (Coloured pencils/chalk/crayons); Wall charts; Musical instruments (c.g, shakers, drums etc); Improvised costumes and materials for role- play",
+     "assessment": "Oral questions; Observations; Portfolios; Checklists; Observation schedules; Anecdotal records; Portfolio; Written tests; Questions and answers",
+     "page": 243,
+     "source": {
+      "pages": [
+       253,
+       254
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "4.0",
+   "name": "Christian Values",
+   "subs": [
+    {
+     "no": "4.1",
+     "name": "Respect for Parents",
+     "lessons": 9,
+     "slo": [
+      "mention four ways they show respect to parents",
+      "recite a Bible verse about respecting parents",
+      "show respect to the elderly at home, and in school"
+     ],
+     "exp": [
+      "tell how they show respect to the elderly",
+      "role-play ways of showing respect to their parents and elderly people for example, use of polite words, greeting elders with respect",
+      "in turns, recite Ephesians 6:1",
+      "take turns to tell why he or she should respect parents: Ephesians 6:2-3",
+      "role-play ways of showing respect to parents",
+      "sing songs about respecting parents"
+     ],
+     "kiq": [
+      "Why should you respect your parents?"
+     ],
+     "competencies": [
+      "Citizenship: Learners tell how they show respect to their parents and the elderly by using polite words.",
+      "Collaboration: Learners actively participate in group activities."
+     ],
+     "values": [
+      "Respect: Learners display positive regard for self and others as they take turns to tell why they should respect parents and the elderly."
+     ],
+     "pcis": [
+      "Social Cohesion: Learners show positive behaviour by respecting each other as they perform various tasks."
+     ],
+     "links": [
+      "Environmental Activities: The concept of respect for parents relates to the concept of proper behaviour at home and school in Environmental Activities."
+     ],
+     "resources": "Good News Bible; The Children's Bible; ICT devices; Flashcards; Picture cut-outs; Picture books; Modelling materials (clay, dough, plasticine); Colouring materials (Coloured pencils/chalk/crayons); Wall charts; Musical instruments (c.g, shakers, drums etc); Improvised costumes and materials for role- play",
+     "assessment": "Oral questions; Observations; Portfolios; Checklists; Observation schedules; Anecdotal records; Portfolio; Written tests; Questions and answers",
+     "page": 246,
+     "source": {
+      "pages": [
+       256
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "4.2",
+     "name": "Responsibility",
+     "lessons": 9,
+     "slo": [
+      "mention items they carry to school",
+      "take care of the items they use in school",
+      "list three chores they do at home and school",
+      "show responsibility by taking care of their school items"
+     ],
+     "exp": [
+      "listen to Colossians 3:23",
+      "mention items they use in school",
+      "display and count the items they carry to school",
+      "in pairs, list the use of each item",
+      "draw and colour items they carry to school",
+      "say how they take care of items they use at school",
+      "sing a song about items they carry to school",
+      "say why they should not forget school items at home",
+      "talk about the simple chores they do at home",
+      "in turns, talk about the activities they do in school",
+      "take part in collecting litter, sweeping or watering plants",
+      "use protective gear as they collect litter in the school compound",
+      "recite a simple poem on responsibility"
+     ],
+     "kiq": [
+      "How do you care for your school items?"
+     ],
+     "competencies": [
+      "Citizenship: Learners develop active community and family life skills as they help with chores at home and in school."
+     ],
+     "values": [
+      "Patriotism: Learners demonstrate responsibility at home and school as they engage in guided activities."
+     ],
+     "pcis": [
+      "Responsibility: Social cohesion is enhanced as learners perform assigned responsibilities at home and school."
+     ],
+     "links": [
+      "Environmental Activities: The concept of responsibility relates to the concept of responsibility at home and school in Environmental Activities."
+     ],
+     "resources": "Good News Bible; The Children's Bible; ICT devices; Flashcards; Picture cut-outs; Picture books; Modelling materials (clay, dough, plasticine); Colouring materials (Coloured pencils/chalk/crayons); Wall charts; Musical instruments (c.g, shakers, drums etc); Improvised costumes and materials for role- play",
+     "assessment": "Oral questions; Observations; Portfolios; Checklists; Observation schedules; Anecdotal records; Portfolio; Written tests; Questions and answers",
+     "page": 247,
+     "source": {
+      "pages": [
+       257,
+       258
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "5.0",
+   "name": "The Church",
+   "subs": [
+    {
+     "no": "5.1",
+     "name": "A house of God",
+     "lessons": 9,
+     "slo": [
+      "tell how children should behave in church",
+      "dramatise how they behave in church",
+      "recite a simple Bible verse about the church",
+      "behave appropriately when in church"
+     ],
+     "exp": [
+      "draw and colour a Church",
+      "model a church building",
+      "in turns talk about how they behave in church",
+      "watch a video clip of children behaving well in church",
+      "role-play how to behave while in church",
+      "recite poems about the church",
+      "sing songs about the church",
+      "recite Matthew 21:13A. \"My house shall be called a house of prayer.\""
+     ],
+     "kiq": [
+      "Why ts the church a Holy place?"
+     ],
+     "competencies": [
+      "Digital literacy: Learner adopts new digital technology skills as they watch video clips on appropriate behaviour while in church.",
+      "Creativity and Imagination: Learners showcase exploration skills and originality through drawing, colouring, and modelling the church."
+     ],
+     "values": [
+      "Social justice: The learners demonstrate cooperation as they share drawing and colouring materials."
+     ],
+     "pcis": [
+      "Self-esteem: Learners demonstrate confidence as they role-play how to behave in church."
+     ],
+     "links": [
+      "Environmental Activities: The concept of appropriate behaviour relates to the concept of good behaviour in Environmental Activities."
+     ],
+     "resources": "Good News Bible; The Children's Bible; ICT devices; Flashcards; Picture cut-outs; Picture books; Modelling materials (clay, dough, plasticine); Colouring materials (Coloured pencils/chalk/crayons); Wall charts; Musical instruments (c.g, shakers, drums etc); Improvised costumes and materials for role- play",
+     "assessment": "Oral questions; Observations; Portfolios; Checklists; Observation schedules; Anecdotal records; Portfolio; Written tests; Questions and answers",
+     "page": 250,
+     "source": {
+      "pages": [
+       260,
+       261
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "5.2",
+     "name": "Church Activities",
+     "lessons": 10,
+     "slo": [
+      "list four activities they do in church",
+      "dramatise activities they do in church",
+      "enjoy participating in church activities"
+     ],
+     "exp": [
+      "talk about activities they do in church",
+      "observe a picture gallery of children doing different activities in church",
+      "dramatise the activities they do in church",
+      "visit a church in the neighbourhood and sing and dance to different songs",
+      "use different musical instruments such as tambourine, shakers, drums, kayambas to perform songs familiar to them",
+      "recite a poem on activities they do in church",
+      "observe road safety precautions as they visit a church in the school neighbourhood",
+      "take tums to tell why they enjoy participating in church activities"
+     ],
+     "kiq": [
+      "Why should you take part in church activities?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: Learners embrace teamwork as they listen to each other's ideas and patiently wait for their turn to air views.",
+      "Self-efficacy: Learners display confidence as they role-play activities they do in Church."
+     ],
+     "values": [
+      "Unity: Learners work towards achieving a common goal as they take on different roles to perform various tasks."
+     ],
+     "pcis": [
+      "Environmental education: Learners are provided with opportunities to visit a church in the neighbourhood and sing and dance to different songs in the company of a teacher."
+     ],
+     "links": [
+      "Creative Activities: Activities such as singing and dancing relates to the concept of performing in Creative Activities."
+     ],
+     "resources": "Good News Bible; The Children's Bible; ICT devices; Flashcards; Picture cut-outs; Picture books; Modelling materials (clay, dough, plasticine); Colouring materials (Coloured pencils/chalk/crayons); Wall charts; Musical instruments (c.g, shakers, drums etc); Improvised costumes and materials for role- play",
+     "assessment": "Oral questions; Observations; Portfolios; Checklists; Observation schedules; Anecdotal records; Portfolio; Written tests; Questions and answers",
+     "page": 252,
+     "source": {
+      "pages": [
+       262,
+       263
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  }
+ ]
+}

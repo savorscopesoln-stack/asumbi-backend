@@ -1,0 +1,865 @@
+{
+ "key": "pp2-environmental-activities",
+ "system": "cbe",
+ "grade": 0,
+ "level": "PP2",
+ "band": "pre-primary",
+ "subject": "Environmental Activities",
+ "lessonsPerWeek": 5,
+ "lessonMinutes": 30,
+ "edition": "Pre-Primary curriculum design (revised 2024)",
+ "source": "KICD curriculum design",
+ "built": "u106-pp",
+ "sourceNote": "Read from the KICD Pre-Primary 2 curriculum design (revised 2024) supplied by the school. Where the summary of strands and the detailed tables differ, the detailed tables are followed; the summary value is kept in each sub-strand's source.",
+ "strands": [
+  {
+   "no": "1.0",
+   "name": "Myself",
+   "subs": [
+    {
+     "no": "1.1",
+     "name": "External body parts",
+     "lessons": 10,
+     "slo": [
+      "name external body parts for self-awareness",
+      "identify external body parts for self-awareness",
+      "appreciate one's body part for self-esteem"
+     ],
+     "exp": [
+      "mention external body parts",
+      "recite poems on body parts",
+      "sing songs about body parts",
+      "tell stories about external body parts",
+      "picture read external body parts",
+      "draw external body parts",
+      "play games on external body parts",
+      "model external body parts",
+      "work in teams to mount pictures of external body parts on a chart",
+      "paste cut out pictures of external body parts",
+      "manipulate digital devices to watch video clips of external body parts while observing safety"
+     ],
+     "kiq": [
+      "Why do we have body parts?"
+     ],
+     "competencies": [
+      "Communication: learner speaks clearly when naming external body parts."
+     ],
+     "values": [
+      "Integrity: learner utilises resources prudently when pasting cut out pictures of external body parts.",
+      "Peace: learner follows laid down rules when playing games on body parts."
+     ],
+     "pcis": [
+      "Developmental perspectives: learners develop self-awareness when naming external body parts."
+     ],
+     "links": [
+      "Body parts such as mouth relates well when articulating letter sounds in Language Activities."
+     ],
+     "examples": "Head, Mouth, Nose, Eyes, Legs, Hands, Ears",
+     "resources": "Approved curriculum support materials; Resources from local Environment (home and school); Stationery; Digital devices; Manilla Papers; Drawing materials; Clay soil/ plasticine; Water; Plastic bottles; Pictures or picture cut-outs /Newspaper cuttings/Photographs; Flash Cards; Charts; Crayons; Realia",
+     "assessment": "Observation; Aural questions; Oral question; Written tests; Self-assessment; Peer assessment; Projects; Observation schedule; Checklists; Rating scales; Rubrics; Questionnaires; Project",
+     "page": 196,
+     "source": {
+      "pages": [
+       206,
+       207
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "1.2",
+     "name": "Uses of body parts",
+     "lessons": 12,
+     "slo": [
+      "identify uses of body parts for familiarisation",
+      "match body parts with their uses for self- awareness",
+      "appreciate one's body parts for self- esteem"
+     ],
+     "exp": [
+      "recognise external body parts",
+      "touch as they name body parts",
+      "manipulate digital device to watch videos or picture of external body parts",
+      "observe different pictures depicting people performing various actions and which body parts are in use",
+      "name uses of body parts",
+      "recite poems about uses of the body parts",
+      "look right, left, right again, hear, think then cross the road",
+      "play games as they mention uses of body parts",
+      "discuss about the uses of body parts in groups",
+      "news tell on the uses of body parts",
+      "role-play on the uses of body parts"
+     ],
+     "kiq": [
+      "How do we use body parts?"
+     ],
+     "competencies": [
+      "Self-efficacy: learner know more about self when role playing the uses of body parts."
+     ],
+     "values": [
+      "Love: learner cares for self and others when singing songs on uses of body parts."
+     ],
+     "pcis": [
+      "Developmental perspectives: Learner develops self -awareness when naming external body parts."
+     ],
+     "links": [
+      "Uses of body parts such as ears relates to concepts of attentive listening to stories in Language Activities."
+     ],
+     "examples": "Mouth, Eyes, Legs, Hands, Ears",
+     "resources": "Approved curriculum support materials; Resources from local Environment (home and school); Stationery; Digital devices; Manilla Papers; Drawing materials; Clay soil/ plasticine; Water; Plastic bottles; Pictures or picture cut-outs /Newspaper cuttings/Photographs; Flash Cards; Charts; Crayons; Realia",
+     "assessment": "Observation; Aural questions; Oral question; Written tests; Self-assessment; Peer assessment; Projects; Observation schedule; Checklists; Rating scales; Rubrics; Questionnaires; Project",
+     "page": 198,
+     "source": {
+      "pages": [
+       208,
+       209
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "1.3",
+     "name": "Cleaning Nose",
+     "lessons": 5,
+     "slo": [
+      "name items used to clean the nose in and out of school",
+      "wipe the nose appropriately",
+      "acknowledge the need to clean the nose appropriately"
+     ],
+     "exp": [
+      "mention items used to clean the nose",
+      "identify items used to clean the nose",
+      "sing songs on cleaning nose",
+      "recite poems about cleaning the nose",
+      "use a clean handkerchief",
+      "draw and colour handkerchief",
+      "practice wiping their nose",
+      "cover their nose while sneezing",
+      "discuss the importance of cleaning the nose using a clean handkerchief",
+      "observe videos clips on cleaning the nose",
+      "improvise a handkerchief using suitable materials"
+     ],
+     "kiq": [
+      "How do we clean our nose?",
+      "Why do we clean our nose?"
+     ],
+     "competencies": [
+      "Critical thinking and Problem solving: learner improvises handkerchief using suitable materials."
+     ],
+     "values": [
+      "Responsibility: learner enhances self-drive when using a clean handkerchief."
+     ],
+     "pcis": [
+      "Personal hygiene, as they clean their nose."
+     ],
+     "links": [
+      "Items used to clean the nose relates to new words learnt in Language Activities."
+     ],
+     "resources": "Approved curriculum support materials; Resources from local Environment (home and school); Stationery; Digital devices; Manilla Papers; Drawing materials; Clay soil/ plasticine; Water; Plastic bottles; Pictures or picture cut-outs /Newspaper cuttings/Photographs; Flash Cards; Charts; Crayons; Realia",
+     "assessment": "Observation; Aural questions; Oral question; Written tests; Self-assessment; Peer assessment; Projects; Observation schedule; Checklists; Rating scales; Rubrics; Questionnaires; Project",
+     "page": 200,
+     "source": {
+      "pages": [
+       210
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "1.4",
+     "name": "Dressing",
+     "lessons": 12,
+     "slo": [
+      "name clothes worn in and out of school",
+      "dress according to different weather conditions",
+      "put on shoes properly in and out of school",
+      "value one's clothes for self-esteem"
+     ],
+     "exp": [
+      "identify clothes worn in and out of school",
+      "talk about clothes worn in and out of school",
+      "team up to sort and group clothes according to different weather conditions",
+      "view video clips on clothes worn in and out of school",
+      "read pictures of clothes worn in and out of school",
+      "colour drawn pictures of clothes according to different weather conditions",
+      "dress and undress dolls",
+      "practice putting on clothes, button and unbutton shirts and blouses",
+      "zip and unzip",
+      "sing songs on use of reflective materials for visibility",
+      "practice putting on shoes, socks, tying shoe laces"
+     ],
+     "kiq": [
+      "How do we dress on clothes?"
+     ],
+     "competencies": [
+      "Learning to learn: Learner learns independently when dressing and undressing dolls."
+     ],
+     "values": [
+      "Unity: Learner teams up to sort and group clothes according to different weather conditions."
+     ],
+     "pcis": [
+      "Child's rights: Learner understands own rights as one values own clothes."
+     ],
+     "links": [
+      "Dressing and undressing dolls relates to concepts of sorting and grouping in Mathematical Activities."
+     ],
+     "resources": "Approved curriculum support materials; Resources from local Environment (home and school); Stationery; Digital devices; Manilla Papers; Drawing materials; Clay soil/ plasticine; Water; Plastic bottles; Pictures or picture cut-outs /Newspaper cuttings/Photographs; Flash Cards; Charts; Crayons; Realia",
+     "assessment": "Observation; Aural questions; Oral question; Written tests; Self-assessment; Peer assessment; Projects; Observation schedule; Checklists; Rating scales; Rubrics; Questionnaires; Project",
+     "page": 201,
+     "source": {
+      "pages": [
+       211,
+       212
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "2.0",
+   "name": "Our Family",
+   "subs": [
+    {
+     "no": "2.1",
+     "name": "Foods",
+     "lessons": 10,
+     "slo": [
+      "name types of foods eaten by family members",
+      "identify different types of food for healthy living",
+      "observe table manners when eating food for good etiquette",
+      "appreciate different types of food eaten by the family members"
+     ],
+     "exp": [
+      "talk about different types of food eaten by family members",
+      "listen to stories of different types of food eaten by family members",
+      "recite poems on different types of food eaten by the family members",
+      "wash fruits before eating",
+      "draw different types of food eaten by family members",
+      "collaboratively match pictures of fruits eaten by family members",
+      "manipulate digital device to watch video clips on table manners"
+     ],
+     "kiq": [
+      "Why do we cat food?",
+      "What types of food do you cat?"
+     ],
+     "competencies": [
+      "Citizenship: Learner develops active community life skills when naming different types of food eaten by family members."
+     ],
+     "values": [
+      "Unity: Learner collaboratively matches pictures of fruits eaten by family members."
+     ],
+     "pcis": [
+      "Learner support programme: Learner appreciates cultural diversity when singing songs on different types of food eaten by family members."
+     ],
+     "links": [
+      "Food like fruits relates to concepts of counting objects in Mathematical Activities."
+     ],
+     "resources": "Approved curriculum support materials; Resources from local Environment (home and school); Stationery; Digital devices; Manilla Papers; Drawing materials; Clay soil/ plasticine; Water; Plastic bottles; Pictures or picture cut-outs /Newspaper cuttings/Photographs; Flash Cards; Charts; Crayons; Realia",
+     "assessment": "Observation; Aural questions; Oral question; Written tests; Self-assessment; Peer assessment; Projects; Observation schedule; Checklists; Rating scales; Rubrics; Questionnaires; Project",
+     "page": 203,
+     "source": {
+      "pages": [
+       213,
+       214
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "2.2",
+     "name": "Importance of eating food",
+     "lessons": 6,
+     "slo": [
+      "tell the importance of eating food for healthy living",
+      "talk about the importance of eating clean food",
+      "wash fruits before eating for healthy living",
+      "appreciate the importance of eating food"
+     ],
+     "exp": [
+      "observe different pictures of different foods for healthy body",
+      "mention the importance of eating clean food",
+      "manipulates digital device to watch video clips on the importance of eating food",
+      "story tell the importance of eating food",
+      "recite poems on the importance of eating food",
+      "role-play importance of eating clean food",
+      "sing songs on the importance of eating food",
+      "dramatise on the importance of eating food",
+      "picture read importance of eating food"
+     ],
+     "kiq": [
+      "Why do we cat food?",
+      "How do we clean fruits before eating?"
+     ],
+     "competencies": [
+      "Communication: Learner develops skills of speaking audibly when story telling the importance of eating food."
+     ],
+     "values": [
+      "Responsibility: Learner enhances hygiene skills when washing fruits before eating."
+     ],
+     "pcis": [
+      "Communicable and non-communicable diseases: Learner is able to prevent diseases by eating clean food."
+     ],
+     "links": [
+      "Importance of eating food relates to sorting and grouping of different food in Mathematical Activities"
+     ],
+     "resources": "Approved curriculum support materials; Resources from local Environment (home and school); Stationery; Digital devices; Manilla Papers; Drawing materials; Clay soil/ plasticine; Water; Plastic bottles; Pictures or picture cut-outs /Newspaper cuttings/Photographs; Flash Cards; Charts; Crayons; Realia",
+     "assessment": "Observation; Aural questions; Oral question; Written tests; Self-assessment; Peer assessment; Projects; Observation schedule; Checklists; Rating scales; Rubrics; Questionnaires; Project",
+     "page": 205,
+     "source": {
+      "pages": [
+       215,
+       216
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "3.0",
+   "name": "Our Home",
+   "subs": [
+    {
+     "no": "3.1",
+     "name": "Houses at home",
+     "lessons": 10,
+     "slo": [
+      "name houses at home for familiarity",
+      "identify different houses at home",
+      "tell uses of houses found at home",
+      "recognise various types of houses at home"
+     ],
+     "exp": [
+      "tell different houses at home",
+      "identify houses found at home",
+      "view video clips of houses at home",
+      "observe charts of houses at home",
+      "draw houses at home",
+      "colour drawn pictures of houses at home",
+      "model houses at home",
+      "paint drawn pictures of houses at home",
+      "sing songs on the uses of houses at home in groups",
+      "talk about uses of houses at home",
+      "recite poems on the uses of houses at home",
+      "collaboratively model a simple house found at home using clay or plasticine"
+     ],
+     "kiq": [
+      "Why do we have houses at home?",
+      "What types of houses do we have at home?"
+     ],
+     "competencies": [
+      "Learning to learn: Learner models houses in a home and relates to their uses."
+     ],
+     "values": [
+      "Unity: Learner collaborates with peers to model a simple house found at home using clay or plasticine."
+     ],
+     "pcis": [
+      "Environmental education: Learner enhances environmental awareness when identifying houses found at home."
+     ],
+     "links": [
+      "Drawn pictures of houses found at home relates to pattern making in Creative Activities."
+     ],
+     "examples": "Toilet, Latrine, Kitchen, Poultry, Granary",
+     "resources": "Approved curriculum support materials; Resources from local Environment (home and school); Stationery; Digital devices; Manilla Papers; Drawing materials; Clay soil/ plasticine; Water; Plastic bottles; Pictures or picture cut-outs /Newspaper cuttings/Photographs; Flash Cards; Charts; Crayons; Realia",
+     "assessment": "Observation; Aural questions; Oral question; Written tests; Self-assessment; Peer assessment; Projects; Observation schedule; Checklists; Rating scales; Rubrics; Questionnaires; Project",
+     "page": 207,
+     "source": {
+      "pages": [
+       217
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "3.2",
+     "name": "Work done at home",
+     "lessons": 10,
+     "slo": [
+      "name work done at home for familiarisation",
+      "talk about the importance of work done at home",
+      "practice work done at home",
+      "appreciate work done at home for self-enjoyment"
+     ],
+     "exp": [
+      "mention work done at home",
+      "news tell about different work done at home",
+      "picture read on different work done at home",
+      "walk around the school to identify work done by people",
+      "discuss about the importance of work done at home",
+      "sing songs about work done at home",
+      "recite poems on work done at home",
+      "manipulate digital devices to watch video clip on work done at home",
+      "imitate work done at home",
+      "role-play work done by people at home"
+     ],
+     "kiq": [
+      "Why do people work?"
+     ],
+     "competencies": [
+      "Creativity and Imagination: Learner enhances creativity and originality through role-playing work done at home."
+     ],
+     "values": [
+      "Responsibility: Learner enhances hard work when picture reading different work done at home."
+     ],
+     "pcis": [
+      "Developmental perspective: Learner enhances ability to make the right choices when role-playing work done at home."
+     ],
+     "links": [
+      "Work done at home enhances and relates to vocabulary of terms used in a home in Language Activities."
+     ],
+     "resources": "Approved curriculum support materials; Resources from local Environment (home and school); Stationery; Digital devices; Manilla Papers; Drawing materials; Clay soil/ plasticine; Water; Plastic bottles; Pictures or picture cut-outs /Newspaper cuttings/Photographs; Flash Cards; Charts; Crayons; Realia",
+     "assessment": "Observation; Aural questions; Oral question; Written tests; Self-assessment; Peer assessment; Projects; Observation schedule; Checklists; Rating scales; Rubrics; Questionnaires; Project",
+     "page": 208,
+     "source": {
+      "pages": [
+       218
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "3.3",
+     "name": "Domestic Animals",
+     "lessons": 10,
+     "slo": [
+      "name domestic animals at home",
+      "identify domestic animals found at home",
+      "care for the domestic animals at home",
+      "value domestic animals at home"
+     ],
+     "exp": [
+      "observe pictures of domestic animals found at home",
+      "manipulate digital devices to watch video clips on domestic animals",
+      "model domestic animals",
+      "draw domestic animals",
+      "trace images of domestic animals",
+      "cut and paste pictures of domestic animals",
+      "colour drawn pictures of animals",
+      "take a nature walk to observe domestic animals",
+      "match and pair pictures of domestic animals",
+      "sort and group pictures of domestic animals found at home",
+      "feed domestic animals"
+     ],
+     "kiq": [
+      "Why do we have animals at home?"
+     ],
+     "competencies": [
+      "Digital literacy: Learner manipulates and interacts with digital devices to watch video clips on domestic animals."
+     ],
+     "values": [
+      "Love: Learner enhances caring skills when feeding domestic animals."
+     ],
+     "pcis": [
+      "Animal welfare education: Learner enhances environmental awareness as they go for a nature walk to observe domestic animals."
+     ],
+     "links": [
+      "Domestic animals relates to learning about creation in Religious Activities."
+     ],
+     "resources": "Approved curriculum support materials; Resources from local Environment (home and school); Stationery; Digital devices; Manilla Papers; Drawing materials; Clay soil/ plasticine; Water; Plastic bottles; Pictures or picture cut-outs /Newspaper cuttings/Photographs; Flash Cards; Charts; Crayons; Realia",
+     "assessment": "Observation; Aural questions; Oral question; Written tests; Self-assessment; Peer assessment; Projects; Observation schedule; Checklists; Rating scales; Rubrics; Questionnaires; Project",
+     "page": 209,
+     "source": {
+      "pages": [
+       219,
+       220
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "4.0",
+   "name": "Our Neighbourhood",
+   "subs": [
+    {
+     "no": "4.1",
+     "name": "Families in our neighbourhood",
+     "lessons": 5,
+     "slo": [
+      "name families in the neighbourhood for harmonious living",
+      "talk about the importance of families in our neighbourhood",
+      "appreciate the families in the neighbourhood for harmonious living"
+     ],
+     "exp": [
+      "mention families in the neighbourhood",
+      "identify their neighbours in the class, school, and their home",
+      "sing songs about their immediate neighbours in class and in their home",
+      "dramatise families in the neighbourhood",
+      "discuss about the importance of families in the neighbourhood",
+      "sing songs about family members in the neighbourhood",
+      "recite poems on the families in the neighbourhood"
+     ],
+     "kiq": [
+      "Who is our neighbour?"
+     ],
+     "competencies": [
+      "Communication: Learner develops speaking skills when talking about families in the neighbourhood."
+     ],
+     "values": [
+      "Respect: Learner respects others when dramatising families in the neighbourhood."
+     ],
+     "pcis": [
+      "Social cohesion: Learner enhances cohesion when reciting poems on families in the neighbourhood."
+     ],
+     "links": [
+      "Families in the neighbourhood relates to the concepts of loving your neighbourhood in Religious Activities."
+     ],
+     "resources": "Approved curriculum support materials; Resources from local Environment (home and school); Stationery; Digital devices; Manilla Papers; Drawing materials; Clay soil/ plasticine; Water; Plastic bottles; Pictures or picture cut-outs /Newspaper cuttings/Photographs; Flash Cards; Charts; Crayons; Realia",
+     "assessment": "Observation; Aural questions; Oral question; Written tests; Self-assessment; Peer assessment; Projects; Observation schedule; Checklists; Rating scales; Rubrics; Questionnaires; Project",
+     "page": 211,
+     "source": {
+      "pages": [
+       221
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "4.2",
+     "name": "Buildings in our neighbourhood",
+     "lessons": 10,
+     "slo": [
+      "name different buildings in the neighbourhood",
+      "talk about the uses of buildings in neighbourhood",
+      "appreciate buildings in the neighbourhood"
+     ],
+     "exp": [
+      "identify buildings in the neighbourhood",
+      "read pictures of buildings found in the neighbourhood",
+      "talk about uses of buildings in the neighbourhood",
+      "manipulate digital devices to watch video clips of buildings in the neighbourhood",
+      "observe charts of buildings at our neighbourhood",
+      "draw buildings in the neighbourhood",
+      "team up with peers to construct simple structures of buildings",
+      "buy and sell in the shop corner",
+      "match and pair items sold in the market"
+     ],
+     "kiq": [
+      "Why do we have buildings in the neighbourhood?"
+     ],
+     "competencies": [
+      "Citizenship: Learner develops sense of belonging when identifying the buildings in the neighbourhood and their uses."
+     ],
+     "values": [
+      "Unity: learner teams up with peers to construct simple structures of buildings found in the neighbourhood."
+     ],
+     "pcis": [
+      "Financial literacy: Learner practices buying and selling in the shop corner."
+     ],
+     "links": [
+      "Buildings found in the neighbourhood relates to places of worship in Religious Activities."
+     ],
+     "resources": "Approved curriculum support materials; Resources from local Environment (home and school); Stationery; Digital devices; Manilla Papers; Drawing materials; Clay soil/ plasticine; Water; Plastic bottles; Pictures or picture cut-outs /Newspaper cuttings/Photographs; Flash Cards; Charts; Crayons; Realia",
+     "assessment": "Observation; Aural questions; Oral question; Written tests; Self-assessment; Peer assessment; Projects; Observation schedule; Checklists; Rating scales; Rubrics; Questionnaires; Project",
+     "page": 212,
+     "source": {
+      "pages": [
+       222
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "4.3",
+     "name": "Plants",
+     "lessons": 10,
+     "slo": [
+      "name parts of plant in the immediate environment",
+      "observe plants in the immediate environment",
+      "talk about the uses of plants in the immediate environment",
+      "care for the plants in the immediate environment",
+      "value plants in the immediate environment"
+     ],
+     "exp": [
+      "mention external parts of a plant",
+      "identify parts of a plant",
+      "observe different parts of a plant",
+      "manipulate different parts of a plant from the local environment",
+      "picture read on parts of a plant from charts",
+      "discuss the uses of plants such as food, beautify and shade",
+      "mount flowers on charts",
+      "display mounted pictures of parts of a plant on the wall",
+      "sort and group flowers of different colours",
+      "paste picture cut-outs of parts of a plant",
+      "manipulate digital devices to watch and listen to video clips on parts of plants",
+      "water the plants found in the immediate environment"
+     ],
+     "kiq": [
+      "Why do we have plants?"
+     ],
+     "competencies": [
+      "Learning to learn: Learner develops concepts of parts of a plant when exploring and manipulating them."
+     ],
+     "values": [
+      "Responsibility: Learner enhances accountability and care for plants within the immediate environment."
+     ],
+     "pcis": [
+      "Environmental education: Learner enhances environmental awareness when taking a nature walk round the school garden."
+     ],
+     "links": [
+      "Concepts of plants such as parts of plants (leaf) relates to concepts of leaf printing in Creative Activities"
+     ],
+     "examples": "Leaves, Flower, Stem",
+     "resources": "Approved curriculum support materials; Resources from local Environment (home and school); Stationery; Digital devices; Manilla Papers; Drawing materials; Clay soil/ plasticine; Water; Plastic bottles; Pictures or picture cut-outs /Newspaper cuttings/Photographs; Flash Cards; Charts; Crayons; Realia",
+     "assessment": "Observation; Aural questions; Oral question; Written tests; Self-assessment; Peer assessment; Projects; Observation schedule; Checklists; Rating scales; Rubrics; Questionnaires; Project",
+     "page": 213,
+     "source": {
+      "pages": [
+       223,
+       224
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "5.0",
+   "name": "Our School",
+   "subs": [
+    {
+     "no": "5.1",
+     "name": "People in our school",
+     "lessons": 10,
+     "slo": [
+      "name people working in the school for familiarisation",
+      "talk about work done by different people in the school",
+      "appreciate the people working in the school for harmonious living"
+     ],
+     "exp": [
+      "mention people found at school",
+      "walk round the school to identify people and the work they do",
+      "mention work done by people in school",
+      "news tell about work done by people at school",
+      "role-play work done by people at school",
+      "sing songs about work done by people in the school",
+      "colour drawn picture of a driver",
+      "mount pictures of school drivers"
+     ],
+     "kiq": [
+      "Why do we have people in school?",
+      "Why do people work in school?"
+     ],
+     "competencies": [
+      "Communication: Learner enhances listening when news telling about people found in school."
+     ],
+     "values": [
+      "Patriotism: Learner develops sense of responsibility to the school community when news telling about work done by people found in school."
+     ],
+     "pcis": [
+      "Social cohesion and Nationalism: Learners enhance living together in harmony as they sing songs about work done by people in the school."
+     ],
+     "links": [
+      "People in our school relates to counting in Mathematical Activities."
+     ],
+     "resources": "Approved curriculum support materials; Resources from local Environment (home and school); Stationery; Digital devices; Manilla Papers; Drawing materials; Clay soil/ plasticine; Water; Plastic bottles; Pictures or picture cut-outs /Newspaper cuttings/Photographs; Flash Cards; Charts; Crayons; Realia",
+     "assessment": "Observation; Aural questions; Oral question; Written tests; Self-assessment; Peer assessment; Projects; Observation schedule; Checklists; Rating scales; Rubrics; Questionnaires; Project",
+     "page": 215,
+     "source": {
+      "pages": [
+       225,
+       226
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "5.2",
+     "name": "Things in our school",
+     "lessons": 10,
+     "slo": [
+      "name things found in school for familiarisation",
+      "talk about uses of things found at school",
+      "recognise the things found at school",
+      "appreciate the things found at school"
+     ],
+     "exp": [
+      "identify things found at school",
+      "walk round the school identifying the things found at school",
+      "mention the things found at school",
+      "manipulate digital devices to watch video clips on things found at school",
+      "news tell about things found at school",
+      "tell the uses of things found at school",
+      "use things found in school properly",
+      "sing songs about things found at school",
+      "draw things found at school",
+      "colour drawn picture of a flag",
+      "recite poems on things found at school",
+      "model things found at school",
+      "match and pair things found at school"
+     ],
+     "kiq": [
+      "Why do we have schools?",
+      "Why do we have play materials at school?"
+     ],
+     "competencies": [
+      "Learning to learn: Learner develops concepts of uses of things found at school when modelling them."
+     ],
+     "values": [
+      "Patriotism: Learner develops sense of nationalism when colouring the National flag."
+     ],
+     "pcis": [
+      "Financial literacy: Learners learn economic use of resources properly as they use things found in school."
+     ],
+     "links": [
+      "National flag in school can be used to learn colours in Creative Activities."
+     ],
+     "resources": "Approved curriculum support materials; Resources from local Environment (home and school); Stationery; Digital devices; Manilla Papers; Drawing materials; Clay soil/ plasticine; Water; Plastic bottles; Pictures or picture cut-outs /Newspaper cuttings/Photographs; Flash Cards; Charts; Crayons; Realia",
+     "assessment": "Observation; Aural questions; Oral question; Written tests; Self-assessment; Peer assessment; Projects; Observation schedule; Checklists; Rating scales; Rubrics; Questionnaires; Project",
+     "page": 217,
+     "source": {
+      "pages": [
+       227,
+       228
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "5.3",
+     "name": "Care for School Environment",
+     "lessons": 10,
+     "slo": [
+      "name items used to clean the school environment for healthy living",
+      "identify waste materials and items that require disposal in the school environment",
+      "dispose waste materials appropriately from the school environment",
+      "embrace living in a clean environment"
+     ],
+     "exp": [
+      "mention items used to clean the school environment",
+      "touch the items used to clean the school environment",
+      "talk about the importance of living in a clean environment",
+      "clean different areas in the school compound by picking litter",
+      "take a walk to litter disposal areas and show how to dispose off litter properly",
+      "draw materials used for cleaning the environment",
+      "improvise cleaning materials (dust bin, sweeping brooms)",
+      "clean working areas after every activity",
+      "sing songs on cleanliness as they collect litter",
+      "recite poems while cleaning working areas"
+     ],
+     "kiq": [
+      "Why do we need a clean environment?",
+      "How do we clean the school environment?"
+     ],
+     "competencies": [
+      "Critical thinking and Problem solving: Learner explores solutions to problems by improvising cleaning materials."
+     ],
+     "values": [
+      "Responsibility: Learner fosters self-drive in cleaning working areas after every activity."
+     ],
+     "pcis": [
+      "Personal hygiene: Learner picks litter and cleans up a working place to maintain a clean environment."
+     ],
+     "links": [
+      "Care for the environment relates to cleaning routine in Mathematics Activities."
+     ],
+     "resources": "Approved curriculum support materials; Resources from local Environment (home and school); Stationery; Digital devices; Manilla Papers; Drawing materials; Clay soil/ plasticine; Water; Plastic bottles; Pictures or picture cut-outs /Newspaper cuttings/Photographs; Flash Cards; Charts; Crayons; Realia",
+     "assessment": "Observation; Aural questions; Oral question; Written tests; Self-assessment; Peer assessment; Projects; Observation schedule; Checklists; Rating scales; Rubrics; Questionnaires; Project",
+     "page": 219,
+     "source": {
+      "pages": [
+       229,
+       230
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "5.4",
+     "name": "Safety in the environment",
+     "lessons": 10,
+     "slo": [
+      "identify dangerous objects in the school environment",
+      "talk about dangerous activities and places in school",
+      "identify strangers in the school environment",
+      "tell what to do when dealing with strangers for safety",
+      "acknowledge the need for safety in the school environment"
+     ],
+     "exp": [
+      "mention dangerous objects",
+      "draw and colour dangerous objects",
+      "manipulate digital devices to watch video clips on dangerous activities done at school by learners",
+      "tell what to do when they meet strangers",
+      "handle different materials appropriately for safety",
+      "map out foot paths with feet-shaped stickers along the ground surface in the school",
+      "manipulate digital devices to watch video clips showing dangerous places, objects and activities",
+      "properly use facilities in the school environment",
+      "recite poems related to road safety"
+     ],
+     "kiq": [
+      "Why do you observe safety?",
+      "When do you observe safety?"
+     ],
+     "competencies": [
+      "Digital literacy: Learner manipulates digital devices to watch video clips showing dangerous places, objects and activities."
+     ],
+     "values": [
+      "Integrity: Learner develops discipline when cleaning working areas after an activity."
+     ],
+     "pcis": [
+      "Safety and Security: Learner enhances safety and security when able to identify strangers and knowing what to do when in contact with a stranger.",
+      "Disaster and risk reduction: Learner identifies safe places and activities in the school."
+     ],
+     "links": [
+      "Safety issues can be reinforced when learners carry out stretches in Creative Activities."
+     ],
+     "resources": "Approved curriculum support materials; Resources from local Environment (home and school); Stationery; Digital devices; Manilla Papers; Drawing materials; Clay soil/ plasticine; Water; Plastic bottles; Pictures or picture cut-outs /Newspaper cuttings/Photographs; Flash Cards; Charts; Crayons; Realia",
+     "assessment": "Observation; Aural questions; Oral question; Written tests; Self-assessment; Peer assessment; Projects; Observation schedule; Checklists; Rating scales; Rubrics; Questionnaires; Project",
+     "page": 221,
+     "source": {
+      "pages": [
+       231,
+       232
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "5.5",
+     "name": "Weather",
+     "lessons": 10,
+     "slo": [
+      "talk about different weather conditions",
+      "observe weather conditions in the immediate environment",
+      "appreciate different weather conditions in the environment"
+     ],
+     "exp": [
+      "identify weather symbols on weather chart",
+      "sing songs about weather conditions",
+      "recite poems and rhymes about weather conditions",
+      "draw different weather conditions",
+      "colour drawn pictures of different weather conditions",
+      "paint different weather conditions",
+      "paste weather cut-out on a wall ora chart",
+      "manipulate digital devices to watch video clips of different weather conditions"
+     ],
+     "kiq": [
+      "Why do we need rain and sun?"
+     ],
+     "competencies": [
+      "Communication: Learner develops speaking skills when talking about activities associated with different weather conditions."
+     ],
+     "values": [
+      "Respect: Learner takes turns in talking about activities associated with different weather conditions."
+     ],
+     "pcis": [
+      "Environmental education and climate change: Learner talks about different weather conditions."
+     ],
+     "links": [
+      "Weather conditions relates to matching and pairing weather symbols in Mathematical Activities."
+     ],
+     "resources": "Approved curriculum support materials; Resources from local Environment (home and school); Stationery; Digital devices; Manilla Papers; Drawing materials; Clay soil/ plasticine; Water; Plastic bottles; Pictures or picture cut-outs /Newspaper cuttings/Photographs; Flash Cards; Charts; Crayons; Realia",
+     "assessment": "Observation; Aural questions; Oral question; Written tests; Self-assessment; Peer assessment; Projects; Observation schedule; Checklists; Rating scales; Rubrics; Questionnaires; Project",
+     "page": 223,
+     "source": {
+      "pages": [
+       233,
+       234
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  }
+ ]
+}

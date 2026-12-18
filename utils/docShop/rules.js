@@ -19,7 +19,7 @@ const KIND_WORD = { scheme: "scheme of work", record: "record of work", lesson_p
 /* The levels a customer can choose. `library` = the built-in KICD designs fill the documents in. */
 const TYPES = [
   { key: "eight44", label: "Kenya 8-4-4 (primary / secondary)" },
-  { key: "primary", label: "Primary school (CBE Grades 1–6)" },
+  { key: "primary", label: "Pre-primary and primary (CBE PP1–Grade 6)" },
   { key: "junior", label: "Junior school (CBE Grades 7–9)" },
   { key: "senior", label: "Senior school (CBE Grades 10–12)" },
   { key: "ttc", label: "Teacher training college (DTE)" },

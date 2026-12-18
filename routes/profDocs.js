@@ -356,7 +356,7 @@ async function libraryList(ctx) {
   const school = await ctx.repo.listSchoolDesigns();
   // update 41: a copy of a retired key (g10-mathematics) still replaces its successor (g10-core-mathematics)
   const replaced = new Set(school.map((d) => d.base_key).filter(Boolean).map(LIB.canonicalKey));
-  const out = builtin.filter((d) => !replaced.has(d.key)).map((d) => ({ ...LIB.summarise(d), origin: "kicd", recommended: system === "cbe" ? !!band && d.grade >= band[0] && d.grade <= band[1] : true }));
+  const out = builtin.filter((d) => !replaced.has(d.key)).map((d) => ({ ...LIB.summarise(d), origin: "kicd", recommended: system === "cbe" ? !!band && d.grade != null && d.grade >= band[0] && d.grade <= band[1] : true }));
   for (const d of school) {
     const base = d.base_key ? LIB.builtinDesign(d.base_key) : null;
     out.push({ ...LIB.summarise({ key: schoolKey(d.id), grade: d.grade, level: d.level, subject: d.subject, category: base ? base.category : "", lessonsPerWeek: d.lessons_per_week, edition: d.edition || "School design", strands: d.strands }),
@@ -401,7 +401,7 @@ router.post("/approaches", async (req, res) => {
     const lessonP = {
       subject: clip(b.subject, 160), strand: clip(b.strand, 200), subStrand: clip(b.subStrand || b.topic, 200),
       slo: list(b.slo), exp: list(b.exp), kiq: list(b.kiq), resources: clip(b.resources, 400),
-      grade: toInt(b.grade, 0) || (design && design.grade) || G.gradeOf(clip(b.className, 120)) || null,
+      grade: toInt(b.grade) ?? (design && design.grade) ?? G.gradeOf(clip(b.className, 120)) ?? null,
     };
     // a plan with no outcomes yet: use the design's sub strand
     if (design && b.subNo && !lessonP.slo.length) {
@@ -512,7 +512,7 @@ router.get("/my/assignments", async (req, res) => {
     const lib = await libraryList(ctx);
     const out = list.map((a) => {
       const m = G.matchDesign(lib, { className: a.className, subject: a.subject });
-      return { ...a, designKey: m ? m.key : null, designLabel: m ? `${m.subject} · ${m.grade ? `Grade ${m.grade}` : m.system === "dte" ? "DTE (KICD)" : m.level || "School design"}` : null };
+      return { ...a, designKey: m ? m.key : null, designLabel: m ? `${m.subject} · ${m.grade === -1 ? "PP1" : m.grade === 0 ? "PP2" : m.grade != null ? `Grade ${m.grade}` : m.system === "dte" ? "DTE (KICD)" : m.level || "School design"}` : null };
     });
     res.json({ assignments: out });
   } catch (err) { fail(res, "ASSIGNMENTS", err, "Could not load your subjects"); }
@@ -537,7 +537,7 @@ router.post("/generate/scheme", async (req, res) => {
     const breaks = Array.isArray(b.breaks) ? b.breaks : (ctx.settings.breaks || []).filter((x) => x.term === term);
     const out = G.generateScheme({
       design, subNos: Array.isArray(b.subNos) ? b.subNos.slice(0, 200).map(String) : null, lessonsOverride: b.lessonsOverride,
-      weeks, lessonsPerWeek: toInt(b.lessonsPerWeek, design.lessonsPerWeek || 5), startWeek: toInt(b.startWeek, 1), breaks, defaults: ctx.format.defaults, format: ctx.format,
+      weeks, lessonsPerWeek: toInt(b.lessonsPerWeek, design.lessonsPerWeek || 5), startWeek: toInt(b.startWeek, 1), breaks, defaults: ctx.format.defaults, format: ctx.format, className: clip(b.className, 120),
       coursebook: String((b.header && b.header.coursebook) || b.coursebook || "").slice(0, 300), // update 47
     });
     res.json({ ...out, design: { key: design.key, subject: design.subject, grade: design.grade, edition: design.edition, lessonsPerWeek: design.lessonsPerWeek } });
@@ -606,7 +606,7 @@ router.post("/docs", async (req, res) => {
         }
         if (!seed.subStrand) return res.status(400).json({ message: "That sub strand is not in the design." });
       } else if (b.topic) seed = { subStrand: clip(b.topic, 200) };
-      rows = G.cleanPlan(G.lessonPlanFromRow(seed, ctx.format, { minutes: seedMinutes, subject, designKey: b.designKey ? String(b.designKey) : "", design: seedDesign, coursebook: clip((b.header && b.header.coursebook) || b.coursebook || "", 200) }));
+      rows = G.cleanPlan(G.lessonPlanFromRow(seed, ctx.format, { minutes: seedMinutes, subject, className, designKey: b.designKey ? String(b.designKey) : "", design: seedDesign, coursebook: clip((b.header && b.header.coursebook) || b.coursebook || "", 200) }));
       if (seed.subStrand) autoTitle = `${F.kindTitle(ctx.format, "lesson_plan")}: ${seed.subStrand} (${className})`;
     }
     const header = { ...cleanHeader(b.header, ctx.format), teacher: actor(req), subject, className };
@@ -676,7 +676,7 @@ router.post("/docs/:id/lesson-plan", async (req, res) => {
     let extra = {};
     const design = s.design_key ? await designFor(ctx, s.design_key) : null;
     if (design) for (const st of design.strands || []) for (const sb of st.subs || []) if (String(sb.no) === String(row.subNo)) extra = { competencies: sb.competencies, values: sb.values, pcis: sb.pcis, links: sb.links, pool: sb.exp, sloAll: sb.slo };
-    const plan = G.lessonPlanFromRow({ ...row, ...extra }, ctx.format, { minutes: lessonMinutesOf(ctx, design), subject: (design && design.subject) || s.subject, designKey: s.design_key || "" });
+    const plan = G.lessonPlanFromRow({ ...row, ...extra }, ctx.format, { minutes: lessonMinutesOf(ctx, design), subject: (design && design.subject) || s.subject, design, className: s.class_name, designKey: s.design_key || "" });
     plan.fields.week = String(row.week || ""); plan.fields.lessonNo = String(row.lesson || "");
     const id = await ctx.repo.insertDoc({
       teacher_id: ctx.me, teacher_name: actor(req), kind: "lesson_plan", format: s.format, subject_id: s.subject_id, subject: s.subject, class_id: s.class_id, class_name: s.class_name,

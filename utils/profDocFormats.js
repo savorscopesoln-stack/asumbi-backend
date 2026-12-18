@@ -210,7 +210,8 @@ const LIBRARY_TYPES = new Set(["primary", "junior", "senior", "ttc"]);
 // Education (DTE, Pre-Primary and Primary) designs for teacher training colleges.
 const TYPE_SYSTEM = { primary: "cbe", junior: "cbe", senior: "cbe", ttc: "dte" };
 // Library grade bands a type uses
-const TYPE_GRADES = { primary: [1, 6], junior: [7, 9], senior: [10, 12] };
+// Internal numeric identifiers: -1 = PP1, 0 = PP2. They are labels, not actual grade numbers.
+const TYPE_GRADES = { primary: [-1, 6], junior: [7, 9], senior: [10, 12] };
 
 const KINDS = { scheme: "Scheme of work", lesson_plan: "Lesson plan", record: "Record of work" };
 

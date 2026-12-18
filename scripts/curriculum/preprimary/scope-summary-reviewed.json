@@ -1,0 +1,3789 @@
+{
+  "status": "Summary pages visually reviewed only; detailed curriculum NOT verified and this is NOT an import file.",
+  "edition": "Revised 2024 as printed in user-provided PDFs; latest edition not established.",
+  "sources": {
+    "PP1": "/home/user/google_drive/download (7).pdf",
+    "PP2": "/home/user/google_drive/download (8).pdf"
+  },
+  "designs": [
+    {
+      "level": "PP1",
+      "area": "language",
+      "subject": "Language Activities",
+      "summary_page_range": [
+        16,
+        17
+      ],
+      "topic_count": 36,
+      "printed_total_lessons": 150,
+      "topics": [
+        {
+          "sequence": 1,
+          "logical_review_id": "1.1.1",
+          "printed_sub_strand_number": "1.1.1",
+          "title": "Greetings and farewell",
+          "suggested_lessons": 3,
+          "printed_group": "Greetings and Farewell",
+          "source_pdf_page": 16,
+          "source_crop_y": [
+            140,
+            157
+          ],
+          "skill_strand": "Listening and Speaking",
+          "printed_strand_number": "1.1"
+        },
+        {
+          "sequence": 2,
+          "logical_review_id": "1.1.2",
+          "printed_sub_strand_number": "1.1.2",
+          "title": "Time related greetings and farewell",
+          "suggested_lessons": 3,
+          "printed_group": "Greetings and Farewell",
+          "source_pdf_page": 16,
+          "source_crop_y": [
+            157,
+            177
+          ],
+          "skill_strand": "Listening and Speaking",
+          "printed_strand_number": "1.1"
+        },
+        {
+          "sequence": 3,
+          "logical_review_id": "1.2.1",
+          "printed_sub_strand_number": "1.2.1",
+          "title": "Reading readiness",
+          "suggested_lessons": 4,
+          "printed_group": "Greetings and Farewell",
+          "source_pdf_page": 16,
+          "source_crop_y": [
+            177,
+            197
+          ],
+          "skill_strand": "Reading",
+          "printed_strand_number": "1.2"
+        },
+        {
+          "sequence": 4,
+          "logical_review_id": "1.3.1",
+          "printed_sub_strand_number": "1.3.1",
+          "title": "Print awareness",
+          "suggested_lessons": 2,
+          "printed_group": "Greetings and Farewell",
+          "source_pdf_page": 16,
+          "source_crop_y": [
+            197,
+            212
+          ],
+          "skill_strand": "Writing",
+          "printed_strand_number": "1.3"
+        },
+        {
+          "sequence": 5,
+          "logical_review_id": "2.1.1",
+          "printed_sub_strand_number": "2.1.1",
+          "title": "Self awareness",
+          "suggested_lessons": 2,
+          "printed_group": "Myself",
+          "source_pdf_page": 16,
+          "source_crop_y": [
+            212,
+            228
+          ],
+          "skill_strand": "Listening and Speaking",
+          "printed_strand_number": "2.1"
+        },
+        {
+          "sequence": 6,
+          "logical_review_id": "2.1.2",
+          "printed_sub_strand_number": "2.1.2",
+          "title": "Listening for enjoyment",
+          "suggested_lessons": 3,
+          "printed_group": "Myself",
+          "source_pdf_page": 16,
+          "source_crop_y": [
+            228,
+            244
+          ],
+          "skill_strand": "Listening and Speaking",
+          "printed_strand_number": "2.1"
+        },
+        {
+          "sequence": 7,
+          "logical_review_id": "2.2.1",
+          "printed_sub_strand_number": "2.2.1",
+          "title": "Book handling",
+          "suggested_lessons": 2,
+          "printed_group": "Myself",
+          "source_pdf_page": 16,
+          "source_crop_y": [
+            244,
+            260
+          ],
+          "skill_strand": "Reading",
+          "printed_strand_number": "2.2"
+        },
+        {
+          "sequence": 8,
+          "logical_review_id": "2.2.2",
+          "printed_sub_strand_number": "2.2.2",
+          "title": "Reading posture",
+          "suggested_lessons": 2,
+          "printed_group": "Myself",
+          "source_pdf_page": 16,
+          "source_crop_y": [
+            260,
+            276
+          ],
+          "skill_strand": "Reading",
+          "printed_strand_number": "2.2"
+        },
+        {
+          "sequence": 9,
+          "logical_review_id": "2.3.1",
+          "printed_sub_strand_number": "2.3.1",
+          "title": "Writing posture",
+          "suggested_lessons": 2,
+          "printed_group": "Myself",
+          "source_pdf_page": 16,
+          "source_crop_y": [
+            276,
+            291
+          ],
+          "skill_strand": "Writing",
+          "printed_strand_number": "3.1",
+          "source_note": "Summary prints 3.1 Writing under 2.0 Myself; logical numbering used only to organise review."
+        },
+        {
+          "sequence": 10,
+          "logical_review_id": "2.3.2",
+          "printed_sub_strand_number": "2.3.2",
+          "title": "Pre-writing skills",
+          "suggested_lessons": 5,
+          "printed_group": "Myself",
+          "source_pdf_page": 16,
+          "source_crop_y": [
+            291,
+            307
+          ],
+          "skill_strand": "Writing",
+          "printed_strand_number": "3.1",
+          "source_note": "Summary prints 3.1 Writing under 2.0 Myself; logical numbering used only to organise review."
+        },
+        {
+          "sequence": 11,
+          "logical_review_id": "3.1.1",
+          "printed_sub_strand_number": "3.1.1",
+          "title": "Active listening",
+          "suggested_lessons": 3,
+          "printed_group": "My Family",
+          "source_pdf_page": 16,
+          "source_crop_y": [
+            307,
+            323
+          ],
+          "skill_strand": "Listening and Speaking",
+          "printed_strand_number": "3.1"
+        },
+        {
+          "sequence": 12,
+          "logical_review_id": "3.1.2",
+          "printed_sub_strand_number": "1.2",
+          "title": "Self-expression",
+          "suggested_lessons": 4,
+          "printed_group": "My Family",
+          "source_pdf_page": 16,
+          "source_crop_y": [
+            323,
+            339
+          ],
+          "skill_strand": "Listening and Speaking",
+          "printed_strand_number": "3.1",
+          "source_note": "Summary prints 1.2 Self-expression under 3.1 Listening and Speaking; logical numbering used only to organise review."
+        },
+        {
+          "sequence": 13,
+          "logical_review_id": "3.2.1",
+          "printed_sub_strand_number": "3.2.1",
+          "title": "Print awareness",
+          "suggested_lessons": 3,
+          "printed_group": "My Family",
+          "source_pdf_page": 16,
+          "source_crop_y": [
+            339,
+            354
+          ],
+          "skill_strand": "Reading",
+          "printed_strand_number": "3.2"
+        },
+        {
+          "sequence": 14,
+          "logical_review_id": "3.2.2",
+          "printed_sub_strand_number": "3.2.2",
+          "title": "Phonic awareness (a-e)",
+          "suggested_lessons": 5,
+          "printed_group": "My Family",
+          "source_pdf_page": 16,
+          "source_crop_y": [
+            354,
+            385
+          ],
+          "skill_strand": "Reading",
+          "printed_strand_number": "3.2"
+        },
+        {
+          "sequence": 15,
+          "logical_review_id": "3.3.1",
+          "printed_sub_strand_number": "3.3.1",
+          "title": "Eye-hand coordination",
+          "suggested_lessons": 2,
+          "printed_group": "My Family",
+          "source_pdf_page": 16,
+          "source_crop_y": [
+            385,
+            401
+          ],
+          "skill_strand": "Writing",
+          "printed_strand_number": "3.3"
+        },
+        {
+          "sequence": 16,
+          "logical_review_id": "3.3.2",
+          "printed_sub_strand_number": "3.3.2",
+          "title": "Writing readiness (a-e)",
+          "suggested_lessons": 5,
+          "printed_group": "My Family",
+          "source_pdf_page": 16,
+          "source_crop_y": [
+            401,
+            432
+          ],
+          "skill_strand": "Writing",
+          "printed_strand_number": "3.3"
+        },
+        {
+          "sequence": 17,
+          "logical_review_id": "4.1.1",
+          "printed_sub_strand_number": "4.1.1",
+          "title": "Naming",
+          "suggested_lessons": 3,
+          "printed_group": "My Home",
+          "source_pdf_page": 16,
+          "source_crop_y": [
+            432,
+            448
+          ],
+          "skill_strand": "Listening and Speaking",
+          "printed_strand_number": "4.1"
+        },
+        {
+          "sequence": 18,
+          "logical_review_id": "4.1.2",
+          "printed_sub_strand_number": "4.1.2",
+          "title": "Passing information",
+          "suggested_lessons": 3,
+          "printed_group": "My Home",
+          "source_pdf_page": 16,
+          "source_crop_y": [
+            448,
+            464
+          ],
+          "skill_strand": "Listening and Speaking",
+          "printed_strand_number": "4.1"
+        },
+        {
+          "sequence": 19,
+          "logical_review_id": "4.2.1",
+          "printed_sub_strand_number": "4.2.1",
+          "title": "Visual discrimination",
+          "suggested_lessons": 5,
+          "printed_group": "My Home",
+          "source_pdf_page": 16,
+          "source_crop_y": [
+            464,
+            479
+          ],
+          "skill_strand": "Reading",
+          "printed_strand_number": "4.2"
+        },
+        {
+          "sequence": 20,
+          "logical_review_id": "4.2.2",
+          "printed_sub_strand_number": "4.2.2",
+          "title": "Phonic awareness (f-i)",
+          "suggested_lessons": 6,
+          "printed_group": "My Home",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            79,
+            109
+          ],
+          "skill_strand": "Reading",
+          "printed_strand_number": "4.2"
+        },
+        {
+          "sequence": 21,
+          "logical_review_id": "4.3.1",
+          "printed_sub_strand_number": "4.3.1",
+          "title": "Writing letters representing sounds",
+          "suggested_lessons": 6,
+          "printed_group": "My Home",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            109,
+            125
+          ],
+          "skill_strand": "Writing",
+          "printed_strand_number": "4.3"
+        },
+        {
+          "sequence": 22,
+          "logical_review_id": "5.1.1",
+          "printed_sub_strand_number": "5.1.1",
+          "title": "Environmental awareness",
+          "suggested_lessons": 4,
+          "printed_group": "My Neighbourhood",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            125,
+            145
+          ],
+          "skill_strand": "Listening and Speaking",
+          "printed_strand_number": "5.1"
+        },
+        {
+          "sequence": 23,
+          "logical_review_id": "5.1.2",
+          "printed_sub_strand_number": "5.1.2",
+          "title": "Auditory discrimination",
+          "suggested_lessons": 5,
+          "printed_group": "My Neighbourhood",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            145,
+            165
+          ],
+          "skill_strand": "Listening and Speaking",
+          "printed_strand_number": "5.1"
+        },
+        {
+          "sequence": 24,
+          "logical_review_id": "5.1.3",
+          "printed_sub_strand_number": "5.1.3",
+          "title": "Audience awareness",
+          "suggested_lessons": 3,
+          "printed_group": "My Neighbourhood",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            165,
+            185
+          ],
+          "skill_strand": "Listening and Speaking",
+          "printed_strand_number": "5.1"
+        },
+        {
+          "sequence": 25,
+          "logical_review_id": "5.2.1",
+          "printed_sub_strand_number": "5.2.1",
+          "title": "Visual memory",
+          "suggested_lessons": 3,
+          "printed_group": "My Neighbourhood",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            185,
+            204
+          ],
+          "skill_strand": "Reading",
+          "printed_strand_number": "5.2"
+        },
+        {
+          "sequence": 26,
+          "logical_review_id": "5.2.2",
+          "printed_sub_strand_number": "5.2.2",
+          "title": "Phonic awareness (k-r)",
+          "suggested_lessons": 8,
+          "printed_group": "My Neighbourhood",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            204,
+            235
+          ],
+          "skill_strand": "Reading",
+          "printed_strand_number": "5.2"
+        },
+        {
+          "sequence": 27,
+          "logical_review_id": "5.3.1",
+          "printed_sub_strand_number": "5.3.1",
+          "title": "Pattern writing",
+          "suggested_lessons": 2,
+          "printed_group": "My Neighbourhood",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            235,
+            255
+          ],
+          "skill_strand": "Writing",
+          "printed_strand_number": "5.3"
+        },
+        {
+          "sequence": 28,
+          "logical_review_id": "5.3.2",
+          "printed_sub_strand_number": "5.3.2",
+          "title": "Writing letters representing sounds (k-r)",
+          "suggested_lessons": 8,
+          "printed_group": "My Neighbourhood",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            255,
+            275
+          ],
+          "skill_strand": "Writing",
+          "printed_strand_number": "5.3"
+        },
+        {
+          "sequence": 29,
+          "logical_review_id": "6.1.1",
+          "printed_sub_strand_number": "6.1.1",
+          "title": "Auditory memory",
+          "suggested_lessons": 3,
+          "printed_group": "My School",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            275,
+            294
+          ],
+          "skill_strand": "Listening and Speaking",
+          "printed_strand_number": "6.1"
+        },
+        {
+          "sequence": 30,
+          "logical_review_id": "6.2.1",
+          "printed_sub_strand_number": "6.2.1",
+          "title": "Phonic awareness (s-z)",
+          "suggested_lessons": 8,
+          "printed_group": "My School",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            294,
+            314
+          ],
+          "skill_strand": "Reading",
+          "printed_strand_number": "6.2"
+        },
+        {
+          "sequence": 31,
+          "logical_review_id": "6.2.2",
+          "printed_sub_strand_number": "6.2.2",
+          "title": "Articulation of letter sounds (vowel sounds a,e,i,o,u)",
+          "suggested_lessons": 3,
+          "printed_group": "My School",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            314,
+            345
+          ],
+          "skill_strand": "Reading",
+          "printed_strand_number": "6.2"
+        },
+        {
+          "sequence": 32,
+          "logical_review_id": "6.2.3",
+          "printed_sub_strand_number": "6.2.3",
+          "title": "Letter recognition",
+          "suggested_lessons": 8,
+          "printed_group": "My School",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            345,
+            365
+          ],
+          "skill_strand": "Reading",
+          "printed_strand_number": "6.2"
+        },
+        {
+          "sequence": 33,
+          "logical_review_id": "6.2.4",
+          "printed_sub_strand_number": "6.2.4",
+          "title": "Picture reading",
+          "suggested_lessons": 1,
+          "printed_group": "My School",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            365,
+            384
+          ],
+          "skill_strand": "Reading",
+          "printed_strand_number": "6.2"
+        },
+        {
+          "sequence": 34,
+          "logical_review_id": "6.3.1",
+          "printed_sub_strand_number": "6.3.1",
+          "title": "Writing letters representing sounds (s-z)",
+          "suggested_lessons": 8,
+          "printed_group": "My School",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            384,
+            404
+          ],
+          "skill_strand": "Writing",
+          "printed_strand_number": "6.3"
+        },
+        {
+          "sequence": 35,
+          "logical_review_id": "6.3.2",
+          "printed_sub_strand_number": "6.3.2",
+          "title": "Letter formation",
+          "suggested_lessons": 8,
+          "printed_group": "My School",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            404,
+            424
+          ],
+          "skill_strand": "Writing",
+          "printed_strand_number": "6.3"
+        },
+        {
+          "sequence": 36,
+          "logical_review_id": "6.3.3",
+          "printed_sub_strand_number": "6.3.3",
+          "title": "Writing practice",
+          "suggested_lessons": 5,
+          "printed_group": "My School",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            424,
+            444
+          ],
+          "skill_strand": "Writing",
+          "printed_strand_number": "6.3"
+        }
+      ]
+    },
+    {
+      "level": "PP1",
+      "area": "math",
+      "subject": "Mathematical Activities",
+      "summary_page_range": [
+        106
+      ],
+      "topic_count": 17,
+      "printed_total_lessons": 150,
+      "topics": [
+        {
+          "sequence": 1,
+          "logical_review_id": "1.1",
+          "printed_sub_strand_number": "1.1",
+          "title": "Sorting and Grouping",
+          "suggested_lessons": 8,
+          "printed_group": "Pre-Number Activities",
+          "source_pdf_page": 106,
+          "source_crop_y": [
+            109,
+            125
+          ]
+        },
+        {
+          "sequence": 2,
+          "logical_review_id": "1.2",
+          "printed_sub_strand_number": "1.2",
+          "title": "Matching and Pairing",
+          "suggested_lessons": 8,
+          "printed_group": "Pre-Number Activities",
+          "source_pdf_page": 106,
+          "source_crop_y": [
+            125,
+            141
+          ]
+        },
+        {
+          "sequence": 3,
+          "logical_review_id": "1.3",
+          "printed_sub_strand_number": "1.3",
+          "title": "Ordering",
+          "suggested_lessons": 8,
+          "printed_group": "Pre-Number Activities",
+          "source_pdf_page": 106,
+          "source_crop_y": [
+            141,
+            156
+          ]
+        },
+        {
+          "sequence": 4,
+          "logical_review_id": "1.4",
+          "printed_sub_strand_number": "1.4",
+          "title": "Patterns",
+          "suggested_lessons": 8,
+          "printed_group": "Pre-Number Activities",
+          "source_pdf_page": 106,
+          "source_crop_y": [
+            156,
+            172
+          ]
+        },
+        {
+          "sequence": 5,
+          "logical_review_id": "2.1",
+          "printed_sub_strand_number": "2.1",
+          "title": "Rote Counting",
+          "suggested_lessons": 8,
+          "printed_group": "Numbers",
+          "source_pdf_page": 106,
+          "source_crop_y": [
+            172,
+            188
+          ]
+        },
+        {
+          "sequence": 6,
+          "logical_review_id": "2.2",
+          "printed_sub_strand_number": "2.2",
+          "title": "Number Recognition",
+          "suggested_lessons": 10,
+          "printed_group": "Numbers",
+          "source_pdf_page": 106,
+          "source_crop_y": [
+            188,
+            203
+          ]
+        },
+        {
+          "sequence": 7,
+          "logical_review_id": "2.3",
+          "printed_sub_strand_number": "2.3",
+          "title": "Counting Concrete Objects",
+          "suggested_lessons": 10,
+          "printed_group": "Numbers",
+          "source_pdf_page": 106,
+          "source_crop_y": [
+            203,
+            219
+          ]
+        },
+        {
+          "sequence": 8,
+          "logical_review_id": "2.4",
+          "printed_sub_strand_number": "2.4",
+          "title": "Number Sequencing",
+          "suggested_lessons": 10,
+          "printed_group": "Numbers",
+          "source_pdf_page": 106,
+          "source_crop_y": [
+            219,
+            235
+          ]
+        },
+        {
+          "sequence": 9,
+          "logical_review_id": "2.5",
+          "printed_sub_strand_number": "2.5",
+          "title": "Number Writing",
+          "suggested_lessons": 10,
+          "printed_group": "Numbers",
+          "source_pdf_page": 106,
+          "source_crop_y": [
+            235,
+            250
+          ]
+        },
+        {
+          "sequence": 10,
+          "logical_review_id": "3.1",
+          "printed_sub_strand_number": "3.1",
+          "title": "Sides of Objects",
+          "suggested_lessons": 10,
+          "printed_group": "Measurement",
+          "source_pdf_page": 106,
+          "source_crop_y": [
+            250,
+            266
+          ]
+        },
+        {
+          "sequence": 11,
+          "logical_review_id": "3.2",
+          "printed_sub_strand_number": "3.2",
+          "title": "Mass (Heavy and Light)",
+          "suggested_lessons": 10,
+          "printed_group": "Measurement",
+          "source_pdf_page": 106,
+          "source_crop_y": [
+            266,
+            282
+          ]
+        },
+        {
+          "sequence": 12,
+          "logical_review_id": "3.3",
+          "printed_sub_strand_number": "3.3",
+          "title": "Capacity (how much a container can hold)",
+          "suggested_lessons": 10,
+          "printed_group": "Measurement",
+          "source_pdf_page": 106,
+          "source_crop_y": [
+            282,
+            298
+          ]
+        },
+        {
+          "sequence": 13,
+          "logical_review_id": "3.4",
+          "printed_sub_strand_number": "3.4",
+          "title": "Time (Daily Routines)",
+          "suggested_lessons": 10,
+          "printed_group": "Measurement",
+          "source_pdf_page": 106,
+          "source_crop_y": [
+            298,
+            313
+          ]
+        },
+        {
+          "sequence": 14,
+          "logical_review_id": "3.5",
+          "printed_sub_strand_number": "3.5",
+          "title": "Money (Kenyan currency -Ksh.1 coins)",
+          "suggested_lessons": 10,
+          "printed_group": "Measurement",
+          "source_pdf_page": 106,
+          "source_crop_y": [
+            313,
+            329
+          ]
+        },
+        {
+          "sequence": 15,
+          "logical_review_id": "3.6",
+          "printed_sub_strand_number": "3.6",
+          "title": "Area (Surface of Objects)",
+          "suggested_lessons": 10,
+          "printed_group": "Measurement",
+          "source_pdf_page": 106,
+          "source_crop_y": [
+            329,
+            345
+          ]
+        },
+        {
+          "sequence": 16,
+          "logical_review_id": "4.1",
+          "printed_sub_strand_number": "4.1",
+          "title": "Lines",
+          "suggested_lessons": 4,
+          "printed_group": "Geometry",
+          "source_pdf_page": 106,
+          "source_crop_y": [
+            345,
+            360
+          ]
+        },
+        {
+          "sequence": 17,
+          "logical_review_id": "4.2",
+          "printed_sub_strand_number": "4.2",
+          "title": "Shapes",
+          "suggested_lessons": 6,
+          "printed_group": "Geometry",
+          "source_pdf_page": 106,
+          "source_crop_y": [
+            360,
+            376
+          ]
+        }
+      ]
+    },
+    {
+      "level": "PP1",
+      "area": "creative",
+      "subject": "Creative Activities",
+      "summary_page_range": [
+        148
+      ],
+      "topic_count": 9,
+      "printed_total_lessons": 180,
+      "topics": [
+        {
+          "sequence": 1,
+          "logical_review_id": "1.1",
+          "printed_sub_strand_number": "1.1",
+          "title": "Scribbling",
+          "suggested_lessons": 15,
+          "printed_group": "Myself",
+          "source_pdf_page": 148,
+          "source_crop_y": [
+            109,
+            125
+          ]
+        },
+        {
+          "sequence": 2,
+          "logical_review_id": "1.2",
+          "printed_sub_strand_number": "1.2",
+          "title": "Printing",
+          "suggested_lessons": 20,
+          "printed_group": "Myself",
+          "source_pdf_page": 148,
+          "source_crop_y": [
+            125,
+            141
+          ]
+        },
+        {
+          "sequence": 3,
+          "logical_review_id": "2.1",
+          "printed_sub_strand_number": "2.1",
+          "title": "Colouring",
+          "suggested_lessons": 20,
+          "printed_group": "My Family",
+          "source_pdf_page": 148,
+          "source_crop_y": [
+            141,
+            157
+          ]
+        },
+        {
+          "sequence": 4,
+          "logical_review_id": "2.2",
+          "printed_sub_strand_number": "2.2",
+          "title": "Joining dots",
+          "suggested_lessons": 20,
+          "printed_group": "My Family",
+          "source_pdf_page": 148,
+          "source_crop_y": [
+            157,
+            172
+          ]
+        },
+        {
+          "sequence": 5,
+          "logical_review_id": "3.1",
+          "printed_sub_strand_number": "3.1",
+          "title": "Modelling",
+          "suggested_lessons": 20,
+          "printed_group": "My Home",
+          "source_pdf_page": 148,
+          "source_crop_y": [
+            172,
+            188
+          ]
+        },
+        {
+          "sequence": 6,
+          "logical_review_id": "3.2",
+          "printed_sub_strand_number": "3.2",
+          "title": "Musical sounds",
+          "suggested_lessons": 20,
+          "printed_group": "My Home",
+          "source_pdf_page": 148,
+          "source_crop_y": [
+            188,
+            204
+          ]
+        },
+        {
+          "sequence": 7,
+          "logical_review_id": "4.1",
+          "printed_sub_strand_number": "4.1",
+          "title": "Crawling and Bending",
+          "suggested_lessons": 25,
+          "printed_group": "My School",
+          "source_pdf_page": 148,
+          "source_crop_y": [
+            204,
+            219
+          ]
+        },
+        {
+          "sequence": 8,
+          "logical_review_id": "4.2",
+          "printed_sub_strand_number": "4.2",
+          "title": "Singing game",
+          "suggested_lessons": 20,
+          "printed_group": "My School",
+          "source_pdf_page": 148,
+          "source_crop_y": [
+            219,
+            235
+          ]
+        },
+        {
+          "sequence": 9,
+          "logical_review_id": "4.3",
+          "printed_sub_strand_number": "4.3",
+          "title": "Water play",
+          "suggested_lessons": 20,
+          "printed_group": "My School",
+          "source_pdf_page": 148,
+          "source_crop_y": [
+            235,
+            251
+          ]
+        }
+      ]
+    },
+    {
+      "level": "PP1",
+      "area": "environmental",
+      "subject": "Environmental Activities",
+      "summary_page_range": [
+        176
+      ],
+      "topic_count": 14,
+      "printed_total_lessons": 154,
+      "topics": [
+        {
+          "sequence": 1,
+          "logical_review_id": "1.1",
+          "printed_sub_strand_number": "1.1",
+          "title": "Self-awareness",
+          "suggested_lessons": 10,
+          "printed_group": "Myself",
+          "source_pdf_page": 176,
+          "source_crop_y": [
+            125,
+            140
+          ]
+        },
+        {
+          "sequence": 2,
+          "logical_review_id": "1.2",
+          "printed_sub_strand_number": "1.2",
+          "title": "External Body Parts",
+          "suggested_lessons": 12,
+          "printed_group": "Myself",
+          "source_pdf_page": 176,
+          "source_crop_y": [
+            140,
+            156
+          ]
+        },
+        {
+          "sequence": 3,
+          "logical_review_id": "1.3",
+          "printed_sub_strand_number": "1.3",
+          "title": "Handwashing",
+          "suggested_lessons": 10,
+          "printed_group": "Myself",
+          "source_pdf_page": 176,
+          "source_crop_y": [
+            156,
+            172
+          ]
+        },
+        {
+          "sequence": 4,
+          "logical_review_id": "1.4",
+          "printed_sub_strand_number": "1.4",
+          "title": "Brushing Teeth",
+          "suggested_lessons": 10,
+          "printed_group": "Myself",
+          "source_pdf_page": 176,
+          "source_crop_y": [
+            172,
+            188
+          ]
+        },
+        {
+          "sequence": 5,
+          "logical_review_id": "2.1",
+          "printed_sub_strand_number": "2.1",
+          "title": "Family Members",
+          "suggested_lessons": 12,
+          "printed_group": "My Family",
+          "source_pdf_page": 176,
+          "source_crop_y": [
+            188,
+            204
+          ]
+        },
+        {
+          "sequence": 6,
+          "logical_review_id": "2.2",
+          "printed_sub_strand_number": "2.2",
+          "title": "Feeding",
+          "suggested_lessons": 12,
+          "printed_group": "My Family",
+          "source_pdf_page": 176,
+          "source_crop_y": [
+            204,
+            220
+          ]
+        },
+        {
+          "sequence": 7,
+          "logical_review_id": "3.1",
+          "printed_sub_strand_number": "3.1",
+          "title": "Utensils Used at Home",
+          "suggested_lessons": 12,
+          "printed_group": "My Home",
+          "source_pdf_page": 176,
+          "source_crop_y": [
+            220,
+            236
+          ]
+        },
+        {
+          "sequence": 8,
+          "logical_review_id": "3.2",
+          "printed_sub_strand_number": "3.2",
+          "title": "Furniture Used at Home",
+          "suggested_lessons": 10,
+          "printed_group": "My Home",
+          "source_pdf_page": 176,
+          "source_crop_y": [
+            236,
+            251
+          ]
+        },
+        {
+          "sequence": 9,
+          "logical_review_id": "4.1",
+          "printed_sub_strand_number": "4.1",
+          "title": "Classmates",
+          "suggested_lessons": 10,
+          "printed_group": "My Neighbourhood",
+          "source_pdf_page": 176,
+          "source_crop_y": [
+            251,
+            267
+          ]
+        },
+        {
+          "sequence": 10,
+          "logical_review_id": "4.2",
+          "printed_sub_strand_number": "4.2",
+          "title": "Friends",
+          "suggested_lessons": 10,
+          "printed_group": "My Neighbourhood",
+          "source_pdf_page": 176,
+          "source_crop_y": [
+            267,
+            283
+          ]
+        },
+        {
+          "sequence": 11,
+          "logical_review_id": "4.3",
+          "printed_sub_strand_number": "4.3",
+          "title": "Parts of a Plant",
+          "suggested_lessons": 10,
+          "printed_group": "My Neighbourhood",
+          "source_pdf_page": 176,
+          "source_crop_y": [
+            283,
+            298
+          ]
+        },
+        {
+          "sequence": 12,
+          "logical_review_id": "5.1",
+          "printed_sub_strand_number": "5.1",
+          "title": "My Class",
+          "suggested_lessons": 10,
+          "printed_group": "My School",
+          "source_pdf_page": 176,
+          "source_crop_y": [
+            298,
+            314
+          ]
+        },
+        {
+          "sequence": 13,
+          "logical_review_id": "5.2",
+          "printed_sub_strand_number": "5.2",
+          "title": "Care for My Class",
+          "suggested_lessons": 12,
+          "printed_group": "My School",
+          "source_pdf_page": 176,
+          "source_crop_y": [
+            314,
+            330
+          ]
+        },
+        {
+          "sequence": 14,
+          "logical_review_id": "5.3",
+          "printed_sub_strand_number": "5.3",
+          "title": "Cleanliness",
+          "suggested_lessons": 14,
+          "printed_group": "My School",
+          "source_pdf_page": 176,
+          "source_crop_y": [
+            330,
+            345
+          ]
+        }
+      ]
+    },
+    {
+      "level": "PP1",
+      "area": "cre",
+      "subject": "Christian Religious Education",
+      "summary_page_range": [
+        202
+      ],
+      "topic_count": 12,
+      "printed_total_lessons": 90,
+      "topics": [
+        {
+          "sequence": 1,
+          "logical_review_id": "1.1",
+          "printed_sub_strand_number": "1.1",
+          "title": "Our God",
+          "suggested_lessons": 7,
+          "printed_group": "Creation",
+          "source_pdf_page": 202,
+          "source_crop_y": [
+            113,
+            128
+          ]
+        },
+        {
+          "sequence": 2,
+          "logical_review_id": "1.2",
+          "printed_sub_strand_number": "1.2",
+          "title": "God Our Creator",
+          "suggested_lessons": 8,
+          "printed_group": "Creation",
+          "source_pdf_page": 202,
+          "source_crop_y": [
+            128,
+            144
+          ]
+        },
+        {
+          "sequence": 3,
+          "logical_review_id": "1.3",
+          "printed_sub_strand_number": "1.3",
+          "title": "God our Loving Father",
+          "suggested_lessons": 8,
+          "printed_group": "Creation",
+          "source_pdf_page": 202,
+          "source_crop_y": [
+            144,
+            160
+          ]
+        },
+        {
+          "sequence": 4,
+          "logical_review_id": "2.1",
+          "printed_sub_strand_number": "2.1",
+          "title": "A Holy Book",
+          "suggested_lessons": 7,
+          "printed_group": "The Bible",
+          "source_pdf_page": 202,
+          "source_crop_y": [
+            160,
+            175
+          ]
+        },
+        {
+          "sequence": 5,
+          "logical_review_id": "2.2",
+          "printed_sub_strand_number": "2.2",
+          "title": "David and Goliath",
+          "suggested_lessons": 6,
+          "printed_group": "The Bible",
+          "source_pdf_page": 202,
+          "source_crop_y": [
+            175,
+            191
+          ]
+        },
+        {
+          "sequence": 6,
+          "logical_review_id": "3.1",
+          "printed_sub_strand_number": "3.1",
+          "title": "The Birth of Jesus Christ",
+          "suggested_lessons": 8,
+          "printed_group": "The Life of Jesus Christ",
+          "source_pdf_page": 202,
+          "source_crop_y": [
+            191,
+            207
+          ]
+        },
+        {
+          "sequence": 7,
+          "logical_review_id": "3.2",
+          "printed_sub_strand_number": "3.2",
+          "title": "The Wise Men",
+          "suggested_lessons": 7,
+          "printed_group": "The Life of Jesus Christ",
+          "source_pdf_page": 202,
+          "source_crop_y": [
+            207,
+            223
+          ]
+        },
+        {
+          "sequence": 8,
+          "logical_review_id": "4.1",
+          "printed_sub_strand_number": "4.1",
+          "title": "Love for God",
+          "suggested_lessons": 7,
+          "printed_group": "Christian Values",
+          "source_pdf_page": 202,
+          "source_crop_y": [
+            223,
+            238
+          ]
+        },
+        {
+          "sequence": 9,
+          "logical_review_id": "4.2",
+          "printed_sub_strand_number": "4.2",
+          "title": "Love for Neighbour",
+          "suggested_lessons": 9,
+          "printed_group": "Christian Values",
+          "source_pdf_page": 202,
+          "source_crop_y": [
+            238,
+            254
+          ]
+        },
+        {
+          "sequence": 10,
+          "logical_review_id": "4.3",
+          "printed_sub_strand_number": "4.3",
+          "title": "Sharing with Others",
+          "suggested_lessons": 8,
+          "printed_group": "Christian Values",
+          "source_pdf_page": 202,
+          "source_crop_y": [
+            254,
+            270
+          ]
+        },
+        {
+          "sequence": 11,
+          "logical_review_id": "5.1",
+          "printed_sub_strand_number": "5.1",
+          "title": "A house of God",
+          "suggested_lessons": 7,
+          "printed_group": "The Church",
+          "source_pdf_page": 202,
+          "source_crop_y": [
+            270,
+            285
+          ]
+        },
+        {
+          "sequence": 12,
+          "logical_review_id": "5.2",
+          "printed_sub_strand_number": "5.2",
+          "title": "Church Activities",
+          "suggested_lessons": 8,
+          "printed_group": "The Church",
+          "source_pdf_page": 202,
+          "source_crop_y": [
+            285,
+            301
+          ]
+        }
+      ]
+    },
+    {
+      "level": "PP1",
+      "area": "hre",
+      "subject": "Hindu Religious Education",
+      "summary_page_range": [
+        224
+      ],
+      "topic_count": 16,
+      "printed_total_lessons": 90,
+      "topics": [
+        {
+          "sequence": 1,
+          "logical_review_id": "1.1",
+          "printed_sub_strand_number": "1.1",
+          "title": "Myself",
+          "suggested_lessons": 4,
+          "printed_group": "Creation",
+          "source_pdf_page": 224,
+          "source_crop_y": [
+            125,
+            140
+          ]
+        },
+        {
+          "sequence": 2,
+          "logical_review_id": "1.2",
+          "printed_sub_strand_number": "1.2",
+          "title": "My family",
+          "suggested_lessons": 4,
+          "printed_group": "Creation",
+          "source_pdf_page": 224,
+          "source_crop_y": [
+            140,
+            156
+          ]
+        },
+        {
+          "sequence": 3,
+          "logical_review_id": "1.3",
+          "printed_sub_strand_number": "1.3",
+          "title": "My surrounding Environment",
+          "suggested_lessons": 6,
+          "printed_group": "Creation",
+          "source_pdf_page": 224,
+          "source_crop_y": [
+            156,
+            172
+          ]
+        },
+        {
+          "sequence": 4,
+          "logical_review_id": "2.1",
+          "printed_sub_strand_number": "2.1",
+          "title": "Enlightened Beings",
+          "suggested_lessons": 5,
+          "printed_group": "Manifestations of Paramatma",
+          "source_pdf_page": 224,
+          "source_crop_y": [
+            172,
+            187
+          ]
+        },
+        {
+          "sequence": 5,
+          "logical_review_id": "2.2",
+          "printed_sub_strand_number": "2.2",
+          "title": "Paramatma as Trimurti",
+          "suggested_lessons": 6,
+          "printed_group": "Manifestations of Paramatma",
+          "source_pdf_page": 224,
+          "source_crop_y": [
+            187,
+            203
+          ]
+        },
+        {
+          "sequence": 6,
+          "logical_review_id": "3.1",
+          "printed_sub_strand_number": "3.1",
+          "title": "Names of Scriptures",
+          "suggested_lessons": 6,
+          "printed_group": "Scriptures",
+          "source_pdf_page": 224,
+          "source_crop_y": [
+            203,
+            219
+          ]
+        },
+        {
+          "sequence": 7,
+          "logical_review_id": "3.2",
+          "printed_sub_strand_number": "3.2",
+          "title": "Role of Scriptures",
+          "suggested_lessons": 5,
+          "printed_group": "Scriptures",
+          "source_pdf_page": 224,
+          "source_crop_y": [
+            219,
+            234
+          ]
+        },
+        {
+          "sequence": 8,
+          "logical_review_id": "3.3",
+          "printed_sub_strand_number": "3.3",
+          "title": "Placement of Scriptures",
+          "suggested_lessons": 6,
+          "printed_group": "Scriptures",
+          "source_pdf_page": 224,
+          "source_crop_y": [
+            234,
+            250
+          ]
+        },
+        {
+          "sequence": 9,
+          "logical_review_id": "4.1",
+          "printed_sub_strand_number": "4.1",
+          "title": "Basic Chants",
+          "suggested_lessons": 8,
+          "printed_group": "Worship",
+          "source_pdf_page": 224,
+          "source_crop_y": [
+            250,
+            266
+          ]
+        },
+        {
+          "sequence": 10,
+          "logical_review_id": "4.2",
+          "printed_sub_strand_number": "4.2",
+          "title": "Protocols in Worship",
+          "suggested_lessons": 6,
+          "printed_group": "Worship",
+          "source_pdf_page": 224,
+          "source_crop_y": [
+            266,
+            281
+          ]
+        },
+        {
+          "sequence": 11,
+          "logical_review_id": "5.1",
+          "printed_sub_strand_number": "5.1",
+          "title": "General Etiquettes",
+          "suggested_lessons": 6,
+          "printed_group": "Sadachaar",
+          "source_pdf_page": 224,
+          "source_crop_y": [
+            281,
+            297
+          ]
+        },
+        {
+          "sequence": 12,
+          "logical_review_id": "5.2",
+          "printed_sub_strand_number": "5.2",
+          "title": "Practice Gratitude",
+          "suggested_lessons": 5,
+          "printed_group": "Sadachaar",
+          "source_pdf_page": 224,
+          "source_crop_y": [
+            297,
+            313
+          ]
+        },
+        {
+          "sequence": 13,
+          "logical_review_id": "5.3",
+          "printed_sub_strand_number": "5.3",
+          "title": "Sewa (Selfless service)",
+          "suggested_lessons": 6,
+          "printed_group": "Sadachaar",
+          "source_pdf_page": 224,
+          "source_crop_y": [
+            313,
+            328
+          ]
+        },
+        {
+          "sequence": 14,
+          "logical_review_id": "6.1",
+          "printed_sub_strand_number": "6.1",
+          "title": "Basic concepts of Yoga",
+          "suggested_lessons": 5,
+          "printed_group": "Yoga",
+          "source_pdf_page": 224,
+          "source_crop_y": [
+            328,
+            344
+          ]
+        },
+        {
+          "sequence": 15,
+          "logical_review_id": "6.2",
+          "printed_sub_strand_number": "6.2",
+          "title": "Body parts and postures",
+          "suggested_lessons": 6,
+          "printed_group": "Yoga",
+          "source_pdf_page": 224,
+          "source_crop_y": [
+            344,
+            359
+          ]
+        },
+        {
+          "sequence": 16,
+          "logical_review_id": "6.3",
+          "printed_sub_strand_number": "6.3",
+          "title": "Simple Postures",
+          "suggested_lessons": 6,
+          "printed_group": "Yoga",
+          "source_pdf_page": 224,
+          "source_crop_y": [
+            359,
+            375
+          ]
+        }
+      ]
+    },
+    {
+      "level": "PP1",
+      "area": "ire",
+      "subject": "Islamic Religious Education",
+      "summary_page_range": [
+        253
+      ],
+      "topic_count": 14,
+      "printed_total_lessons": 90,
+      "topics": [
+        {
+          "sequence": 1,
+          "logical_review_id": "1.1",
+          "printed_sub_strand_number": "1.1",
+          "title": "Handling of the Holy Qur’an",
+          "suggested_lessons": 6,
+          "printed_group": "Qur’an",
+          "source_pdf_page": 253,
+          "source_crop_y": [
+            118,
+            134
+          ]
+        },
+        {
+          "sequence": 2,
+          "logical_review_id": "1.2",
+          "printed_sub_strand_number": "1.2",
+          "title": "The Arabic alphabet with vowels",
+          "suggested_lessons": 19,
+          "printed_group": "Qur’an",
+          "source_pdf_page": 253,
+          "source_crop_y": [
+            134,
+            149
+          ]
+        },
+        {
+          "sequence": 3,
+          "logical_review_id": "2.1",
+          "printed_sub_strand_number": "2.1",
+          "title": "Belief in Allah: (Oneness of Allah )",
+          "suggested_lessons": 6,
+          "printed_group": "Pillars of Iman",
+          "source_pdf_page": 253,
+          "source_crop_y": [
+            149,
+            165
+          ]
+        },
+        {
+          "sequence": 4,
+          "logical_review_id": "2.2",
+          "printed_sub_strand_number": "2.2",
+          "title": "Belief in Allah: (Allah’s Creation)",
+          "suggested_lessons": 6,
+          "printed_group": "Pillars of Iman",
+          "source_pdf_page": 253,
+          "source_crop_y": [
+            165,
+            181
+          ]
+        },
+        {
+          "sequence": 5,
+          "logical_review_id": "2.3",
+          "printed_sub_strand_number": "2.3",
+          "title": "Belief in Allah: Allah’s Creation (My family)",
+          "suggested_lessons": 5,
+          "printed_group": "Pillars of Iman",
+          "source_pdf_page": 253,
+          "source_crop_y": [
+            181,
+            212
+          ]
+        },
+        {
+          "sequence": 6,
+          "logical_review_id": "3.1",
+          "printed_sub_strand_number": "3.1",
+          "title": "Pillars of Islam",
+          "suggested_lessons": 4,
+          "printed_group": "Devotional Acts",
+          "source_pdf_page": 253,
+          "source_crop_y": [
+            212,
+            227
+          ]
+        },
+        {
+          "sequence": 7,
+          "logical_review_id": "3.2",
+          "printed_sub_strand_number": "3.2",
+          "title": "Shahadah",
+          "suggested_lessons": 3,
+          "printed_group": "Devotional Acts",
+          "source_pdf_page": 253,
+          "source_crop_y": [
+            227,
+            243
+          ]
+        },
+        {
+          "sequence": 8,
+          "logical_review_id": "4.1.1",
+          "printed_sub_strand_number": "4.1.1",
+          "title": "Islamic etiquette ( greetings)",
+          "suggested_lessons": 3,
+          "printed_group": "Akhlaq (Moral Teachings)",
+          "source_pdf_page": 253,
+          "source_crop_y": [
+            243,
+            259
+          ]
+        },
+        {
+          "sequence": 9,
+          "logical_review_id": "4.1.2",
+          "printed_sub_strand_number": "4.1.2",
+          "title": "Toileting",
+          "suggested_lessons": 6,
+          "printed_group": "Akhlaq (Moral Teachings)",
+          "source_pdf_page": 253,
+          "source_crop_y": [
+            259,
+            274
+          ]
+        },
+        {
+          "sequence": 10,
+          "logical_review_id": "4.1.3",
+          "printed_sub_strand_number": "4.1.3",
+          "title": "Sneezing",
+          "suggested_lessons": 3,
+          "printed_group": "Akhlaq (Moral Teachings)",
+          "source_pdf_page": 253,
+          "source_crop_y": [
+            274,
+            290
+          ]
+        },
+        {
+          "sequence": 11,
+          "logical_review_id": "4.2.1",
+          "printed_sub_strand_number": "4.2.1",
+          "title": "Islamic phrases",
+          "suggested_lessons": 12,
+          "printed_group": "Akhlaq (Moral Teachings)",
+          "source_pdf_page": 253,
+          "source_crop_y": [
+            290,
+            306
+          ]
+        },
+        {
+          "sequence": 12,
+          "logical_review_id": "4.3",
+          "printed_sub_strand_number": "4.3",
+          "title": "Relationship ( places of worship)",
+          "suggested_lessons": 6,
+          "printed_group": "Akhlaq (Moral Teachings)",
+          "source_pdf_page": 253,
+          "source_crop_y": [
+            306,
+            322
+          ]
+        },
+        {
+          "sequence": 13,
+          "logical_review_id": "5.1",
+          "printed_sub_strand_number": "5.1",
+          "title": "Prophet Muhammad (S.A.W.)",
+          "suggested_lessons": 6,
+          "printed_group": "Siirah",
+          "source_pdf_page": 253,
+          "source_crop_y": [
+            322,
+            337
+          ]
+        },
+        {
+          "sequence": 14,
+          "logical_review_id": "6.1",
+          "printed_sub_strand_number": "6.1",
+          "title": "Eid Activities",
+          "suggested_lessons": 5,
+          "printed_group": "Islamic Festivals",
+          "source_pdf_page": 253,
+          "source_crop_y": [
+            337,
+            353
+          ]
+        }
+      ]
+    },
+    {
+      "level": "PP2",
+      "area": "language",
+      "subject": "Language Activities",
+      "summary_page_range": [
+        16,
+        17,
+        18,
+        19
+      ],
+      "topic_count": 56,
+      "printed_total_lessons": 150,
+      "topics": [
+        {
+          "sequence": 1,
+          "logical_review_id": "1.1.1",
+          "printed_sub_strand_number": "1.1.1",
+          "title": "Greetings and farewell",
+          "suggested_lessons": 3,
+          "printed_group": "Greetings and Farewell",
+          "source_pdf_page": 16,
+          "source_crop_y": [
+            185,
+            202
+          ],
+          "skill_strand": "Listening and Speaking",
+          "printed_strand_number": "1.1"
+        },
+        {
+          "sequence": 2,
+          "logical_review_id": "1.1.2",
+          "printed_sub_strand_number": "1.1.2",
+          "title": "Time-related greetings and farewell",
+          "suggested_lessons": 2,
+          "printed_group": "Greetings and Farewell",
+          "source_pdf_page": 16,
+          "source_crop_y": [
+            202,
+            220
+          ],
+          "skill_strand": "Listening and Speaking",
+          "printed_strand_number": "1.1",
+          "source_note": "Summary prints 1.1.2, detailed table PDF page 22 prints 1.2.1; match by topic, preserve both."
+        },
+        {
+          "sequence": 3,
+          "logical_review_id": "1.2.1",
+          "printed_sub_strand_number": "1.2.1",
+          "title": "Reading readiness",
+          "suggested_lessons": 3,
+          "printed_group": "Greetings and Farewell",
+          "source_pdf_page": 16,
+          "source_crop_y": [
+            220,
+            237
+          ],
+          "skill_strand": "Reading",
+          "printed_strand_number": "1.2"
+        },
+        {
+          "sequence": 4,
+          "logical_review_id": "1.3.1",
+          "printed_sub_strand_number": "1.3.1",
+          "title": "Writing readiness",
+          "suggested_lessons": 2,
+          "printed_group": "Greetings and Farewell",
+          "source_pdf_page": 16,
+          "source_crop_y": [
+            237,
+            255
+          ],
+          "skill_strand": "Writing",
+          "printed_strand_number": "1.3"
+        },
+        {
+          "sequence": 5,
+          "logical_review_id": "2.1.1",
+          "printed_sub_strand_number": "2.1.1",
+          "title": "Listening for comprehension",
+          "suggested_lessons": 2,
+          "printed_group": "Our Neighbourhood",
+          "source_pdf_page": 16,
+          "source_crop_y": [
+            255,
+            272
+          ],
+          "skill_strand": "Listening and Speaking",
+          "printed_strand_number": "2.1"
+        },
+        {
+          "sequence": 6,
+          "logical_review_id": "2.1.2",
+          "printed_sub_strand_number": "2.1.2",
+          "title": "News telling",
+          "suggested_lessons": 2,
+          "printed_group": "Our Neighbourhood",
+          "source_pdf_page": 16,
+          "source_crop_y": [
+            272,
+            290
+          ],
+          "skill_strand": "Listening and Speaking",
+          "printed_strand_number": "2.1"
+        },
+        {
+          "sequence": 7,
+          "logical_review_id": "2.2.1",
+          "printed_sub_strand_number": "2.2.1",
+          "title": "Book handling",
+          "suggested_lessons": 2,
+          "printed_group": "Our Neighbourhood",
+          "source_pdf_page": 16,
+          "source_crop_y": [
+            290,
+            307
+          ],
+          "skill_strand": "Reading",
+          "printed_strand_number": "2.2"
+        },
+        {
+          "sequence": 8,
+          "logical_review_id": "2.2.2",
+          "printed_sub_strand_number": "2.2.2",
+          "title": "Reading readiness",
+          "suggested_lessons": 2,
+          "printed_group": "Our Neighbourhood",
+          "source_pdf_page": 16,
+          "source_crop_y": [
+            307,
+            325
+          ],
+          "skill_strand": "Reading",
+          "printed_strand_number": "2.2"
+        },
+        {
+          "sequence": 9,
+          "logical_review_id": "2.2.3",
+          "printed_sub_strand_number": "2.2.3",
+          "title": "Letter recognition",
+          "suggested_lessons": 8,
+          "printed_group": "Our Neighbourhood",
+          "source_pdf_page": 16,
+          "source_crop_y": [
+            325,
+            342
+          ],
+          "skill_strand": "Reading",
+          "printed_strand_number": "2.2"
+        },
+        {
+          "sequence": 10,
+          "logical_review_id": "2.3.1",
+          "printed_sub_strand_number": "2.3.1",
+          "title": "Letter writing",
+          "suggested_lessons": 6,
+          "printed_group": "Our Neighbourhood",
+          "source_pdf_page": 16,
+          "source_crop_y": [
+            342,
+            360
+          ],
+          "skill_strand": "Writing",
+          "printed_strand_number": "2.3"
+        },
+        {
+          "sequence": 11,
+          "logical_review_id": "2.3.2",
+          "printed_sub_strand_number": "2.3.2",
+          "title": "Writing practice",
+          "suggested_lessons": 2,
+          "printed_group": "Our Neighbourhood",
+          "source_pdf_page": 16,
+          "source_crop_y": [
+            360,
+            377
+          ],
+          "skill_strand": "Writing",
+          "printed_strand_number": "2.3"
+        },
+        {
+          "sequence": 12,
+          "logical_review_id": "3.1.1",
+          "printed_sub_strand_number": "3.1.1",
+          "title": "Active Listening",
+          "suggested_lessons": 2,
+          "printed_group": "Our School",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            66,
+            83
+          ],
+          "skill_strand": "Listening and Speaking",
+          "printed_strand_number": "3.1"
+        },
+        {
+          "sequence": 13,
+          "logical_review_id": "3.1.2",
+          "printed_sub_strand_number": "3.1.2",
+          "title": "Self-expression",
+          "suggested_lessons": 2,
+          "printed_group": "Our School",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            83,
+            101
+          ],
+          "skill_strand": "Listening and Speaking",
+          "printed_strand_number": "3.1"
+        },
+        {
+          "sequence": 14,
+          "logical_review_id": "3.2.1",
+          "printed_sub_strand_number": "3.2.1",
+          "title": "Print awareness",
+          "suggested_lessons": 3,
+          "printed_group": "Our School",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            101,
+            118
+          ],
+          "skill_strand": "Reading",
+          "printed_strand_number": "3.2"
+        },
+        {
+          "sequence": 15,
+          "logical_review_id": "3.2.2",
+          "printed_sub_strand_number": "3.2.2",
+          "title": "Reading syllables (ba - bu, da — du)",
+          "suggested_lessons": 2,
+          "printed_group": "Our School",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            118,
+            147
+          ],
+          "skill_strand": "Reading",
+          "printed_strand_number": "3.2"
+        },
+        {
+          "sequence": 16,
+          "logical_review_id": "3.3.1",
+          "printed_sub_strand_number": "3.3.1",
+          "title": "Drawing and colouring pictures",
+          "suggested_lessons": 1,
+          "printed_group": "Our School",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            147,
+            165
+          ],
+          "skill_strand": "Writing",
+          "printed_strand_number": "3.3"
+        },
+        {
+          "sequence": 17,
+          "logical_review_id": "3.3.2",
+          "printed_sub_strand_number": "3.3.2",
+          "title": "Writing syllables (ba - bu, da — du)",
+          "suggested_lessons": 2,
+          "printed_group": "Our School",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            165,
+            194
+          ],
+          "skill_strand": "Writing",
+          "printed_strand_number": "3.3"
+        },
+        {
+          "sequence": 18,
+          "logical_review_id": "4.1.1",
+          "printed_sub_strand_number": "4.1.1",
+          "title": "Polite language",
+          "suggested_lessons": 2,
+          "printed_group": "Our Market",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            194,
+            211
+          ],
+          "skill_strand": "Listening and Speaking",
+          "printed_strand_number": "4.1"
+        },
+        {
+          "sequence": 19,
+          "logical_review_id": "4.1.2",
+          "printed_sub_strand_number": "4.1.2",
+          "title": "Passing information",
+          "suggested_lessons": 2,
+          "printed_group": "Our Market",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            211,
+            229
+          ],
+          "skill_strand": "Listening and Speaking",
+          "printed_strand_number": "4.1"
+        },
+        {
+          "sequence": 20,
+          "logical_review_id": "4.2.1",
+          "printed_sub_strand_number": "4.2.1",
+          "title": "Visual discrimination",
+          "suggested_lessons": 3,
+          "printed_group": "Our Market",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            229,
+            246
+          ],
+          "skill_strand": "Reading",
+          "printed_strand_number": "4.2"
+        },
+        {
+          "sequence": 21,
+          "logical_review_id": "4.2.2",
+          "printed_sub_strand_number": "4.2.2",
+          "title": "Letter-sound correspondence",
+          "suggested_lessons": 4,
+          "printed_group": "Our Market",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            246,
+            264
+          ],
+          "skill_strand": "Reading",
+          "printed_strand_number": "4.2"
+        },
+        {
+          "sequence": 22,
+          "logical_review_id": "4.2.3",
+          "printed_sub_strand_number": "4.2.3",
+          "title": "Reading syllables",
+          "suggested_lessons": 2,
+          "printed_group": "Our Market",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            264,
+            281
+          ],
+          "skill_strand": "Reading",
+          "printed_strand_number": "4.2"
+        },
+        {
+          "sequence": 23,
+          "logical_review_id": "4.3.1",
+          "printed_sub_strand_number": "4.3.1",
+          "title": "Eye-hand coordination",
+          "suggested_lessons": 2,
+          "printed_group": "Our Market",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            281,
+            299
+          ],
+          "skill_strand": "Writing",
+          "printed_strand_number": "4.3"
+        },
+        {
+          "sequence": 24,
+          "logical_review_id": "4.3.2",
+          "printed_sub_strand_number": "4.3.2",
+          "title": "Writing letters of the alphabet",
+          "suggested_lessons": 2,
+          "printed_group": "Our Market",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            299,
+            316
+          ],
+          "skill_strand": "Writing",
+          "printed_strand_number": "4.3"
+        },
+        {
+          "sequence": 25,
+          "logical_review_id": "4.3.3",
+          "printed_sub_strand_number": "4.3.3",
+          "title": "Writing syllables (fa-fu, ha-hu)",
+          "suggested_lessons": 3,
+          "printed_group": "Our Market",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            316,
+            345
+          ],
+          "skill_strand": "Writing",
+          "printed_strand_number": "4.3"
+        },
+        {
+          "sequence": 26,
+          "logical_review_id": "5.1.1",
+          "printed_sub_strand_number": "5.1.1",
+          "title": "Auditory discrimination",
+          "suggested_lessons": 2,
+          "printed_group": "Animals",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            345,
+            363
+          ],
+          "skill_strand": "Listening and Speaking",
+          "printed_strand_number": "5.1"
+        },
+        {
+          "sequence": 27,
+          "logical_review_id": "5.1.2",
+          "printed_sub_strand_number": "5.1.2",
+          "title": "Audience awareness",
+          "suggested_lessons": 2,
+          "printed_group": "Animals",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            363,
+            380
+          ],
+          "skill_strand": "Listening and Speaking",
+          "printed_strand_number": "5.1"
+        },
+        {
+          "sequence": 28,
+          "logical_review_id": "5.2.1",
+          "printed_sub_strand_number": "5.2.1",
+          "title": "Visual memory",
+          "suggested_lessons": 3,
+          "printed_group": "Animals",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            380,
+            398
+          ],
+          "skill_strand": "Reading",
+          "printed_strand_number": "5.2"
+        },
+        {
+          "sequence": 29,
+          "logical_review_id": "5.2.2",
+          "printed_sub_strand_number": "5.2.2",
+          "title": "Reading syllables (ja-ju, la-lu)",
+          "suggested_lessons": 2,
+          "printed_group": "Animals",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            398,
+            427
+          ],
+          "skill_strand": "Reading",
+          "printed_strand_number": "5.2"
+        },
+        {
+          "sequence": 30,
+          "logical_review_id": "5.3.1",
+          "printed_sub_strand_number": "5.3.1",
+          "title": "Pattern writing",
+          "suggested_lessons": 2,
+          "printed_group": "Animals",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            427,
+            444
+          ],
+          "skill_strand": "Writing",
+          "printed_strand_number": "5.3"
+        },
+        {
+          "sequence": 31,
+          "logical_review_id": "5.3.2",
+          "printed_sub_strand_number": "5.3.2",
+          "title": "Writing syllables (ja-ju, la-lu)",
+          "suggested_lessons": 2,
+          "printed_group": "Animals",
+          "source_pdf_page": 17,
+          "source_crop_y": [
+            444,
+            473
+          ],
+          "skill_strand": "Writing",
+          "printed_strand_number": "5.3"
+        },
+        {
+          "sequence": 32,
+          "logical_review_id": "6.1.1",
+          "printed_sub_strand_number": "6.1.1",
+          "title": "Auditory memory",
+          "suggested_lessons": 2,
+          "printed_group": "Weather conditions",
+          "source_pdf_page": 18,
+          "source_crop_y": [
+            66,
+            83
+          ],
+          "skill_strand": "Listening and Speaking",
+          "printed_strand_number": "6.1"
+        },
+        {
+          "sequence": 33,
+          "logical_review_id": "6.1.2",
+          "printed_sub_strand_number": "6.1.2",
+          "title": "Reporting skills",
+          "suggested_lessons": 2,
+          "printed_group": "Weather conditions",
+          "source_pdf_page": 18,
+          "source_crop_y": [
+            83,
+            101
+          ],
+          "skill_strand": "Listening and Speaking",
+          "printed_strand_number": "6.1"
+        },
+        {
+          "sequence": 34,
+          "logical_review_id": "6.2.1",
+          "printed_sub_strand_number": "6.2.1",
+          "title": "Visual discrimination",
+          "suggested_lessons": 3,
+          "printed_group": "Weather conditions",
+          "source_pdf_page": 18,
+          "source_crop_y": [
+            101,
+            118
+          ],
+          "skill_strand": "Reading",
+          "printed_strand_number": "6.2"
+        },
+        {
+          "sequence": 35,
+          "logical_review_id": "6.2.2",
+          "printed_sub_strand_number": "6.2.2",
+          "title": "Reading syllables (ma-mu, pa-pu)",
+          "suggested_lessons": 3,
+          "printed_group": "Weather conditions",
+          "source_pdf_page": 18,
+          "source_crop_y": [
+            118,
+            147
+          ],
+          "skill_strand": "Reading",
+          "printed_strand_number": "6.2"
+        },
+        {
+          "sequence": 36,
+          "logical_review_id": "6.3.1",
+          "printed_sub_strand_number": "6.3.1",
+          "title": "Recording skills",
+          "suggested_lessons": 2,
+          "printed_group": "Weather conditions",
+          "source_pdf_page": 18,
+          "source_crop_y": [
+            147,
+            165
+          ],
+          "skill_strand": "Writing",
+          "printed_strand_number": "6.3"
+        },
+        {
+          "sequence": 37,
+          "logical_review_id": "6.3.2",
+          "printed_sub_strand_number": "6.3.2",
+          "title": "Writing syllables (ma-mu, pa-pu)",
+          "suggested_lessons": 2,
+          "printed_group": "Weather conditions",
+          "source_pdf_page": 18,
+          "source_crop_y": [
+            165,
+            194
+          ],
+          "skill_strand": "Writing",
+          "printed_strand_number": "6.3"
+        },
+        {
+          "sequence": 38,
+          "logical_review_id": "7.1.1",
+          "printed_sub_strand_number": "7.1.1",
+          "title": "Naming",
+          "suggested_lessons": 3,
+          "printed_group": "Water",
+          "source_pdf_page": 18,
+          "source_crop_y": [
+            194,
+            211
+          ],
+          "skill_strand": "Listening and Speaking",
+          "printed_strand_number": "7.1"
+        },
+        {
+          "sequence": 39,
+          "logical_review_id": "7.1.2",
+          "printed_sub_strand_number": "7.1.2",
+          "title": "Articulation of letter sounds",
+          "suggested_lessons": 2,
+          "printed_group": "Water",
+          "source_pdf_page": 18,
+          "source_crop_y": [
+            211,
+            229
+          ],
+          "skill_strand": "Listening and Speaking",
+          "printed_strand_number": "7.1"
+        },
+        {
+          "sequence": 40,
+          "logical_review_id": "7.2.1",
+          "printed_sub_strand_number": "7.2.1",
+          "title": "Picture reading",
+          "suggested_lessons": 1,
+          "printed_group": "Water",
+          "source_pdf_page": 18,
+          "source_crop_y": [
+            229,
+            246
+          ],
+          "skill_strand": "Reading",
+          "printed_strand_number": "7.2"
+        },
+        {
+          "sequence": 41,
+          "logical_review_id": "7.2.2",
+          "printed_sub_strand_number": "7.2.2",
+          "title": "Reading syllables (ra-ru, ta-tu)",
+          "suggested_lessons": 2,
+          "printed_group": "Water",
+          "source_pdf_page": 18,
+          "source_crop_y": [
+            246,
+            275
+          ],
+          "skill_strand": "Reading",
+          "printed_strand_number": "7.2"
+        },
+        {
+          "sequence": 42,
+          "logical_review_id": "7.2.3",
+          "printed_sub_strand_number": "7.2.3",
+          "title": "Word formation",
+          "suggested_lessons": 4,
+          "printed_group": "Water",
+          "source_pdf_page": 18,
+          "source_crop_y": [
+            275,
+            293
+          ],
+          "skill_strand": "Reading",
+          "printed_strand_number": "7.2"
+        },
+        {
+          "sequence": 43,
+          "logical_review_id": "7.3.1",
+          "printed_sub_strand_number": "7.3.1",
+          "title": "Hand writing",
+          "suggested_lessons": 4,
+          "printed_group": "Water",
+          "source_pdf_page": 18,
+          "source_crop_y": [
+            293,
+            310
+          ],
+          "skill_strand": "Writing",
+          "printed_strand_number": "7.3"
+        },
+        {
+          "sequence": 44,
+          "logical_review_id": "7.3.2",
+          "printed_sub_strand_number": "7.3.2",
+          "title": "Writing syllables (ra-ru, ta-tu)",
+          "suggested_lessons": 2,
+          "printed_group": "Water",
+          "source_pdf_page": 18,
+          "source_crop_y": [
+            310,
+            339
+          ],
+          "skill_strand": "Writing",
+          "printed_strand_number": "7.3"
+        },
+        {
+          "sequence": 45,
+          "logical_review_id": "8.1.1",
+          "printed_sub_strand_number": "8.1.1",
+          "title": "News telling",
+          "suggested_lessons": 5,
+          "printed_group": "Time",
+          "source_pdf_page": 18,
+          "source_crop_y": [
+            339,
+            357
+          ],
+          "skill_strand": "Listening and Speaking",
+          "printed_strand_number": "8.1"
+        },
+        {
+          "sequence": 46,
+          "logical_review_id": "8.1.2",
+          "printed_sub_strand_number": "8.1.2",
+          "title": "Passing information",
+          "suggested_lessons": 4,
+          "printed_group": "Time",
+          "source_pdf_page": 18,
+          "source_crop_y": [
+            357,
+            374
+          ],
+          "skill_strand": "Listening and Speaking",
+          "printed_strand_number": "8.1"
+        },
+        {
+          "sequence": 47,
+          "logical_review_id": "8.1.3",
+          "printed_sub_strand_number": "8.1.3",
+          "title": "Story telling",
+          "suggested_lessons": 4,
+          "printed_group": "Time",
+          "source_pdf_page": 18,
+          "source_crop_y": [
+            374,
+            392
+          ],
+          "skill_strand": "Listening and Speaking",
+          "printed_strand_number": "8.1"
+        },
+        {
+          "sequence": 48,
+          "logical_review_id": "8.2.1",
+          "printed_sub_strand_number": "8.2.1",
+          "title": "Reading syllables (va-vu, za-zu)",
+          "suggested_lessons": 2,
+          "printed_group": "Time",
+          "source_pdf_page": 18,
+          "source_crop_y": [
+            392,
+            421
+          ],
+          "skill_strand": "Reading",
+          "printed_strand_number": "8.2"
+        },
+        {
+          "sequence": 49,
+          "logical_review_id": "8.2.2",
+          "printed_sub_strand_number": "8.2.2",
+          "title": "Reading three-letter words",
+          "suggested_lessons": 2,
+          "printed_group": "Time",
+          "source_pdf_page": 18,
+          "source_crop_y": [
+            421,
+            438
+          ],
+          "skill_strand": "Reading",
+          "printed_strand_number": "8.2"
+        },
+        {
+          "sequence": 50,
+          "logical_review_id": "8.3.1",
+          "printed_sub_strand_number": "8.3.1",
+          "title": "Writing syllables",
+          "suggested_lessons": 2,
+          "printed_group": "Time",
+          "source_pdf_page": 18,
+          "source_crop_y": [
+            438,
+            456
+          ],
+          "skill_strand": "Writing",
+          "printed_strand_number": "8.3"
+        },
+        {
+          "sequence": 51,
+          "logical_review_id": "8.3.2",
+          "printed_sub_strand_number": "8.3.2",
+          "title": "Writing three-letter words",
+          "suggested_lessons": 2,
+          "printed_group": "Time",
+          "source_pdf_page": 18,
+          "source_crop_y": [
+            456,
+            474
+          ],
+          "skill_strand": "Writing",
+          "printed_strand_number": "8.3"
+        },
+        {
+          "sequence": 52,
+          "logical_review_id": "9.1.1",
+          "printed_sub_strand_number": "9.1.1",
+          "title": "Naming",
+          "suggested_lessons": 4,
+          "printed_group": "Transport",
+          "source_pdf_page": 19,
+          "source_crop_y": [
+            66,
+            83
+          ],
+          "skill_strand": "Listening and Speaking",
+          "printed_strand_number": "9.1"
+        },
+        {
+          "sequence": 53,
+          "logical_review_id": "9.1.2",
+          "printed_sub_strand_number": "9.1.2",
+          "title": "News telling",
+          "suggested_lessons": 4,
+          "printed_group": "Transport",
+          "source_pdf_page": 19,
+          "source_crop_y": [
+            83,
+            101
+          ],
+          "skill_strand": "Listening and Speaking",
+          "printed_strand_number": "9.1"
+        },
+        {
+          "sequence": 54,
+          "logical_review_id": "9.2.1",
+          "printed_sub_strand_number": "9.2.1",
+          "title": "Picture reading",
+          "suggested_lessons": 2,
+          "printed_group": "Transport",
+          "source_pdf_page": 19,
+          "source_crop_y": [
+            101,
+            118
+          ],
+          "skill_strand": "Reading",
+          "printed_strand_number": "9.2"
+        },
+        {
+          "sequence": 55,
+          "logical_review_id": "9.3.1",
+          "printed_sub_strand_number": "9.3.1",
+          "title": "Drawing and colouring pictures",
+          "suggested_lessons": 3,
+          "printed_group": "Transport",
+          "source_pdf_page": 19,
+          "source_crop_y": [
+            118,
+            135
+          ],
+          "skill_strand": "Writing",
+          "printed_strand_number": "9.3"
+        },
+        {
+          "sequence": 56,
+          "logical_review_id": "9.3.2",
+          "printed_sub_strand_number": "9.3.2",
+          "title": "Writing practice",
+          "suggested_lessons": 5,
+          "printed_group": "Transport",
+          "source_pdf_page": 19,
+          "source_crop_y": [
+            135,
+            153
+          ],
+          "skill_strand": "Writing",
+          "printed_strand_number": "9.3"
+        }
+      ]
+    },
+    {
+      "level": "PP2",
+      "area": "math",
+      "subject": "Mathematical Activities",
+      "summary_page_range": [
+        119
+      ],
+      "topic_count": 20,
+      "printed_total_lessons": 150,
+      "topics": [
+        {
+          "sequence": 1,
+          "logical_review_id": "1.1",
+          "printed_sub_strand_number": "1.1",
+          "title": "Sorting and Grouping",
+          "suggested_lessons": 7,
+          "printed_group": "Pre-Number Activities",
+          "source_pdf_page": 119,
+          "source_crop_y": [
+            98,
+            114
+          ]
+        },
+        {
+          "sequence": 2,
+          "logical_review_id": "1.2",
+          "printed_sub_strand_number": "1.2",
+          "title": "Matching and Pairing",
+          "suggested_lessons": 7,
+          "printed_group": "Pre-Number Activities",
+          "source_pdf_page": 119,
+          "source_crop_y": [
+            114,
+            130
+          ]
+        },
+        {
+          "sequence": 3,
+          "logical_review_id": "1.3",
+          "printed_sub_strand_number": "1.3",
+          "title": "Ordering",
+          "suggested_lessons": 8,
+          "printed_group": "Pre-Number Activities",
+          "source_pdf_page": 119,
+          "source_crop_y": [
+            130,
+            146
+          ]
+        },
+        {
+          "sequence": 4,
+          "logical_review_id": "1.4",
+          "printed_sub_strand_number": "1.4",
+          "title": "Patterns",
+          "suggested_lessons": 8,
+          "printed_group": "Pre-Number Activities",
+          "source_pdf_page": 119,
+          "source_crop_y": [
+            146,
+            162
+          ]
+        },
+        {
+          "sequence": 5,
+          "logical_review_id": "2.1",
+          "printed_sub_strand_number": "2.1",
+          "title": "Rote Counting",
+          "suggested_lessons": 6,
+          "printed_group": "Numbers",
+          "source_pdf_page": 119,
+          "source_crop_y": [
+            162,
+            178
+          ]
+        },
+        {
+          "sequence": 6,
+          "logical_review_id": "2.2",
+          "printed_sub_strand_number": "2.2",
+          "title": "Number Recognition",
+          "suggested_lessons": 8,
+          "printed_group": "Numbers",
+          "source_pdf_page": 119,
+          "source_crop_y": [
+            178,
+            194
+          ]
+        },
+        {
+          "sequence": 7,
+          "logical_review_id": "2.3",
+          "printed_sub_strand_number": "2.3",
+          "title": "Counting Concrete Objects",
+          "suggested_lessons": 8,
+          "printed_group": "Numbers",
+          "source_pdf_page": 119,
+          "source_crop_y": [
+            194,
+            210
+          ]
+        },
+        {
+          "sequence": 8,
+          "logical_review_id": "2.4",
+          "printed_sub_strand_number": "2.4",
+          "title": "Number Sequencing",
+          "suggested_lessons": 8,
+          "printed_group": "Numbers",
+          "source_pdf_page": 119,
+          "source_crop_y": [
+            210,
+            227
+          ]
+        },
+        {
+          "sequence": 9,
+          "logical_review_id": "2.5",
+          "printed_sub_strand_number": "2.5",
+          "title": "Number Value",
+          "suggested_lessons": 8,
+          "printed_group": "Numbers",
+          "source_pdf_page": 119,
+          "source_crop_y": [
+            227,
+            242
+          ]
+        },
+        {
+          "sequence": 10,
+          "logical_review_id": "2.6",
+          "printed_sub_strand_number": "2.6",
+          "title": "Number Writing",
+          "suggested_lessons": 8,
+          "printed_group": "Numbers",
+          "source_pdf_page": 119,
+          "source_crop_y": [
+            242,
+            259
+          ]
+        },
+        {
+          "sequence": 11,
+          "logical_review_id": "2.7",
+          "printed_sub_strand_number": "2.7",
+          "title": "Putting Together",
+          "suggested_lessons": 10,
+          "printed_group": "Numbers",
+          "source_pdf_page": 119,
+          "source_crop_y": [
+            259,
+            275
+          ]
+        },
+        {
+          "sequence": 12,
+          "logical_review_id": "2.8",
+          "printed_sub_strand_number": "2.8",
+          "title": "Taking Away",
+          "suggested_lessons": 8,
+          "printed_group": "Numbers",
+          "source_pdf_page": 119,
+          "source_crop_y": [
+            275,
+            291
+          ]
+        },
+        {
+          "sequence": 13,
+          "logical_review_id": "3.1",
+          "printed_sub_strand_number": "3.1",
+          "title": "Sides of Objects",
+          "suggested_lessons": 8,
+          "printed_group": "Measurement",
+          "source_pdf_page": 119,
+          "source_crop_y": [
+            291,
+            306
+          ]
+        },
+        {
+          "sequence": 14,
+          "logical_review_id": "3.2",
+          "printed_sub_strand_number": "3.2",
+          "title": "Mass (Heavy and Light)",
+          "suggested_lessons": 8,
+          "printed_group": "Measurement",
+          "source_pdf_page": 119,
+          "source_crop_y": [
+            306,
+            323
+          ]
+        },
+        {
+          "sequence": 15,
+          "logical_review_id": "3.3",
+          "printed_sub_strand_number": "3.3",
+          "title": "Capacity (how much a container can hold)",
+          "suggested_lessons": 8,
+          "printed_group": "Measurement",
+          "source_pdf_page": 119,
+          "source_crop_y": [
+            323,
+            339
+          ]
+        },
+        {
+          "sequence": 16,
+          "logical_review_id": "3.4",
+          "printed_sub_strand_number": "3.4",
+          "title": "Time (Daily Routines)",
+          "suggested_lessons": 8,
+          "printed_group": "Measurement",
+          "source_pdf_page": 119,
+          "source_crop_y": [
+            339,
+            355
+          ]
+        },
+        {
+          "sequence": 17,
+          "logical_review_id": "3.5",
+          "printed_sub_strand_number": "3.5",
+          "title": "Money (Kenyan currency – coins)",
+          "suggested_lessons": 8,
+          "printed_group": "Measurement",
+          "source_pdf_page": 119,
+          "source_crop_y": [
+            355,
+            371
+          ]
+        },
+        {
+          "sequence": 18,
+          "logical_review_id": "3.6",
+          "printed_sub_strand_number": "3.6",
+          "title": "Area (Surface of Objects)",
+          "suggested_lessons": 8,
+          "printed_group": "Measurement",
+          "source_pdf_page": 119,
+          "source_crop_y": [
+            371,
+            387
+          ]
+        },
+        {
+          "sequence": 19,
+          "logical_review_id": "4.1",
+          "printed_sub_strand_number": "4.1",
+          "title": "Lines",
+          "suggested_lessons": 3,
+          "printed_group": "Geometry",
+          "source_pdf_page": 119,
+          "source_crop_y": [
+            387,
+            403
+          ]
+        },
+        {
+          "sequence": 20,
+          "logical_review_id": "4.2",
+          "printed_sub_strand_number": "4.2",
+          "title": "Shapes",
+          "suggested_lessons": 5,
+          "printed_group": "Geometry",
+          "source_pdf_page": 119,
+          "source_crop_y": [
+            403,
+            419
+          ]
+        }
+      ]
+    },
+    {
+      "level": "PP2",
+      "area": "creative",
+      "subject": "Creative Activities",
+      "summary_page_range": [
+        173
+      ],
+      "topic_count": 11,
+      "printed_total_lessons": 180,
+      "topics": [
+        {
+          "sequence": 1,
+          "logical_review_id": "1.1",
+          "printed_sub_strand_number": "1.1",
+          "title": "Doodling",
+          "suggested_lessons": 15,
+          "printed_group": "Our Neighbourhood",
+          "source_pdf_page": 173,
+          "source_crop_y": [
+            129,
+            155
+          ]
+        },
+        {
+          "sequence": 2,
+          "logical_review_id": "1.2",
+          "printed_sub_strand_number": "1.2",
+          "title": "Painting",
+          "suggested_lessons": 20,
+          "printed_group": "Our Neighbourhood",
+          "source_pdf_page": 173,
+          "source_crop_y": [
+            155,
+            181
+          ]
+        },
+        {
+          "sequence": 3,
+          "logical_review_id": "2.1",
+          "printed_sub_strand_number": "2.1",
+          "title": "Mosaic",
+          "suggested_lessons": 15,
+          "printed_group": "Our School",
+          "source_pdf_page": 173,
+          "source_crop_y": [
+            181,
+            208
+          ]
+        },
+        {
+          "sequence": 4,
+          "logical_review_id": "2.2",
+          "printed_sub_strand_number": "2.2",
+          "title": "Swinging and Stretching",
+          "suggested_lessons": 15,
+          "printed_group": "Our School",
+          "source_pdf_page": 173,
+          "source_crop_y": [
+            208,
+            234
+          ]
+        },
+        {
+          "sequence": 5,
+          "logical_review_id": "2.3",
+          "printed_sub_strand_number": "2.3",
+          "title": "Body Percussions",
+          "suggested_lessons": 20,
+          "printed_group": "Our School",
+          "source_pdf_page": 173,
+          "source_crop_y": [
+            234,
+            251
+          ]
+        },
+        {
+          "sequence": 6,
+          "logical_review_id": "3.1",
+          "printed_sub_strand_number": "3.1",
+          "title": "Colouring",
+          "suggested_lessons": 10,
+          "printed_group": "Our Market",
+          "source_pdf_page": 173,
+          "source_crop_y": [
+            251,
+            277
+          ]
+        },
+        {
+          "sequence": 7,
+          "logical_review_id": "3.2",
+          "printed_sub_strand_number": "3.2",
+          "title": "Musical Rhymes",
+          "suggested_lessons": 15,
+          "printed_group": "Our Market",
+          "source_pdf_page": 173,
+          "source_crop_y": [
+            277,
+            303
+          ]
+        },
+        {
+          "sequence": 8,
+          "logical_review_id": "4.1",
+          "printed_sub_strand_number": "4.1",
+          "title": "Modelling",
+          "suggested_lessons": 20,
+          "printed_group": "Animals",
+          "source_pdf_page": 173,
+          "source_crop_y": [
+            303,
+            319
+          ]
+        },
+        {
+          "sequence": 9,
+          "logical_review_id": "4.2",
+          "printed_sub_strand_number": "4.2",
+          "title": "Walking and Hopping",
+          "suggested_lessons": 15,
+          "printed_group": "Animals",
+          "source_pdf_page": 173,
+          "source_crop_y": [
+            319,
+            335
+          ]
+        },
+        {
+          "sequence": 10,
+          "logical_review_id": "5.1",
+          "printed_sub_strand_number": "5.1",
+          "title": "Paper Pleating",
+          "suggested_lessons": 15,
+          "printed_group": "Weather",
+          "source_pdf_page": 173,
+          "source_crop_y": [
+            335,
+            362
+          ]
+        },
+        {
+          "sequence": 11,
+          "logical_review_id": "6.1",
+          "printed_sub_strand_number": "6.1",
+          "title": "Water play",
+          "suggested_lessons": 20,
+          "printed_group": "Water",
+          "source_pdf_page": 173,
+          "source_crop_y": [
+            362,
+            388
+          ]
+        }
+      ]
+    },
+    {
+      "level": "PP2",
+      "area": "environmental",
+      "subject": "Environmental Activities",
+      "summary_page_range": [
+        205
+      ],
+      "topic_count": 17,
+      "printed_total_lessons": 160,
+      "topics": [
+        {
+          "sequence": 1,
+          "logical_review_id": "1.1",
+          "printed_sub_strand_number": "1.1",
+          "title": "External body parts",
+          "suggested_lessons": 10,
+          "printed_group": "Myself",
+          "source_pdf_page": 205,
+          "source_crop_y": [
+            113,
+            129
+          ]
+        },
+        {
+          "sequence": 2,
+          "logical_review_id": "1.2",
+          "printed_sub_strand_number": "1.2",
+          "title": "Uses of body parts",
+          "suggested_lessons": 12,
+          "printed_group": "Myself",
+          "source_pdf_page": 205,
+          "source_crop_y": [
+            129,
+            145
+          ]
+        },
+        {
+          "sequence": 3,
+          "logical_review_id": "1.3",
+          "printed_sub_strand_number": "1.3",
+          "title": "Cleaning Nose",
+          "suggested_lessons": 5,
+          "printed_group": "Myself",
+          "source_pdf_page": 205,
+          "source_crop_y": [
+            145,
+            162
+          ]
+        },
+        {
+          "sequence": 4,
+          "logical_review_id": "1.4",
+          "printed_sub_strand_number": "1.4",
+          "title": "Dressing",
+          "suggested_lessons": 12,
+          "printed_group": "Myself",
+          "source_pdf_page": 205,
+          "source_crop_y": [
+            162,
+            178
+          ]
+        },
+        {
+          "sequence": 5,
+          "logical_review_id": "2.1",
+          "printed_sub_strand_number": "2.1",
+          "title": "Foods",
+          "suggested_lessons": 10,
+          "printed_group": "Our Family",
+          "source_pdf_page": 205,
+          "source_crop_y": [
+            178,
+            195
+          ]
+        },
+        {
+          "sequence": 6,
+          "logical_review_id": "2.2",
+          "printed_sub_strand_number": "2.2",
+          "title": "Importance of eating food",
+          "suggested_lessons": 6,
+          "printed_group": "Our Family",
+          "source_pdf_page": 205,
+          "source_crop_y": [
+            195,
+            211
+          ]
+        },
+        {
+          "sequence": 7,
+          "logical_review_id": "3.1",
+          "printed_sub_strand_number": "3.1",
+          "title": "Houses at home",
+          "suggested_lessons": 10,
+          "printed_group": "Our Home",
+          "source_pdf_page": 205,
+          "source_crop_y": [
+            211,
+            227
+          ]
+        },
+        {
+          "sequence": 8,
+          "logical_review_id": "3.2",
+          "printed_sub_strand_number": "3.2",
+          "title": "Work done at home",
+          "suggested_lessons": 10,
+          "printed_group": "Our Home",
+          "source_pdf_page": 205,
+          "source_crop_y": [
+            227,
+            243
+          ]
+        },
+        {
+          "sequence": 9,
+          "logical_review_id": "3.3",
+          "printed_sub_strand_number": "3.3",
+          "title": "Domestic Animals",
+          "suggested_lessons": 10,
+          "printed_group": "Our Home",
+          "source_pdf_page": 205,
+          "source_crop_y": [
+            243,
+            260
+          ]
+        },
+        {
+          "sequence": 10,
+          "logical_review_id": "4.1",
+          "printed_sub_strand_number": "4.1",
+          "title": "Families in our neighbourhood",
+          "suggested_lessons": 5,
+          "printed_group": "Our Neighbourhood",
+          "source_pdf_page": 205,
+          "source_crop_y": [
+            260,
+            276
+          ]
+        },
+        {
+          "sequence": 11,
+          "logical_review_id": "4.2",
+          "printed_sub_strand_number": "4.2",
+          "title": "Buildings in our neighbourhood",
+          "suggested_lessons": 10,
+          "printed_group": "Our Neighbourhood",
+          "source_pdf_page": 205,
+          "source_crop_y": [
+            276,
+            292
+          ]
+        },
+        {
+          "sequence": 12,
+          "logical_review_id": "4.3",
+          "printed_sub_strand_number": "4.3",
+          "title": "Plants",
+          "suggested_lessons": 10,
+          "printed_group": "Our Neighbourhood",
+          "source_pdf_page": 205,
+          "source_crop_y": [
+            292,
+            309
+          ]
+        },
+        {
+          "sequence": 13,
+          "logical_review_id": "5.1",
+          "printed_sub_strand_number": "5.1",
+          "title": "People in our school",
+          "suggested_lessons": 10,
+          "printed_group": "Our School",
+          "source_pdf_page": 205,
+          "source_crop_y": [
+            309,
+            325
+          ]
+        },
+        {
+          "sequence": 14,
+          "logical_review_id": "5.2",
+          "printed_sub_strand_number": "5.2",
+          "title": "Things in our school",
+          "suggested_lessons": 10,
+          "printed_group": "Our School",
+          "source_pdf_page": 205,
+          "source_crop_y": [
+            325,
+            341
+          ]
+        },
+        {
+          "sequence": 15,
+          "logical_review_id": "5.3",
+          "printed_sub_strand_number": "5.3",
+          "title": "Care for our school",
+          "suggested_lessons": 10,
+          "printed_group": "Our School",
+          "source_pdf_page": 205,
+          "source_crop_y": [
+            341,
+            358
+          ]
+        },
+        {
+          "sequence": 16,
+          "logical_review_id": "5.4",
+          "printed_sub_strand_number": "5.4",
+          "title": "Safety in the environment",
+          "suggested_lessons": 10,
+          "printed_group": "Our School",
+          "source_pdf_page": 205,
+          "source_crop_y": [
+            358,
+            374
+          ]
+        },
+        {
+          "sequence": 17,
+          "logical_review_id": "5.5",
+          "printed_sub_strand_number": "5.5",
+          "title": "Weather condition",
+          "suggested_lessons": 10,
+          "printed_group": "Our School",
+          "source_pdf_page": 205,
+          "source_crop_y": [
+            374,
+            390
+          ]
+        }
+      ]
+    },
+    {
+      "level": "PP2",
+      "area": "cre",
+      "subject": "Christian Religious Education",
+      "summary_page_range": [
+        241
+      ],
+      "topic_count": 10,
+      "printed_total_lessons": 90,
+      "topics": [
+        {
+          "sequence": 1,
+          "logical_review_id": "1.1",
+          "printed_sub_strand_number": "1.1",
+          "title": "God the Creator",
+          "suggested_lessons": 9,
+          "printed_group": "Creation",
+          "source_pdf_page": 241,
+          "source_crop_y": [
+            96,
+            112
+          ]
+        },
+        {
+          "sequence": 2,
+          "logical_review_id": "1.2",
+          "printed_sub_strand_number": "1.2",
+          "title": "Caring for God’s Creation",
+          "suggested_lessons": 9,
+          "printed_group": "Creation",
+          "source_pdf_page": 241,
+          "source_crop_y": [
+            112,
+            128
+          ]
+        },
+        {
+          "sequence": 3,
+          "logical_review_id": "2.1",
+          "printed_sub_strand_number": "2.1",
+          "title": "Handling the Holy Bible",
+          "suggested_lessons": 8,
+          "printed_group": "The Holy Bible",
+          "source_pdf_page": 241,
+          "source_crop_y": [
+            128,
+            145
+          ]
+        },
+        {
+          "sequence": 4,
+          "logical_review_id": "2.2",
+          "printed_sub_strand_number": "2.2",
+          "title": "Noah and the Boat",
+          "suggested_lessons": 9,
+          "printed_group": "The Holy Bible",
+          "source_pdf_page": 241,
+          "source_crop_y": [
+            145,
+            161
+          ]
+        },
+        {
+          "sequence": 5,
+          "logical_review_id": "3.1",
+          "printed_sub_strand_number": "3.1",
+          "title": "The Birth of Jesus Christ",
+          "suggested_lessons": 9,
+          "printed_group": "The Life of Jesus Christ",
+          "source_pdf_page": 241,
+          "source_crop_y": [
+            161,
+            177
+          ]
+        },
+        {
+          "sequence": 6,
+          "logical_review_id": "3.2",
+          "printed_sub_strand_number": "3.2",
+          "title": "Celebrating the Birth of Jesus",
+          "suggested_lessons": 9,
+          "printed_group": "The Life of Jesus Christ",
+          "source_pdf_page": 241,
+          "source_crop_y": [
+            177,
+            193
+          ]
+        },
+        {
+          "sequence": 7,
+          "logical_review_id": "4.1",
+          "printed_sub_strand_number": "4.1",
+          "title": "Respect for Parents",
+          "suggested_lessons": 9,
+          "printed_group": "Christian Values",
+          "source_pdf_page": 241,
+          "source_crop_y": [
+            193,
+            209
+          ]
+        },
+        {
+          "sequence": 8,
+          "logical_review_id": "4.2",
+          "printed_sub_strand_number": "4.2",
+          "title": "Responsibility",
+          "suggested_lessons": 9,
+          "printed_group": "Christian Values",
+          "source_pdf_page": 241,
+          "source_crop_y": [
+            209,
+            225
+          ]
+        },
+        {
+          "sequence": 9,
+          "logical_review_id": "5.1",
+          "printed_sub_strand_number": "5.1",
+          "title": "A house of God",
+          "suggested_lessons": 9,
+          "printed_group": "The Church",
+          "source_pdf_page": 241,
+          "source_crop_y": [
+            225,
+            241
+          ]
+        },
+        {
+          "sequence": 10,
+          "logical_review_id": "5.2",
+          "printed_sub_strand_number": "5.2",
+          "title": "Church Activities",
+          "suggested_lessons": 10,
+          "printed_group": "The Church",
+          "source_pdf_page": 241,
+          "source_crop_y": [
+            241,
+            257
+          ]
+        }
+      ]
+    },
+    {
+      "level": "PP2",
+      "area": "hre",
+      "subject": "Hindu Religious Education",
+      "summary_page_range": [
+        268
+      ],
+      "topic_count": 17,
+      "printed_total_lessons": 90,
+      "topics": [
+        {
+          "sequence": 1,
+          "logical_review_id": "1.1",
+          "printed_sub_strand_number": "1.1",
+          "title": "Our family",
+          "suggested_lessons": 4,
+          "printed_group": "Creation",
+          "source_pdf_page": 268,
+          "source_crop_y": [
+            94,
+            111
+          ]
+        },
+        {
+          "sequence": 2,
+          "logical_review_id": "1.2",
+          "printed_sub_strand_number": "1.2",
+          "title": "Our Environment",
+          "suggested_lessons": 4,
+          "printed_group": "Creation",
+          "source_pdf_page": 268,
+          "source_crop_y": [
+            111,
+            129
+          ]
+        },
+        {
+          "sequence": 3,
+          "logical_review_id": "1.3",
+          "printed_sub_strand_number": "1.3",
+          "title": "Panchmahabhoot",
+          "suggested_lessons": 6,
+          "printed_group": "Creation",
+          "source_pdf_page": 268,
+          "source_crop_y": [
+            129,
+            146
+          ]
+        },
+        {
+          "sequence": 4,
+          "logical_review_id": "2.1",
+          "printed_sub_strand_number": "2.1",
+          "title": "Enlightened Beings",
+          "suggested_lessons": 5,
+          "printed_group": "Manifestations of Paramatma",
+          "source_pdf_page": 268,
+          "source_crop_y": [
+            146,
+            164
+          ]
+        },
+        {
+          "sequence": 5,
+          "logical_review_id": "2.2",
+          "printed_sub_strand_number": "2.2",
+          "title": "Attributes of Paramatma",
+          "suggested_lessons": 6,
+          "printed_group": "Manifestations of Paramatma",
+          "source_pdf_page": 268,
+          "source_crop_y": [
+            164,
+            181
+          ]
+        },
+        {
+          "sequence": 6,
+          "logical_review_id": "2.3",
+          "printed_sub_strand_number": "2.3",
+          "title": "Paramatma’s Names from other religions",
+          "suggested_lessons": 4,
+          "printed_group": "Manifestations of Paramatma",
+          "source_pdf_page": 268,
+          "source_crop_y": [
+            181,
+            213
+          ]
+        },
+        {
+          "sequence": 7,
+          "logical_review_id": "3.1",
+          "printed_sub_strand_number": "3.1",
+          "title": "Names of other Scriptures",
+          "suggested_lessons": 4,
+          "printed_group": "Scriptures",
+          "source_pdf_page": 268,
+          "source_crop_y": [
+            213,
+            230
+          ]
+        },
+        {
+          "sequence": 8,
+          "logical_review_id": "3.2",
+          "printed_sub_strand_number": "3.2",
+          "title": "Role of Scriptures",
+          "suggested_lessons": 4,
+          "printed_group": "Scriptures",
+          "source_pdf_page": 268,
+          "source_crop_y": [
+            230,
+            248
+          ]
+        },
+        {
+          "sequence": 9,
+          "logical_review_id": "4.1",
+          "printed_sub_strand_number": "4.1",
+          "title": "Protocols of Worship",
+          "suggested_lessons": 8,
+          "printed_group": "Worship",
+          "source_pdf_page": 268,
+          "source_crop_y": [
+            248,
+            265
+          ]
+        },
+        {
+          "sequence": 10,
+          "logical_review_id": "4.2",
+          "printed_sub_strand_number": "4.2",
+          "title": "Basic Chants/Dhuns",
+          "suggested_lessons": 6,
+          "printed_group": "Worship",
+          "source_pdf_page": 268,
+          "source_crop_y": [
+            265,
+            282
+          ]
+        },
+        {
+          "sequence": 11,
+          "logical_review_id": "4.3",
+          "printed_sub_strand_number": "4.3",
+          "title": "Musical Instruments in Worship",
+          "suggested_lessons": 6,
+          "printed_group": "Worship",
+          "source_pdf_page": 268,
+          "source_crop_y": [
+            282,
+            300
+          ]
+        },
+        {
+          "sequence": 12,
+          "logical_review_id": "5.1",
+          "printed_sub_strand_number": "5.1",
+          "title": "General Etiquettes",
+          "suggested_lessons": 6,
+          "printed_group": "Sadachaar",
+          "source_pdf_page": 268,
+          "source_crop_y": [
+            300,
+            317
+          ]
+        },
+        {
+          "sequence": 13,
+          "logical_review_id": "5.2",
+          "printed_sub_strand_number": "5.2",
+          "title": "Practice Gratitude",
+          "suggested_lessons": 5,
+          "printed_group": "Sadachaar",
+          "source_pdf_page": 268,
+          "source_crop_y": [
+            317,
+            335
+          ]
+        },
+        {
+          "sequence": 14,
+          "logical_review_id": "5.3",
+          "printed_sub_strand_number": "5.3",
+          "title": "Obedience",
+          "suggested_lessons": 4,
+          "printed_group": "Sadachaar",
+          "source_pdf_page": 268,
+          "source_crop_y": [
+            335,
+            352
+          ]
+        },
+        {
+          "sequence": 15,
+          "logical_review_id": "5.4",
+          "printed_sub_strand_number": "5.4",
+          "title": "Sewa (Selfless service)",
+          "suggested_lessons": 6,
+          "printed_group": "Sadachaar",
+          "source_pdf_page": 268,
+          "source_crop_y": [
+            352,
+            369
+          ]
+        },
+        {
+          "sequence": 16,
+          "logical_review_id": "6.1",
+          "printed_sub_strand_number": "6.1",
+          "title": "Basic concepts of Yoga",
+          "suggested_lessons": 6,
+          "printed_group": "Yoga",
+          "source_pdf_page": 268,
+          "source_crop_y": [
+            369,
+            386
+          ]
+        },
+        {
+          "sequence": 17,
+          "logical_review_id": "6.2",
+          "printed_sub_strand_number": "6.2",
+          "title": "Simple Postures",
+          "suggested_lessons": 6,
+          "printed_group": "Yoga",
+          "source_pdf_page": 268,
+          "source_crop_y": [
+            386,
+            404
+          ]
+        }
+      ]
+    },
+    {
+      "level": "PP2",
+      "area": "ire",
+      "subject": "Islamic Religious Education",
+      "summary_page_range": [
+        302
+      ],
+      "topic_count": 14,
+      "printed_total_lessons": 90,
+      "topics": [
+        {
+          "sequence": 1,
+          "logical_review_id": "1.1",
+          "printed_sub_strand_number": "1.1",
+          "title": "Handling of the Holy Qur’an",
+          "suggested_lessons": 6,
+          "printed_group": "Qur’an",
+          "source_pdf_page": 302,
+          "source_crop_y": [
+            112,
+            127
+          ]
+        },
+        {
+          "sequence": 2,
+          "logical_review_id": "1.2",
+          "printed_sub_strand_number": "1.2",
+          "title": "The Arabic alphabet with vowels",
+          "suggested_lessons": 18,
+          "printed_group": "Qur’an",
+          "source_pdf_page": 302,
+          "source_crop_y": [
+            127,
+            144
+          ]
+        },
+        {
+          "sequence": 3,
+          "logical_review_id": "1.3",
+          "printed_sub_strand_number": "1.3",
+          "title": "Arabic alphabet",
+          "suggested_lessons": 4,
+          "printed_group": "Qur’an",
+          "source_pdf_page": 302,
+          "source_crop_y": [
+            144,
+            160
+          ]
+        },
+        {
+          "sequence": 4,
+          "logical_review_id": "1.4",
+          "printed_sub_strand_number": "1.4",
+          "title": "Isti’adha",
+          "suggested_lessons": 4,
+          "printed_group": "Qur’an",
+          "source_pdf_page": 302,
+          "source_crop_y": [
+            160,
+            176
+          ]
+        },
+        {
+          "sequence": 5,
+          "logical_review_id": "2.1",
+          "printed_sub_strand_number": "2.1",
+          "title": "Belief in Allah: (Allah ’s Creation)",
+          "suggested_lessons": 8,
+          "printed_group": "Pillars of Iman",
+          "source_pdf_page": 302,
+          "source_crop_y": [
+            176,
+            192
+          ]
+        },
+        {
+          "sequence": 6,
+          "logical_review_id": "3.1",
+          "printed_sub_strand_number": "3.1",
+          "title": "Pillars of Islam (five daily prayers)",
+          "suggested_lessons": 5,
+          "printed_group": "Devotional Acts",
+          "source_pdf_page": 302,
+          "source_crop_y": [
+            192,
+            208
+          ]
+        },
+        {
+          "sequence": 7,
+          "logical_review_id": "4.1.1",
+          "printed_sub_strand_number": "4.1.1",
+          "title": "Farewell phrases",
+          "suggested_lessons": 6,
+          "printed_group": "Akhlaq (Moral Teachings)",
+          "source_pdf_page": 302,
+          "source_crop_y": [
+            208,
+            224
+          ]
+        },
+        {
+          "sequence": 8,
+          "logical_review_id": "4.2.1",
+          "printed_sub_strand_number": "4.2.1",
+          "title": "Islamic etiquette (toileting)",
+          "suggested_lessons": 6,
+          "printed_group": "Akhlaq (Moral Teachings)",
+          "source_pdf_page": 302,
+          "source_crop_y": [
+            224,
+            239
+          ]
+        },
+        {
+          "sequence": 9,
+          "logical_review_id": "4.2.2",
+          "printed_sub_strand_number": "4.2.2",
+          "title": "manners of eating",
+          "suggested_lessons": 7,
+          "printed_group": "Akhlaq (Moral Teachings)",
+          "source_pdf_page": 302,
+          "source_crop_y": [
+            239,
+            254
+          ]
+        },
+        {
+          "sequence": 10,
+          "logical_review_id": "4.2.3",
+          "printed_sub_strand_number": "4.2.3",
+          "title": "Islamic phrases (jazakallah kair)",
+          "suggested_lessons": 4,
+          "printed_group": "Akhlaq (Moral Teachings)",
+          "source_pdf_page": 302,
+          "source_crop_y": [
+            254,
+            271
+          ]
+        },
+        {
+          "sequence": 11,
+          "logical_review_id": "4.2.4",
+          "printed_sub_strand_number": "4.2.4",
+          "title": "In sha Allah",
+          "suggested_lessons": 3,
+          "printed_group": "Akhlaq (Moral Teachings)",
+          "source_pdf_page": 302,
+          "source_crop_y": [
+            271,
+            288
+          ]
+        },
+        {
+          "sequence": 12,
+          "logical_review_id": "4.3.1",
+          "printed_sub_strand_number": "4.3.1",
+          "title": "Relationship (places of worship)",
+          "suggested_lessons": 5,
+          "printed_group": "Akhlaq (Moral Teachings)",
+          "source_pdf_page": 302,
+          "source_crop_y": [
+            288,
+            304
+          ]
+        },
+        {
+          "sequence": 13,
+          "logical_review_id": "5.1",
+          "printed_sub_strand_number": "5.1",
+          "title": "Prophet Muhammad (S.A.W.)",
+          "suggested_lessons": 7,
+          "printed_group": "Siirah",
+          "source_pdf_page": 302,
+          "source_crop_y": [
+            304,
+            320
+          ]
+        },
+        {
+          "sequence": 14,
+          "logical_review_id": "6.1",
+          "printed_sub_strand_number": "6.1",
+          "title": "Eid Activities",
+          "suggested_lessons": 7,
+          "printed_group": "Islamic Festivals",
+          "source_pdf_page": 302,
+          "source_crop_y": [
+            320,
+            337
+          ]
+        }
+      ]
+    }
+  ]
+}

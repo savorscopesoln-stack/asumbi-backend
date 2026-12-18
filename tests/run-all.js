@@ -193,6 +193,7 @@ require("./u41FinanceAppFix.test.js");
 require("./u42RecordRules.test.js");
 require("./u43PaymentSafety.test.js");
 require("./u44CurriculumAsk.test.js");
+require("./u106PrePrimaryLevels.test.js");
 require("./u45ApiSpeed.test.js");
 require("./u46ApiProxy.test.js");
 require("./u47ProfDocsRefs.test.js");

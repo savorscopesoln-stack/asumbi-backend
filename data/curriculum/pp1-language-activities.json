@@ -1,0 +1,1857 @@
+{
+ "key": "pp1-language-activities",
+ "system": "cbe",
+ "grade": -1,
+ "level": "PP1",
+ "band": "pre-primary",
+ "subject": "Language Activities",
+ "lessonsPerWeek": 5,
+ "lessonMinutes": 30,
+ "edition": "Pre-Primary curriculum design (revised 2024)",
+ "source": "KICD curriculum design",
+ "built": "u106-pp",
+ "sourceNote": "Read from the KICD Pre-Primary 1 curriculum design (revised 2024) supplied by the school. Where the summary of strands and the detailed tables differ, the detailed tables are followed; the summary value is kept in each sub-strand's source.",
+ "strands": [
+  {
+   "no": "1.1",
+   "name": "Listening and Speaking (Greetings and Farewell)",
+   "subs": [
+    {
+     "no": "1.1.1",
+     "name": "Greetings and farewell",
+     "lessons": 3,
+     "slo": [
+      "give reasons why we greet each other in our day- to-day life",
+      "use greetings in social interactions",
+      "use farewell words and gestures in social interactions",
+      "appreciate the use of greetings and bidding farewell in daily interactions"
+     ],
+     "exp": [
+      "say why people greet each other",
+      "mention words used in common greetings like hello, good morning, good afternoon, how are you?",
+      "say common words used to bid farewell: good bye, see you later, good night",
+      "collaboratively imitate greetings and bidding farewell in unison",
+      "watch a video clip or listen to an audio recording on people greeting and bidding farewell",
+      "role play people initiating and responding to greetings with humility",
+      "role play people bidding farewell using words and gestures",
+      "sing songs related to greetings and bidding of farewell"
+     ],
+     "kiq": [
+      "Why do we greet people?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: The learner enhances listening and speaking skills as they say common words used in greeting and bidding farewell.",
+      "Self-efficacy: The learner assertively role plays initiating and responding to greetings and bidding farewell while using words and gestures."
+     ],
+     "values": [
+      "Integrity: The learner role-plays greetings and bidding farewell with humility.",
+      "Unity: The learner imitates greetings together with others amicably and in unison."
+     ],
+     "pcis": [
+      "Interpersonal Relationship: The learners learn to show concern for others by engaging in greetings and bidding each other farewell which creates healthy relationships."
+     ],
+     "links": [
+      "Greetings and bidding of farewell can be linked to love and concern for others in Christian Religious Education(CRE), where the need to love and care for one another is emphasised."
+     ],
+     "resources": "Manilla papers; Models; Flash cards; Charts; Realia; Masks; Costumes; Clay/plasticine/dough for modelling; Puppets; Recorded songs; Recorded poems and rhymes; Book covers, shelves, boxes, bags; Learning comers; Digital and electronic devices; Pictures and photographs",
+     "assessment": "Observation schedule; Oral questions; Portfolio; Checklist; Chanting rhymes; Singing songs; Reciting poems; Playing conversational games; Role play; Self-assessment; Peer assessment; Fluency tests; Dialogues; Articulation tests; Oral interviews",
+     "page": 8,
+     "source": {
+      "pages": [
+       18,
+       19
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "1.1.2",
+     "name": "Time related greetings and farewell",
+     "lessons": 3,
+     "slo": [
+      "identify the words used to greet at different times of the day",
+      "use time related greetings correctly",
+      "express farewell words and gestures in relation to time",
+      "acknowledge the use of greetings and bidding of farewell in social interactions"
+     ],
+     "exp": [
+      "mention to one another the different words used in greetings at different times of the day (good morning, good afternoon, good evening)",
+      "say the words used in bidding farewell at different times of the day (good bye, good night, see you later)",
+      "role-play greeting and bidding farewell to one another using words relating to different times of the day",
+      "sing songs on time related greetings using words and gestures",
+      "sing songs on bidding farewell at different times of the day using words and gestures"
+     ],
+     "kiq": [
+      "Why do we bid people farewell at different times?",
+      "Which words tell you that one is leaving for elsewhere?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: The learner mentions to one another the different words used in greetings at different times of the day.",
+      "Self-efficacy: The learner confidently sings songs on time related greetings using words and gestures."
+     ],
+     "values": [
+      "Unity: The learner together with others role-play time related greetings and bidding each other farewell.",
+      "Love: The learners greet and respond to each other while role-playing time related greetings and bidding of farewell as a way of showing concern."
+     ],
+     "pcis": [
+      "Social Cohesion: This is enhanced as learners work collaboratively to sing songs about bidding farewell at different times of the day using words and gestures."
+     ],
+     "links": [
+      "Greeting and bidding farewell is done to show concern and for social relations. This relates to Religious Education where values that help maintain social relations are addressed.",
+      "The choice of greeting and farewell words in respect to time relate to the concept of time in Mathematics."
+     ],
+     "resources": "Manilla papers; Models; Flash cards; Charts; Realia; Masks; Costumes; Clay/plasticine/dough for modelling; Puppets; Recorded songs; Recorded poems and rhymes; Book covers, shelves, boxes, bags; Learning comers; Digital and electronic devices; Pictures and photographs",
+     "assessment": "Observation schedule; Oral questions; Portfolio; Checklist; Chanting rhymes; Singing songs; Reciting poems; Playing conversational games; Role play; Self-assessment; Peer assessment; Fluency tests; Dialogues; Articulation tests; Oral interviews",
+     "page": 10,
+     "source": {
+      "pages": [
+       20,
+       21
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "1.2",
+   "name": "Reading (Greetings and Farewell)",
+   "subs": [
+    {
+     "no": "1.2.1",
+     "name": "Reading readiness",
+     "lessons": 4,
+     "slo": [
+      "describe how we move eyes when reading",
+      "demonstrate top-down orientation in reading",
+      "turn pages from right to left when opening a book",
+      "embrace caring for books in preparation for reading"
+     ],
+     "exp": [
+      "explain to others how we move eyes when reading",
+      "read pictures arranged from the top to the bottom of a page or chart",
+      "view a video clip or observe pictures of sequenced activities arranged from left to right in the correct order and talk about them",
+      "read given series of pictures arranged from left to right as they narrate the happenings",
+      "turn pages of a picture book from right to left and read pictures",
+      "play a game on turning picture book pages and tap in advance all pages with a picture responsibly to avoid tearing"
+     ],
+     "kiq": [
+      "How can we take care of our books?"
+     ],
+     "competencies": [
+      "Learning to Learn: The learner persists in viewing pictures on the video clip to the end and tries to interpret their meaning.",
+      "Self-efficacy: The learner reads given series of pictures arranged from left to right as they narrate the happenings with confidence."
+     ],
+     "values": [
+      "Responsibility: The learner becomes an independent reader by learning to turn pages of a picture book from right to left and read pictures."
+     ],
+     "pcis": [
+      "Social Economic Awareness: The learner learns to take good care of books while reading or handling to avoid unnecessary cost in replacing them."
+     ],
+     "links": [
+      "Reading readiness is a skill needed in all Learning Activities. This means that the up-bottom and left-right book reading skills as well as turning pages from right to left are skills used across the Learning Areas in preparation for learning."
+     ],
+     "resources": "Letter jig saw puzzles; Manilla papers; Letter boards; Pocket charts; Picture puzzles; Colour pencils; Colouring books; Crayons; Recorded songs; Letter cut-outs; Book covers, shelves, boxes, bags; Charts; Course books; Digital and electronic devices; Flash cards; Pictures and photographs; Video clips; Audio-visual resources; Other web resources",
+     "assessment": "Self-assessment; Peer assessment; Observation schedule; Oral questions; Portfolio; Checklist; Reading aloud; Oral interviews; Question and Answer; Teacher-made Tests",
+     "page": 12,
+     "source": {
+      "pages": [
+       22,
+       23
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "1.3",
+   "name": "Writing (Greetings and Farewell)",
+   "subs": [
+    {
+     "no": "1.3.1",
+     "name": "Print awareness",
+     "lessons": 2,
+     "slo": [
+      "identify pictures of familiar things within the environment",
+      "scribble freely on different surfaces in preparation for writing",
+      "enjoy scribbling and making marks on writing surfaces in preparation for writing"
+     ],
+     "exp": [
+      "identify pictures of familiar things within their environment (on charts, books, digital devices)",
+      "hold pencils, pens, stick crayons or colouring pencils correctly and scribble freely on surfaces",
+      "share writing and colouring tools (pencils, colour pencils, crayons, erasers)",
+      "display the scribbled work for self and peer assessment",
+      "freely colour pictures of familiar things in their environment and display for others to see",
+      "model images of familiar things in the environment and clear the working space after modelling",
+      "wash hands with clean water and soap after the modelling experience",
+      "sing songs while colouring pictures in the environment for motivation"
+     ],
+     "kiq": [
+      "How can we make pictures?"
+     ],
+     "competencies": [
+      "Learning to Learn: The learner scribbles freely on surfaces with diligence.",
+      "Imagination and Creativity: The learner freely colours pictures of familiar things in their environment.",
+      "Self-efficacy: The learner scribbles and freely colours persistently, and displays own work proudly for others to see with a belief that's it is excellently done."
+     ],
+     "values": [
+      "Responsibility: The learner holds pencils, pens, sticks crayons or colouring pencils correctly and scribbles freely on surfaces.",
+      "Peace: The learner shares scribbling and colouring materials such as pencils, crayons, colour pencils and erasers without conflict."
+     ],
+     "pcis": [
+      "Personal Hygiene Awareness: The learner clears working area and washes hands with soap and clean water after the modelling experience in the environment to enhance cleanliness."
+     ],
+     "links": [
+      "The modelling of familiar things in the environment relate to modeling experiences in Creative Arts."
+     ],
+     "resources": "Clay/plasticine/dough for modelling; Pocket charts; Coloured pencils; Paint and brushes; Colouring books; Crayons; Letter cut-outs; Digital and electronic devices; Charcoal sticks; Letter jigsaw puzzles; Brushes; Sticks",
+     "assessment": "Self-assessment; Peer assessment; Learner Portfolios; Checklists; Teacher-made Tests; Matching tasks",
+     "page": 14,
+     "source": {
+      "pages": [
+       24,
+       25
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "2.1",
+   "name": "Listening and Speaking (Myself)",
+   "subs": [
+    {
+     "no": "2.1.1",
+     "name": "Self awareness",
+     "lessons": 2,
+     "slo": [
+      "identify self by name",
+      "distinguish self as girl or boy",
+      "recite a poem mentioning their age",
+      "acknowledge the importance of personal identity"
+     ],
+     "exp": [
+      "take tums to say own name in full",
+      "discuss why children should have names (constitutional-their right)",
+      "share what they know about being a girl or being a boy",
+      "recite poems on self-awareness saying their name, gender and age (teacher-made, pre- recorded)",
+      "reciting slogans on basic children rights like food, clothing and shelter",
+      "play games on self-awareness"
+     ],
+     "kiq": [
+      "Why is it important to know yourself?"
+     ],
+     "competencies": [
+      "Self-efficacy: The learner participates in poems on self-awareness saying their name, gender and age without fear.",
+      "Citizenship: Children rights, the learner gets to learn what the constitution says about a right to name in the discussion of why we should have names."
+     ],
+     "values": [
+      "Respect: The learner with others take turn to say own name in full and patiently listen to names of others.",
+      "Responsibility: The learner participates in reciting poems on self-awareness."
+     ],
+     "pcis": [
+      "Citizenship Education: The learner learns about the entitlement to a name as a human right in the constitution of Kenya."
+     ],
+     "links": [
+      "Self-awareness is critical to the learner in order to build confidence and belief in self. The concept of self-awareness is also taught in CRE as a sub strand under the strand of 'Ceation'."
+     ],
+     "resources": "Manilla papers; Models; Flash cards; Charts; Realia; Masks; Costumes; Clay/plasticine/dough for modelling; Puppets; Recorded songs; Recorded poems and rhymes; Book covers, shelves, boxes, bags; Learning comers; Digital and electronic devices; Pictures and photographs",
+     "assessment": "Observation schedule; Oral questions; Portfolio; Checklist; Chanting rhymes; Singing songs; Reciting poems; Playing conversational games; Role play; Self-assessment; Peer assessment; Fluency tests; Dialogues; Articulation tests; Oral interviews",
+     "page": 16,
+     "source": {
+      "pages": [
+       26,
+       27
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "2.1.2",
+     "name": "Listening for enjoyment",
+     "lessons": 3,
+     "slo": [
+      "name different songs children sing",
+      "sing different children's songs",
+      "dance in different ways to children's songs using different parts of the body",
+      "value listening to music for enjoyment"
+     ],
+     "exp": [
+      "talk about the songs they know",
+      "take turns to sing children songs while others listen",
+      "tell why it is good to sing and dance",
+      "imitate songs with actions and movements collaboratively and individually",
+      "listen to audio or video recordings of children's music",
+      "dance or show various body movements using (fingers, head, waist, feet, shoulders) in response to music collaboratively",
+      "respond to music in various ways by tapping fingers, nodding head or shaking different body parts"
+     ],
+     "kiq": [
+      "How do people respond to songs?",
+      "Why do people sing?"
+     ],
+     "competencies": [
+      "Creativity and Imagination: This is developed as the learner shows shows various body movements using (fingers, head, waist, feet, shoulders) in response to music/dancing both collaboratively and individually.",
+      "Self-efficacy: The learner develops self-belief through imitating songs with actions and movements both collaboratively and individually."
+     ],
+     "values": [
+      "Unity: The learner co-operates with others to imitate songs with actions and movements collaboratively.",
+      "Love: The learner works together with others to imitate songs."
+     ],
+     "pcis": [
+      "Health Related Issues: The learner tells why it is good to sing and dance and this helps in appreciating what music can do to our health."
+     ],
+     "links": [
+      "The Sub Strand 'Myself? brings the awareness of God's creation and how we appreciate our bodies as it is mentioned in Religious Education."
+     ],
+     "resources": "Manilla papers; Models; Flash cards; Charts; Realia; Masks; Costumes; Clay/plasticine/dough for modelling; Puppets; Recorded songs; Recorded poems and rhymes; Book covers, shelves, boxes, bags; Learning comers; Digital and electronic devices; Pictures and photographs",
+     "assessment": "Observation schedule; Oral questions; Portfolio; Checklist; Chanting rhymes; Singing songs; Reciting poems; Playing conversational games; Role play; Self-assessment; Peer assessment; Fluency tests; Dialogues; Articulation tests; Oral interviews",
+     "page": 18,
+     "source": {
+      "pages": [
+       28,
+       29
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "2.2",
+   "name": "Reading (Myself)",
+   "subs": [
+    {
+     "no": "2.2.1",
+     "name": "Book handling",
+     "lessons": 2,
+     "slo": [
+      "identify ways of taking care of books",
+      "organise books in a bag in an orderly manner",
+      "arrange books for safe keeping",
+      "turn over pages of a book from right to left",
+      "advocate for appropriate handling of books for sustainability"
+     ],
+     "exp": [
+      "share experiences on how books should be taken care of to avoid destruction",
+      "observe teacher's demonstration on how to arrange books in bags, on shelves, cupboards and tables",
+      "work together to arrange books appropriately in bags, on shelves, cupboards and/or tables",
+      "display arranged books for others to see and assess",
+      "take turns in checking the handling of books by peers",
+      "turn over pages from right to left",
+      "turn each page gentle",
+      "play games on book care and book handling"
+     ],
+     "kiq": [
+      "How do we take care of our books?"
+     ],
+     "competencies": [
+      "Learning to Learn: The learner shares experiences on how books should be taken care of to avoid destruction.",
+      "Self-efficacy: This is developed as the learner displays arranged books for others to see and assess."
+     ],
+     "values": [
+      "Responsibility: The learner takes good care of the resources entrusted to them by arranging books appropriately in bags, on shelves, cupboards or tables persistently.",
+      "Unity: The learner works together with others to arrange books appropriately in bags. on shelves, cupboards and/or tables."
+     ],
+     "pcis": [
+      "Social Cohesion: The learner collaborates with others to arrange books."
+     ],
+     "links": [
+      "Proper book handling and care is necessary across all other learning areas as they handle their books daily."
+     ],
+     "resources": "Letter jig saw puzzles; Manilla papers; Letter boards; Pocket charts; Picture puzzles; Colour pencils; Colouring books; Crayons; Recorded songs; Letter cut-outs; Book covers, shelves, boxes, bags; Charts; Course books; Digital and electronic devices; Flash cards; Pictures and photographs; Video clips; Audio-visual resources; Other web resources",
+     "assessment": "Self-assessment; Peer assessment; Observation schedule; Oral questions; Portfolio; Checklist; Reading aloud; Oral interviews; Question and Answer; Teacher-made Tests",
+     "page": 20,
+     "source": {
+      "pages": [
+       30,
+       31
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "2.2.2",
+     "name": "Reading posture",
+     "lessons": 2,
+     "slo": [
+      "identify correct reading posture in given pictures",
+      "use an appropriate posture when reading",
+      "acknowledge the importance of correct posture when reading"
+     ],
+     "exp": [
+      "tell why we need to use the correct reading posture, that is, why sit upright when reading",
+      "view pictures of correct reading posture from video clips, charts or books",
+      "observe correct reading posture demonstrated by the teacher",
+      "practice correct reading posture",
+      "distinguish correct reading posture from the incorrect one every time they are reading pictures and any other thing in class",
+      "sing songs on correct reading posture as they practice the correct posture",
+      "observe peers and assess each other with love and fairness on correct reading posture"
+     ],
+     "kiq": [
+      "Why do we need to sit upright as we read?"
+     ],
+     "competencies": [
+      "Critical Thinking and Problem Solving: This is developed as the learner distinguishes correct reading posture from the incorrect one when practising picture reading in class.",
+      "Learning to Learn: The learner persists in sitting upright every time when reading so as to master the correct reading posture."
+     ],
+     "values": [
+      "Peace: The learner observes peers and assesses the correct reading posture with love.",
+      "Unity: The learners work together in fairness giving one another feedback on how to use right reading posture."
+     ],
+     "pcis": [
+      "Health Education: The learner tells why we need to use the correct reading posture, that is, why we sit upright when reading which could be to help avoid unnecessary straining of body parts that could bring health issues."
+     ],
+     "links": [
+      "Creative Activities as the learner practices both gross and fine motor muscles in and outside class."
+     ],
+     "resources": "Letter jig saw puzzles; Manilla papers; Letter boards; Pocket charts; Picture puzzles; Colour pencils; Colouring books; Crayons; Recorded songs; Letter cut-outs; Book covers, shelves, boxes, bags; Charts; Course books; Digital and electronic devices; Flash cards; Pictures and photographs; Video clips; Audio-visual resources; Other web resources",
+     "assessment": "Self-assessment; Peer assessment; Observation schedule; Oral questions; Portfolio; Checklist; Reading aloud; Oral interviews; Question and Answer; Teacher-made Tests",
+     "page": 22,
+     "source": {
+      "pages": [
+       32,
+       33
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "2.3",
+   "name": "Writing (Myself)",
+   "subs": [
+    {
+     "no": "2.3.1",
+     "name": "Writing posture",
+     "lessons": 2,
+     "slo": [
+      "identify the appropriate sitting posture when scribbling, drawing and writing",
+      "sit appropriately (upright) when scribbling, colouring and writing",
+      "value using the appropriate sitting posture when involved in pre-writing and writing experiences"
+     ],
+     "exp": [
+      "select the correct sitting posture from a variety of demonstrated pictures as they point issues with the rest of the pictures",
+      "observe demonstration of appropriate sitting posture when writing either from the teacher, pictures or a video clip",
+      "practice the correct writing posture following demonstration from the teacher, pictures or a video clip as others watch",
+      "model creatively objects using either clay, dough or plasticine while using correct sitting posture in preparation for writing",
+      "recite a simple poem on appropriate sitting posture while using actions"
+     ],
+     "kiq": [
+      "How do we sit appropriately when writing?",
+      "Why sit upright when writing?"
+     ],
+     "competencies": [
+      "Self-efficacy: This is developed as the learner practices the correct writing posture following demonstration from the teacher, pictures or a video clip as others watch.",
+      "Imagination and Creativity: It is developed as the learner models creatively objects using either clay, dough or plasticine while using correct sitting posture in preparation for writing."
+     ],
+     "values": [
+      "Responsibility: This is inculcated as the learner recites a simple poem on appropriate sitting posture while using actions.",
+      "Peace: The leaner works with love when practising with others the appropriate sitting posture."
+     ],
+     "pcis": [
+      "Self-awareness(Life skill): This is developed as the learner realises that one can write properly by sitting appropriately (upright)."
+     ],
+     "links": [
+      "The learner models objects which is related to modeling in Creative Activities."
+     ],
+     "resources": "Clay/plasticine/dough for modelling; Pocket charts; Coloured pencils; Paint and brushes; Colouring books; Crayons; Letter cut-outs; Digital and electronic devices; Charcoal sticks; Letter jigsaw puzzles; Brushes; Sticks",
+     "assessment": "Self-assessment; Peer assessment; Learner Portfolios; Checklists; Teacher-made Tests; Matching tasks",
+     "page": 24,
+     "source": {
+      "pages": [
+       34,
+       35
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "2.3.2",
+     "name": "Pre-writing skills",
+     "lessons": 5,
+     "slo": [
+      "identify different materials used in writing and colouring",
+      "scribble from up to bottom of the page",
+      "scribble from left to right of a page",
+      "colour pictures within borders",
+      "take pleasure in scribbling and colouring learning experiences"
+     ],
+     "exp": [
+      "name different writing materials and tools (books, pencils, colour pencils, chalks, sticks)",
+      "scribble gently on books from up to bottom of the page",
+      "scribble gently from the left to the right side of the pages",
+      "hold a book appropriately when colouring",
+      "colour pictures within borders appropriately and show peers for positive comments and correction",
+      "sit in the right posture while scribbling as earlier demonstrated"
+     ],
+     "kiq": [
+      "Why do we write?"
+     ],
+     "competencies": [
+      "Creativity and Imagination: The learner scribbles gently on a book from up to bottom of a page and from left to right of same page.",
+      "Self-efficacy: The learner colours pictures within borders appropriately and shows peers for comments."
+     ],
+     "values": [
+      "Respect: The learner comments and corrects others positively on their displayed coloured pictures.",
+      "Responsibility: The learner learns to scribble gently on books from up to bottom and left to the right side of the page."
+     ],
+     "pcis": [
+      "Health Promotion Awareness is created as the learner learns to sit in the right posture while scribbling as earlier demonstrated."
+     ],
+     "links": [
+      "Scribbling and colouring relate to pattern making and colouring in Creative Activities."
+     ],
+     "resources": "Clay/plasticine/dough for modelling; Pocket charts; Coloured pencils; Paint and brushes; Colouring books; Crayons; Letter cut-outs; Digital and electronic devices; Charcoal sticks; Letter jigsaw puzzles; Brushes; Sticks",
+     "assessment": "Self-assessment; Peer assessment; Learner Portfolios; Checklists; Teacher-made Tests; Matching tasks",
+     "page": 26,
+     "source": {
+      "pages": [
+       36,
+       37
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "3.1",
+   "name": "Listening and Speaking (My Family)",
+   "subs": [
+    {
+     "no": "3.1.1",
+     "name": "Active listening",
+     "lessons": 3,
+     "slo": [
+      "name family members using appropriate titles as they refer to them",
+      "tell short stories about family members",
+      "retell stories about family members",
+      "respond to simple instructions",
+      "participate with pleasure in reciting poems about family members"
+     ],
+     "exp": [
+      "say names of members of the family",
+      "tell their relationship with the members of the family (father, mother, brother, sister)",
+      "tell one another stories about family members",
+      "retell the stories about family members",
+      "sing songs about family members",
+      "answer questions on family members",
+      "role play family members",
+      "respond appropriately to instructions on family members' roles",
+      "recite poems on family members"
+     ],
+     "kiq": [
+      "What do you like about your family?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: The learner interacts with others while telling one another stories about family members.",
+      "Creativity and Imagination: The learner creatively role plays family members."
+     ],
+     "values": [
+      "Respect: The learner with others take turns in telling stories about family members and quietly listening to one another.",
+      "Responsibility: The learner learns own roles in the family while role playing family members and their tasks."
+     ],
+     "pcis": [
+      "Social Cohesion: The learner tells stories about family members, role plays and recites poems about family members and this is likely to strengthen the bond with family members."
+     ],
+     "links": [
+      "Actively talking about and listening to poems, songs and role plays on family members relates to family members learnt in Environmental Activities."
+     ],
+     "resources": "Manilla papers; Models; Flash cards; Charts; Realia; Masks; Costumes; Clay/plasticine/dough for modelling; Puppets; Recorded songs; Recorded poems and rhymes; Book covers, shelves, boxes, bags; Learning comers; Digital and electronic devices; Pictures and photographs",
+     "assessment": "Observation schedule; Oral questions; Portfolio; Checklist; Chanting rhymes; Singing songs; Reciting poems; Playing conversational games; Role play; Self-assessment; Peer assessment; Fluency tests; Dialogues; Articulation tests; Oral interviews",
+     "page": 28,
+     "source": {
+      "pages": [
+       38,
+       39
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "3.1.2",
+     "name": "Self-expression",
+     "lessons": 4,
+     "slo": [
+      "identify the appropriate titles of family members",
+      "mention work done by family members",
+      "tell stories of what they like and do not like about work done by family members",
+      "recommend family members for what they do"
+     ],
+     "exp": [
+      "tell news about family members",
+      "distinguish a member of a family from a non- member",
+      "name work done by different members of the family, at home and away including jobs done",
+      "say what they love about work done by family members",
+      "tell why it's important to share work at home with fairness",
+      "tell stories about members of the family, work done by each and what they like and dislike about the work (sister, brother, mother, self and father) - their names, what they do, where they live, what they like",
+      "sing songs about family members",
+      "role play work done by family members collaboratively"
+     ],
+     "kiq": [
+      "What kind of work would you like to do when you grow up?"
+     ],
+     "competencies": [
+      "Self-efficacy: The learner assertively tells stories about members of the family, work done by each family member and what they like and dislike about the work.",
+      "Citizenship: The learner talks about and appreciates the roles and responsibilities of family members."
+     ],
+     "values": [
+      "Unity: The learner together with others role play work done by family members.",
+      "Social Justice: The leaner learns the importance of fairness in sharing work and responsibilities among family members."
+     ],
+     "pcis": [
+      "Socio-economic Issues: The learner names work done by different members of the family, at home and away including jobs done."
+     ],
+     "links": [
+      "Self-expression is a life skill necessary in all learning areas for learners to answer questions in class, for daily communications and for expression of needs. It therefore relates to all the other four Activity Areas."
+     ],
+     "resources": "Manilla papers; Models; Flash cards; Charts; Realia; Masks; Costumes; Clay/plasticine/dough for modelling; Puppets; Recorded songs; Recorded poems and rhymes; Book covers, shelves, boxes, bags; Learning comers; Digital and electronic devices; Pictures and photographs",
+     "assessment": "Observation schedule; Oral questions; Portfolio; Checklist; Chanting rhymes; Singing songs; Reciting poems; Playing conversational games; Role play; Self-assessment; Peer assessment; Fluency tests; Dialogues; Articulation tests; Oral interviews",
+     "page": 30,
+     "source": {
+      "pages": [
+       40,
+       41
+      ],
+      "pageBase": "pdf",
+      "summaryNo": "1.2"
+     }
+    },
+    {
+     "no": "3.1.3",
+     "name": "Polite Language",
+     "lessons": 3,
+     "slo": [
+      "identify words that depict polite language in a conversation",
+      "use words that depict polite language in daily interactions",
+      "appreciate the use of polite language in day-to day interactions"
+     ],
+     "exp": [
+      "name words used to request, apologise and appreciate",
+      "tell why we should use polite language in day- to-day our conversations",
+      "watch a video clip or listen to a recording on use of polite language",
+      "talk about pictures showing gestures on use of polite language",
+      "engage in dialogue using polite language in class (please, thank you, may I? excuse me)",
+      "role play work done by family members using appropriate polite language",
+      "sing songs/recite poems that teach use of polite language"
+     ],
+     "kiq": [
+      "How does using polite language help us relate?",
+      "When do we use polite language?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: This is developed as the learner engages in dialogue using polite language in class (please, thank you, may I? Excuse me).",
+      "Critical Thinking and Problem Solving: The learner tells (gives reasons) why we should use polite language in our day-to- day conversations."
+     ],
+     "values": [
+      "Respect: The learner uses appropriate polite language while role playing work done by family members."
+     ],
+     "pcis": [
+      "Citizenship Education: The learner will sing songs/recite poems that teach use of polite language."
+     ],
+     "links": [
+      "Religious education where learners learn to apologise and use polite language in social interactions."
+     ],
+     "resources": "Manilla papers; Models; Flash cards; Charts; Realia; Masks; Costumes; Clay/plasticine/dough for modelling; Puppets; Recorded songs; Recorded poems and rhymes; Book covers, shelves, boxes, bags; Learning comers; Digital and electronic devices; Pictures and photographs",
+     "assessment": "Observation schedule; Oral questions; Portfolio; Checklist; Chanting rhymes; Singing songs; Reciting poems; Playing conversational games; Role play; Self-assessment; Peer assessment; Fluency tests; Dialogues; Articulation tests; Oral interviews",
+     "page": 32,
+     "source": {
+      "pages": [
+       42,
+       43
+      ],
+      "pageBase": "pdf",
+      "note": "Not listed in the printed summary of strands; taken from the detailed table."
+     }
+    }
+   ]
+  },
+  {
+   "no": "3.2",
+   "name": "Reading (My Family)",
+   "subs": [
+    {
+     "no": "3.2.1",
+     "name": "Print awareness",
+     "lessons": 3,
+     "slo": [
+      "name pictures of clothes worn by family members",
+      "differentiate foods eaten by family members using pictures",
+      "acknowledge picture identification learning experiences"
+     ],
+     "exp": [
+      "read pictures/watch videos of clothes worn by family members aloud",
+      "talk about pictures showing clothes worn by boys and those worn by girls",
+      "cooperate in role playing washing clothes worn by family members",
+      "watch a video clip on different types of foods and/or read pictures on different types of food",
+      "identify the types of food watched on the video or read on the pictures and relate with the common foods",
+      "talk about different foods eaten at home",
+      "talk about children's right to food and clothing",
+      "fix puzzles using broken pictures of clothes worn by family members (vest, shirt, dress)",
+      "sing songs related to family"
+     ],
+     "kiq": [
+      "Why do family members wear different types of clothes?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: The learner cooperates in role playing washing clothes worm by family members.",
+      "Critical Thinking and Problem Solving: The learner fixes puzzles using broken pictures of clothes worn by family members (vest, shirt, dress)."
+     ],
+     "values": [
+      "Unity: The learner cooperates with others as they role play washing of clothes worn by different family members.",
+      "Responsibility: The learner identifies the types of food watched on the video or read on the pictures and relates with the common foods."
+     ],
+     "pcis": [
+      "Citizenship: The learner talks about children's right to food and clothing."
+     ],
+     "links": [
+      "Foods eaten and clothes worn by family members are concepts also learnt in the Environmental Activities under family."
+     ],
+     "resources": "Letter jig saw puzzles; Manilla papers; Letter boards; Pocket charts; Picture puzzles; Colour pencils; Colouring books; Crayons; Recorded songs; Letter cut-outs; Book covers, shelves, boxes, bags; Charts; Course books; Digital and electronic devices; Flash cards; Pictures and photographs; Video clips; Audio-visual resources; Other web resources",
+     "assessment": "Self-assessment; Peer assessment; Observation schedule; Oral questions; Portfolio; Checklist; Reading aloud; Oral interviews; Question and Answer; Teacher-made Tests",
+     "page": 34,
+     "source": {
+      "pages": [
+       44,
+       45
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "3.2.2",
+     "name": "Phonic awareness (a-e)",
+     "lessons": 5,
+     "slo": [
+      "identify the first five letter sounds using letters of the alphabet (a, b, c, d, e)",
+      "do letter sound correspondence by matching the letter sounds with corresponding objects whose name begin with the sound for mastery (a, b,c, d, e)",
+      "enjoy chanting rhymes on the letter sounds"
+     ],
+     "exp": [
+      "listen to the first five letter sounds of the alphabet from the teacher or an audio recording",
+      "repeat the first five letter sounds of the alphabet as modelled by the teacher or an audio recording collaboratively and individually",
+      "identify the letter sounds from charts, books, cards or any other written material within the class",
+      "match the letter sounds with corresponding objects whose name begin with the letter sound (a for apple, b for boy, c for cat)",
+      "play in groups letter sound recognition games like a fishing game (picking randomly learnt letter sounds from a box or basket and reading it out)",
+      "chant in groups rhymes related to the learnt letter sounds for mastery"
+     ],
+     "kiq": [
+      "Which sounds do we hear at home?",
+      "Which sounds do we hear at school?"
+     ],
+     "competencies": [
+      "Self-efficacy: This is developed as the learner identifies the letter sounds from charts, books, cards or any other written material within the class.",
+      "Learning to Learn: The learner plays letter sound recognition games like a fishing game (picking randomly learnt letter sounds from a box or basket and reading it out)."
+     ],
+     "values": [
+      "Respect: The learner with others and without conflicts, play letter sound recognition games like a fishing game (picking randomly learnt letter sounds from a box or basket and reading it out).",
+      "Responsibility: The learner matches the letter sounds with corresponding objects whose name begin with the letter sound learnt."
+     ],
+     "pcis": [
+      "Social Cohesion: The learners chant rhymes related to the learnt letter sounds for mastery while in groups."
+     ],
+     "links": [
+      "Chanting of rhymes related to the learnt letter sounds relates to singing in Creative Activities."
+     ],
+     "resources": "Letter jig saw puzzles; Manilla papers; Letter boards; Pocket charts; Picture puzzles; Colour pencils; Colouring books; Crayons; Recorded songs; Letter cut-outs; Book covers, shelves, boxes, bags; Charts; Course books; Digital and electronic devices; Flash cards; Pictures and photographs; Video clips; Audio-visual resources; Other web resources",
+     "assessment": "Self-assessment; Peer assessment; Observation schedule; Oral questions; Portfolio; Checklist; Reading aloud; Oral interviews; Question and Answer; Teacher-made Tests",
+     "page": 36,
+     "source": {
+      "pages": [
+       46,
+       47
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "3.3",
+   "name": "Writing (My Family)",
+   "subs": [
+    {
+     "no": "3.3.1",
+     "name": "Eye-hand coordination",
+     "lessons": 2,
+     "slo": [
+      "describe what to look at when writing",
+      "coordinate the eyes and hand when writing",
+      "turn pages of a book from left to right to continue writing",
+      "make attempts of holding a writing tool and write from left to the night side of a book"
+     ],
+     "exp": [
+      "listen to the teacher's explanation about looking keenly while handling the writing material",
+      "observe the teacher's demonstration of how to have the eyes focused on the writing material",
+      "talk about what to do and what to look at when writing",
+      "practice focusing their eyes on the writing material as they write individually and collaboratively",
+      "turn pages from right to left gently to continue writing without skipping pages",
+      "fix puzzles collaboratively using cut pieces of learnt letter sounds to make them whole"
+     ],
+     "kiq": [
+      "Why should we look at our books when writing?"
+     ],
+     "competencies": [
+      "Creativity and Imagination: This is developed as the learner makes connections between different parts of the puzzles while fixing letter sound puzzles correctly and make them complete.",
+      "Learning to Learn: The learner persists to learn how to move eyes and coordinate with hand in preparation for pre writing and writing experiences."
+     ],
+     "values": [
+      "Unity: This is developed as the learner works harmoniously with others to practice focusing their eyes on the writing material."
+     ],
+     "pcis": [
+      "Social Cohesion: The learner fixes puzzles collaboratively with others using cut pieces of learnt letter sounds to make the pieces whole."
+     ],
+     "links": [
+      "Pre-writing skills such as eye-hand co-ordination and opening of the books from right to left are necessary across Activity Areas and so link to all."
+     ],
+     "resources": "Clay/plasticine/dough for modelling; Pocket charts; Coloured pencils; Paint and brushes; Colouring books; Crayons; Letter cut-outs; Digital and electronic devices; Charcoal sticks; Letter jigsaw puzzles; Brushes; Sticks",
+     "assessment": "Self-assessment; Peer assessment; Learner Portfolios; Checklists; Teacher-made Tests; Matching tasks",
+     "page": 38,
+     "source": {
+      "pages": [
+       48,
+       49
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "3.3.2",
+     "name": "Writing readiness (a-e)",
+     "lessons": 5,
+     "slo": [
+      "identify materials that are required for writing",
+      "hold a writing tool in readiness for writing",
+      "join dots correctly to complete letter sounds a, b, c, d, e",
+      "practise holding a writing tool and write independently letters whose dots were joined",
+      "embrace the use of writing materials in writing"
+     ],
+     "exp": [
+      "mention writing materials like pencils, colour pencils and books",
+      "hold a pencil or colour pencil correctly between the index finger and the thumb while resting on the middle finger",
+      "write the letters in the air while facing same direction with teacher (a, b, c, d, e)",
+      "place a book correctly in readiness for writing",
+      "join dots of sounded letters from left to right on their books filling each page from top to bottom",
+      "write letters independently without joining dots",
+      "display written letters",
+      "model collaboratively letters for mastery using clay, plasticine, dough and appreciating each other's efforts",
+      "chant rhymes on letter sounds with peers as they join the dots"
+     ],
+     "kiq": [
+      "How do we hold our pencils or pens when writing?",
+      "Where do we write on?"
+     ],
+     "competencies": [
+      "Learning to Learn: The learner pursues to join dots of letters from left to right on their books filling each page from top to bottom.",
+      "Self-efficacy: The learner independently writes letters and displays for others to see."
+     ],
+     "values": [
+      "Unity: The learner appreciates efforts of others as they cooperate when modelling letter sounds in groups using clay, plasticine or dough.",
+      "Peace: The learner's peace is inculcated as he or she displays tolerance while working with others and modelling."
+     ],
+     "pcis": [
+      "Social Cohesion: The learner engages in chanting letter sound rhymes with peers as they join the dots."
+     ],
+     "links": [
+      "Writing skill is necessary and important in all other Activity Areas to put down on books what has been learnt. This links to all other Activity Areas."
+     ],
+     "resources": "Clay/plasticine/dough for modelling; Pocket charts; Coloured pencils; Paint and brushes; Colouring books; Crayons; Letter cut-outs; Digital and electronic devices; Charcoal sticks; Letter jigsaw puzzles; Brushes; Sticks",
+     "assessment": "Self-assessment; Peer assessment; Learner Portfolios; Checklists; Teacher-made Tests; Matching tasks",
+     "page": 40,
+     "source": {
+      "pages": [
+       50,
+       51
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "4.1",
+   "name": "Listening and Speaking (My Home)",
+   "subs": [
+    {
+     "no": "4.1.1",
+     "name": "Naming",
+     "lessons": 3,
+     "slo": [
+      "name things found at home",
+      "name people found at home",
+      "construct simple sentences using vocabulary related to things found at home",
+      "use vocabulary related to people found at home",
+      "enjoy learning experiences that involve naming of things within the environment"
+     ],
+     "exp": [
+      "assign correct names to objects and items found at home",
+      "mention names of members of the family and other people found at home",
+      "engage in simple conversations using sentences and talking about objects and items found at home in relation to colour, shape, size and use",
+      "talk about members of the family and other people in relation to their different roles",
+      "listen to an audio clip with a story on things found at home",
+      "collaboratively and with fairness engage in vocabulary games about things and people found at home",
+      "view and discuss video clip on things and people found at home",
+      "recite poems and rhymes about things and people found at home"
+     ],
+     "kiq": [
+      "How do people use different things found at home?"
+     ],
+     "competencies": [
+      "Self-efficacy: The learner confidently recites poems and rhymes about things and people found at home.",
+      "Critical Thinking and Problem Solving: This is developed as the learner with others engage in simple conversations using sentences and talking about objects and items found at home."
+     ],
+     "values": [
+      "Unity: This is inculcated as the learner cooperates with others and practices fairness during the vocabulary games so as to maintain a good relationship."
+     ],
+     "pcis": [
+      "Social Cohesion: The learner embraces living and working together with others as they engage into conversations and play vocabulary games together."
+     ],
+     "links": [
+      "The concept of home, (people found at home, work done by family members and food eaten at home) is also learnt in Environmental Activities."
+     ],
+     "resources": "Manilla papers; Models; Flash cards; Charts; Realia; Masks; Costumes; Clay/plasticine/dough for modelling; Puppets; Recorded songs; Recorded poems and rhymes; Book covers, shelves, boxes, bags; Learning comers; Digital and electronic devices; Pictures and photographs",
+     "assessment": "Observation schedule; Oral questions; Portfolio; Checklist; Chanting rhymes; Singing songs; Reciting poems; Playing conversational games; Role play; Self-assessment; Peer assessment; Fluency tests; Dialogues; Articulation tests; Oral interviews",
+     "page": 42,
+     "source": {
+      "pages": [
+       52,
+       53
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "4.1.2",
+     "name": "Passing information",
+     "lessons": 3,
+     "slo": [
+      "identify similarities of things found at home",
+      "discuss the differences in things found at home",
+      "use relevant vocabulary to pass verbal information about the home environment",
+      "value contributing to conversations about the home environment"
+     ],
+     "exp": [
+      "mention things that look alike at home",
+      "mention things that look very different at home (houses and trees, chicken and cows, people, furniture, structures, animals)",
+      "in turns talk about different people found at home",
+      "name different buildings found at home like cowshed, latrine/toilet, houses, kitchen",
+      "read aloud pictures of things found at home such as furniture (tables, stools, coaches), utensils (spoons, cups, kettles, knives, pot...), animals and people",
+      "tell the differences in people and animals found at home",
+      "collaboratively mention things found within the home environment using relevant vocabulary",
+      "collaboratively talk about things found at home that can be harmful and how they can avoid them (guide well, not instilling fear learners)",
+      "sing songs about things found at home"
+     ],
+     "kiq": [
+      "Why do we have different things and people at home?",
+      "How can some of the items and objects found at home injure us?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: The learner with others collaboratively mention things found within the home environment using relevant vocabulary.",
+      "Self- efficacy: The learner reads aloud pictures of things found at home such as furniture."
+     ],
+     "values": [
+      "Respect: The learner in turns talk about different people found at home.",
+      "Responsibility: The learner mentions things that look alike and those that look very different at home."
+     ],
+     "pcis": [
+      "Disaster Risk Reduction: The learner is cautioned against some harmful things found at home as they discuss."
+     ],
+     "links": [
+      "Home and things found at home link to Environmental Activities where people and animals are learnt."
+     ],
+     "resources": "Manilla papers; Models; Flash cards; Charts; Realia; Masks; Costumes; Clay/plasticine/dough for modelling; Puppets; Recorded songs; Recorded poems and rhymes; Book covers, shelves, boxes, bags; Learning comers; Digital and electronic devices; Pictures and photographs",
+     "assessment": "Observation schedule; Oral questions; Portfolio; Checklist; Chanting rhymes; Singing songs; Reciting poems; Playing conversational games; Role play; Self-assessment; Peer assessment; Fluency tests; Dialogues; Articulation tests; Oral interviews",
+     "page": 44,
+     "source": {
+      "pages": [
+       54,
+       55
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "4.2",
+   "name": "Reading (My Home)",
+   "subs": [
+    {
+     "no": "4.2.1",
+     "name": "Visual discrimination",
+     "lessons": 5,
+     "slo": [
+      "read pictures of things found at home",
+      "point out similarities in pictures of objects found at home",
+      "point out differences in pictures of objects found at home",
+      "enjoy observing things in the environment for details"
+     ],
+     "exp": [
+      "read pictures of things found at home (people, animals, houses, farm tools, furniture, utensils, digital devices, clothes and plants) from books, charts and digital devices",
+      "identify similarities in the pictures in relation to the objects' use, where they are found, colour, size",
+      "identify the differences in the pictures of objects found at home and their uses",
+      "collaboratively relate things in the class with things found at home for example, tables, desks and furniture at home, buildings, plants, toilets",
+      "say how to care for things found at home",
+      "sing songs related to things found at home"
+     ],
+     "kiq": [
+      "How do we use different items and objects found at home?",
+      "How do we take care of the things found at home?"
+     ],
+     "competencies": [
+      "Critical Thinking and Problem Solving: The learner objectively identifies similarities and differences in things found at home.",
+      "Digital Literacy: The learner uses technology to identify differences in digital pictures of objects found at home and their uses."
+     ],
+     "values": [
+      "Integrity: The learner together with others exercise discipline while identifying the differences in the pictures of objects found at home and their uses.",
+      "Love: The learner works with others at peace and amicably as they look at the things found in the class and relate them to some things found at home."
+     ],
+     "pcis": [
+      "Environmental Awareness: The learner exhibits awareness of the environment by identifying similarities of objects in pictures on their use, where they are found, colour and size."
+     ],
+     "links": [
+      "Environmental Activities. Things found at home relate to things found in the environment learnt in Environmental activities."
+     ],
+     "resources": "Letter jig saw puzzles; Manilla papers; Letter boards; Pocket charts; Picture puzzles; Colour pencils; Colouring books; Crayons; Recorded songs; Letter cut-outs; Book covers, shelves, boxes, bags; Charts; Course books; Digital and electronic devices; Flash cards; Pictures and photographs; Video clips; Audio-visual resources; Other web resources",
+     "assessment": "Self-assessment; Peer assessment; Observation schedule; Oral questions; Portfolio; Checklist; Reading aloud; Oral interviews; Question and Answer; Teacher-made Tests",
+     "page": 46,
+     "source": {
+      "pages": [
+       56,
+       57
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "4.2.2",
+     "name": "Phonic awareness (f-i)",
+     "lessons": 6,
+     "slo": [
+      "read sounds of the letters of alphabet (fg h",
+      "articulate correctly letter sounds a-j",
+      "match letter sounds with corresponding objects whose names begin with the sound",
+      "acknowledge participating with pleasure in reading experiences"
+     ],
+     "exp": [
+      "name the second set of 5 letter sounds in the alphabet",
+      "pick letter cards randomly and read out the sounds",
+      "match letter sounds with corresponding object names whose names begin with the learnt sound",
+      "chant rhymes on letter sounds collaboratively and as individuals",
+      "play letter sound fishing game by picking a letter sound from a box, bag or basket, reading it out and displaying as other learners confirm if read out correctly",
+      "sing songs related to letter sounds"
+     ],
+     "kiq": [
+      "Why are there different sounds in the environment?"
+     ],
+     "competencies": [
+      "Critical Thinking and Problem Solving: The learner plays letter sound fishing game by picking a letter sound from a box, bag or basket. reading it out and displaying as other learners confirm if read out correctly."
+     ],
+     "values": [
+      "Responsibility: This is developed as the learner matches letter sounds with corresponding objects whose names begin with the learnt sound.",
+      "Unity: The learner cooperates with others as they chant rhymes on letter sounds collaboratively."
+     ],
+     "pcis": [
+      "Effective Communication: The learner picks letter cards randomly and reads out the sounds."
+     ],
+     "links": [
+      "Linked to Creative activities where singing of songs and chanting rhymes relate to chanting rhymes on letter sounds."
+     ],
+     "resources": "Letter jig saw puzzles; Manilla papers; Letter boards; Pocket charts; Picture puzzles; Colour pencils; Colouring books; Crayons; Recorded songs; Letter cut-outs; Book covers, shelves, boxes, bags; Charts; Course books; Digital and electronic devices; Flash cards; Pictures and photographs; Video clips; Audio-visual resources; Other web resources",
+     "assessment": "Self-assessment; Peer assessment; Observation schedule; Oral questions; Portfolio; Checklist; Reading aloud; Oral interviews; Question and Answer; Teacher-made Tests",
+     "page": 48,
+     "source": {
+      "pages": [
+       58,
+       59
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "4.3",
+   "name": "Writing (My Home)",
+   "subs": [
+    {
+     "no": "4.3.1",
+     "name": "Writing letters representing sounds",
+     "lessons": 6,
+     "slo": [
+      "identify the second set of five letter sounds (f-j)",
+      "write the first set of five letters representing sounds (a-e) independently",
+      "join dots to complete writing the second set of five letters representing sounds (f, g, h, i, j)",
+      "write the second set of five letters learnt as sounds (f-j)",
+      "enjoy participating in writing activities"
+     ],
+     "exp": [
+      "guide the learner to",
+      "write the first five letters read as sounds in books (previously learnt)",
+      "read letter sounds f,g,h,1,j on books, charts, board, from a digital device or cards",
+      "observe the teacher write letters (sounds) f-j one by one while facing same direction",
+      "write in the air letters of sounds f-j",
+      "join dots for letters f-)",
+      "collaboratively trace and shade outlines of letters (sounds) f-j",
+      "colour and paint all learnt letters for sounds a-j while singing related rhymes",
+      "model using any modelling material letter a-j",
+      "wash hands after the modelling experience",
+      "write on different surfaces letters representing sounds a-j",
+      "display their modelled, painted and coloured work"
+     ],
+     "kiq": [
+      "How are we supposed to write on different surfaces?"
+     ],
+     "competencies": [
+      "Creativity and Imagination: The learner exercises originality in colouring, modeling and writing letter sounds in the air.",
+      "Digital Literacy: The learner uses technology to read letter sounds f, g, h, i, j on digital devices where available."
+     ],
+     "values": [
+      "Responsibility: The learner independently writes the first five letters representing sounds in their books.",
+      "Peace: The learner interacts with others and works together to trace and shade outlines of letters representing sounds."
+     ],
+     "pcis": [
+      "Personal Hygiene Awareness: The learner becomes aware of the need to wash hands after a modelling activity and any other that make hands dirty."
+     ],
+     "links": [
+      "Modelling of letters representing sounds links to modelling learning experiences in Creative Activities."
+     ],
+     "resources": "Clay/plasticine/dough for modelling; Pocket charts; Coloured pencils; Paint and brushes; Colouring books; Crayons; Letter cut-outs; Digital and electronic devices; Charcoal sticks; Letter jigsaw puzzles; Brushes; Sticks",
+     "assessment": "Self-assessment; Peer assessment; Learner Portfolios; Checklists; Teacher-made Tests; Matching tasks",
+     "page": 50,
+     "source": {
+      "pages": [
+       60,
+       61
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "5.1",
+   "name": "Listening and Speaking (My Neighbourhood)",
+   "subs": [
+    {
+     "no": "5.1.1",
+     "name": "Environmental awareness",
+     "lessons": 4,
+     "slo": [
+      "name different things found in the neighbourhood",
+      "construct simple sentences on different things in the neighbourhood",
+      "enjoy observing the neighbouring environment for familiarisation"
+     ],
+     "exp": [
+      "mention different things in the neighbouring environment like pets, roads, cars, animals, play fields, people, and houses",
+      "talk about use of those things in the neighbourhood (roads, cars, animals, houses)",
+      "say ways of using the road safely as one of the things in the environment",
+      "make sentences about uses of things in the environment with peers",
+      "view a video clip / pictures that show common things found in different environments",
+      "recite poems about things found in the environment and their care"
+     ],
+     "kiq": [
+      "How do we use different things in our environment?"
+     ],
+     "competencies": [
+      "Learning to Learn: The learner gets new information as they mention different things in the neighbouring environment like pets, roads, cars, animals, play fields, people, and houses.",
+      "Critical Thinking and Problem Solving: This will be developed as the learner talks about ways of using the road safely as one of the things in the environment."
+     ],
+     "values": [
+      "Respect: This is inculcated as the learner takes into consideration diverse opinions of peers as they say and listen to peers sentences about uses of things in the environment."
+     ],
+     "pcis": [
+      "Environmental Awareness: This is enhanced as the learner views a video clip / pictures that show common things found in different environments.",
+      "Child Road Safety: The learner learns different ways of using the road safely as one of the things in the environment"
+     ],
+     "links": [
+      "Environmental awareness is also learnt in Environmental Activities."
+     ],
+     "resources": "Manilla papers; Models; Flash cards; Charts; Realia; Masks; Costumes; Clay/plasticine/dough for modelling; Puppets; Recorded songs; Recorded poems and rhymes; Book covers, shelves, boxes, bags; Learning comers; Digital and electronic devices; Pictures and photographs",
+     "assessment": "Observation schedule; Oral questions; Portfolio; Checklist; Chanting rhymes; Singing songs; Reciting poems; Playing conversational games; Role play; Self-assessment; Peer assessment; Fluency tests; Dialogues; Articulation tests; Oral interviews",
+     "page": 52,
+     "source": {
+      "pages": [
+       62,
+       63
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "5.1.2",
+     "name": "Auditory discrimination",
+     "lessons": 5,
+     "slo": [
+      "identify various sounds in the environment",
+      "respond appropriately to sounds that represent safety in the environment",
+      "respond appropriately to sounds that represent danger in the environment",
+      "advocate for correct response to sounds in the environment"
+     ],
+     "exp": [
+      "name different things that make sounds in the environment in and outside school such as bells, animals, alarms, moving vehicles, sirens from ambulances and fire extinguishers, crying babies and phones",
+      "mention in turns sounds in the environment that communicate safety like claps, cheers, laughter",
+      "say in turns the sounds in the environment that communicate danger like sirens of ambulance, fire extinguisher, screams and barking dogs",
+      "role play both safe and dangerous situations that are represented by certain sounds in the environment",
+      "listen to different sounds during a nature walk within school compound and identify sounds heard",
+      "identify different sounds in a sound recognition game while blind folded"
+     ],
+     "kiq": [
+      "How do you respond to different sounds in the environment?"
+     ],
+     "competencies": [
+      "Creativity and Imagination: The learner will select the right and effective course of action from alternatives during the role play about safe and dangerous situations that are represented by certain sounds in the environment.",
+      "Critical Thinking and Problem Solving: This is developed as the learner identifies different sounds in a sound recognition game while being blind folded."
+     ],
+     "values": [
+      "Peace: This is inculcated as the learner learns to work well with others as they mention in turns sounds in the environment that communicate safety like claps. cheers, laughter"
+     ],
+     "pcis": [
+      "Disaster Risk Reduction: The learner is able to keep safe in relation to sounds that communicate danger in the environment since learning about safe and dangerous sounds in the environment will help to be more alert."
+     ],
+     "links": [
+      "Sounds in the environment is a concept that is also learnt in Environmental Activities where the learner imitates such sounds like of animals. objects among others."
+     ],
+     "resources": "Manilla papers; Models; Flash cards; Charts; Realia; Masks; Costumes; Clay/plasticine/dough for modelling; Puppets; Recorded songs; Recorded poems and rhymes; Book covers, shelves, boxes, bags; Learning comers; Digital and electronic devices; Pictures and photographs",
+     "assessment": "Observation schedule; Oral questions; Portfolio; Checklist; Chanting rhymes; Singing songs; Reciting poems; Playing conversational games; Role play; Self-assessment; Peer assessment; Fluency tests; Dialogues; Articulation tests; Oral interviews",
+     "page": 54,
+     "source": {
+      "pages": [
+       64,
+       65
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "5.1.3",
+     "name": "Audience awareness",
+     "lessons": 3,
+     "slo": [
+      "mention ways of ensuring that one is audible when addressing audience",
+      "speak clearly and loudly when talking to others in and out of class",
+      "exhibit audience awareness while speaking to a group of people"
+     ],
+     "exp": [
+      "interact with each other to talk about how to be audible when speaking",
+      "listen to a recording or the teacher reading a short story clearly and audibly",
+      "listen to news or presentation from radio",
+      "imitate brief statements from the recording, teacher and radio",
+      "talk loudly and clearly about things found in the neighbourhood while projecting voice as others listen",
+      "present songs, poems and rhymes in class, during parade and get feedback from friends and teacher on clarity and audibility"
+     ],
+     "kiq": [
+      "Why do people sometimes talk loudly and other times softly?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: The learner talks loudly and clearly about things found in the neighbourhood while projecting voice as others listen."
+     ],
+     "values": [
+      "Unity: The learner displays team spirit as they interact with each other to talk about how to be audible when speaking."
+     ],
+     "pcis": [
+      "Peer Education and Mentorship: The learners interact with each other to discuss how to be audible when speaking."
+     ],
+     "links": [
+      "Audience awareness links to creative activities where learners present songs and ensure that they are audible to the audience."
+     ],
+     "resources": "Manilla papers; Models; Flash cards; Charts; Realia; Masks; Costumes; Clay/plasticine/dough for modelling; Puppets; Recorded songs; Recorded poems and rhymes; Book covers, shelves, boxes, bags; Learning comers; Digital and electronic devices; Pictures and photographs",
+     "assessment": "Observation schedule; Oral questions; Portfolio; Checklist; Chanting rhymes; Singing songs; Reciting poems; Playing conversational games; Role play; Self-assessment; Peer assessment; Fluency tests; Dialogues; Articulation tests; Oral interviews",
+     "page": 56,
+     "source": {
+      "pages": [
+       66
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "5.2",
+   "name": "Reading (My Neighbourhood)",
+   "subs": [
+    {
+     "no": "5.2.1",
+     "name": "Visual memory",
+     "lessons": 3,
+     "slo": [
+      "read pictures of things found in the neighbourhood",
+      "role play use of objects in the neighbourhood whose pictures are presented",
+      "initiate reading of pictures when interacting with print materials"
+     ],
+     "exp": [
+      "observe pictures of things found in the neighbourhood either from charts, digital devices, books or board",
+      "take turns to mention with peers on the use of different things found in the neighbourhood while observing their pictures",
+      "collaboratively role play use of different things found in the neighbourhood using their pictures",
+      "look at pictures on a page within given time, put the book away and recall the pictures seen earlier",
+      "match pictures in books, cards or charts with people and items they use, for example, a police man and a gun, a farmer and a jembe, a nurse and a syringe a cook/chef and a sufuria...)",
+      "recite poems on things found in the neighbourhood"
+     ],
+     "kiq": [
+      "What did you see on the way while coming to school?"
+     ],
+     "competencies": [
+      "Learning to Learn: The learner works independently and connects ideas in matching pictures in books, cards or charts with people and items they use."
+     ],
+     "values": [
+      "Social Justice: The learners work amicably and take turns to mention the use of different things found in the neighbourhood using pictures."
+     ],
+     "pcis": [
+      "Environmental Awareness. The learner's environmental awareness is promoted as they take turns to discuss with peers on the use of different things found in the neighbourhood while observing pictures."
+     ],
+     "links": [
+      "Visual memory links to Creative Activities where the learner creates images of different objects within the neighbourhood by recalling their features or from memory."
+     ],
+     "resources": "Letter jig saw puzzles; Manilla papers; Letter boards; Pocket charts; Picture puzzles; Colour pencils; Colouring books; Crayons; Recorded songs; Letter cut-outs; Book covers, shelves, boxes, bags; Charts; Course books; Digital and electronic devices; Flash cards; Pictures and photographs; Video clips; Audio-visual resources; Other web resources",
+     "assessment": "Self-assessment; Peer assessment; Observation schedule; Oral questions; Portfolio; Checklist; Reading aloud; Oral interviews; Question and Answer; Teacher-made Tests",
+     "page": 57,
+     "source": {
+      "pages": [
+       67,
+       68
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "5.2.2",
+     "name": "Phonic awareness (k-r)",
+     "lessons": 8,
+     "slo": [
+      "identify letter sounds k-r from a variety of given letter sounds",
+      "read sounds representing letters of the alphabet in a sequence (k-r)",
+      "match letter sounds k-r correctly with objects whose name begin with similar sounds for mastery",
+      "enjoy participating in sound recognition activities"
+     ],
+     "exp": [
+      "identify sounds k-r correctly",
+      "identify the sounds in a sequence (k, 1, m, n, 0, P, 4, ¥)",
+      "collaboratively identify the learnt sounds from charts, board, books, cards and labels in pairs to enhance sound recognition",
+      "select objects and pictures whose names begin with the learnt sound for memorization (k for kite, for ladder...)",
+      "sing songs, recite poems and chant rhymes related to sounds corresponding to displayed letters",
+      "play letter sound recognition games like fishing letter sound games and letter sound sorting and grouping"
+     ],
+     "kiq": [
+      "Which things have sound 'b' in their name?"
+     ],
+     "competencies": [
+      "Critical Thinking and Problem Solving: This is developed as the learner plays letter sound recognition games like fishing letter sounds and sorting and grouping letter sounds.",
+      "Self-efficacy: The learner sings songs. recites poems and chants rhymes related to sounds corresponding to displayed letters."
+     ],
+     "values": [
+      "Unity: The learners collaboratively and in harmony identify sounds from charts, board, books, cards and labels to enhance sound recognition."
+     ],
+     "pcis": [
+      "Learner Support is enhanced as the learner develops inter-personal relationships during sound recognition games that they play collaboratively."
+     ],
+     "links": [
+      "Phonic awareness ts a skill necessary in all Activity Areas in preparation for reading, it is therefore linked to all."
+     ],
+     "examples": "(k-r)",
+     "resources": "Letter jig saw puzzles; Manilla papers; Letter boards; Pocket charts; Picture puzzles; Colour pencils; Colouring books; Crayons; Recorded songs; Letter cut-outs; Book covers, shelves, boxes, bags; Charts; Course books; Digital and electronic devices; Flash cards; Pictures and photographs; Video clips; Audio-visual resources; Other web resources",
+     "assessment": "Self-assessment; Peer assessment; Observation schedule; Oral questions; Portfolio; Checklist; Reading aloud; Oral interviews; Question and Answer; Teacher-made Tests",
+     "page": 59,
+     "source": {
+      "pages": [
+       69,
+       70
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "5.3",
+   "name": "Writing (My Neighbourhood)",
+   "subs": [
+    {
+     "no": "5.3.1",
+     "name": "Pattern writing",
+     "lessons": 2,
+     "slo": [
+      "identify patterns written using letter sounds",
+      "make patterns by appropriately using writing tools",
+      "acknowledge doing activities related to pattern writing"
+     ],
+     "exp": [
+      "recall letter sounds using a chart, book, digital device",
+      "demonstrate the meaning of a pattern as repeated arrangement using physical objects in the class such as sticks, letter cards, books",
+      "write letter sounds collaboratively and repeatedly in the air facing same direction as the teacher",
+      "write letter same letter sounds repeatedly on a digital device",
+      "display the letter sound patterns to others in class for peer assessment",
+      "chant letter sound rhymes collaboratively"
+     ],
+     "kiq": [
+      "Why do we at times write things repeatedly?"
+     ],
+     "competencies": [
+      "Self-efficacy: The learner completes the letter sound patterns and displays to others in class for peer assessment.",
+      "Digital Literacy: The learner uses technology to write same letter sounds repeatedly on a digital device."
+     ],
+     "values": [
+      "Unity: The learner with others cooperate in writing letter sounds repeatedly in the air facing same direction as the teacher."
+     ],
+     "pcis": [
+      "Social Cohesion: The learners chant rhymes on letter sounds collaboratively."
+     ],
+     "links": [
+      "Making patterns is also learnt in Creative Activities and Mathematics where learners creatively draw pictures and geometrical shapes repeatedly."
+     ],
+     "resources": "Clay/plasticine/dough for modelling; Pocket charts; Coloured pencils; Paint and brushes; Colouring books; Crayons; Letter cut-outs; Digital and electronic devices; Charcoal sticks; Letter jigsaw puzzles; Brushes; Sticks",
+     "assessment": "Self-assessment; Peer assessment; Learner Portfolios; Checklists; Teacher-made Tests; Matching tasks",
+     "page": 61,
+     "source": {
+      "pages": [
+       71
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "5.3.2",
+     "name": "Writing letters representing sounds (k-r)",
+     "lessons": 8,
+     "slo": [
+      "identify correctly letter sounds k-r from a variety of sounds",
+      "write letters of the alphabet correctly in and out of class (k- T)",
+      "match in writing letter representing sounds with corresponding objects whose name begin with same sound for mastery",
+      "take pleasure in using basic tools for writing in class"
+     ],
+     "exp": [
+      "write without assistance letters representing sounds a-j",
+      "write learnt letters of the alphabet in the air (k-r)",
+      "join dots to complete letters of the alphabet k-r",
+      "trace and copy letters of the alphabet that represent the sounds learnt",
+      "model letters of the alphabet using clay, dough or plasticine",
+      "practise writing letters of the alphabet using ICT, books, chalkboard, ground and other materials",
+      "model letters of the alphabet and wash hands after",
+      "collaboratively make patterns using letters of the alphabet",
+      "display work done for peer assessment and feedback"
+     ],
+     "kiq": [
+      "What do we use to write letters of the alphabet?",
+      "Where can we read letters of the alphabet?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: The learner works with others in groups as they make patterns using letters as sounds/letters of the alphabet.",
+      "Creativity and Imagination: The learner creatively writes patterns and displays for peer assessment."
+     ],
+     "values": [
+      "Unity: The learner works with others to achieve common goals in making patterns using letters of the alphabet."
+     ],
+     "pcis": [
+      "Health Education Awareness: The learner washes hands after modelling letters of the alphabet.",
+      "Social Cohesion: The learner works with others in harmony when making patterns."
+     ],
+     "links": [
+      "The learner chants rhymes to promote phonetic awareness which is linked to singing in Creative Activities."
+     ],
+     "resources": "Clay/plasticine/dough for modelling; Pocket charts; Coloured pencils; Paint and brushes; Colouring books; Crayons; Letter cut-outs; Digital and electronic devices; Charcoal sticks; Letter jigsaw puzzles; Brushes; Sticks",
+     "assessment": "Self-assessment; Peer assessment; Learner Portfolios; Checklists; Teacher-made Tests; Matching tasks",
+     "page": 62,
+     "source": {
+      "pages": [
+       72,
+       73
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "6.1",
+   "name": "Listening and Speaking (My School)",
+   "subs": [
+    {
+     "no": "6.1.1",
+     "name": "Auditory memory",
+     "lessons": 3,
+     "slo": [
+      "recall a variety of familiar sounds within the school environment",
+      "imitate familiar sounds within and out of school",
+      "take pleasure in listening to and imitating familiar sounds"
+     ],
+     "exp": [
+      "mention different sounds heard in school",
+      "listen to a variety of sounds from the school environment",
+      "identify and imitate sounds during a nature walk within the school (ringing bells, sound from animals and birds, moving vehicles)",
+      "imitate different sounds produced by different vehicles passing near the school",
+      "listen to a recorded audio clip on sounds made by familiar things in the environment as they identify them",
+      "tell a variety of sounds heard while on way to school in turns",
+      "imitate sounds made by different things in and out of school"
+     ],
+     "kiq": [
+      "Why do some sounds within the school environment make you happy?"
+     ],
+     "competencies": [
+      "Critical Thinking and Problem Solving: The learner recalls and tells a variety of sounds heard while on way to school.",
+      "Self-efficacy: The learner confidently identifies and imitates sounds during a nature walk within the school."
+     ],
+     "values": [
+      "Respect: The learner works well in humility with others and gives each other time/takes turn to tell a variety of sounds heard while on the way to school.",
+      "Unity: The learner cooperates with others in listening to a recorded audio clip on sounds made by familiar things in the environment."
+     ],
+     "pcis": [
+      "Environmental Awareness: The learner exhibits environmental awareness by recalling and imitating familiar sounds within the school environment."
+     ],
+     "links": [
+      "Auditory memory involves recalling and imitation of sounds of which some may sound musical and therefore can be linked to Musical experiences in Creative Activities."
+     ],
+     "resources": "Manilla papers; Models; Flash cards; Charts; Realia; Masks; Costumes; Clay/plasticine/dough for modelling; Puppets; Recorded songs; Recorded poems and rhymes; Book covers, shelves, boxes, bags; Learning comers; Digital and electronic devices; Pictures and photographs",
+     "assessment": "Observation schedule; Oral questions; Portfolio; Checklist; Chanting rhymes; Singing songs; Reciting poems; Playing conversational games; Role play; Self-assessment; Peer assessment; Fluency tests; Dialogues; Articulation tests; Oral interviews",
+     "page": 64,
+     "source": {
+      "pages": [
+       74,
+       75
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "6.2",
+   "name": "Reading (My School)",
+   "subs": [
+    {
+     "no": "6.2.1",
+     "name": "Phonic awareness (s-z)",
+     "lessons": 6,
+     "slo": [
+      "identify sounds representing letters of the alphabet in a sequence (s-z)",
+      "match letter sounds s-z correctly with objects whose name begin with similar sound for mastery",
+      "enjoy participating in letter sounds recognition activities"
+     ],
+     "exp": [
+      "identify sounds s-z from a variety of sounds",
+      "read letter sounds s-z in a sequence",
+      "read all the learnt letter sounds collaboratively from charts, board, books, cards and labels in pairs to enhance sound recognition",
+      "select objects and pictures whose names begin with the learnt sounds for memorization",
+      "sing songs, recite poems and chant rhymes correctly and confidently that are related to sounds corresponding to letters displayed",
+      "play letter sounds recognition games like fishing game where they compete"
+     ],
+     "kiq": [
+      "Which objects in the classroom have names with sound s, t, and z?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: The learner with others read all the letter sounds collaboratively from charts, board, books, cards and labels in pairs to enhance sound recognition.",
+      "Self-efficacy: The learner confidently and correctly sings songs, recites poems and chants rhymes related to sounds corresponding to letters displayed."
+     ],
+     "values": [
+      "Love: The learner together with others harmoniously read all the learnt letter sounds collaboratively sing songs, recite poems and chant rhymes related to letter sounds."
+     ],
+     "pcis": [
+      "Social Cohesion: The learners identify and read aloud letter sounds collaboratively."
+     ],
+     "links": [
+      "Links to musical experiences in Creative Activities as learners sing songs. chant rhymes and recite poems on letter sounds."
+     ],
+     "resources": "Letter jig saw puzzles; Manilla papers; Letter boards; Pocket charts; Picture puzzles; Colour pencils; Colouring books; Crayons; Recorded songs; Letter cut-outs; Book covers, shelves, boxes, bags; Charts; Course books; Digital and electronic devices; Flash cards; Pictures and photographs; Video clips; Audio-visual resources; Other web resources",
+     "assessment": "Self-assessment; Peer assessment; Observation schedule; Oral questions; Portfolio; Checklist; Reading aloud; Oral interviews; Question and Answer; Teacher-made Tests",
+     "page": 66,
+     "source": {
+      "pages": [
+       76,
+       77
+      ],
+      "pageBase": "pdf",
+      "summaryLessons": 8
+     }
+    },
+    {
+     "no": "6.2.2",
+     "name": "Articulation of letter sounds (vowel sounds a,e,i,o,u)",
+     "lessons": 3,
+     "slo": [
+      "identify vowel sounds from a list of letters of the alphabet",
+      "articulate correctly vowels as letter sounds from the alphabet",
+      "take pleasure in articulating vowels and other letter sounds"
+     ],
+     "exp": [
+      "read letter sounds from charts, board, digital device, books",
+      "identify vowels from the letter sounds",
+      "listen to articulation of the vowels from the teacher or a digital device and imitate",
+      "read out loudly and in turns vowel sounds written on the boards and charts ((aeiou)",
+      "chant rhymes on vowel sounds",
+      "collaboratively engage in sound articulation games like fishing game"
+     ],
+     "kiq": [
+      "What do we do when reading letter sounds?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: The learner with others articulate vowel sounds during a fishing game in preparation for reading.",
+      "Self-efficacy: The learner confidently and correctly chants rhymes on vowel sounds."
+     ],
+     "values": [
+      "Social Justice: The learner together with others take turns to read out loudly vowel sounds from boards, charts, books.",
+      "Love: The learner exercises self-sacrifice when engaging in loud chanting of rhymes on letters of the alphabet and vowel sounds."
+     ],
+     "pcis": [
+      "Social Cohesion is enhanced as learners engage in sound articulation games."
+     ],
+     "links": [
+      "Articulation of letter sounds and vowel sounds link to Creative Activities where learners engage in musical experiences that sound similar to rhymes."
+     ],
+     "resources": "Letter jig saw puzzles; Manilla papers; Letter boards; Pocket charts; Picture puzzles; Colour pencils; Colouring books; Crayons; Recorded songs; Letter cut-outs; Book covers, shelves, boxes, bags; Charts; Course books; Digital and electronic devices; Flash cards; Pictures and photographs; Video clips; Audio-visual resources; Other web resources",
+     "assessment": "Self-assessment; Peer assessment; Observation schedule; Oral questions; Portfolio; Checklist; Reading aloud; Oral interviews; Question and Answer; Teacher-made Tests",
+     "page": 68,
+     "source": {
+      "pages": [
+       78,
+       79
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "6.2.3",
+     "name": "Letter recognition",
+     "lessons": 8,
+     "slo": [
+      "identify correctly letters of the alphabet from print using their names",
+      "distinguish between the lower case and upper case letters of the alphabet",
+      "value letter recognition activities in and out of school"
+     ],
+     "exp": [
+      "say all letters of the alphabet from print in and out of school",
+      "point out to letters of the alphabet in lower case",
+      "point out to letters of the alphabet in upper case",
+      "imitate reading letters of the alphabet in bits",
+      "collaboratively play letter recognition games involving competition, g, letter fishing games, letter sorting, letter hunting",
+      "chant rhymes to match letter names with letter sounds (letter a, sound /a/, letter b, sound /b/",
+      "sing songs or recite poems related to letter recognition, while displaying letters"
+     ],
+     "kiq": [
+      "From where can we read letter sounds?",
+      "Which letter sounds do you like most?"
+     ],
+     "competencies": [
+      "Learning to Learn: The learner pursues and persists to learn more about letter sounds and letter names chanting rhymes to match letter names with letter sounds (letter a, sound /a/, letter b, sound /b/.",
+      "Communication and Collaboration: The learner interacts with others in groups to collaboratively play letter recognition games involving competition, g, letter fishing games, letter sorting, letter hunting."
+     ],
+     "values": [
+      "Responsibility: The learner points out the letters of the alphabet in both lower case and upper case.",
+      "Unity: The learner together with others chant letter sounds and rhymes to achieve a common goal with fairness where competition is involved."
+     ],
+     "pcis": [
+      "Self-awareness: The learner becomes more aware of own abilities in relation to reading and pointing out letter names and letter sounds."
+     ],
+     "links": [
+      "As learners chant rhymes for letter recognition they link to singing and chanting rhymes in musical experiences (Creative Activities)."
+     ],
+     "resources": "Letter jig saw puzzles; Manilla papers; Letter boards; Pocket charts; Picture puzzles; Colour pencils; Colouring books; Crayons; Recorded songs; Letter cut-outs; Book covers, shelves, boxes, bags; Charts; Course books; Digital and electronic devices; Flash cards; Pictures and photographs; Video clips; Audio-visual resources; Other web resources",
+     "assessment": "Self-assessment; Peer assessment; Observation schedule; Oral questions; Portfolio; Checklist; Reading aloud; Oral interviews; Question and Answer; Teacher-made Tests",
+     "page": 70,
+     "source": {
+      "pages": [
+       80,
+       81
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "6.2.4",
+     "name": "Picture reading",
+     "lessons": 1,
+     "slo": [
+      "mention pictures of things found at school",
+      "match pictures with others based on use, colour or size",
+      "embrace activities related to picture reading"
+     ],
+     "exp": [
+      "view pictures of things found in school either on print, charts or from a digital device",
+      "link pictures together based on the use, colour, size",
+      "talk about the pictures by identifying them and stating use of the objects",
+      "take a nature walk within the classroom and outside the classroom identifying all objects and with guidance on how to be safe",
+      "sing songs related to things found in school"
+     ],
+     "kiq": [
+      "What do you like about your school?"
+     ],
+     "competencies": [
+      "Critical Thinking and Problem Solving: The learner relates pictures read with the corresponding actual objects seen during the nature walk within the school.",
+      "Digital Literacy: The learner manipulates a digital device to see pictures of things found in school with the help of the teacher."
+     ],
+     "values": [
+      "Respect: The learner works patiently with others as they interact with technology.",
+      "Unity: The learner co-operate with others when chanting rhymes on letter sounds."
+     ],
+     "pcis": [
+      "Child Safety and Security: This is enhanced as the learner is guided on how to ensure safety during the nature walk within the school."
+     ],
+     "links": [
+      "Picture reading is a prerequisite for reading and a necessary skill across Activity areas. it links to all."
+     ],
+     "resources": "Letter jig saw puzzles; Manilla papers; Letter boards; Pocket charts; Picture puzzles; Colour pencils; Colouring books; Crayons; Recorded songs; Letter cut-outs; Book covers, shelves, boxes, bags; Charts; Course books; Digital and electronic devices; Flash cards; Pictures and photographs; Video clips; Audio-visual resources; Other web resources",
+     "assessment": "Self-assessment; Peer assessment; Observation schedule; Oral questions; Portfolio; Checklist; Reading aloud; Oral interviews; Question and Answer; Teacher-made Tests",
+     "page": 72,
+     "source": {
+      "pages": [
+       82
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "6.3",
+   "name": "Writing (My School)",
+   "subs": [
+    {
+     "no": "6.3.1",
+     "name": "Writing letters representing sounds (s-z)",
+     "lessons": 8,
+     "slo": [
+      "identify letter sounds correctly in and out of class (s-z)",
+      "match in writing letters representing sounds with the corresponding objects whose name begin with same sound",
+      "take pleasure in using basic tools for writing in class"
+     ],
+     "exp": [
+      "write independently letters representing sounds a-r",
+      "write learnt letters of the alphabet in the air (s- 2)",
+      "join dots to complete letters of the alphabet s- Z",
+      "trace and copy letters of the alphabet",
+      "model letters of the alphabet using clay, dough or plasticine",
+      "practise writing letters of the alphabet using ICT",
+      "model letters of the alphabet and wash hands after",
+      "make patterns collaboratively using letters of the alphabet",
+      "display work done by groups for peer assessment and feedback"
+     ],
+     "kiq": [
+      "What do we need to use to write letters of the alphabet?",
+      "Where can we read letters of the alphabet?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: The learner works with others to make patterns using letters of the alphabet,",
+      "Creativity and Imagination: The learner creatively models the letters of the alphabet using clay. dough or plasticine."
+     ],
+     "values": [
+      "Unity: The learner works with others to achieve common goals in making patterns using letters of the alphabet.",
+      "Social Justice: Gender equality awareness as boys and girls take equal opportunities in the group activities."
+     ],
+     "pcis": [
+      "Health Education Awareness: The learner washes hands after modelling letters of the alphabet.",
+      "Social Cohesion: The learner works with others in harmony and co-operation when making patterns."
+     ],
+     "links": [
+      "The learner chants rhymes to promote phonetic awareness which is linked to singing in Creative Activities."
+     ],
+     "resources": "Clay/plasticine/dough for modelling; Pocket charts; Coloured pencils; Paint and brushes; Colouring books; Crayons; Letter cut-outs; Digital and electronic devices; Charcoal sticks; Letter jigsaw puzzles; Brushes; Sticks",
+     "assessment": "Self-assessment; Peer assessment; Learner Portfolios; Checklists; Teacher-made Tests; Matching tasks",
+     "page": 73,
+     "source": {
+      "pages": [
+       83,
+       84
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "6.3.2",
+     "name": "Letter formation",
+     "lessons": 8,
+     "slo": [
+      "identify letter names correctly",
+      "write the letters of the alphabet in lower case and upper case",
+      "match letters in lower case and upper case correctly",
+      "enjoy participating in activities related to writing of letters"
+     ],
+     "exp": [
+      "observe the teacher model letter formation in the air, writing boards and imitate",
+      "trace and join dots to form letters",
+      "write the letters of the alphabet in upper case and lower case",
+      "match letters in upper case and lower case appropriately",
+      "colour and paint letters of the alphabet while singing",
+      "use ICT devices to play letter formation games where applicable",
+      "chant rhymes on letters of the alphabet",
+      "collaboratively model letters of the alphabet in upper case and lower case while sharing the materials fairly",
+      "clear working area and wash hands with clean water and soap"
+     ],
+     "kiq": [
+      "What can we do with letters of the alphabet to make them appear good?",
+      "What games relating to letter sounds do you like playing?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: The learner works well with others in modeling letters of the alphabet in upper and lower case.",
+      "Self-efficacy: The learner confidently writes and matches correctly letter sounds in upper and lower case."
+     ],
+     "values": [
+      "Social Justice: The learner embraces fairness as they learn to share resources equitably while modelling letters of the alphabet."
+     ],
+     "pcis": [
+      "Personal Hygiene Awareness: The learner learns to wash hands with soap and clean water after tiding up their colouring, painting and modelling items."
+     ],
+     "links": [
+      "Letter formation is artistic in nature as learners design the letters. This relates to design making in creative activities."
+     ],
+     "resources": "Clay/plasticine/dough for modelling; Pocket charts; Coloured pencils; Paint and brushes; Colouring books; Crayons; Letter cut-outs; Digital and electronic devices; Charcoal sticks; Letter jigsaw puzzles; Brushes; Sticks",
+     "assessment": "Self-assessment; Peer assessment; Learner Portfolios; Checklists; Teacher-made Tests; Matching tasks",
+     "page": 75,
+     "source": {
+      "pages": [
+       85,
+       86
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "6.3.3",
+     "name": "Writing practice",
+     "lessons": 5,
+     "slo": [
+      "identify letters of the alphabet correctly",
+      "write letters of the alphabet correctly",
+      "write patterns using letters of the alphabet",
+      "value participating in writing activities in and out of school"
+     ],
+     "exp": [
+      "join dots to make letters of the alphabet",
+      "trace and copy letters of the alphabet correctly",
+      "collaboratively make patterns using letters of the alphabet",
+      "practice writing letters of the alphabet using ICT devices",
+      "write letters of the alphabet in slate boards, books and any other writing surface"
+     ],
+     "kiq": [
+      "Which items do we use to write, colour and paint letters of the alphabet?",
+      "Why do we learn letters of the alphabet?"
+     ],
+     "competencies": [
+      "Creativity and Imagination: This is enhanced as the learner comes up with unique and new ideas of making patterns using letters of the alphabet.",
+      "Digital Literacy: The learner engages in familiarising with digital devices when writing letters of the alphabet using ICT letter writing games."
+     ],
+     "values": [
+      "Responsibility: The learner writes letters of the alphabet independently in sand traces, slate boards, books and any other writing tools/devices.",
+      "Unity: The learner inculcates a sense of fairness when collaborating with others in making patterns using letters of the alphabet."
+     ],
+     "pcis": [
+      "Self-discipline (Life skill): The learner learns to work collaboratively with others without unnecessary conflicts when writing letters of the alphabet on slates. boards and other writing materials."
+     ],
+     "links": [
+      "Writing practice is necessary in all Pre Primary activity areas. Therefore, it is linked to all other Activity Areas as the learners involve themselves in joining dots. tracing, writing and colouring."
+     ],
+     "resources": "Clay/plasticine/dough for modelling; Pocket charts; Coloured pencils; Paint and brushes; Colouring books; Crayons; Letter cut-outs; Digital and electronic devices; Charcoal sticks; Letter jigsaw puzzles; Brushes; Sticks",
+     "assessment": "Self-assessment; Peer assessment; Learner Portfolios; Checklists; Teacher-made Tests; Matching tasks",
+     "page": 77,
+     "source": {
+      "pages": [
+       87,
+       88
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  }
+ ]
+}

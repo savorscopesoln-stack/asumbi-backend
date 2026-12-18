@@ -1,0 +1,846 @@
+{
+ "key": "pp1-hindu-religious-education-activities",
+ "system": "cbe",
+ "grade": -1,
+ "level": "PP1",
+ "band": "pre-primary",
+ "subject": "Hindu Religious Education Activities",
+ "lessonsPerWeek": 3,
+ "lessonMinutes": 30,
+ "edition": "Pre-Primary curriculum design (revised 2024)",
+ "source": "KICD curriculum design",
+ "built": "u106-pp",
+ "sourceNote": "Read from the KICD Pre-Primary 1 curriculum design (revised 2024) supplied by the school. Where the summary of strands and the detailed tables differ, the detailed tables are followed; the summary value is kept in each sub-strand's source.",
+ "strands": [
+  {
+   "no": "1.0",
+   "name": "Creation",
+   "subs": [
+    {
+     "no": "1.1",
+     "name": "Myself",
+     "lessons": 4,
+     "slo": [
+      "recognize self, name and gender for self-awareness",
+      "say the first religious greetings they wake up to in the morning for connecting with Paramatma",
+      "appreciate the self as a girl or a boy for self-esteem"
+     ],
+     "exp": [
+      "do self-introduction by mentioning their name and gender",
+      "colour/paint sketches of boys and girls",
+      "practice religious greetings",
+      "listen/sing songs/play games/recite poems about good health in boys and girls with peers",
+      "practice personal hygiene such as washing of hands and toilet use practices that will protect the learner and others from ill-health",
+      "sing songs that appreciate the importance of being a boy/girl as a gift from Paramatma",
+      "use a digital device/photo to sort out pictures of boys and girls"
+     ],
+     "kiq": [
+      "What do you like about yourself?"
+     ],
+     "competencies": [
+      "Communication: Learner participates in teamwork while listening/singing songs/playing games/reciting poems about boys and girls in groups.",
+      "Digital literacy: Learner connects using technology by using digital technology to sort out pictures of boys and girls."
+     ],
+     "values": [
+      "Responsibility: Learner portrays self-drive by watering the plants in the school/home.",
+      "Unity: Learner cooperates by listening/singing songs/playing games/reciting poems about boys and girls in groups."
+     ],
+     "pcis": [
+      "Health issues: Learner practices personal hygiene while washing hands after toilet use to protect themselves and others from ill-health.",
+      "Socio-economic issues: Learner puts into practice environmental education by being encouraged to water the plants and care for animals in the school/home."
+     ],
+     "links": [
+      "The learner can relate the skills of caring for the environment, to experiences and skills of caring for plants and animals in Environmental Activities."
+     ],
+     "examples": "My name,; My gender",
+     "resources": "Digital resources (Authenticated Online); Library; Magazines; Artwork; Resource persons; Tactile illustrations",
+     "assessment": "Oral questioning; Projects; Portfolio; Observations",
+     "page": 215,
+     "source": {
+      "pages": [
+       225
+      ],
+      "pageBase": "pdf",
+      "sharedFromStrand": [
+       "competencies",
+       "links",
+       "pcis",
+       "values"
+      ]
+     }
+    },
+    {
+     "no": "1.2",
+     "name": "My family (Nuclear)",
+     "lessons": 4,
+     "slo": [
+      "mention the names of their family",
+      "members for self- identity",
+      "relate with the members of their family to foster sense of belonging",
+      "appreciate their family as a gift from Paramatma"
+     ],
+     "exp": [
+      "mention the names of the members of their family",
+      "colour a family tree having sketches of mother. father. and siblings",
+      "ask their parents for pictures of their family members and mount them on the family tree",
+      "count members of their own family"
+     ],
+     "kiq": [
+      "How important are mother and father in one's life?",
+      "Why do you want siblings in your family?"
+     ],
+     "competencies": [
+      "Communication: Learner participates in teamwork while listening/singing songs/playing games/reciting poems about boys and girls in groups.",
+      "Digital literacy: Learner connects using technology by using digital technology to sort out pictures of boys and girls."
+     ],
+     "values": [
+      "Responsibility: Learner portrays self-drive by watering the plants in the school/home.",
+      "Unity: Learner cooperates by listening/singing songs/playing games/reciting poems about boys and girls in groups."
+     ],
+     "pcis": [
+      "Health issues: Learner practices personal hygiene while washing hands after toilet use to protect themselves and others from ill-health.",
+      "Socio-economic issues: Learner puts into practice environmental education by being encouraged to water the plants and care for animals in the school/home."
+     ],
+     "links": [
+      "The learner can relate the skills of caring for the environment, to experiences and skills of caring for plants and animals in Environmental Activities."
+     ],
+     "examples": "Mother, Father, Siblings",
+     "resources": "Digital resources (Authenticated Online); Library; Magazines; Artwork; Resource persons; Tactile illustrations",
+     "assessment": "Oral questioning; Projects; Portfolio; Observations",
+     "page": 215,
+     "source": {
+      "pages": [
+       225,
+       226
+      ],
+      "pageBase": "pdf",
+      "sharedFromStrand": [
+       "competencies",
+       "links",
+       "pcis",
+       "values"
+      ]
+     }
+    },
+    {
+     "no": "1.3",
+     "name": "My surrounding Environment",
+     "lessons": 6,
+     "slo": [
+      "name the location of their home for familiarization",
+      "identify plants and animals in their immediate surroundings as Paramatma's creation",
+      "appreciate Paramatma's creation by watering plants and animals for"
+     ],
+     "exp": [
+      "ask their parents to write their home location for them to present in class",
+      "repeat reading the different locations after the teacher in class",
+      "identify various plants and animals in the school environment to relate them to what they are familiar with around their home",
+      "water the plants in the school/home and keep feeding trays for domestic animals",
+      "visit a botanical garden in the company of their parents to see flowers",
+      "sing/recite poems that appreciate the flowers as a gift from Paramatma"
+     ],
+     "kiq": [
+      "How do you take care of your plants and animals at home?"
+     ],
+     "competencies": [
+      "Communication: Learner participates in teamwork while listening/singing songs/playing games/reciting poems about boys and girls in groups.",
+      "Digital literacy: Learner connects using technology by using digital technology to sort out pictures of boys and girls."
+     ],
+     "values": [
+      "Responsibility: Learner portrays self-drive by watering the plants in the school/home.",
+      "Unity: Learner cooperates by listening/singing songs/playing games/reciting poems about boys and girls in groups."
+     ],
+     "pcis": [
+      "Health issues: Learner practices personal hygiene while washing hands after toilet use to protect themselves and others from ill-health.",
+      "Socio-economic issues: Learner puts into practice environmental education by being encouraged to water the plants and care for animals in the school/home."
+     ],
+     "links": [
+      "The learner can relate the skills of caring for the environment, to experiences and skills of caring for plants and animals in Environmental Activities."
+     ],
+     "examples": "Plants & animals",
+     "resources": "Digital resources (Authenticated Online); Library; Magazines; Artwork; Resource persons; Tactile illustrations",
+     "assessment": "Oral questioning; Projects; Portfolio; Observations",
+     "page": 216,
+     "source": {
+      "pages": [
+       226,
+       227
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "2.0",
+   "name": "Manifestations of Paramatma",
+   "subs": [
+    {
+     "no": "2.1",
+     "name": "Enlightened Beings",
+     "lessons": 5,
+     "slo": [
+      "mention five selected Enlightened Beings as per the four faiths",
+      "recognize pictures and images of Enlightened Beings for personal association",
+      "appreciate the Enlightened Beings for enhancing moral values"
+     ],
+     "exp": [
+      "sort out pictures/images of Enlightened Beings from a collection of pictures as a group activity",
+      "listen to stories about Enlightened Beings from their parents/guardians on how they contributed to the welfare of society",
+      "visit places of worship accompanied by parents/guardians/teachers, to learn more about Enlightened Beings and take part in age- appropriate activities",
+      "color the pictures of enlightened beings appropriately",
+      "participate in a role play during annual function dav in school",
+      "and other festivals",
+      "get help from parents to select appropriate song; Bhajans/Stavans/Kirtan glorifying the Enlightened Beings",
+      "watch animated videos/pictures/images of Enlightened Beings"
+     ],
+     "kiq": [
+      "Why is it important to learn about Enlightened Beings?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: Learner enhances teamwork while sorting out pictures /images of Enlightened Beings from a collection of pictures as a group activity.",
+      "Creativity and Imagination: Learners enhances communications & self-expression while they participate in role playing during school dramas and festivals."
+     ],
+     "values": [
+      "Responsibility: Learner portrays diligence by participating in role playing during drama in school and other festivals."
+     ],
+     "pcis": [
+      "Citizenship: Learner enhances social cohesion and nationalism while visiting places of worship accompanied by parents/guardians/teachers to learn more about Enlightened Beings and take part in age-appropriate activities."
+     ],
+     "links": [
+      "Learner is able to relate the listening skills while listening to stories about Enlightened Beings from their parents/guardians to the listening skills developed in Language Activities.",
+      "Learner is able to relate the skill of coloring when colouring the pictures of Trimurti, participating in a role play during annual function dav in school and other festivals to the creative skills learnt in Creative Activities."
+     ],
+     "examples": "Shri Ram, Shri Krishna, Lord Mahavir, Lord Buddha, Sri Guru. Nanak Dev Ji",
+     "resources": "Digital resources (Authenticated Online); Library; Magazines; Artwork; Resource persons; Tactile illustrations",
+     "assessment": "Oral questioning; Projects; Portfolio; Observations",
+     "page": 219,
+     "source": {
+      "pages": [
+       229,
+       230
+      ],
+      "pageBase": "pdf",
+      "sharedFromStrand": [
+       "competencies",
+       "links",
+       "pcis",
+       "values"
+      ]
+     }
+    },
+    {
+     "no": "2.2",
+     "name": "Paramatma as Trimurti",
+     "lessons": 6,
+     "slo": [
+      "identify the names in Trimurti for awareness",
+      "relate to what Trimurti represents for understanding",
+      "appreciate the role of Trimurti for reverence"
+     ],
+     "exp": [
+      "identify images of Trimurti",
+      "learn the role of Trimurti with the assistance of parents/guardians /digital devices",
+      "collect pictures of Trimurti",
+      "color the pictures of Trimurti appropriately",
+      "engage in an activity that can help learners to understand the role of Trimurti (Draw, paint, and then tear the picture)"
+     ],
+     "kiq": [
+      "How can you relate the creation, growth, and withering of a plant with the role of Trimurti?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: Learner enhances teamwork while sorting out pictures /images of Enlightened Beings from a collection of pictures as a group activity.",
+      "Creativity and Imagination: Learners enhances communications & self-expression while they participate in role playing during school dramas and festivals."
+     ],
+     "values": [
+      "Responsibility: Learner portrays diligence by participating in role playing during drama in school and other festivals."
+     ],
+     "pcis": [
+      "Citizenship: Learner enhances social cohesion and nationalism while visiting places of worship accompanied by parents/guardians/teachers to learn more about Enlightened Beings and take part in age-appropriate activities."
+     ],
+     "links": [
+      "Learner is able to relate the listening skills while listening to stories about Enlightened Beings from their parents/guardians to the listening skills developed in Language Activities.",
+      "Learner is able to relate the skill of coloring when colouring the pictures of Trimurti, participating in a role play during annual function dav in school and other festivals to the creative skills learnt in Creative Activities."
+     ],
+     "examples": "Brahma, Vishnu, Mahesh",
+     "page": 220,
+     "resources": "Digital resources (Authenticated Online); Library; Magazines; Artwork; Resource persons; Tactile illustrations",
+     "assessment": "Oral questioning; Projects; Portfolio; Observations",
+     "source": {
+      "pages": [
+       230,
+       231
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "3.0",
+   "name": "Scriptures",
+   "subs": [
+    {
+     "no": "3.1",
+     "name": "Names of Scriptures",
+     "lessons": 6,
+     "slo": [
+      "name the four scriptures from the four faiths for identification",
+      "relate the scriptures to the respective faiths",
+      "appreciate the uniqueness of the scriptures"
+     ],
+     "exp": [
+      "point out the names of the scripture from a chart/flash cards from the four faiths",
+      "match the Scripture with its respective faith",
+      "solve a jigsaw puzzle (with the help of parents) having names of scriptures",
+      "watch a video clip showing images of scriptures and age-appropriate programs from the internet to learn about scriptures with the help of parents/guardians"
+     ],
+     "kiq": [
+      "Why do we respect the scriptures?",
+      "How are scriptures different from one another?"
+     ],
+     "competencies": [
+      "Digital literacy: Learner interacts with digital technology while watching video clips on the role of Scriptures in life.",
+      "Learning to learn: Learner enhances devotion while participating in age-appropriate activities to maintain cleanliness of the place where Scriptures are kept."
+     ],
+     "values": [
+      "Responsibility: Learner portrays diligence while participating in age-appropriate activities to maintain cleanliness of the place where Scriptures are kept."
+     ],
+     "pcis": [
+      "Health issues: Learner observes personal hygiene while participating in age-appropriate activities to maintain cleanliness of the place where Scriptures are kept."
+     ],
+     "links": [
+      "Learner is able to relate the creative skills of roleplaying/dramatising on selected stories from Scriptures, singing songs glorifying the role of Scriptures in inculcating morals, and solving a jigsaw puzzle (with the help of parents) having the name of a Scripture to the creative skills learnt in Creative Activities."
+     ],
+     "examples": "Ramayan, Kalpasutra, Tipitaka, Sri Guru Granth Sahib Ji",
+     "resources": "Resource persons; Digital media; Library; Scriptures; Tactile illustrations",
+     "assessment": "Oral questioning; Projects; Portfolio; Observations",
+     "page": 223,
+     "source": {
+      "pages": [
+       233
+      ],
+      "pageBase": "pdf",
+      "sharedFromStrand": [
+       "competencies",
+       "links",
+       "pcis",
+       "values"
+      ]
+     }
+    },
+    {
+     "no": "3.2",
+     "name": "Role of Scriptures",
+     "lessons": 4,
+     "slo": [
+      "identify the role of scriptures for awareness",
+      "retell the role of",
+      "scriptures in their daily life",
+      "appreciate the role of scriptures in teaching moral values"
+     ],
+     "exp": [
+      "watch video clips, listen to a resource person on the role of scriptures",
+      "report to the teacher morals observed and practiced in the daily life at home/school",
+      "role-play/dramatize on selected stories from the scriptures",
+      "assist those living with special needs by taking part in age- appropriate activities",
+      "sing songs glorifying the role of scriptures on morals",
+      "visit places of worship accompanied by parents/guardians/teachers to understand the role of scriptures"
+     ],
+     "kiq": [
+      "What do scriptures teach us?",
+      "How can we show respect to the scriptures?"
+     ],
+     "competencies": [
+      "Digital literacy: Learner interacts with digital technology while watching video clips on the role of Scriptures in life.",
+      "Learning to learn: Learner enhances devotion while participating in age-appropriate activities to maintain cleanliness of the place where Scriptures are kept."
+     ],
+     "values": [
+      "Responsibility: Learner portrays diligence while participating in age-appropriate activities to maintain cleanliness of the place where Scriptures are kept."
+     ],
+     "pcis": [
+      "Health issues: Learner observes personal hygiene while participating in age-appropriate activities to maintain cleanliness of the place where Scriptures are kept."
+     ],
+     "links": [
+      "Learner is able to relate the creative skills of roleplaying/dramatising on selected stories from Scriptures, singing songs glorifying the role of Scriptures in inculcating morals, and solving a jigsaw puzzle (with the help of parents) having the name of a Scripture to the creative skills learnt in Creative Activities."
+     ],
+     "examples": "Ramayan, Bhagwad, Gita, Kalpasutra, Dhammapada,; Sri Guru Granth Sahib ji. (4 lessons)",
+     "resources": "Resource persons; Digital media; Library; Scriptures; Tactile illustrations",
+     "assessment": "Oral questioning; Projects; Portfolio; Observations",
+     "page": 223,
+     "source": {
+      "pages": [
+       233,
+       234
+      ],
+      "pageBase": "pdf",
+      "summaryLessons": 5,
+      "sharedFromStrand": [
+       "competencies",
+       "links",
+       "pcis",
+       "values"
+      ]
+     }
+    },
+    {
+     "no": "3.3",
+     "name": "Placement of Scriptures",
+     "lessons": 6,
+     "slo": [
+      "identify the appropriate points where scriptures are placed",
+      "participate in age- appropriate activities while placing the scripture in its designated place",
+      "appreciate the way Scriptures are kept for reverence"
+     ],
+     "exp": [
+      "brainstorm on location of Scriptures in home/ temples",
+      "ask their parents about the appropriate protocol for keeping the Scriptures",
+      "participate in age-appropriate activities to maintain cleanliness of the place where Scriptures are kept",
+      "visit places of worship accompanied by teacher/parents/guardians to see how Scriptures are kept",
+      "watch a video clip showing",
+      "protocols of keeping the Scriptures at their designated points in places of worship",
+      "assist children with special needs in their class on observing protocols of keeping Scriptures",
+      "admire the wav Scriptures are kept"
+     ],
+     "kiq": [
+      "Why is it necessary to observe cleanliness for keeping Scriptures?",
+      "How is Scripture kept in a place of worship?"
+     ],
+     "competencies": [
+      "Digital literacy: Learner interacts with digital technology while watching video clips on the role of Scriptures in life.",
+      "Learning to learn: Learner enhances devotion while participating in age-appropriate activities to maintain cleanliness of the place where Scriptures are kept."
+     ],
+     "values": [
+      "Responsibility: Learner portrays diligence while participating in age-appropriate activities to maintain cleanliness of the place where Scriptures are kept."
+     ],
+     "pcis": [
+      "Health issues: Learner observes personal hygiene while participating in age-appropriate activities to maintain cleanliness of the place where Scriptures are kept."
+     ],
+     "links": [
+      "Learner is able to relate the creative skills of roleplaying/dramatising on selected stories from Scriptures, singing songs glorifying the role of Scriptures in inculcating morals, and solving a jigsaw puzzle (with the help of parents) having the name of a Scripture to the creative skills learnt in Creative Activities."
+     ],
+     "examples": "Ramayan, Bhagwad Gita, Kalpasutra, Dhammapada, Sri Guru Granth Sahib ji",
+     "resources": "Resource persons; Digital media; Library; Scriptures; Tactile illustrations",
+     "assessment": "Oral questioning; Projects; Portfolio; Observations",
+     "page": 224,
+     "source": {
+      "pages": [
+       234,
+       235
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "4.0",
+   "name": "Worship",
+   "subs": [
+    {
+     "no": "4.1",
+     "name": "Basic Chants",
+     "lessons": 8,
+     "slo": [
+      "identify the seven selected basic chants from the four faiths",
+      "recite the seven selected basic chants in relation to their faith",
+      "appreciate recitation of basic chants as an act of worship"
+     ],
+     "exp": [
+      "recite the basic chants from the four faiths",
+      "recite the basic chants that represent the respective faith",
+      "get help from parents while selecting the correct chant for the respective faith",
+      "recite basic chants in the morning assembly/during celebration of festivals at the place of worship",
+      "listen/recite the basic chants using audio-visual aid/to a resource person/parent/guardian"
+     ],
+     "kiq": [
+      "Why is it important to recite basic chants?"
+     ],
+     "competencies": [
+      "Communication: Learner develops speaking skills by reciting the basic chants - (Jai Shri Ram, Jai Shri Krishna, Om Namah Shivaay, Swami Narayan, Namo Jinanam, Namo Tassa, Satnaam Waheguru) from the four faiths.",
+      "Digital literacy: Learner interacts with digital technology;-using a digital device to watch video clips and to learn about simple protocols."
+     ],
+     "values": [
+      "Respect: Learner develops humility while visiting places of worship accompanied by the teacher/parents to practice simple protocols in worship."
+     ],
+     "pcis": [
+      "Health issues: Learner observes personal hygiene while practicing simple protocols during worship while observing safety measures."
+     ],
+     "links": [
+      "Learner is able to relate the skills of creativity in reciting the basic chants in the morning assembly/during celebration of festivals, at the place of worship, and roleplaying simple protocols in worship correctly to creative skills learnt in Creative Activities.",
+      "Learner is able to relate the skills of listening and speaking while listening/reciting the basic chants using audio-visual aid/resource person/parent/guardian, to the listening and speaking skills learnt in Language Activities."
+     ],
+     "examples": "Jai Shri Ram, Jai Shri Krishna, Om Namah Shivaay,; Swami Narayan,; Namo Jinanam,; Namo Tassa, Satnaam Waheguru",
+     "resources": "Resource persons; Digital media; Library; Scriptures; Tactile illustrations",
+     "assessment": "Oral questioning; Projects; Portfolio; Observations",
+     "page": 227,
+     "source": {
+      "pages": [
+       237
+      ],
+      "pageBase": "pdf",
+      "sharedFromStrand": [
+       "competencies",
+       "links",
+       "pcis",
+       "values"
+      ]
+     }
+    },
+    {
+     "no": "4.2",
+     "name": "Protocols in Worship",
+     "lessons": 6,
+     "slo": [
+      "state simple protocols in worship for knowledge",
+      "demonstrate the simple protocols in worship",
+      "appreciate simple protocols in worship"
+     ],
+     "exp": [
+      "watch a video clip/listen to parents/resource person to learn about simple protocols. in worship",
+      "practice performing simple",
+      "protocols during worship while observing safety measures",
+      "visit places of worship accompanied by teacher/guardian/parents, to practice simple protocols in their correct order during worship",
+      "role-play to perform simple protocols in worship correctly"
+     ],
+     "kiq": [],
+     "competencies": [
+      "Communication: Learner develops speaking skills by reciting the basic chants - (Jai Shri Ram, Jai Shri Krishna, Om Namah Shivaay, Swami Narayan, Namo Jinanam, Namo Tassa, Satnaam Waheguru) from the four faiths.",
+      "Digital literacy: Learner interacts with digital technology;-using a digital device to watch video clips and to learn about simple protocols."
+     ],
+     "values": [
+      "Respect: Learner develops humility while visiting places of worship accompanied by the teacher/parents to practice simple protocols in worship."
+     ],
+     "pcis": [
+      "Health issues: Learner observes personal hygiene while practicing simple protocols during worship while observing safety measures."
+     ],
+     "links": [
+      "Learner is able to relate the skills of creativity in reciting the basic chants in the morning assembly/during celebration of festivals, at the place of worship, and roleplaying simple protocols in worship correctly to creative skills learnt in Creative Activities.",
+      "Learner is able to relate the skills of listening and speaking while listening/reciting the basic chants using audio-visual aid/resource person/parent/guardian, to the listening and speaking skills learnt in Language Activities."
+     ],
+     "examples": "Personal cleanliness,; Wearing the right attire, Covering heads,; Removing shoes,; Cleaning feet with water, Washing hands, Joining hands, Bowing down",
+     "resources": "Resource persons; Digital media; Library; Scriptures; Tactile illustrations",
+     "assessment": "Oral questioning; Projects; Portfolio; Observations",
+     "page": 227,
+     "source": {
+      "pages": [
+       237,
+       238
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "5.0",
+   "name": "Sadachaar",
+   "subs": [
+    {
+     "no": "5.1",
+     "name": "General Etiquettes: Forms of Greetings",
+     "lessons": 6,
+     "slo": [
+      "mention different ways of greetings for different age groups for social interaction",
+      "use appropriate greetings for different age groups",
+      "appreciate the importance of appropriate words in greetings, as a sign of respect"
+     ],
+     "exp": [
+      "use digital media/ charts/ pictures on the different forms of greetings for different age groups from the four faiths",
+      "practice and role-play greetings in pairs or groups as used for different age groups",
+      "match the greetings with their respective faith",
+      "sing songs incorporating different greetings",
+      "make greeting cards and present them to their parents/guardians/teachers",
+      "join dots for different greetings and colour them",
+      "practice different greetings with peers"
+     ],
+     "kiq": [
+      "How do you greet your elders and age-mates?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: Learner practices teamwork while participates actively in various acts of Sewa in school/home/places of worship.",
+      "Digital literacy: Learner interacts with digital technology by using digital media/charts/pictures on the different forms of greetings for different age groups."
+     ],
+     "values": [
+      "Love: Learner becomes caring while visiting children/animal orphanages accompanied by parents/guardians/teachers to distribute items of basic needs/toys/food items while celebrating festivals and participating in charitable activities to raise funds.",
+      "Respect: Learner shows etiquette of gratitude to parents/family/teachers/classmates through different actions (hugging, bowing down. touching feet. shaking hands. smiling. and Hi-fives)."
+     ],
+     "pcis": [
+      "Socio-economic issues: Learner practices financial literacy by participating in charitable activities to generate income in ethical ways and raise funds."
+     ],
+     "links": [
+      "The learner is able to relate the development of speaking skills by getting assistance from parents on different words of gratitude used at home and school in vernacular. to speaking skills learnt in Language Activities."
+     ],
+     "examples": "Namaste,; Namaskaar,; Ram Ram, Jay Shri Krishna, Hari-Om, Jay Ambe Maa, Jay Swami Narayan, Jay Jinendra,; Namaste Banteji, Sat Sri Akal,; Waheguru ji ka Khalsa Waheguru ji ki Fateh",
+     "resources": "Parents as resource persons; Library; Scriptural stories; Tactile illustrations",
+     "assessment": "Self and peer review; Oral questioning; Projects; Portfolio; Observations",
+     "page": 230,
+     "source": {
+      "pages": [
+       240
+      ],
+      "pageBase": "pdf",
+      "sharedFromStrand": [
+       "competencies",
+       "links",
+       "pcis",
+       "values"
+      ]
+     }
+    },
+    {
+     "no": "5.2",
+     "name": "Practice Gratitude",
+     "lessons": 5,
+     "slo": [
+      "name words in vernacular that express gratitude",
+      "demonstrate how gratitude applies at home and school",
+      "appreciate the expression of gratitude to enhance social cohesion"
+     ],
+     "exp": [
+      "ask parents the different words of gratitude used at home and school in vernacular",
+      "watch videos/charts/animated stories on how to show gratitude",
+      "role-play stories on gratitude as a group activity",
+      "show gratitude to family members/teachers/classmates through different actions (hugging, bowing down, touching feet, shake hands, smiling, Hi Fives)"
+     ],
+     "kiq": [
+      "Why should one express gratitude?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: Learner practices teamwork while participates actively in various acts of Sewa in school/home/places of worship.",
+      "Digital literacy: Learner interacts with digital technology by using digital media/charts/pictures on the different forms of greetings for different age groups."
+     ],
+     "values": [
+      "Love: Learner becomes caring while visiting children/animal orphanages accompanied by parents/guardians/teachers to distribute items of basic needs/toys/food items while celebrating festivals and participating in charitable activities to raise funds.",
+      "Respect: Learner shows etiquette of gratitude to parents/family/teachers/classmates through different actions (hugging, bowing down. touching feet. shaking hands. smiling. and Hi-fives)."
+     ],
+     "pcis": [
+      "Socio-economic issues: Learner practices financial literacy by participating in charitable activities to generate income in ethical ways and raise funds."
+     ],
+     "links": [
+      "The learner is able to relate the development of speaking skills by getting assistance from parents on different words of gratitude used at home and school in vernacular. to speaking skills learnt in Language Activities."
+     ],
+     "examples": "Aabhaar, Dhanyavaad, Shukriya, Shukrana, Asaante sana,; Bahut meharbaani, Thank you",
+     "resources": "Parents as resource persons; Library; Scriptural stories; Tactile illustrations",
+     "assessment": "Self and peer review; Oral questioning; Projects; Portfolio; Observations",
+     "page": 231,
+     "source": {
+      "pages": [
+       241
+      ],
+      "pageBase": "pdf",
+      "sharedFromStrand": [
+       "competencies",
+       "links",
+       "pcis",
+       "values"
+      ]
+     }
+    },
+    {
+     "no": "5.3",
+     "name": "Sewa (Selfless service)",
+     "lessons": 5,
+     "slo": [
+      "identify ways of performing Sewa (Selfless Service)",
+      "practice Sewa at",
+      "school",
+      "appreciate the act of Sewa for sharing and caring"
+     ],
+     "exp": [
+      "watch videos/images that portray different ways of performing Sewa (Selfless service)",
+      "participate actively in various acts of Sewa in school/home/place of worship",
+      "participate in charitable",
+      "activities to generate income in ethical ways and raise funds",
+      "visit children/animals' orphanage accompanied by parents/guardians/teachers to distribute items of basic needs/toys/food items while celebrating festivals"
+     ],
+     "kiq": [
+      "How can one help a needy person?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: Learner practices teamwork while participates actively in various acts of Sewa in school/home/places of worship.",
+      "Digital literacy: Learner interacts with digital technology by using digital media/charts/pictures on the different forms of greetings for different age groups."
+     ],
+     "values": [
+      "Love: Learner becomes caring while visiting children/animal orphanages accompanied by parents/guardians/teachers to distribute items of basic needs/toys/food items while celebrating festivals and participating in charitable activities to raise funds.",
+      "Respect: Learner shows etiquette of gratitude to parents/family/teachers/classmates through different actions (hugging, bowing down. touching feet. shaking hands. smiling. and Hi-fives)."
+     ],
+     "pcis": [
+      "Socio-economic issues: Learner practices financial literacy by participating in charitable activities to generate income in ethical ways and raise funds."
+     ],
+     "links": [
+      "The learner is able to relate the development of speaking skills by getting assistance from parents on different words of gratitude used at home and school in vernacular. to speaking skills learnt in Language Activities."
+     ],
+     "examples": "Picking litter from the school compound, Helping parents at home like setting the dining table, carrying small items Jor elders, giving glass of water looking after pets, plant trees in school/home; watering plants at home/school playing amicably with siblings, keeping their own room tidy, helping at place of worship like distributing serviettes, water bottles etc",
+     "resources": "Parents as resource persons; Library; Scriptural stories; Tactile illustrations",
+     "assessment": "Self and peer review; Oral questioning; Projects; Portfolio; Observations",
+     "page": 231,
+     "source": {
+      "pages": [
+       241,
+       242,
+       243
+      ],
+      "pageBase": "pdf",
+      "summaryLessons": 6
+     }
+    }
+   ]
+  },
+  {
+   "no": "6.0",
+   "name": "Yoga",
+   "subs": [
+    {
+     "no": "6.1",
+     "name": "Basic concepts of Yoga",
+     "lessons": 4,
+     "slo": [
+      "recall basic meaning of Yoga to foster confidence",
+      "relate the correct images of Yoga for familiarization",
+      "admire the practice of Yoga for positive aspirations"
+     ],
+     "exp": [
+      "use digital devices responsibly to watch/listen to videos/talks on age- appropriate introduction to Yoga",
+      "mention the basic concepts of Yoga and their benefits, that is helping to be peaceful, healthy and happy",
+      "practice Yoga under the supervision of Yoga instructor",
+      "collect pictures of some age- appropriate poses of Yoga"
+     ],
+     "kiq": [
+      "How do basic concepts of Yoga help in holistic development?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: Learner enhances teamwork by performing correct ways of sitting with straight back and standing with shoulders straight, sitting, standing, bending forward and backward, in pairs or in small groups. Observe the Yoga instructor showing the correct posture for the asanas.",
+      "Digital literacy: Learner interacts with digital technology while watching audio-visual clips on the basic concepts of yoga."
+     ],
+     "values": [
+      "Responsibility: Learner portrays self-drive when sitting quietly for a few minutes cross legged in sukhasan and padamasan.",
+      "Peace: Learner practices love while sitting cross legged on the floor and closing eves to think of beautiful flowers."
+     ],
+     "pcis": [
+      "Health issues: Learner practices personal hygiene by observing cleanliness of body parts such as washing of hands and toilet use."
+     ],
+     "links": [
+      "The learner is able to relate the skills of performing correct ways of sitting with straight back and standing with shoulders straight, sitting, standing, bending forward and backward in pairs or in small groups, to the creative skills learnt in Creative Activities."
+     ],
+     "examples": "Proper Exercises (Asanas), Proper Breathing (Pranayama,), Proper Relaxation, Proper Diet and Nutrition, Meditation and Positive thinking",
+     "resources": "Resource persons; Digital devices; Library; Tactile illustrations",
+     "assessment": "Oral questioning; Portfolio; Observations; Self and peer review; Quiz",
+     "page": 235,
+     "source": {
+      "pages": [
+       245
+      ],
+      "pageBase": "pdf",
+      "summaryLessons": 5,
+      "sharedFromStrand": [
+       "competencies",
+       "links",
+       "pcis",
+       "values"
+      ]
+     }
+    },
+    {
+     "no": "6.2",
+     "name": "Body parts and postures",
+     "lessons": 6,
+     "slo": [
+      "name different parts of the body used for specific postures in Yoga",
+      "demonstrate simple yoga postures for physical",
+      "well-being",
+      "appreciate the importance of yoga for better health"
+     ],
+     "exp": [
+      "observe charts/pictures/flash cards/audio-visual clips displaying parts of the body used in performing Yoga",
+      "naming parts of the body used for specific postures",
+      "observe cleanliness of body parts such as washing of hands and toilet use",
+      "observe talking walls and trees such as posters of learners washing hands",
+      "practice simple postures correctly with peers",
+      "ask parents/guardians for pre- requisites (Yoga mat, appropriate attire) for performing Yoga",
+      "role-play simple postures"
+     ],
+     "kiq": [
+      "Why do we perform Yoga?",
+      "Why is appropriate attire necessary for performing Yoga?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: Learner enhances teamwork by performing correct ways of sitting with straight back and standing with shoulders straight, sitting, standing, bending forward and backward, in pairs or in small groups. Observe the Yoga instructor showing the correct posture for the asanas.",
+      "Digital literacy: Learner interacts with digital technology while watching audio-visual clips on the basic concepts of yoga."
+     ],
+     "values": [
+      "Responsibility: Learner portrays self-drive when sitting quietly for a few minutes cross legged in sukhasan and padamasan.",
+      "Peace: Learner practices love while sitting cross legged on the floor and closing eves to think of beautiful flowers."
+     ],
+     "pcis": [
+      "Health issues: Learner practices personal hygiene by observing cleanliness of body parts such as washing of hands and toilet use."
+     ],
+     "links": [
+      "The learner is able to relate the skills of performing correct ways of sitting with straight back and standing with shoulders straight, sitting, standing, bending forward and backward in pairs or in small groups, to the creative skills learnt in Creative Activities."
+     ],
+     "examples": "Naming part of the body used for specific postures; Pre-requisites of Yoga, Observing Hygiene",
+     "resources": "Resource persons; Digital devices; Library; Tactile illustrations",
+     "assessment": "Oral questioning; Portfolio; Observations; Self and peer review; Quiz",
+     "page": 235,
+     "source": {
+      "pages": [
+       245,
+       246
+      ],
+      "pageBase": "pdf",
+      "sharedFromStrand": [
+       "competencies",
+       "links",
+       "pcis",
+       "values"
+      ]
+     }
+    },
+    {
+     "no": "6.3",
+     "name": "Simple Postures",
+     "lessons": 6,
+     "slo": [
+      "name simple yoga asanas that are helpful for keeping correct posture",
+      "display simple yoga postures for physical wellbeing",
+      "appreciate Yoga as a way of achieving mental peace"
+     ],
+     "exp": [
+      "observe the Yoga instructor showing the correct posture for the asanas",
+      "perform correct ways of Yoga postures",
+      "to sit cross-legged on the floor and close eyes and think of beautiful flowers",
+      "to sit quietly for a few minutes cross-legged sukhasan and padamasan"
+     ],
+     "kiq": [
+      "In which ways are Yogasanas helpful?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: Learner enhances teamwork by performing correct ways of sitting with straight back and standing with shoulders straight, sitting, standing, bending forward and backward, in pairs or in small groups. Observe the Yoga instructor showing the correct posture for the asanas.",
+      "Digital literacy: Learner interacts with digital technology while watching audio-visual clips on the basic concepts of yoga."
+     ],
+     "values": [
+      "Responsibility: Learner portrays self-drive when sitting quietly for a few minutes cross legged in sukhasan and padamasan.",
+      "Peace: Learner practices love while sitting cross legged on the floor and closing eves to think of beautiful flowers."
+     ],
+     "pcis": [
+      "Health issues: Learner practices personal hygiene by observing cleanliness of body parts such as washing of hands and toilet use."
+     ],
+     "links": [
+      "The learner is able to relate the skills of performing correct ways of sitting with straight back and standing with shoulders straight, sitting, standing, bending forward and backward in pairs or in small groups, to the creative skills learnt in Creative Activities."
+     ],
+     "examples": "Sitting with straight back and standing with shoulders straight, Sitting, Standing, Bending forward and backward",
+     "resources": "Resource persons; Digital devices; Library; Tactile illustrations",
+     "assessment": "Oral questioning; Portfolio; Observations; Self and peer review; Quiz",
+     "page": 236,
+     "source": {
+      "pages": [
+       246,
+       247
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  }
+ ]
+}

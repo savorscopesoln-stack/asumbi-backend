@@ -1,0 +1,911 @@
+{
+ "key": "pp2-hindu-religious-education-activities",
+ "system": "cbe",
+ "grade": 0,
+ "level": "PP2",
+ "band": "pre-primary",
+ "subject": "Hindu Religious Education Activities",
+ "lessonsPerWeek": 3,
+ "lessonMinutes": 30,
+ "edition": "Pre-Primary curriculum design (revised 2024)",
+ "source": "KICD curriculum design",
+ "built": "u106-pp",
+ "sourceNote": "Read from the KICD Pre-Primary 2 curriculum design (revised 2024) supplied by the school. Where the summary of strands and the detailed tables differ, the detailed tables are followed; the summary value is kept in each sub-strand's source.",
+ "strands": [
+  {
+   "no": "1.0",
+   "name": "Creation",
+   "subs": [
+    {
+     "no": "1.1",
+     "name": "Our family",
+     "lessons": 4,
+     "slo": [
+      "name all members of their family for self-awareness",
+      "associate themselves with the extended families for understanding",
+      "appreciate the importance of family members as a gift from Paramatma"
+     ],
+     "exp": [
+      "share a moment of self-introduction by mentioning their family members' names and gender",
+      "use a digital device to sort out pictures of boys and girls in their extended family",
+      "colour sketches of boys and girls in their paternal and maternal families",
+      "recite poems on the occasion that are attended by their extended family members",
+      "sing songs that appreciate the importance of family members as a gift from Paramatma"
+     ],
+     "kiq": [
+      "How special are your paternal and maternal family members to you?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: Learner develops teamwork when drawing and colouring model of birds and domestic animals in their environment with peers.",
+      "Digital literacy: Learner adopts the new digital technology when using a digital device to sort out pictures of boys and girls in their paternal and maternal family."
+     ],
+     "values": [
+      "Unity: Learner develops cooperation while drawing and colouring models of birds and domestic animals in their environment in groups.",
+      "Responsibility: Learner develops hard work while colouring sketches of boys and girls in their paternal and maternal families."
+     ],
+     "pcis": [
+      "Road Safety: Learner promotes road safety rules when observing and talking about the road environment within their area.",
+      "Citizenship: Learner enhances social cohesion while singing songs that appreciate the importance of family members as a gift from Paramatma."
+     ],
+     "links": [
+      "The learner is able to relate colouring of sketches, singing songs, drawing and coloring models in creative arts to the learning experience of colour sketches, singing songs, drawing and colour models.",
+      "The learner is able to relate identification of animals, plants and flowers in the school environment to the learning experiences of identifying different animals, plants and flowers from the school environment."
+     ],
+     "examples": "paternal and maternal family",
+     "resources": "Digital resources (Authenticated online); Library; Magazines; Artwork; Resource persons; Tactile illustrations",
+     "assessment": "Oral questioning; Projects; Portfolio; Observations",
+     "page": 259,
+     "source": {
+      "pages": [
+       269
+      ],
+      "pageBase": "pdf",
+      "sharedFromStrand": [
+       "competencies",
+       "links",
+       "pcis",
+       "values"
+      ]
+     }
+    },
+    {
+     "no": "1.2",
+     "name": "Our Environment",
+     "lessons": 4,
+     "slo": [
+      "identify common birds and domestic animals found in their immediate environment",
+      "classify the common birds and domestic animals found in their environment using colours as Paramatma's creation",
+      "outline three features in a road environment within their area",
+      "appreciate the importance of birds and domestic animals as a gift from Paramatma"
+     ],
+     "exp": [
+      "mention the names of birds and",
+      "domestics animals found in their immediate environment",
+      "draw and colour models of birds and domestic animals in their environment in groups",
+      "colour sketches of birds and domestic animals in their environment",
+      "compose/sing a short poem that appreciate birds and domestic animals in their environment as Paramatma's creation",
+      "keep clean water and food for birds and domestic animals in their environment",
+      "observe and talk about the road environment within their area"
+     ],
+     "kiq": [
+      "How do we care for our environment?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: Learner develops teamwork when drawing and colouring model of birds and domestic animals in their environment with peers.",
+      "Digital literacy: Learner adopts the new digital technology when using a digital device to sort out pictures of boys and girls in their paternal and maternal family."
+     ],
+     "values": [
+      "Unity: Learner develops cooperation while drawing and colouring models of birds and domestic animals in their environment in groups.",
+      "Responsibility: Learner develops hard work while colouring sketches of boys and girls in their paternal and maternal families."
+     ],
+     "pcis": [
+      "Road Safety: Learner promotes road safety rules when observing and talking about the road environment within their area.",
+      "Citizenship: Learner enhances social cohesion while singing songs that appreciate the importance of family members as a gift from Paramatma."
+     ],
+     "links": [
+      "The learner is able to relate colouring of sketches, singing songs, drawing and coloring models in creative arts to the learning experience of colour sketches, singing songs, drawing and colour models.",
+      "The learner is able to relate identification of animals, plants and flowers in the school environment to the learning experiences of identifying different animals, plants and flowers from the school environment."
+     ],
+     "examples": "(4 lessons) Birds and domestic animals Road environment (footpaths, vehicles, pedestrian 5)",
+     "resources": "Digital resources (Authenticated online); Library; Magazines; Artwork; Resource persons; Tactile illustrations",
+     "assessment": "Oral questioning; Projects; Portfolio; Observations",
+     "page": 259,
+     "source": {
+      "pages": [
+       269,
+       270
+      ],
+      "pageBase": "pdf",
+      "sharedFromStrand": [
+       "competencies",
+       "links",
+       "pcis",
+       "values"
+      ]
+     }
+    },
+    {
+     "no": "1.3",
+     "name": "Panchmahabhoot",
+     "lessons": 6,
+     "slo": [
+      "state the importance of Panchmahabhoot as a gift from Paramatma",
+      "differentiate plants and animals that live in water and fly in the air within their environment",
+      "appreciate Paramatma's creation through watering of plants for sustainability"
+     ],
+     "exp": [
+      "watch videos/ask parents the importance of Panchmahabhoot Vayu (Air) and Jal (water)",
+      "collect/draw pictures of objects having air in them such as ball, balloon, bouncing castle, car tire that represent Vayu",
+      "discuss the different sources of water, draw and color clouds, swimming pool, river, ocean",
+      "demonstrate the use of water in a responsible manner at school/home",
+      "classify different animals, plants and flowers from the school environment to relate them to what they are familiar with",
+      "observe different Paramatma's creations in the school environment and appreciate them"
+     ],
+     "kiq": [
+      "How do you take care of plants?",
+      "How can we prevent air pollution?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: Learner develops teamwork when drawing and colouring model of birds and domestic animals in their environment with peers.",
+      "Digital literacy: Learner adopts the new digital technology when using a digital device to sort out pictures of boys and girls in their paternal and maternal family."
+     ],
+     "values": [
+      "Unity: Learner develops cooperation while drawing and colouring models of birds and domestic animals in their environment in groups.",
+      "Responsibility: Learner develops hard work while colouring sketches of boys and girls in their paternal and maternal families."
+     ],
+     "pcis": [
+      "Road Safety: Learner promotes road safety rules when observing and talking about the road environment within their area.",
+      "Citizenship: Learner enhances social cohesion while singing songs that appreciate the importance of family members as a gift from Paramatma."
+     ],
+     "links": [
+      "The learner is able to relate colouring of sketches, singing songs, drawing and coloring models in creative arts to the learning experience of colour sketches, singing songs, drawing and colour models.",
+      "The learner is able to relate identification of animals, plants and flowers in the school environment to the learning experiences of identifying different animals, plants and flowers from the school environment."
+     ],
+     "examples": "Vayu (Air), Jal (water)",
+     "resources": "Digital resources (Authenticated online); Library; Magazines; Artwork; Resource persons; Tactile illustrations",
+     "assessment": "Oral questioning; Projects; Portfolio; Observations",
+     "page": 261,
+     "source": {
+      "pages": [
+       271,
+       272
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "2.0",
+   "name": "Manifestations of Paramatma",
+   "subs": [
+    {
+     "no": "2.1",
+     "name": "Enlightened Beings",
+     "lessons": 5,
+     "slo": [
+      "identify the five selected Enlightened Beings according to the four faiths",
+      "demonstrate values learnt from the teachings of the five selected Enlightened Beings in daily life",
+      "acknowledge teachings of the five selected Enlightened Beings to enhance faith in Paramatma"
+     ],
+     "exp": [
+      "use digital devices to learn about the five selected Enlightened Beings according to the four faiths",
+      "discuss short stories about the five selected Enlightened Beings and share knowledge learnt",
+      "role-play values learnt from the teachings of the five selected Enlightened Beings",
+      "visit places of worship to learn more about the",
+      "enlightened Beings accompanied by parents/guardians",
+      "recognise values from the teachings of Enlightened Beings"
+     ],
+     "kiq": [
+      "Why is it important to learn about the Enlightened beings?"
+     ],
+     "competencies": [
+      "Communication: Learner enhances teamwork while singing songs/bhajan/stavan/shabad about attributes of Paramatma as creator, loving and caring in groups.",
+      "Learning to learn: Learner develops independent learning collaboratively while matching the name of Paramatma with their respective religion."
+     ],
+     "values": [
+      "Respect: Learner develops acceptance of other faiths when identifying the Enlightened Beings according to the four faiths."
+     ],
+     "pcis": [
+      "Citizenship: Learner develops social cohesion while singing songs/bhajan/stavan/shabad about Attributes of Paramatma as Creator, loving and caring."
+     ],
+     "links": [
+      "The learner is able to relate singing songs about the attributes of Paramatma as creator, loving and caring in Creative Arts to the learning experience of singing songs about the attributes of Paramatma as creator, loving and caring.",
+      "The learner is able to relate matching names of Paramatma to their religion in Mathematical Activities to the learning experience of match name of Paramatma in relation to their religion."
+     ],
+     "examples": "Shri Ram, Shri Krishna, Lord Mahavir, Lord Buddha, Sri Guru Nanak Dev ji",
+     "resources": "Digital resources (Authenticated online); Library; Magazines; Artwork; Resource persons; Tactile illustrations",
+     "assessment": "Oral questioning; Projects; Portfolio; Observations",
+     "page": 264,
+     "source": {
+      "pages": [
+       274,
+       275
+      ],
+      "pageBase": "pdf",
+      "sharedFromStrand": [
+       "competencies",
+       "links",
+       "pcis",
+       "values"
+      ]
+     }
+    },
+    {
+     "no": "2.2",
+     "name": "Attributes of Paramatma",
+     "lessons": 6,
+     "slo": [
+      "identify the three attributes of Paramatma to enhance development of faith",
+      "demonstrate the three attributes of Paramatma to enhance their faith",
+      "appreciate Paramatma's attributes for reverence"
+     ],
+     "exp": [
+      "listen to a resource person/watch animated stories representing the attributes of Paramatma",
+      "share their knowledge with peers on the attributes of Paramatma",
+      "discuss the attributes of Paramatma with the guidance of the teacher",
+      "sing songs/bhajan/stavan/sh",
+      "abad about attributes of Paramatma as creator, loving and caring"
+     ],
+     "kiq": [
+      "How can we express our gratitude to Paramatma?"
+     ],
+     "competencies": [
+      "Communication: Learner enhances teamwork while singing songs/bhajan/stavan/shabad about attributes of Paramatma as creator, loving and caring in groups.",
+      "Learning to learn: Learner develops independent learning collaboratively while matching the name of Paramatma with their respective religion."
+     ],
+     "values": [
+      "Respect: Learner develops acceptance of other faiths when identifying the Enlightened Beings according to the four faiths."
+     ],
+     "pcis": [
+      "Citizenship: Learner develops social cohesion while singing songs/bhajan/stavan/shabad about Attributes of Paramatma as Creator, loving and caring."
+     ],
+     "links": [
+      "The learner is able to relate singing songs about the attributes of Paramatma as creator, loving and caring in Creative Arts to the learning experience of singing songs about the attributes of Paramatma as creator, loving and caring.",
+      "The learner is able to relate matching names of Paramatma to their religion in Mathematical Activities to the learning experience of match name of Paramatma in relation to their religion."
+     ],
+     "examples": "Creating, Loving, Caring ae",
+     "page": 265,
+     "resources": "Digital resources (Authenticated online); Library; Magazines; Artwork; Resource persons; Tactile illustrations",
+     "assessment": "Oral questioning; Projects; Portfolio; Observations",
+     "source": {
+      "pages": [
+       275,
+       276
+      ],
+      "pageBase": "pdf",
+      "sharedFromStrand": [
+       "competencies",
+       "links",
+       "pcis",
+       "values"
+      ]
+     }
+    },
+    {
+     "no": "2.3",
+     "name": "Paramatma's Names from other religions",
+     "lessons": 4,
+     "slo": [
+      "mention the names of Paramatma from other religions for understanding",
+      "match the names of Paramatma with their respective religions",
+      "appreciate the attributes of Paramatma in other religions for harmonious living"
+     ],
+     "exp": [
+      "mention names of Paramatma from other religions",
+      "match the names of Paramatma in relation to their respective religions",
+      "sing/recite songs/carols/surahs that appreciate attributes of Paramatma"
+     ],
+     "kiq": [
+      "Why its it important to respect other religions?"
+     ],
+     "competencies": [
+      "Communication: Learner enhances teamwork while singing songs/bhajan/stavan/shabad about attributes of Paramatma as creator, loving and caring in groups.",
+      "Learning to learn: Learner develops independent learning collaboratively while matching the name of Paramatma with their respective religion."
+     ],
+     "values": [
+      "Respect: Learner develops acceptance of other faiths when identifying the Enlightened Beings according to the four faiths."
+     ],
+     "pcis": [
+      "Citizenship: Learner develops social cohesion while singing songs/bhajan/stavan/shabad about Attributes of Paramatma as Creator, loving and caring."
+     ],
+     "links": [
+      "The learner is able to relate singing songs about the attributes of Paramatma as creator, loving and caring in Creative Arts to the learning experience of singing songs about the attributes of Paramatma as creator, loving and caring.",
+      "The learner is able to relate matching names of Paramatma to their religion in Mathematical Activities to the learning experience of match name of Paramatma in relation to their religion."
+     ],
+     "examples": "Allah, Yahweh (God)",
+     "page": 266,
+     "resources": "Digital resources (Authenticated online); Library; Magazines; Artwork; Resource persons; Tactile illustrations",
+     "assessment": "Oral questioning; Projects; Portfolio; Observations",
+     "source": {
+      "pages": [
+       276,
+       277
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "3.0",
+   "name": "Scriptures",
+   "subs": [
+    {
+     "no": "3.1",
+     "name": "Names of other Scriptures",
+     "lessons": 4,
+     "slo": [
+      "mention scriptures from other faiths for familiarisation",
+      "match the scripture with their respective religion for enhancing knowledge",
+      "acknowledge the importance of Scriptures to promote religious tolerance"
+     ],
+     "exp": [
+      "name scriptures from other faiths",
+      "use digital devices to access another scriptures",
+      "sing songs/carols/surahs that express love and unity as enshrined in scriptures",
+      "listen to stories selected from holy scriptures",
+      "match the names and pictures of respective scriptures"
+     ],
+     "kiq": [
+      "Why is it important to learn about scriptures from other faiths?"
+     ],
+     "competencies": [
+      "Learning to learn: Learner develops relationships when sharing with peers on ways of acquiring values from another scriptures.",
+      "Digital literacy: Learner interacts with technology when watching animated stories selected from Scriptures."
+     ],
+     "values": [
+      "Respect: Learner portrays etiquette while assisting those living with special needs. Unity: Learner demonstrates cooperation while singing sones expressing love and unity among themselves."
+     ],
+     "pcis": [
+      "Citizenship: Learner promotes social cohesion when interacting with scriptures from other religions."
+     ],
+     "links": [
+      "The learner is able to relate singing songs expressing love and unity as enshrined in scriptures in Creative Activities to the learning experience of singing songs expressing love and unity as enshrined in scriptures.",
+      "The learner is able to relate matching names of Paramatma to their religion in Mathematical Activities to the learning experience of match name of Paramatma in relation to their religion.",
+      "The learner is able to relate developing speaking skills by reciting poems on the role of Scriptures in language activities to the learning experience of developing speaking skills by reciting poems on the role of Scriptures."
+     ],
+     "examples": "Bible, Quran",
+     "resources": "Resource persons; Digital media; Library; Scriptures; Tactile illustrations",
+     "assessment": "Oral questioning; Projects; Portfolio; Observations",
+     "page": 269,
+     "source": {
+      "pages": [
+       279
+      ],
+      "pageBase": "pdf",
+      "sharedFromStrand": [
+       "competencies",
+       "links",
+       "pcis",
+       "values"
+      ]
+     }
+    },
+    {
+     "no": "3.2",
+     "name": "Role of Scriptures",
+     "lessons": 4,
+     "slo": [
+      "state the importance of scriptures in their day to day lives",
+      "mention at least three values learnt from scriptures",
+      "appreciate the scriptures as a guide to promote spiritual growth"
+     ],
+     "exp": [
+      "discuss benefits of scriptures in their lives",
+      "listen to audio-visual devices that give role of scriptures",
+      "share with peers ways of acquiring values from another scriptures",
+      "assist those living with special needs",
+      "recite poems on the role of scriptures at their own time"
+     ],
+     "kiq": [
+      "Why are scriptures important in our lives?"
+     ],
+     "competencies": [
+      "Learning to learn: Learner develops relationships when sharing with peers on ways of acquiring values from another scriptures.",
+      "Digital literacy: Learner interacts with technology when watching animated stories selected from Scriptures."
+     ],
+     "values": [
+      "Respect: Learner portrays etiquette while assisting those living with special needs. Unity: Learner demonstrates cooperation while singing sones expressing love and unity among themselves."
+     ],
+     "pcis": [
+      "Citizenship: Learner promotes social cohesion when interacting with scriptures from other religions."
+     ],
+     "links": [
+      "The learner is able to relate singing songs expressing love and unity as enshrined in scriptures in Creative Activities to the learning experience of singing songs expressing love and unity as enshrined in scriptures.",
+      "The learner is able to relate matching names of Paramatma to their religion in Mathematical Activities to the learning experience of match name of Paramatma in relation to their religion.",
+      "The learner is able to relate developing speaking skills by reciting poems on the role of Scriptures in language activities to the learning experience of developing speaking skills by reciting poems on the role of Scriptures."
+     ],
+     "examples": "Ramayan, Kalpasutra, Dhammapada, Sri Guru Granth Sahib ji",
+     "resources": "Resource persons; Digital media; Library; Scriptures; Tactile illustrations",
+     "assessment": "Oral questioning; Projects; Portfolio; Observations",
+     "page": 270,
+     "source": {
+      "pages": [
+       280,
+       281
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "4.0",
+   "name": "Worship",
+   "subs": [
+    {
+     "no": "4.1",
+     "name": "Protocols of Worship",
+     "lessons": 8,
+     "slo": [
+      "identify the protocols of worship for each faith",
+      "demonstrate the protocols of worship for respect to Paramatma",
+      "appreciate protocols of worship outside /inside a place of worship"
+     ],
+     "exp": [
+      "practice protocols of worship in their places of worship",
+      "demonstrate protocols of worship in turn with the guidance of the teacher",
+      "watch videos that show protocols of worship",
+      "assist children with special needs in their school on observing protocols",
+      "visit different places of worship to observe protocols of worship"
+     ],
+     "kiq": [
+      "Why is it important to follow the protocols observed during worship?"
+     ],
+     "competencies": [
+      "Learning to learn: Learner develops independence when learning to play musical instruments like Tabla, cymbals, dholak and Harmonium.",
+      "Collaboration: Learner enhances the skill of teamwork while assisting children with special needs in their school on observing protocols.",
+      "Digital literacy: as the learner interacts with digital technology when watching videos showing protocols of worship."
+     ],
+     "values": [
+      "Respect: Learner demonstrates etiquette when visiting places of worship with the guidance of the teacher / parent.",
+      "Responsibility: Learner promotes diligence when playing musical instruments like Tabla, cymbals, dholak and Harmonium."
+     ],
+     "pcis": [
+      "Citizenship: Learner demonstrates social cohesion, nationalism when assisting children with special needs in their school on observing protocols."
+     ],
+     "links": [
+      "The learner is able to relate to playing musical instruments of their interest on special occasions during worship in Creative Activities to the learning experience of playing musical instruments of their interest on special occasions during worship.",
+      "The learner is able to relate developing speaking skills by reciting the Chants/Dhuns in Language Activities to the learning experience of reciting the Chants/Dhuns."
+     ],
+     "examples": "Personal cleanliness, Wearing the right attire, Covering heads, Bowing down, Removing shoes, Washing hands; Cleaning feet with water, Joining hands, Presenting offerings, offering of light, offering of flowers, bowing/ prostration",
+     "resources": "Resource persons; Digital media; Library; Scriptures; Tactile illustrations",
+     "assessment": "Oral questioning; Projects; Portfolio; Observations",
+     "page": 273,
+     "source": {
+      "pages": [
+       283
+      ],
+      "pageBase": "pdf",
+      "sharedFromStrand": [
+       "competencies",
+       "links",
+       "pcis",
+       "values"
+      ]
+     }
+    },
+    {
+     "no": "4.2",
+     "name": "Basic Chants/Dhuns",
+     "lessons": 6,
+     "slo": [
+      "recite the seven selected basic chants/Dhuns of each faith",
+      "demonstrate the appropriate order for the recitation of basic chants/Dhuns to show respect to Paramatma",
+      "appreciate recitation of Chants/Dhuns as an act of worship"
+     ],
+     "exp": [
+      "use audio-visual aids to recite",
+      "the basic Chants/Dhuns",
+      "recite chants/Dhuns",
+      "visit places of worship accompanied by teachers/ parents to observe and participate in the chanting",
+      "perform basic chants/Dhun with the guidance of their teacher and parent"
+     ],
+     "kiq": [
+      "Why is it important to recite Chants/Dhuns?"
+     ],
+     "competencies": [
+      "Learning to learn: Learner develops independence when learning to play musical instruments like Tabla, cymbals, dholak and Harmonium.",
+      "Collaboration: Learner enhances the skill of teamwork while assisting children with special needs in their school on observing protocols.",
+      "Digital literacy: as the learner interacts with digital technology when watching videos showing protocols of worship."
+     ],
+     "values": [
+      "Respect: Learner demonstrates etiquette when visiting places of worship with the guidance of the teacher / parent.",
+      "Responsibility: Learner promotes diligence when playing musical instruments like Tabla, cymbals, dholak and Harmonium."
+     ],
+     "pcis": [
+      "Citizenship: Learner demonstrates social cohesion, nationalism when assisting children with special needs in their school on observing protocols."
+     ],
+     "links": [
+      "The learner is able to relate to playing musical instruments of their interest on special occasions during worship in Creative Activities to the learning experience of playing musical instruments of their interest on special occasions during worship.",
+      "The learner is able to relate developing speaking skills by reciting the Chants/Dhuns in Language Activities to the learning experience of reciting the Chants/Dhuns."
+     ],
+     "examples": "(6 lessons) Hare Ram Hare Ram Krishna Krishna Hare Ram Shri Krishna; Sharnam Mamah Buddham Saranam Gacchami; Aagya Bhai Akaal ki; Satnam Waheguru",
+     "resources": "Resource persons; Digital media; Library; Scriptures; Tactile illustrations",
+     "assessment": "Oral questioning; Projects; Portfolio; Observations",
+     "page": 273,
+     "source": {
+      "pages": [
+       283,
+       284
+      ],
+      "pageBase": "pdf",
+      "sharedFromStrand": [
+       "competencies",
+       "links",
+       "pcis",
+       "values"
+      ]
+     }
+    },
+    {
+     "no": "4.3",
+     "name": "Musical Instruments in Worship",
+     "lessons": 6,
+     "slo": [
+      "identify different types of musical instruments used in worship in the four faiths",
+      "play musical instruments used in their place of worship",
+      "appreciate the use of musical instruments in worship for spiritual growth"
+     ],
+     "exp": [
+      "use pictures and digital resources to identify different musical instruments used in worship",
+      "visit places of worship accompanied by the teacher/ parents to sce different musical instruments",
+      "learn to play musical instruments like Tabla, cymbals, dholak and Harmonium",
+      "play musical instruments of their interest on special occasions during worship"
+     ],
+     "kiq": [
+      "How can we make our worship interesting?",
+      "Why is music important in worship?"
+     ],
+     "competencies": [
+      "Learning to learn: Learner develops independence when learning to play musical instruments like Tabla, cymbals, dholak and Harmonium.",
+      "Collaboration: Learner enhances the skill of teamwork while assisting children with special needs in their school on observing protocols.",
+      "Digital literacy: as the learner interacts with digital technology when watching videos showing protocols of worship."
+     ],
+     "values": [
+      "Respect: Learner demonstrates etiquette when visiting places of worship with the guidance of the teacher / parent.",
+      "Responsibility: Learner promotes diligence when playing musical instruments like Tabla, cymbals, dholak and Harmonium."
+     ],
+     "pcis": [
+      "Citizenship: Learner demonstrates social cohesion, nationalism when assisting children with special needs in their school on observing protocols."
+     ],
+     "links": [
+      "The learner is able to relate to playing musical instruments of their interest on special occasions during worship in Creative Activities to the learning experience of playing musical instruments of their interest on special occasions during worship.",
+      "The learner is able to relate developing speaking skills by reciting the Chants/Dhuns in Language Activities to the learning experience of reciting the Chants/Dhuns."
+     ],
+     "examples": "Tabla, Harmonium, Manjira",
+     "resources": "Resource persons; Digital media; Library; Scriptures; Tactile illustrations",
+     "assessment": "Oral questioning; Projects; Portfolio; Observations",
+     "page": 275,
+     "source": {
+      "pages": [
+       285,
+       286
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "5.0",
+   "name": "Sadachaar",
+   "subs": [
+    {
+     "no": "5.1",
+     "name": "General Etiquettes: Common greetings",
+     "lessons": 6,
+     "slo": [
+      "mention words that express general etiquette for a healthy relationship",
+      "demonstrate forms of greetings for different age of people",
+      "appreciate different forms of greetings in our daily life"
+     ],
+     "exp": [
+      "practice greeting at school and at home",
+      "make charts, collect pictures that show different forms of greetings for different age groups",
+      "demonstrate appropriate greetings",
+      "recite short poem on greetings from different faiths",
+      "listen to audio with different forms of greetings",
+      "role-play greetings for different ages"
+     ],
+     "kiq": [
+      "How would you respond to the greetings of the elders?",
+      "Why are greetings important?"
+     ],
+     "competencies": [
+      "Communication and collaboration: Learner develops teamwork when role-playing greetings for different age groups.",
+      "Learning to learn: Learner promotes self-discipline when role-playing practice of gratitude with peers.",
+      "Digital literacy: Learner interacts with technology when watching animated stories on the acts of obedience and different forms of greetings."
+     ],
+     "values": [
+      "Respect: Etiquette is instilled as learner is introduced to greetings at school and their home.",
+      "Unity: Learner becomes non-discriminative when visiting centers for children and persons with disability for selfless service activities."
+     ],
+     "pcis": [
+      "Life skills: Learner enhances developmental perspective while interacting with neighbours such as: -being courteous with neighbours, avoid accepting gifts from neighbours in the absence of the parents, report to the parents or guardian if they observe funny behavior' inappropriate touch, demonstrate practice of gratitude at a place of worship."
+     ],
+     "links": [
+      "Learner is able to relate to the skill of reciting short poems on sharing to the creative skills learnt in Creative Activities.",
+      "Learner is able to relate to the skill of speaking and listening while reciting short poems on greetings to listening and speaking in Language Activities."
+     ],
+     "examples": "Namaste, Namaskaar; Ram Ram, Jay Shri Krishna, Hari-Om, Jay Ambe Maa, Jay Swami Narayan, Jay Jinendra, Namaste Banteji, Sat Sri Akal, Waheguru jika Khalsa Waheguru ji ki Fateh",
+     "resources": "Parents as resource persons; Library; Scriptural stories; Tactile illustrations",
+     "assessment": "Self and peer review; Oral questioning; Projects; Portfolio; Observations",
+     "page": 278,
+     "source": {
+      "pages": [
+       288
+      ],
+      "pageBase": "pdf",
+      "sharedFromStrand": [
+       "competencies",
+       "links",
+       "pcis",
+       "values"
+      ]
+     }
+    },
+    {
+     "no": "5.2",
+     "name": "Practice Gratitude",
+     "lessons": 5,
+     "slo": [
+      "identify different practices of gratitude in their neighbourhood",
+      "demonstrate practice of gratitude at places of worship",
+      "practice gratitude while observing measures of safety and security",
+      "appreciate the practice of gratitude in daily life"
+     ],
+     "exp": [
+      "demonstrate gratitude by saying appropriate words, practice using words of gratitude in their neighbourhood",
+      "watch videos on different practices of gratitude in their neighbourhoods",
+      "be courteous while interacting with neighbours",
+      "avoid accepting gifts from neighbours in the absence of parents",
+      "report to the parents or guardian if they observe funny behavior/ inappropriate touch",
+      "practice expressing gratitude to peers/elders/youngsters at a place of home/school/worship"
+     ],
+     "kiq": [
+      "How do you show gratitude to your neighbour?",
+      "Why should we practice gratitude at the place of worship?"
+     ],
+     "competencies": [
+      "Communication and collaboration: Learner develops teamwork when role-playing greetings for different age groups.",
+      "Learning to learn: Learner promotes self-discipline when role-playing practice of gratitude with peers.",
+      "Digital literacy: Learner interacts with technology when watching animated stories on the acts of obedience and different forms of greetings."
+     ],
+     "values": [
+      "Respect: Etiquette is instilled as learner is introduced to greetings at school and their home.",
+      "Unity: Learner becomes non-discriminative when visiting centers for children and persons with disability for selfless service activities."
+     ],
+     "pcis": [
+      "Life skills: Learner enhances developmental perspective while interacting with neighbours such as: -being courteous with neighbours, avoid accepting gifts from neighbours in the absence of the parents, report to the parents or guardian if they observe funny behavior' inappropriate touch, demonstrate practice of gratitude at a place of worship."
+     ],
+     "links": [
+      "Learner is able to relate to the skill of reciting short poems on sharing to the creative skills learnt in Creative Activities.",
+      "Learner is able to relate to the skill of speaking and listening while reciting short poems on greetings to listening and speaking in Language Activities."
+     ],
+     "examples": "Aabhaar, Dhanyavaad, Shukriya, Asaante sana; Bahut meharbaani, Thank you, Dhanyavaad",
+     "resources": "Parents as resource persons; Library; Scriptural stories; Tactile illustrations",
+     "assessment": "Self and peer review; Oral questioning; Projects; Portfolio; Observations",
+     "page": 279,
+     "source": {
+      "pages": [
+       289
+      ],
+      "pageBase": "pdf",
+      "sharedFromStrand": [
+       "competencies",
+       "links",
+       "pcis",
+       "values"
+      ]
+     }
+    },
+    {
+     "no": "5.3",
+     "name": "Obedience",
+     "lessons": 4,
+     "slo": [
+      "identify acts of obedience that foster harmony",
+      "practice obedience to foster unity",
+      "appreciate the importance of obedience to enhance family values"
+     ],
+     "exp": [
+      "practice obedience at home, school and in the neighborhoods",
+      "use digital devices to watch the animated stories on obedience",
+      "recite poem on the importance of obedience",
+      "role-play stories on obedience"
+     ],
+     "kiq": [
+      "Why ts obedience very important?",
+      "How does obedience help you at home?"
+     ],
+     "competencies": [
+      "Communication and collaboration: Learner develops teamwork when role-playing greetings for different age groups.",
+      "Learning to learn: Learner promotes self-discipline when role-playing practice of gratitude with peers.",
+      "Digital literacy: Learner interacts with technology when watching animated stories on the acts of obedience and different forms of greetings."
+     ],
+     "values": [
+      "Respect: Etiquette is instilled as learner is introduced to greetings at school and their home.",
+      "Unity: Learner becomes non-discriminative when visiting centers for children and persons with disability for selfless service activities."
+     ],
+     "pcis": [
+      "Life skills: Learner enhances developmental perspective while interacting with neighbours such as: -being courteous with neighbours, avoid accepting gifts from neighbours in the absence of the parents, report to the parents or guardian if they observe funny behavior' inappropriate touch, demonstrate practice of gratitude at a place of worship."
+     ],
+     "links": [
+      "Learner is able to relate to the skill of reciting short poems on sharing to the creative skills learnt in Creative Activities.",
+      "Learner is able to relate to the skill of speaking and listening while reciting short poems on greetings to listening and speaking in Language Activities."
+     ],
+     "examples": "Parents, Guardian, Teacher",
+     "resources": "Parents as resource persons; Library; Scriptural stories; Tactile illustrations",
+     "assessment": "Self and peer review; Oral questioning; Projects; Portfolio; Observations",
+     "page": 280,
+     "source": {
+      "pages": [
+       290
+      ],
+      "pageBase": "pdf",
+      "sharedFromStrand": [
+       "competencies",
+       "links",
+       "pcis",
+       "values"
+      ]
+     }
+    },
+    {
+     "no": "5.4",
+     "name": "Sewa (Selfless service)",
+     "lessons": 6,
+     "slo": [
+      "give examples of selfless service to be carried out at home, school and at place of worship",
+      "practice sharing",
+      "things at school and home to enhance good relationship",
+      "appreciate sewa as a form of selfless service"
+     ],
+     "exp": [
+      "practice selfless service at school, home and at places of worship, listen to stories that relate to selfless service",
+      "observe pictures and photos of people sharing",
+      "and helping the needy members in the society",
+      "recite short poems on sharing and recite in the class",
+      "visit the centers for disabled children accompanied by parents/teachers to carry out age-appropriate selfless service activities"
+     ],
+     "kiq": [
+      "Why should we help those in need?",
+      "How can we best serve at the place of worship?"
+     ],
+     "competencies": [
+      "Communication and collaboration: Learner develops teamwork when role-playing greetings for different age groups.",
+      "Learning to learn: Learner promotes self-discipline when role-playing practice of gratitude with peers.",
+      "Digital literacy: Learner interacts with technology when watching animated stories on the acts of obedience and different forms of greetings."
+     ],
+     "values": [
+      "Respect: Etiquette is instilled as learner is introduced to greetings at school and their home.",
+      "Unity: Learner becomes non-discriminative when visiting centers for children and persons with disability for selfless service activities."
+     ],
+     "pcis": [
+      "Life skills: Learner enhances developmental perspective while interacting with neighbours such as: -being courteous with neighbours, avoid accepting gifts from neighbours in the absence of the parents, report to the parents or guardian if they observe funny behavior' inappropriate touch, demonstrate practice of gratitude at a place of worship."
+     ],
+     "links": [
+      "Learner is able to relate to the skill of reciting short poems on sharing to the creative skills learnt in Creative Activities.",
+      "Learner is able to relate to the skill of speaking and listening while reciting short poems on greetings to listening and speaking in Language Activities."
+     ],
+     "examples": "Cleaning home, School compound, Serving Elders, Looking after domestic animals Looking after plants Selfless service at places of worship",
+     "resources": "Parents as resource persons; Library; Scriptural stories; Tactile illustrations",
+     "assessment": "Self and peer review; Oral questioning; Projects; Portfolio; Observations",
+     "page": 280,
+     "source": {
+      "pages": [
+       290,
+       291,
+       292
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "6.0",
+   "name": "Yoga",
+   "subs": [
+    {
+     "no": "6.1",
+     "name": "Basic concepts of Yoga",
+     "lessons": 6,
+     "slo": [
+      "state the basic concepts of Yoga for enhancing knowledge",
+      "display artworks depicting concepts of Yoga taught at their level",
+      "acknowledge Yoga practice as a way of life"
+     ],
+     "exp": [
+      "mention basics concepts of Yoga",
+      "listen to audio/video on basics concept of Yoga",
+      "watch display of the concepts of Yoga through digital devices",
+      "collect information on the benefits of Yoga from their parents, guardians and religious leaders",
+      "draw artwork depicting the concept of Yoga as guided"
+     ],
+     "kiq": [
+      "Why is Yoga important?",
+      "How can we learn about Yoga at home?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: Learner portrays teamwork when practicing simple posture like sitting, standing, squatting, bending, lying down, relaxation using appropriate attire in groups.",
+      "Digital literacy: Learner interacts with technology when listening to audio/video on the basics concept of Yoga."
+     ],
+     "values": [
+      "Respect: Learner demonstrates patience when listening to audio/video on the basics concept of Yoga.",
+      "Responsibility: Learner portrays determination when encouraged to get information on the benefits of Yoga from their parents, guardians and religious leaders."
+     ],
+     "pcis": [
+      "Life skills: Learner observes developmental perspective when practicing simple posture like sitting, standing, squatting, bending, lying down, relaxation using appropriate attire in groups."
+     ],
+     "links": [
+      "Learner is able to relate the creative skills of practicing simple posture like sitting, standing, squatting, bending, lying down, relaxation using appropriate attire to the creative skills learnt in Creative Activities."
+     ],
+     "examples": "Yoga, Proper Exercises (Asanas), Proper Breathing (Pranayama), Proper Relaxation, Proper Diet and Nutrition, Meditation and Positive thinking",
+     "resources": "Resource persons; Digital devices; Library; Tactile illustrations",
+     "assessment": "Oral questioning; Portfolio; Observations; Self and peer review; Quiz",
+     "page": 284,
+     "source": {
+      "pages": [
+       294
+      ],
+      "pageBase": "pdf",
+      "sharedFromStrand": [
+       "competencies",
+       "links",
+       "pcis",
+       "values"
+      ]
+     }
+    },
+    {
+     "no": "6.2",
+     "name": "Simple Postures",
+     "lessons": 6,
+     "slo": [
+      "identify simple Yoga postures for understanding",
+      "relate simple yoga postures for good health",
+      "develop a positive attitude towards Yoga"
+     ],
+     "exp": [
+      "identify simple Yoga postures",
+      "color sketches of simple Yoga postures",
+      "observe demonstrations of simple Yoga postures as resource persons performed",
+      "demonstrate simple Yoga postures with the guidance of their teacher and parents",
+      "practice simple posture like sitting, standing, squatting, bending, lying down, relaxation using appropriate attires"
+     ],
+     "kiq": [
+      "How can we practice Yoga postures?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: Learner portrays teamwork when practicing simple posture like sitting, standing, squatting, bending, lying down, relaxation using appropriate attire in groups.",
+      "Digital literacy: Learner interacts with technology when listening to audio/video on the basics concept of Yoga."
+     ],
+     "values": [
+      "Respect: Learner demonstrates patience when listening to audio/video on the basics concept of Yoga.",
+      "Responsibility: Learner portrays determination when encouraged to get information on the benefits of Yoga from their parents, guardians and religious leaders."
+     ],
+     "pcis": [
+      "Life skills: Learner observes developmental perspective when practicing simple posture like sitting, standing, squatting, bending, lying down, relaxation using appropriate attire in groups."
+     ],
+     "links": [
+      "Learner is able to relate the creative skills of practicing simple posture like sitting, standing, squatting, bending, lying down, relaxation using appropriate attire to the creative skills learnt in Creative Activities."
+     ],
+     "examples": "Sitting, Standing, Squatting, Bending, Lying Down, Relaxation",
+     "resources": "Resource persons; Digital devices; Library; Tactile illustrations",
+     "assessment": "Oral questioning; Portfolio; Observations; Self and peer review; Quiz",
+     "page": 285,
+     "source": {
+      "pages": [
+       295,
+       296
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  }
+ ]
+}

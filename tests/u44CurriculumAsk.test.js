@@ -22,7 +22,8 @@ const LABELLED = /^(Knowledge|Skills?|Attitudes?|Maarifa|Ujuzi|Mtazamo)\s*:/;
 test("every design is complete the KICD way: each sub strand has outcomes, experiences, an inquiry question, competencies, values, PCIs and lessons", async () => {
   let subs = 0;
   const gaps = [];
-  for (const row of LIB.builtinIndex()) {
+  // pre-primary (PP1/PP2) designs are checked by u106PrePrimaryLevels.test.js: they keep the design's own experiences (no ASK filler)
+  for (const row of LIB.builtinIndex().filter((d) => d.band !== "pre-primary")) {
     await new Promise((r) => setImmediate(r));
     const d = LIB.builtinDesign(row.key);
     assert.ok(d.strands.length >= 1, row.key);
@@ -59,7 +60,7 @@ test("design text is clean: no page-number glyphs, no stems left in lists, no co
 
 test("the repair is written down and repeatable: every design is stamped, and the script is shipped", () => {
   const idx = JSON.parse(fs.readFileSync(path.join(DIR, "index.json"), "utf8"));
-  for (const d of idx.designs) {
+  for (const d of idx.designs.filter((x) => x.band !== "pre-primary")) {   // PP designs: u106 (stamped "u106-pp")
     const j = JSON.parse(fs.readFileSync(path.join(DIR, `${d.key}.json`), "utf8"));
     assert.strictEqual(j.repaired, "u44", d.key);
     assert.strictEqual(d.subStrands, j.strands.reduce((n, s) => n + s.subs.length, 0), `${d.key}: index count`);
@@ -177,6 +178,6 @@ test("the curriculum data files have one fingerprint per release (the repair is 
   const files = fs.readdirSync(DIR).filter((f) => f.endsWith(".json")).sort();
   const h = crypto.createHash("md5");
   for (const f of files) h.update(fs.readFileSync(path.join(DIR, f)));
-  assert.ok(files.length === 235, `${files.length} files`);
+  assert.ok(files.length === 249, `${files.length} files`);   // 234 designs + index (u44) + 14 pre-primary designs (u106)
   assert.ok(/^[0-9a-f]{32}$/.test(h.digest("hex")));
 });

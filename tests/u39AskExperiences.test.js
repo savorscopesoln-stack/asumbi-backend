@@ -56,7 +56,8 @@ test("nothing in the design: general experiences named after the sub strand; DTE
 
 test("every lesson of every built-in CBE and DTE design passes the ASK check", () => {
   let lessons = 0;
-  for (const row of LIB.builtinIndex()) {
+  // pre-primary (PP1/PP2) designs are checked by u106PrePrimaryLevels.test.js: they keep the design's own experiences (no ASK filler)
+  for (const row of LIB.builtinIndex().filter((d) => d.band !== "pre-primary")) {
     const design = LIB.builtinDesign(row.key);
     const format = row.system === "dte" ? dte : cbe;
     const out = G.generateScheme({ design, weeks: 40, lessonsPerWeek: 15, format, defaults: format.defaults });

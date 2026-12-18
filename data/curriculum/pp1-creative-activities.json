@@ -1,0 +1,499 @@
+{
+ "key": "pp1-creative-activities",
+ "system": "cbe",
+ "grade": -1,
+ "level": "PP1",
+ "band": "pre-primary",
+ "subject": "Creative Activities",
+ "lessonsPerWeek": 6,
+ "lessonMinutes": 30,
+ "edition": "Pre-Primary curriculum design (revised 2024)",
+ "source": "KICD curriculum design",
+ "built": "u106-pp",
+ "sourceNote": "Read from the KICD Pre-Primary 1 curriculum design (revised 2024) supplied by the school. Where the summary of strands and the detailed tables differ, the detailed tables are followed; the summary value is kept in each sub-strand's source.",
+ "strands": [
+  {
+   "no": "1.0",
+   "name": "Myself",
+   "subs": [
+    {
+     "no": "1.1",
+     "name": "Scribbling",
+     "lessons": 15,
+     "slo": [
+      "identify materials used for scribbling",
+      "scribble using varied materials for fine motor development",
+      "perform action songs on body parts used in scribbling",
+      "perform play activities that involves scribbling while observing safety",
+      "appreciate own and others' scribbled work"
+     ],
+     "exp": [
+      "collect materials from local environment",
+      "mention dry media used to scribble",
+      "freely pick and share the materials while taking turns",
+      "scribble using materials to fill the given space",
+      "observe safety measures when using the materials",
+      "sing action song about body parts while stretching fingers, hands or feet to demonstrate self-awareness",
+      "engage in play activities on scribbling with peers",
+      "display own scribbled pictures and comment positively on each other's work"
+     ],
+     "kiq": [
+      "Why do you scribble?",
+      "How can one scribble?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: The learner speaks clearly and confidently when naming materials used in scribbling.",
+      "Self-efficacy: The learner demonstrates self-awareness when singing songs on body parts like stretching fingers, hands, or feet that they have used in scribbling."
+     ],
+     "values": [
+      "Unity: The learner collaborates with others, and shares materials equitably.",
+      "Respect: The learner displays humility, patience, and gives positive comments on others' artworks displayed."
+     ],
+     "pcis": [
+      "Safety: The learners observe safety by avoiding licking materials used while scribbling."
+     ],
+     "links": [
+      "Language Activities: The learners relate materials to vocabulary they learn in Language Activities."
+     ],
+     "examples": "Scribbling- parts of the body, action song, Play activities",
+     "resources": "Crayons; Coloured pencils; Charcoal; Drawing surfaces; Papers; Pencils; Soil; Ash; Charcoal dust; Feathers; Grass; Water colours",
+     "assessment": "Observation schedule; Oral question; Portfolio; Checklist",
+     "page": 139,
+     "source": {
+      "pages": [
+       149,
+       150
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "1.2",
+     "name": "Printing",
+     "lessons": 20,
+     "slo": [
+      "identify materials used for printing",
+      "make handprint patterns for fun",
+      "make footprint patterns for fun",
+      "perform a singing game about body parts for self- awareness",
+      "perform play activities on printing for fun",
+      "appreciate own and others' print works"
+     ],
+     "exp": [
+      "mention materials for printing",
+      "collect locally available materials for making hand and footprints",
+      "pick and share the collected materials for hand or foot printing",
+      "interact peacefully with others while distributing and sharing materials for making hand or foot printing",
+      "work together to make hand print patterns using collected materials",
+      "work together to make foot print patterns using collected materials",
+      "practise a familiar singing game on body parts",
+      "collaboratively play games that involves printing",
+      "display their print work by sticking or hanging in class for appreciation",
+      "keep their print work in a portfolio for safe storage",
+      "clear working areas and return materials to appropriate places"
+     ],
+     "kiq": [
+      "Why do we make handprints?",
+      "Why is printing fun?"
+     ],
+     "competencies": [
+      "Citizenship: The learner demonstrates interest in interacting with others while sharing materials and working together during printing.",
+      "Self-efficacy: The learner makes hand or footprints successively, sings and plays fun games."
+     ],
+     "values": [
+      "Love: The learner portrays a caring attitude by sharing materials with peers as they carry out their work.",
+      "Responsibility: The learner distributes materials amongst themselves, stores their works well, and clears working areas."
+     ],
+     "pcis": [
+      "Self-awareness: The learners develop life skills of self-awareness while appreciating their own hand or footprints."
+     ],
+     "links": [
+      "Environmental Activities: The learners learn to keep the working environment clean as taught in Environmental Activities."
+     ],
+     "examples": "Hand printing, Foot printing, Singing game, Play activities",
+     "resources": "Crayons; Coloured pencils; Charcoal; Drawing surfaces; Papers; Pencils; Soil; Ash; Charcoal dust; Feathers; Grass; Water colours",
+     "assessment": "Observation schedule; Oral question; Portfolio; Checklist",
+     "page": 141,
+     "source": {
+      "pages": [
+       151,
+       152
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "2.0",
+   "name": "My Family",
+   "subs": [
+    {
+     "no": "2.1",
+     "name": "Colouring",
+     "lessons": 20,
+     "slo": [
+      "identify materials used for colouring from the environment",
+      "apply colours on drawn picture outlines of family members for fine motor development",
+      "recite simple rhymes on foods eaten by family members while making movements for fun",
+      "appreciate own and others coloured picture outlines of members of the family"
+     ],
+     "exp": [
+      "collect and name materials for colouring from their locality as they observe safety",
+      "share the collected colouring materials with peers",
+      "colour picture outlines of family members using the available materials",
+      "take turns to recite simple rhymes on food eaten by family members",
+      "make movements such as marching in a line, dancing or jumping in groups while reciting rhymes about family members",
+      "display own work and confidently talk about it"
+     ],
+     "kiq": [
+      "Where do we get materials for colouring?",
+      "Why do you like colouring pictures?"
+     ],
+     "competencies": [
+      "Self-efficacy: The learner displays own work and talks clearly and with confidence about it.",
+      "Learning to learn: The learner acquires knowledge on clothes worn and food eaten by family members as they colour picture outlines of family members."
+     ],
+     "values": [
+      "Unity: The learner shares colouring materials, collaborates with peers by taking turns while reciting rhymes.",
+      "Respect: The learner show regard to own and others family members as they colour pictures of different family members."
+     ],
+     "pcis": [
+      "Safety: The learner observes safety measures when collecting and naming materials such as flowers, leaves, charcoal, dry soil, and bricks from their locality."
+     ],
+     "links": [
+      "Environmental Activities: The earner uses materials from their locality and keeps the environment clean, a concept appreciated in Environmental Activities."
+     ],
+     "examples": "Colouring family members, Recite simple rhymes- foods eaten,; Movements",
+     "resources": "Crayons Coloured pencils Charcoal dust Leaves Flowers Ash Picture outline of: sweaters, socks, dress, shirts, pencils, cut-out pictures of clothes, crayons, rubbers, and pencils",
+     "assessment": "Observation schedule; Checklist; Portfolio; Oral question",
+     "page": 144,
+     "source": {
+      "pages": [
+       154,
+       155
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "2.2",
+     "name": "Joining",
+     "lessons": 20,
+     "slo": [
+      "identify materials used in joining dots",
+      "join dots to make pictures of clothes worn by family members",
+      "perform singing games while displaying clothes worn by family members",
+      "appreciate own and others dotted pictures of clothes worn by family members"
+     ],
+     "exp": [
+      "collect materials used in joining dots",
+      "observe samples of pictures made from joining dots",
+      "pick and share materials equitably to join dots to make pictures of clothes worn by family members",
+      "take turns to use the materials to join dots on the provided picture outlines",
+      "practise joining dots on the provided dotted pictures of clothes",
+      "collaborate in a singing game while demonstrating movements to form patterns",
+      "display clothes worn by family members",
+      "select colours of own choice to colour the dotted pictures of clothes",
+      "display the dotted pictures made to peers",
+      "talk about their own and others' pictures of clothes"
+     ],
+     "kiq": [
+      "Why do we join dots?",
+      "Why is it necessary to join dots?"
+     ],
+     "competencies": [
+      "Self-efficacy: The learner displays confidence in talking about clothes worn by family members.",
+      "Communication and Collaboration: The learner speaks about clothes worn by family members while collaborating with others."
+     ],
+     "values": [
+      "Unity: The learner shares materials and work together, embraces others, take turns in activities and conversation during dot joining activity.",
+      "Social justice: The learner shares materials equitably during dot joining activity."
+     ],
+     "pcis": [
+      "Social-cohesion: The learner identifies and co-exists with others during the performance of a singing game."
+     ],
+     "links": [
+      "Mathematical Activities: The learners apply the skill of joining dots in writing numbers and shapes in Mathematical Activities."
+     ],
+     "examples": "Dots, Joining dots - Clothes worn by family members,; Singing game",
+     "resources": "Crayons Coloured pencils Charcoal dust Leaves Flowers Ash Picture outline of: sweaters, socks, dress, shirts, pencils, cut-out pictures of clothes, crayons, rubbers, and pencils",
+     "assessment": "Observation schedule; Checklist; Portfolio; Oral question",
+     "page": 146,
+     "source": {
+      "pages": [
+       156,
+       157
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "3.0",
+   "name": "My Home",
+   "subs": [
+    {
+     "no": "3.1",
+     "name": "Modelling",
+     "lessons": 20,
+     "slo": [
+      "identify materials used in modelling",
+      "model utensils found at home using the slab technique",
+      "perform action songs on items found at home for awareness",
+      "appreciate own and others' modelled works"
+     ],
+     "exp": [
+      "watch video clips demonstrating the slab technique",
+      "collect materials used in modelling",
+      "observe real utensils",
+      "share modelling materials amongst themselves",
+      "collaboratively model utensils using the slab technique by observing the real utensils",
+      "sing action songs as they model and showcase the modelled utensils as one of the items found at home",
+      "role-play using the modelled utensils",
+      "display their modelled work while making some fun movements",
+      "clean their working areas and store the modelled utensils in the creative corner"
+     ],
+     "kiq": [
+      "Why do you like modelling?",
+      "How can you model items?"
+     ],
+     "competencies": [
+      "Critical thinking and Problem solving: The learner keenly observes demonstration and collaboratively model utensils using slab technique.",
+      "Digital literacy: The learner manipulates digital devices to watch video clips on slab modelling."
+     ],
+     "values": [
+      "Love: The learner shares materials equitably while modelling the items.",
+      "Responsibility: The learner clears and collects materials by putting them in a creative corner."
+     ],
+     "pcis": [
+      "Self-esteem: The learners acquire life skills of self-esteem as they successively make and appreciate their own and others' modelled work."
+     ],
+     "links": [
+      "Environmental Activities: Modelling of utensils enables the learner to connect with items found at home as learnt in Environmental Activities."
+     ],
+     "examples": "Model: utensils found at home, Action songs- items found at home",
+     "resources": "Clay, plasticine, water, picture cut-outs of utensils, real utensils, and digital devices, Bell, vehicles, whistles, digital devices/print media, animals, and birds",
+     "assessment": "Observation schedule, observation checklist, portfolio,oral questions, rating scale, and anecdotal records",
+     "page": 149,
+     "source": {
+      "pages": [
+       159,
+       160
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "3.2",
+     "name": "Musical sounds",
+     "lessons": 20,
+     "slo": [
+      "identify sounds from the home environment for awareness",
+      "imitate sounds from home environment for enjoyment",
+      "sing musical rhymes with sounds from the home environment for enjoyment",
+      "colour pictures of objects or animals that produce sounds at home",
+      "appreciate the different sounds from the home environment for musical awareness"
+     ],
+     "exp": [
+      "take a nature walk around the home",
+      "listen to sounds from domestic animals, birds and objects",
+      "imitate the different sounds of domestic animals, birds, or objects heard such as vehicles sirens, hoots, water drops, splash, and tickling clock",
+      "march while imitating the various sounds from the environment",
+      "sing musical rhymes with sounds from the home environment",
+      "imitate musical sounds of domestic animals, objects, and birds from the school environment",
+      "colour pictures of objects or animals that produce sounds at home",
+      "talk about and appreciate the sounds of domestic animals, birds, and objects in the locality"
+     ],
+     "kiq": [
+      "What do you do when you hear sounds?",
+      "Why do animals or birds produce sounds?"
+     ],
+     "competencies": [
+      "Citizenship: The learner enjoys producing musical sounds by imitating domestic animals, birds, and objects from the environment.",
+      "Learning to learn: The learner explores by imitating sounds from the environment."
+     ],
+     "values": [
+      "Social justice: The learner advocates for harmonious relationships with peers when colouring pictures of objects or animals that produce sound, in groups.",
+      "Patriotism: The learner is conscious of social and moral duties during nature walks with peers."
+     ],
+     "pcis": [
+      "Environmental awareness: The learners become aware of environmental awareness as they listen and imitate sounds produced by animals, birds, and objects from the environment."
+     ],
+     "links": [
+      "Religious Activities: The learners appreciate the creation of animals and birds by their creator as expressed in Religious Activities."
+     ],
+     "examples": "Domestic animal sounds, Birds sounds, Objects sounds- vehicles, clock, water, and utensils",
+     "resources": "Clay, plasticine, water, picture cut-outs of utensils, real utensils, and digital devices, Bell, vehicles, whistles, digital devices/print media, animals, and birds",
+     "assessment": "Observation schedule, observation checklist, portfolio,oral questions, rating scale, and anecdotal records",
+     "page": 151,
+     "source": {
+      "pages": [
+       161,
+       162
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "4.0",
+   "name": "My School",
+   "subs": [
+    {
+     "no": "4.1",
+     "name": "Crawling and Bending",
+     "lessons": 25,
+     "slo": [
+      "differentiate crawling and bending activities through practice",
+      "perform crawling activities in the school playing field",
+      "perform bending forward and sideways for gross motor development",
+      "sing action songs involving crawling and bending movements for fun",
+      "appreciate own and others' performance in crawling and bending activities in the school playing field"
+     ],
+     "exp": [
+      "watch a demonstration or videos showing learners engaged in bending and crawling activities",
+      "demonstrate crawling on safe and clean surface",
+      "demonstrate bending on safe and clean surface",
+      "practise crawling on safe and clean surface, display calmness and practice bending forward and sideways while picking balls from the ground",
+      "sing action songs while performing crawling and bending movements",
+      "collaborate and play crawling and bending fun games",
+      "use appropriate language in talking about own and others performance in crawling and bending"
+     ],
+     "kiq": [
+      "Why ts bending necessary?",
+      "How can one perform bending forward and sideways?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: The learner uses appropriate language in talking about own and others performance in crawling and bending.",
+      "Digital Literacy: The learner manipulates the digital device to watch video on bending and crawling activities."
+     ],
+     "values": [
+      "Unity: The learners work as a team to develop their gross motor skills through crawling and bending.",
+      "Love: The learner shows appreciation on own and others ability to perform crawling and bending activities."
+     ],
+     "pcis": [
+      "Self-awareness: The learner develops self-awareness by recognising own strengths and areas of improvement in crawling and bending activities."
+     ],
+     "links": [
+      "Language Activities: The learner acquires new vocabularies such as craw] and bend to use in Language Activities."
+     ],
+     "examples": "Crawling activities, Bending activities, Action song",
+     "resources": "Digital devices, balls, bean bags, hula hoop, and skipping rope. Coloured pencils, crayons, drawn pictures, skipping rope, bean bags, scarfs, and balls. Water, water containers, crayons, coloured pencils, leaves, flowers, balls, picture books, and soil",
+     "assessment": "Observation schedule, observation checklist, portfolio, and oral questions",
+     "page": 154,
+     "source": {
+      "pages": [
+       164,
+       165
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "4.2",
+     "name": "Singing game",
+     "lessons": 20,
+     "slo": [
+      "identify items used in singing games at school",
+      "perform singing games on things found at school for enjoyment",
+      "apply colour to drawings of items found in class",
+      "appreciate self and others' performance in singing games"
+     ],
+     "exp": [
+      "collect and name items used in singing game",
+      "pick and share items equitably",
+      "perform singing games using the collected items",
+      "form patterns of circles, triangles, and rectangles while performing singing games",
+      "practise skipping, jumping, marching, dancing, and hopping movements when performing the singing game",
+      "work harmoniously with others while performing singing games",
+      "observe safety while performing singing games",
+      "colour outlines of drawn items found in the classroom",
+      "display and talk about own and others' coloured pictures positively",
+      "talk about own and others' performance in singing games by recognising their efforts"
+     ],
+     "kiq": [
+      "Why are singing games performed?",
+      "When do we perform a singing game?"
+     ],
+     "competencies": [
+      "Learning to learn: The learner interacts and learns from peers how to perform singing games.",
+      "Self-efficacy: The learner successively skips, jumps, marches, dances, and hops with peers during performance of singing game."
+     ],
+     "values": [
+      "Unity: The learner recognises efforts of own and others during performance of singing games.",
+      "Responsibility: The learner cares for others while skipping, jumping, marching, and dancing in a singing game."
+     ],
+     "pcis": [
+      "Safety: The learners observe safety as they skip, jump, march, dance, and hop cautiously while performing a singing game."
+     ],
+     "links": [
+      "Mathematical Activities: The learners form patterns of circles, triangles, and rectangles as they relate to shapes in Mathematical Activities."
+     ],
+     "examples": "Singing games- on things found in school, Colour --items found in the class a",
+     "resources": "Digital devices, balls, bean bags, hula hoop, and skipping rope. Coloured pencils, crayons, drawn pictures, skipping rope, bean bags, scarfs, and balls. Water, water containers, crayons, coloured pencils, leaves, flowers, balls, picture books, and soil",
+     "assessment": "Observation schedule, observation checklist, portfolio, and oral questions",
+     "page": 156,
+     "source": {
+      "pages": [
+       166,
+       167
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "4.3",
+     "name": "Water play",
+     "lessons": 20,
+     "slo": [
+      "identify safety measures observed while playing with water",
+      "perform water play activities for fun",
+      "add wet media in water to observe colour change",
+      "recite simple rhymes as they dip hands and splash water for fine motor skills development",
+      "appreciate playing with water for fun"
+     ],
+     "exp": [
+      "watch a demonstration or videos of learners playing with water",
+      "collaboratively, practise splashing water while observing safety measures:",
+      "work with care and attention while splashing water and dipping hands with peers",
+      "portray a caring attitude while playing fun games of dipping hands in water and splashing while observing safety",
+      "put safe paints/ink in the water in turns and mix to observe changes in colour",
+      "recite familiar rhymes related to water to appreciate use of water"
+     ],
+     "kiq": [
+      "How does one splash water?",
+      "Why is it necessary to observe safety while using water?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: The learner supports and displays teamwork with peers when dipping hands in water.",
+      "Learning to learn: Learner works with care and attention while splashing water and dipping hands with peers."
+     ],
+     "values": [
+      "Responsibility: The learner observes safety precautions when mixing paints or ink in water and when playing with water.",
+      "Love: Learner portrays a caring attitude when playing fun games with peers."
+     ],
+     "pcis": [
+      "Safety: The learners observes safety when dipping hands, splashing water, and handling paints."
+     ],
+     "links": [
+      "Language Activities: The learners build the concept of reciting rhymes for Language Activities."
+     ],
+     "examples": "Safety measures, Splashing water, Dipping hands in water, Recite simple rhymes",
+     "resources": "Digital devices, balls, bean bags, hula hoop, and skipping rope. Coloured pencils, crayons, drawn pictures, skipping rope, bean bags, scarfs, and balls. Water, water containers, crayons, coloured pencils, leaves, flowers, balls, picture books, and soil",
+     "assessment": "Observation schedule, observation checklist, portfolio, and oral questions",
+     "page": 158,
+     "source": {
+      "pages": [
+       168,
+       169
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  }
+ ]
+}

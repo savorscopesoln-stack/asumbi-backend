@@ -37,7 +37,7 @@ test("formats: every school type has its own scheme, lesson plan and record form
 test("library: KICD designs load, keys are safe, Grade 7 Mathematics has its strands and outcomes", () => {
   const idx = LIB.builtinIndex();
   assert.ok(idx.length >= 100, `designs: ${idx.length}`);
-  assert.ok(idx.filter((d) => LIB.systemOf(d) === "cbe").every((d) => d.grade >= 1 && d.grade <= 12 && d.subject));
+  assert.ok(idx.filter((d) => LIB.systemOf(d) === "cbe").every((d) => d.grade >= -1 && d.grade <= 12 && d.subject));
   const d = LIB.builtinDesign("g7-mathematics");
   assert.ok(d && d.strands.length >= 5);
   const subs = d.strands.flatMap((s) => s.subs);
@@ -96,7 +96,7 @@ test("matchDesign: class names and subject nicknames find the library design", (
   assert.equal(G.matchDesign(idx, { className: "Grade 10 S1", subject: "Physics" }).key, "g10-physics");
   assert.equal(G.matchDesign(idx, { className: "Form 3 East", subject: "Mathematics" }), null); // 8-4-4 class names: no grade, no KICD guess
   assert.equal(G.matchDesign([{ key: "school-1", grade: null, subject: "Electrical Installation" }], { className: "Level 5 A", subject: "Electrical installation" }).key, "school-1");
-  assert.equal(G.gradeOf("PP2"), null);
+  assert.equal(G.gradeOf("PP2"), 0);
   assert.equal(G.gradeOf("Grade 4"), 4);
 });
 test("cleanRows / cleanPlan / cleanDesign bound what a browser sends", () => {
@@ -524,4 +524,25 @@ serial("routes (update 36): plans add up to the lesson length; approaches for CB
   const cross = await call("post", "/approaches", { user: T1, body: { subject: "Integrated Science", designKey: "g7-integrated-science", subNo: sub.no } });
   assert.equal(cross.statusCode, 404, "a college cannot open a Grade 7 design");
   TYPE = "junior";
+});
+
+serial("PP school designs retain PP1 and PP2 identifiers through save, list, edit and generation", async () => {
+  TYPE = "primary"; reset(SEED());
+  for (const [grade, label] of [[-1, "PP1"], [0, "PP2"]]) {
+    const sample = { subject: `${label} test activities`, grade, lessonsPerWeek: 5, strands: [{ name: "Sample", subs: [{ name: "Practice", lessons: 2, slo: ["Identify a sample"], exp: ["Practise"], kiq: ["Why?"] }] }] };
+    const added = await call("post", "/library", { user: ADMIN, body: sample });
+    assert.equal(added.statusCode, 201, label);
+    const item = (await call("get", "/library", { user: T1 })).body.designs.find(d => d.key === added.body.key);
+    assert.equal(item.grade, grade, `${label} list`);
+    const opened = await call("get", "/library/:key", { user: T1, params: { key: added.body.key } });
+    assert.equal(opened.body.design.grade, grade, `${label} detail`);
+    const updated = await call("put", "/library/school/:id", { user: ADMIN, params: { id: added.body.key.replace('school-', '') }, body: {...sample, subject: `${label} edited`} });
+    assert.equal(updated.statusCode, 200, `${label} update`);
+    const reloaded = await call("get", "/library/:key", { user: T1, params: { key: added.body.key } });
+    assert.equal(reloaded.body.design.grade, grade, `${label} after edit`);
+    const generated = await call("post", "/generate/scheme", { user: T1, body: { designKey: added.body.key, term: 1 } });
+    assert.equal(generated.statusCode, 200, label);
+    assert.equal(generated.body.totalLessons, 2, label);
+    assert.ok(generated.body.rows.some(row => row.subStrand === "Practice"), label);
+  }
 });

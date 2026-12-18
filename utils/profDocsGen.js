@@ -59,7 +59,8 @@ function generateScheme(p) {
   const defaults = p.defaults || {};
   const override = p.lessonsOverride && typeof p.lessonsOverride === "object" ? p.lessonsOverride : {};
   // update 38: CBE and DTE lessons always carry Knowledge, Skill and Attitude experiences (at least 3)
-  const ask = ASK.usesAsk(p.format);
+  const prePrimary = isPrePrimary(p.design, p.className);
+  const ask = ASK.usesAsk(p.format) && !prePrimary;
   // update 44: learning experiences come from the ASK library per learning area and are never repeated
   // inside one scheme; built-in resources and assessment are written per learning area and lesson
   const LIBR = require("./askLibrary");
@@ -76,7 +77,7 @@ function generateScheme(p) {
   const queue = [];
   for (const { strand, sub } of chosenSubs(p.design, p.subNos)) {
     // update 47: a teacher's own resources list is kept as typed; the book is added only if they chose one
-    const bookRef = ask && p.format && p.format.key !== "dte" && (!ownResources || p.coursebook) ? BOOKS.referenceText({ design: p.design, sub, coursebook: p.coursebook, sw }) : "";
+    const bookRef = (ask || (prePrimary && p.design && p.design.system === "cbe")) && p.format && p.format.key !== "dte" && (!ownResources || p.coursebook || prePrimary) ? BOOKS.referenceText({ design: p.design, sub, coursebook: p.coursebook, sw }) : "";
     const n = Math.max(1, Math.min(60, toInt(override[sub.no], toInt(sub.lessons, 0) || 2)));
     for (let i = 0; i < n; i++) {
       queue.push({
@@ -86,8 +87,8 @@ function generateScheme(p) {
         exp: ask ? ASK.askExperiences({ exp: spread(sub.exp || [], n, i), pool: sub.exp, slo: sub.slo, topic: sub.name, index: i, vary: true, subject, designKey, used }, p.format) : spread(sub.exp || [], n, i),
         kiq: spread(sub.kiq || [], n, i).slice(0, 2),
         // update 47: CBE rows open the resources with the KICD-approved course book and the curriculum design (page when matched)
-        resources: clip([bookRef, sub.resources || (ownResources ? (defaults.resources || "") : LIBR.resourcesFor(family, `${designKey}|${sub.no}|${i}`, sw, p.format && p.format.key === "dte", { namedBooks: !!bookRef }))].filter(Boolean).join("; "), 600),
-        assessment: clip(sub.assessment || (ownAssessment ? (defaults.assessment || "") : LIBR.assessmentFor(i, n, `${designKey}|${sub.no}`, sw)), 300),
+        resources: clip([bookRef, sub.resources || (prePrimary ? ((defaults.resources && defaults.resources !== fd.resources) ? defaults.resources : "Pictures and locally available objects") : ownResources ? (defaults.resources || "") : LIBR.resourcesFor(family, `${designKey}|${sub.no}|${i}`, sw, p.format && p.format.key === "dte", { namedBooks: !!bookRef }))].filter(Boolean).join("; "), 600),
+        assessment: clip(sub.assessment || (prePrimary ? ((defaults.assessment && defaults.assessment !== fd.assessment) ? defaults.assessment : "Observation and oral questions") : ownAssessment ? (defaults.assessment || "") : LIBR.assessmentFor(i, n, `${designKey}|${sub.no}`, sw)), 300),
         ...(defaults.trainer ? { trainer: clip(defaults.trainer, 300) } : {}),
         ...(defaults.references ? { references: clip(defaults.references, 300) } : {}),
         ...(defaults.differentiation ? { differentiation: clip(defaults.differentiation, 300) } : {}),
@@ -137,8 +138,19 @@ function lessonPlanFromRow(row, format, opts = {}) {
   };
   if (r.references) sections.references = clip(r.references, 400);
   let exp = list(r.exp);
+  // Pre-primary keeps the source / teacher experiences; older-learner filler can be inappropriate.
+  const prePrimary = isPrePrimary(opts.design, opts.className);
+  if (prePrimary) {
+    sections.exp = exp;
+    // Suggestions, not claims that the curriculum specifies a particular resource or assessment.
+    if (!sections.resources) {
+      const sub = opts.design ? chosenSubs(opts.design, [r.subNo]).map((x) => x.sub)[0] : null;
+      const ref = sub && opts.design.system === "cbe" ? BOOKS.referenceText({ design: opts.design, sub, coursebook: opts.coursebook, sw: false }) : "";
+      sections.resources = clip([ref, "Pictures and locally available objects"].filter(Boolean).join("; "), 600);
+    }
+  }
   // update 38: CBE / DTE plans list at least 3 learning experiences, one each for Knowledge, Skill and Attitude
-  if (ASK.usesAsk(format) && (exp.length || r.subStrand)) {
+  if (!prePrimary && ASK.usesAsk(format) && (exp.length || r.subStrand)) {
     exp = ASK.askExperiences({ exp, pool: list(r.pool), slo: [...list(r.slo), ...list(r.sloAll)], topic: r.subStrand, subject: opts.subject || r.subject || "", designKey: opts.designKey || "", index: r.askIndex != null ? toInt(r.askIndex, 0) : Math.max(0, toInt(String(r.part || "").split("/")[0], 1) - 1) }, format);
     sections.exp = exp;
     // update 44: a complete KICD plan: resources, organisation of learning and an extended activity
@@ -214,13 +226,23 @@ function normSubject(s) {
   for (const [re, to] of SYN) if (re.test(t)) return to;
   return t;
 }
-/** Grade number in a class name: "Grade 7 East", "G7", "Gr. 8B", "PP2" -> null. */
+/** Internal curriculum identifiers: -1 = PP1, 0 = PP2; positive values are school grades. */
 function gradeOf(className) {
-  const m = String(className || "").match(/\b(?:grade|gr\.?|g)\s*(\d{1,2})(?![0-9])/i) || String(className || "").match(/^\s*(\d{1,2})\s*[a-z]?\s*$/i);
+  const value = String(className || "");
+  const pp = value.match(/\b(?:pp\s*|pre[\s-]*primary\s*)(1|2|one|two)(?:[a-z]\b|\b)/i);
+  if (pp) return /^(?:1|one)$/i.test(pp[1]) ? -1 : 0;
+  const m = value.match(/\b(?:grade|gr\.?|g)\s*(\d{1,2})(?![0-9])/i) || value.match(/^\s*(\d{1,2})\s*[a-z]?\s*$/i);
   return m ? Number(m[1]) : null;
 }
+/** Prefer an explicit curriculum level; fall back to the teacher's class name. */
+function isPrePrimary(design, className) {
+  const grade = design && design.grade;
+  if (grade != null && grade !== "") return Number(grade) === -1 || Number(grade) === 0;
+  const inferred = gradeOf(className || (design && design.level) || "");
+  return inferred === -1 || inferred === 0;
+}
 function matchDesign(index, { className, grade, subject }) {
-  const g = grade || gradeOf(className);
+  const g = grade == null || grade === "" ? gradeOf(className) : Number(grade);
   const want = normSubject(subject);
   if (!want) return null;
   // no grade in the class name (Form 3, Level 5, Year 8): only designs without a grade (school designs)

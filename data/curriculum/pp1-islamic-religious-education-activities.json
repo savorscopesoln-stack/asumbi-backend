@@ -1,0 +1,797 @@
+{
+ "key": "pp1-islamic-religious-education-activities",
+ "system": "cbe",
+ "grade": -1,
+ "level": "PP1",
+ "band": "pre-primary",
+ "subject": "Islamic Religious Education Activities",
+ "lessonsPerWeek": 3,
+ "lessonMinutes": 30,
+ "edition": "Pre-Primary curriculum design (revised 2024)",
+ "source": "KICD curriculum design",
+ "built": "u106-pp",
+ "sourceNote": "Read from the KICD Pre-Primary 1 curriculum design (revised 2024) supplied by the school. Where the summary of strands and the detailed tables differ, the detailed tables are followed; the summary value is kept in each sub-strand's source.",
+ "strands": [
+  {
+   "no": "1.0",
+   "name": "Qur'an",
+   "subs": [
+    {
+     "no": "1.1",
+     "name": "Handling of the Holy Qur'an",
+     "lessons": 6,
+     "slo": [
+      "identify the Qur'an as the holy book for Muslims",
+      "mention three etiquette of handling the Qur'an with respect",
+      "demonstrate ways of handling the Qur'an with respect as a holy book",
+      "appreciate the Qur'an as a holy book"
+     ],
+     "exp": [
+      "listen to and sing songs or recite poems on Qur'an",
+      "identify the Holy Qur'an through use of: flash cards",
+      "pictures",
+      "video clip on a digital device",
+      "realia (a copy of the Qur'an)",
+      "mention ways of handling the Qur'an (handling with clean hands, not writing in the Qur'an, not reading the Qur'an in the toilet) in pairs or groups",
+      "share copies of the Holy Quran to practise handling",
+      "role-play ways of handling the Qur'an with respect in pairs or small groups",
+      "colour worksheet on Qur'an"
+     ],
+     "kiq": [
+      "How do you handle the Qur'an at home?"
+     ],
+     "competencies": [
+      "Learning to learn: as learner mention ways of handling the Our'an. they share and handle copies of Our'an appropriately."
+     ],
+     "values": [
+      "Respect: Etiquette of Qur'an is enhanced as learners handle the Qur'an respectfully.",
+      "Responsibility: enhanced as learners practise proper handling of the Holy Qur'an.",
+      "Love: as learners share learning materials (copies of the Qur'an) during the class activities."
+     ],
+     "pcis": [
+      "Life Skills: Learners develop skills of effective communication as they talk about the Holy Our'an."
+     ],
+     "links": [
+      "The learner is able to relate with the skills of book handling in Language Activities."
+     ],
+     "resources": "The Qur'an, charts, course books, digital devices, reference materials, and resource persons/online sources",
+     "assessment": "Oral assessment, observation, and portfolio",
+     "page": 244,
+     "source": {
+      "pages": [
+       254,
+       255
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "1.2",
+     "name": "The Arabic",
+     "lessons": 19,
+     "slo": [
+      "recognise the alphabet in the Arabic text",
+      "articulate correctly the sounds of the Arabic alphabet",
+      "read the Arabic alphabet from right to left",
+      "enjoy pre- writing activities related to the Arabic alphabet"
+     ],
+     "exp": [
+      "listen to and sing songs on Arabic alphabet",
+      "listen and repeat Arabic alphabet as pronounced by the teacher or from a recorded video /audio",
+      "identify the Arabic alphabet in pairs or small groups through use of:",
+      "flash cards",
+      "cut-outs",
+      "models",
+      "video clip on a digital device",
+      "use digital educational materials on Arabic alphabet for example; Qaidah Al-Nourania website",
+      "practice pronouncing the sounds of the Arabic alphabet in pairs or small groups",
+      "practise the correct orientation of reading the Arabic alphabet (right to left) in groups/ in pairs/ individually",
+      "engage in hands-on and pre-writing activities on Arabic alphabet for example; modelling, painting. tracing, and joining dots"
+     ],
+     "kiq": [
+      "Why is Arabic alphabet important?",
+      "How do you identify the Arabic alphabet?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: Listening, speaking, pre-writing, and teamwork skills enhanced as learners listen, pronounce, and engage in activities related to Arabic alphabet.",
+      "Digital literacy: enhanced as learners use digital devices to identify and pronounce Arabic alphabet."
+     ],
+     "values": [
+      "Unity: as learners cooperate in practising pronunciation of the Arabic alphabet in group discussions."
+     ],
+     "pcis": [
+      "Life Skills: Skills of effective communication are enhanced as the learners listen and pronounce the Arabic alphabet."
+     ],
+     "links": [
+      "The learner is able to relate pronunciation of Arabic alphabets with letter sound as in Language Activities."
+     ],
+     "examples": "alphabet",
+     "resources": "The Qur'an, charts on Arabic alphabets, course books, digital devices, and reference materials/online sources such as Qaida Nouraniyah",
+     "assessment": "Oral assessment and portfolio assessment",
+     "page": 246,
+     "source": {
+      "pages": [
+       256,
+       257
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "2.0",
+   "name": "Pillars of Iman",
+   "subs": [
+    {
+     "no": "2.1",
+     "name": "Belief in Allah: (Oneness of Allah )",
+     "lessons": 6,
+     "slo": [
+      "recognize Allah as the one and only God",
+      "practise saying Subhanahu wa Ta'ala (S.W.T) as a way of exalting Him",
+      "acknowledge oneness of Allah (S.W.T.) as the creator of everything"
+     ],
+     "exp": [
+      "sing songs (anashid /qasida) or recite poems about oneness of Allah (A/ Ahad)",
+      "discuss about Allah (S. W.7.) (He is one, He is the creator of everything, He does not eat or drink, He has no family...) in pairs or groups",
+      "model/decorate the name Allah (S. W.T.) (Al- Ahad)",
+      "pronounce the phrase 'Subhanahu wa Ta'ala' (S.W.T.) in turns",
+      "colour a worksheet of the phrase 'Al Ahad' and or 'Subhanahu wa Ta'ala'"
+     ],
+     "kiq": [
+      "Who is Allah (SW.T.)?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: skills of listening and speaking as learners talk about oneness of Allah (S.W.T.) and as they take turns to pronounce the phrase 'Subhanahu Wa Ta'ala.'"
+     ],
+     "values": [
+      "Respect: Respect is enhanced as learners exalt the name of Allah (S.W. 7.) by saying (Subhanahu Wa Ta'ala)."
+     ],
+     "pcis": [
+      "Life Skills: unity and cooperation as learners work together in pairs and groups."
+     ],
+     "links": [
+      "As they talk about oneness of Allah (S.W.T.), they relate to counting skills in Mathematical Activities."
+     ],
+     "resources": "The Qur'an, books on Hadith, course books, digital devices, and reference materials/online sources",
+     "assessment": "Oral and aural assessments, portfolio",
+     "page": 249,
+     "source": {
+      "pages": [
+       259
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "2.1.2",
+     "name": "Belief in Allah: Allah (S.W.T.)'s Creation (myself)",
+     "lessons": 6,
+     "slo": [
+      "identify self as creation of Allah (S.W.T.)",
+      "care for self as a creation of Allah (S.W.T.)",
+      "appreciate the uniqueness of oneself as Allah's creation"
+     ],
+     "exp": [
+      "sing songs (anashid /qasida) or recite poems related to self as a Muslim",
+      "engage in activities that show their images(for example; looking at oneself in the mirror, observing their shadow...)",
+      "engage in discussion about themselves in pairs or small groups",
+      "colour a sketch of himself or herself",
+      "engage in games/hands-on activities related to parts of the body using digital devices",
+      "practise self-care activities such as washing hands, brushing teeth, washing face",
+      "paint self or print using hand and foot",
+      "role-play on care for self"
+     ],
+     "kiq": [
+      "Who am I?",
+      "How am! similar/ different from others?"
+     ],
+     "competencies": [
+      "Self-efficacy: knowing \"who I am\" and knowing \"myself\" as learner identifies who they are."
+     ],
+     "values": [
+      "Love: as learners care for themselves while talking about creations of Allah.",
+      "Responsibility: as learners take care of themselves.",
+      "Respect is enhanced as learners show acceptance of self by identifying who they are."
+     ],
+     "pcis": [
+      "Life skills: The skill of knowing and loving myself. (self-awareness) is enhanced as the learners identify themselves."
+     ],
+     "links": [
+      "As learners discuss about themselves, they relate it to the theme 'myself' in Environmental Activities",
+      "As learners engage in painting and printing activities, they relate it to Creative Activities."
+     ],
+     "resources": "The Qur'an, books on Hadith, course books, digital devices, and reference materials/online sources",
+     "assessment": "Oral and aural assessments, portfolio",
+     "page": 250,
+     "source": {
+      "pages": [
+       260,
+       261
+      ],
+      "pageBase": "pdf",
+      "note": "Not listed in the printed summary of strands; taken from the detailed table."
+     }
+    },
+    {
+     "no": "2.1.3",
+     "name": "Belief in Allah (S.W.T.): Allah (S.W.T.)'s Creation (My family)",
+     "lessons": 5,
+     "slo": [
+      "mention ways of caring for family members as creation of Allah (SW.T.)",
+      "draw a family tree as a way of identifying family members",
+      "appreciate the uniqueness of one's family as Allah's creation"
+     ],
+     "exp": [
+      "sing songs (anashid /qasida) or recite poems related to family members",
+      "news tell about their family members and what they love about them in pairs or small groups",
+      "engage in games/hands-on activities related to family members using digital devices individually, in pairs or small groups",
+      "watch videos on ways of caring for family members",
+      "describe ways of caring for family members (helping them, listening to them, praying for them, and thanking them) in pairs or small groups",
+      "use paper folding technique to make/create cut-outs of family members",
+      "role-play on care for family members",
+      "draw a family tree"
+     ],
+     "kiq": [
+      "What do you love about your family?",
+      "How do you thank Allah (S.W.T.) for your family?"
+     ],
+     "competencies": [
+      "Self-efficacy: knowing \"who I am\" and knowing \"my family\" as learners identify who they are and their family members."
+     ],
+     "values": [
+      "Love: as learners care for family members in different ways.",
+      "Responsibility: as learners role-play care for family members.",
+      "Respect is enhanced as learners show acceptance of self by identifying who their family members are."
+     ],
+     "pcis": [
+      "Citizenship: peace education; skills of acknowledging about self and others are enhanced as learners discuss their family members.",
+      "Life skills: The skill of knowing and loving self. (self-awareness) is enhanced as the learners identify their family members."
+     ],
+     "links": [
+      "As learners discuss about people found in their home, they relate it to the themes in Environmental Activities.",
+      "As learners engage in paper folding technique, they apply the skill gained in Creative Activities."
+     ],
+     "resources": "The Qur'an, books on Hadith, course books, digital devices, and reference materials/online sources",
+     "assessment": "Oral and aural assessments, portfolio",
+     "page": 252,
+     "source": {
+      "pages": [
+       262,
+       263
+      ],
+      "pageBase": "pdf",
+      "note": "Not listed in the printed summary of strands; taken from the detailed table."
+     }
+    }
+   ]
+  },
+  {
+   "no": "3.0",
+   "name": "Devotional Acts",
+   "subs": [
+    {
+     "no": "3.1",
+     "name": "Pillars of Islam: Five pillars of Islam",
+     "lessons": 4,
+     "slo": [
+      "name the five pillars of Islam",
+      "recite the pillars of Islam as taught by Prophet Muhammad (S.A.W.)",
+      "appreciate the Pillars of Islam as the basis for Islamic faith"
+     ],
+     "exp": [
+      "sing simple short (anashid/qasida) songs or recite poems on pillars of Islam",
+      "mention the five pillars of Islam (Shahadah, Swalah, Zakat, Sawm and Hajj)",
+      "view audio-visual materials on pillars of Islam by use of digital devices",
+      "engage in activities to reinforce on the pillars of Islam for example: jigsaw puzzles, colouring, and picture matching in pairs or groups"
+     ],
+     "kiq": [
+      "What are pillars of Islam?"
+     ],
+     "competencies": [
+      "Learning to learn: The skill of reflection on own is enhanced as the learner news tells about five daily prayers.",
+      "Creativity and Imagination: The skills of listening, speaking, and teamwork are enhanced as the learners listen to and mention the pillars of Islam."
+     ],
+     "values": [
+      "Responsibility: The skill of accountability is enhanced as the learner accomplishes the given tasks.",
+      "Unity: The skill of cooperation is enhanced as learners engage in group activities."
+     ],
+     "pcis": [
+      "Social cohesion: Understanding and integrity is enhanced as learners share items while engaging in group activities."
+     ],
+     "links": [
+      "As learners count the pillars of Islam, they relate with counting skills in Mathematical Activities"
+     ],
+     "resources": "Quran, charts, course books, digital devices, and reference materials/online sources",
+     "assessment": "Oral assessment, aural assessment, observation, and portfolio",
+     "page": 255,
+     "source": {
+      "pages": [
+       265,
+       266
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "3.1.2",
+     "name": "Pillars of Islam: Shahadah",
+     "lessons": 3,
+     "slo": [
+      "recite the shahadah as a pillar of Islam",
+      "decorate words of shahadah using locally available materials",
+      "appreciate shahadah as a pillar of Islam"
+     ],
+     "exp": [
+      "sing (anashid/qasida) or recite poems on shahadah/oneness of Allah (S.W.T.)",
+      "listen to the teacher or audio-visual recordings on shahadah (Ash 'hadu an laa Ilaha illallahu wa ash'hadu anna Muhamaddan Rasulullah) and repeat what they have listened to in pairs or groups",
+      "make a recording while reciting the shahadah",
+      "decorate words of shahadah using locally available materials",
+      "engage in hands-on activities to reinforce the shahadah for example: stencil printing, picture frame making. painting. and modelling"
+     ],
+     "kiq": [
+      "What is shahadah?"
+     ],
+     "competencies": [
+      "Creativity and Imagination: are enhanced as learners decorate words of shahadah using locally available materials.",
+      "Digital literacy: The skill of interacting with digital technology is enhanced as the learner is guided to make a recording of self while reciting the shahadah."
+     ],
+     "values": [
+      "Responsibility: Accountability is enhanced as learners accomplish the task of recording themselves when reciting the shahadah."
+     ],
+     "pcis": [
+      "Life skills: The skills of effective communication is enhanced as the learners respond by reciting the shahadah."
+     ],
+     "links": [
+      "As learners listen and practise pronunciation of words of shahadah, they improve their listening and speaking skills in Language Activities."
+     ],
+     "resources": "Quran, charts, course books, digital devices, and reference materials/online sources",
+     "assessment": "Oral assessment, aural assessment, observation, and portfolio",
+     "page": 257,
+     "source": {
+      "pages": [
+       267,
+       268
+      ],
+      "pageBase": "pdf",
+      "note": "Not listed in the printed summary of strands; taken from the detailed table."
+     }
+    }
+   ]
+  },
+  {
+   "no": "4.0",
+   "name": "Akhlaq (Moral Teachings)",
+   "subs": [
+    {
+     "no": "4.1.1",
+     "name": "Islamic etiquette ( greetings)",
+     "lessons": 3,
+     "slo": [
+      "pronounce the phrases used in Islamic greetings",
+      "practise Islamic greetings while interacting with others",
+      "appreciate the importance of using Islamic greetings in daily life"
+     ],
+     "exp": [
+      "listen and sing songs related to Islamic greetings",
+      "view pictures/videos depicting Islamic greetings and discuss about them",
+      "pronounce the Islamic greetings (Assalaam alaykum warahmatullahi wabarakatuh /Wa alaykum salaam warahmatullahi wabarakatuh) in pairs or groups",
+      "role-play the exchange of Islamic greetings in pairs or groups",
+      "colour worksheets on Islamic greetings"
+     ],
+     "kiq": [
+      "How do we greet?",
+      "When do you greet one another?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: enhanced as learners listen and sing songs related to Islamic greetings and role-play Islamic greetings."
+     ],
+     "values": [
+      "Respect: Islamic etiquette is displayed as they greet one another.",
+      "Unity: as the learners cooperate while role-playing exchange of greetings.",
+      "Peace, love and respect for self and others is promoted as learners exchange greetings with each other."
+     ],
+     "pcis": [
+      "Life skills: The skill of effective communication is enhanced as learners exchange Islamic greeting during role-plays.",
+      "Citizenship and peace education as learners relate with each other by exchanging greetings."
+     ],
+     "links": [
+      "As learners exchange greetings, they relate it to etiquette in their interpersonal relationship in Environmental Activities.",
+      "As learners exchange greetings. they relate to greetings in Language Activities."
+     ],
+     "resources": "Qur'an, books on Hadith, course books, digital devices, and reference materials/online sources",
+     "assessment": "Oral assessment, aural assessment, portfolio, and observation",
+     "page": 260,
+     "source": {
+      "pages": [
+       270,
+       271
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "4.1.2",
+     "name": "Toileting",
+     "lessons": 6,
+     "slo": [
+      "identify the proper way of toileting according to Islamic teachings",
+      "recite the dua before entering and after leaving the toilet",
+      "demonstrate appropriate manners of toileting as per the Islamic teachings",
+      "appreciate Islamic toilet etiquette in day-to-day life"
+     ],
+     "exp": [
+      "sing simple songs (qasida/anashid) on toilet manners",
+      "view/watch Islamic toileting manners (entering using the left, squatting/sitting, and leaving with the night foot) by use of digital educational materials or pictures",
+      "listen to a resource person/teacher/peer on the dua before entering the toilet (Allahumma innii Audhu bika minal khubuthi wal khabaith) and the dua after leaving the toilet (Ghufranaka) and repeat after",
+      "demonstrate appropriate manners (entering using left foot, sitting/squatting and leaving with right foot) in pairs",
+      "sequence pictures showing Islamic toilet etiquette (entering toilet with left foot, sitting/squatting, and leaving toilet with",
+      "the right foot) in pairs or groups",
+      "engage in creative activities such as tracing and printing of the feet"
+     ],
+     "kiq": [
+      "Why should a Muslim observe manners of toileting?"
+     ],
+     "competencies": [
+      "Self-efficacy: The skill of saying my needs is enhanced as learner demonstrates appropriate manners of toileting according to Islamic teachings",
+      "Critical thinking and Problem solving: Skill of listening and communication are enhanced as learner sequence pictures showing Islamic toilet etiquette (entering toilet with left foot. sitting/squatting, and leaving toilet with the right foot)."
+     ],
+     "values": [
+      "Responsibility: The persistence in observing Islamic manners of toileting is enhanced as learner practises the etiquette."
+     ],
+     "pcis": [
+      "Life skills: Skills of knowing and loving self are enhanced as learners demonstrate proper way of entering and leaving the toilet that is. using left foot to enter and right foot to leave the toilet."
+     ],
+     "links": [
+      "As learners observe etiquette of toileting, they practise proper sanitation and toileting as in Environmental Activities."
+     ],
+     "resources": "Qur'an, books on Hadith, course books, digital devices, and reference materials/online sources",
+     "assessment": "Oral assessment, aural assessment, portfolio, and observation",
+     "page": 262,
+     "source": {
+      "pages": [
+       272,
+       273
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "4.1.3",
+     "name": "Sneezing",
+     "lessons": 3,
+     "slo": [
+      "mention manners to be observed when one sneezes",
+      "recite the appropriate dua for sneezing",
+      "practise the manners of sneezing in day-to-day life",
+      "uphold the manners of sneezing in promoting personal hygiene"
+     ],
+     "exp": [
+      "watch a video on Islamic etiquette of sneezing",
+      "discuss the manners of sneezing (covering mouth, saying alhamdulillah, responding to the person who sneezes) in pairs or groups",
+      "listen and turn take to recite the dua said after one sneezes, \"Alhamdulillah\" and the response given by the immediate audience, \"Yarhamukallah\"",
+      "role-play on the manners of sneezing in pairs or groups"
+     ],
+     "kiq": [
+      "What do you say after sneezing?",
+      "What do you say when someone else sneezes?"
+     ],
+     "competencies": [
+      "Creativity and Imagination: are enhanced as learners role-play on the manners of sneezing in pairs or groups."
+     ],
+     "values": [
+      "Love: portraying a caring attitude as learners turn take to recite the dua said after one sneezes, \"Alhamdulillah\" and the response given by the immediate audience"
+     ],
+     "pcis": [
+      "Life skills: Love is enhanced as learners respond after one sneezes, \"Alhamdulillah\""
+     ],
+     "links": [
+      "As learners observe the correct manners of sneezing. they relate with the same in Environmental Activities."
+     ],
+     "resources": "Qur'an, books of Hadith, course books, digital devices, and reference materials/online sources",
+     "assessment": "Oral assessment, aural assessment, portfolio, and observation",
+     "page": 264,
+     "source": {
+      "pages": [
+       274
+      ],
+      "pageBase": "pdf"
+     }
+    },
+    {
+     "no": "4.2.1",
+     "name": "Islamic phrases (Bismillah and Alhamdulillah)",
+     "lessons": 6,
+     "slo": [
+      "pronounce the Islamic phrases (Bismillah and Alhamdulillah) to earn blessing of Allah",
+      "apply the Islamic phrases in their day-to-day activities",
+      "appreciate the importance of Islamic phrases in daily life"
+     ],
+     "exp": [
+      "listen and sing simple songs(anashid/qasida) or recite poems related to the Islamic phrases",
+      "listen and repeat Islamic phrases (Bismillah and Alhamdulillah) from digital resources or persons",
+      "discuss situations when phrases Bismillah and Alhamdulillah are used in pairs or groups",
+      "practise the Islamic phrases in their daily activities for example by saying Bismillah before any activity and Alhamdulillah after every activity",
+      "role-play daily activities using Islamic phrases",
+      "engage in colouring activities of the phrases (Bismillah and Alhamdulillah)"
+     ],
+     "kiq": [
+      "Why should we say Bismillah and Alhamdulillah always?"
+     ],
+     "competencies": [
+      "Self-efficacy: is enhanced as learners engage in colouring activities of the phrases (Bismillah and Alhamdulillah).",
+      "Creativity and Imagination: as learners role-play daily activities using Islamic phrases."
+     ],
+     "values": [
+      "Patriotism: devotion is enhanced as learner practises the phrases before and after activities (Bismillah and Alhamdulillah)."
+     ],
+     "pcis": [
+      "Life skills: The skill of effective communication is enhanced as the learner says Bismillah and Alhamdulillah before and after activities respectively."
+     ],
+     "links": [
+      "As learners practise pronunciation of the words, they relate to speaking skills in Language Activities."
+     ],
+     "resources": "Qur'an, books on Hadith, course books, digital devices, and reference materials/online sources",
+     "assessment": "Oral assessment, aural assessment, portfolio, and observation",
+     "page": 265,
+     "source": {
+      "pages": [
+       275,
+       276
+      ],
+      "pageBase": "pdf",
+      "summaryLessons": 12
+     }
+    },
+    {
+     "no": "4.2.2",
+     "name": "Islamic phrases: shukran",
+     "lessons": 3,
+     "slo": [
+      "pronounce the Islamic phrase (shukran) as a way of appreciation",
+      "apply the phrase shukran in their day-to-day life",
+      "appreciate the importance of the Islamic phrase (Shukran) in their daily life"
+     ],
+     "exp": [
+      "listen to and sing simple songs(anashid/qasida)or recite poems related to the phrase Shukran",
+      "listen to an audio-visual recording on the Islamic phrase Shukran then repeat its pronunciation in pairs or groups",
+      "practise the use of the phrase Shukran through a role play",
+      "decorate and exchange appreciation cards/sheets on which the phrase Shukran is written on"
+     ],
+     "kiq": [
+      "Why should one appreciate others?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: Listening, speaking, and teamwork skills are enhanced as learners listen, pronounce, and role-play on the phrase (Shukran).",
+      "Learning to learn: as learners decorate and exchange appreciation cards/sheets on which the phrase Shukran is written on."
+     ],
+     "values": [
+      "Respect: etiquette of positive regards for self and others is enhanced as they decorate and exchange appreciation cards with the phrase shukran.",
+      "Love: Sharing is enhanced as learners exchange and appreciate each other."
+     ],
+     "pcis": [
+      "Life skills: The skill of effective communication is enhanced as learner uses simple courteous words shukran.",
+      "Skill of making choices as the learner uses various ways to show gratitude."
+     ],
+     "links": [
+      "As learners practise pronunciation of words they relate to speaking skills in Language Activities.",
+      "As learners thank each other with shukran, they relate to use of courteous words for interpersonal relationships in Environmental Activities."
+     ],
+     "resources": "Qur'an, books on Hadith, course books, digital devices, and reference materials/online sources",
+     "assessment": "Oral assessment, aural assessment, portfolio, and observation",
+     "page": 267,
+     "source": {
+      "pages": [
+       277,
+       278
+      ],
+      "pageBase": "pdf",
+      "note": "Not listed in the printed summary of strands; taken from the detailed table."
+     }
+    },
+    {
+     "no": "4.2.3",
+     "name": "Islamic phrases: Ma Shaa Allah",
+     "lessons": 3,
+     "slo": [
+      "pronounce the Islamic phrase (Ma Shaa Allah) as a way of appreciation",
+      "apply the phrase Ma shaa Allah in their day-to-day life",
+      "appreciate the importance of the Islamic phrase (Ma shaa Allah) in their daily life"
+     ],
+     "exp": [
+      "listen to and sing simple songs (anashid/qasida)or recite poems related to the phrase;- Ma shaa Allah",
+      "listen to an audio-visual recording on the Islamic phrase; -Ma shaa Allah then repeat its pronunciation in pairs or groups",
+      "discuss situations when the phrase;- Ma shaa Allah is used in pairs or groups",
+      "practise the use of the phrase;- Ma shaa Allah through role-play",
+      "decorate/colour worksheet of the phrase;- Ma shaa Allah"
+     ],
+     "kiq": [
+      "When do we say Ma shaa Allah?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: Listening, speaking and teamwork skills are enhanced as learners listen, pronounce, and role-play on the phrase (Ma shaa Allah).",
+      "Learning to learn: The skill of working collaboratively is enhanced as learners practise the use of the phrase;- Ma shaa Allah through role-plays."
+     ],
+     "values": [
+      "Respect: etiquette of positive regards for self and others is enhanced as they appreciate each other with the phrase;- Ma shaa Allah.",
+      "Love: sharing is enhanced as learners appreciate each other using the phrase:- Ma shaa Allah."
+     ],
+     "pcis": [
+      "Life skills: The skill of making choices as the learner uses various ways to appreciate others."
+     ],
+     "links": [
+      "As learners appreciate with the phrase;- Ma shaa Allah, they relate to use of courteous words for interpersonal relationships in Environmental Activities and Language Activities."
+     ],
+     "resources": "Qur'an, books on Hadith, course books, digital devices, and reference materials/online sources",
+     "assessment": "Oral assessment, aural assessment, portfolio, and observation",
+     "page": 269,
+     "source": {
+      "pages": [
+       279,
+       280
+      ],
+      "pageBase": "pdf",
+      "note": "Not listed in the printed summary of strands; taken from the detailed table."
+     }
+    },
+    {
+     "no": "4.3.1",
+     "name": "Relationship",
+     "lessons": 6,
+     "slo": [
+      "identify Masjid as a place of worship for Muslims",
+      "visit a Masjid as a place of worship",
+      "appreciate Masjid as a place of worship for Muslims"
+     ],
+     "exp": [
+      "sing simple songs or recites poems on Masjid",
+      "view pictures of Masjid through digital educational materials like: computer, smart phone, and smart board or other resources like charts, flash cards, among others",
+      "talk about Masjid in groups",
+      "engage in hands-on activities such as completing picture puzzles of a Masjid using digital devices or locally available materials in pairs or groups",
+      "visit a nearby Masjid physically or digitally",
+      "colour a picture or a drawing of a Masjid"
+     ],
+     "kiq": [
+      "Where do Muslims pray?"
+     ],
+     "competencies": [
+      "Creativity and Imagination: The skill of communication and self-expression is enhanced as the learner colours a picture of a Masjid.",
+      "Communication and Collaboration: Listening and speaking skills are enhanced as learners discuss about Masjid in pairs or in groups.",
+      "Critical thinking and Problem solving: Decision making skill is enhanced as the learner correctly fixes the puzzles to complete the picture of a Masjid.",
+      "Digital literacy: Skill of interacting with digital technology is enhanced as learners view pictures and complete puzzles of a"
+     ],
+     "values": [
+      "Respect: etiquette of Masjid are enhanced when the learners make a visit to the nearby Masjid.",
+      "Responsibility: accountability are enhanced as learners accomplish the task by colouring a Masjid."
+     ],
+     "pcis": [
+      "Life skills: Decision making is enhanced as they make choices on what colour to use for the Masjid as well as completing the puzzles."
+     ],
+     "links": [
+      "As learners colour masjid/sing simple songs on Masjid, they relate to Creative Activities.",
+      "As they talk about masjid, they relate with places of worship in Environmental Activities."
+     ],
+     "examples": "Places of worship",
+     "resources": "Qur'an, books on Hadith, course books, digital devices, and reference materials/online sources",
+     "assessment": "Oral assessment, aural assessment, portfolio, and observation",
+     "page": 271,
+     "source": {
+      "pages": [
+       281,
+       282
+      ],
+      "pageBase": "pdf",
+      "note": "Not listed in the printed summary of strands; taken from the detailed table."
+     }
+    }
+   ]
+  },
+  {
+   "no": "5.0",
+   "name": "Siirah",
+   "subs": [
+    {
+     "no": "5.1",
+     "name": "Prophet Muhammad (S.A.W.)",
+     "lessons": 6,
+     "slo": [
+      "mention the name of the last prophet of Allah (S.W.T.)",
+      "practise the phrase;- Swalallahu Alayhi Wassalaam as a sign of love and respect for prophet Muhammad (S.A.W.)",
+      "demonstrate aspects of trustworthiness (Al-Amin) by emulating his character",
+      "acknowledge Muhammad (S.A.W.) as the final prophet of Allah (S.W.T.)"
+     ],
+     "exp": [
+      "listen to audio recording, sing anashid/qasida or recite poems on prophet Muhammad (S.A.W.) and his character",
+      "mention the name prophet Muhammad (S.A.W.) ibn Abdullahi ibn Abdul Mutalib",
+      "listen to the story of Prophet Muhammad (S.A.W.) (Al- Amin) from a resource person or digital devices",
+      "practise the phrase;- Swalallahu Alayhi Wassalaam whenever the name of the prophet (S.A.W.) is mentioned in pairs or groups",
+      "role-play on aspects of trustworthiness (telling the truth, returning others' items,) among others)",
+      "decorate the name \"Muhammad\" on a worksheet through creative activities such as colouring, painting and sticking"
+     ],
+     "kiq": [
+      "Who is prophet Muhammad (S.A.W.)?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: Listening and speaking skills are enhanced as learners listen to anashid and stories about the prophet (S.A.W.)",
+      "Creativity and Imagination: The skill of communication and self-expression as learners undertake Creative Activities (colouring, painting, and sticking)."
+     ],
+     "values": [
+      "Integrity: Honesty is promoted as learners role-play aspects of trustworthiness.",
+      "Love for the prophet Muhammad (S.A.W): is enhanced as learners role-play trustworthiness - character of the prophet (S.A.W.) and by saving (Swalallahu Alayhi wa Salaam) whenever the prophet's name is mentioned."
+     ],
+     "pcis": [
+      "Life skills: Skills of effective communication are enhanced as learners listen attentively to narrations about prophet Muhammad (S.A.W.)"
+     ],
+     "links": [
+      "As learners listen to stories on the prophet (S.A.W.) and practice the phrase Swalallahu Alayhi Wassalaam, they relate to listening and speaking skills in Language Activities."
+     ],
+     "resources": "Qur'an, books of Hadith, books of History of Islam, course books, digital devices, and reference materials/online sources",
+     "assessment": "Oral assessment, aural assessment, portfolio, and observation",
+     "page": 274,
+     "source": {
+      "pages": [
+       284,
+       285
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  },
+  {
+   "no": "6.0",
+   "name": "Islamic Festivals",
+   "subs": [
+    {
+     "no": "6.1",
+     "name": "Eid Celebrations",
+     "lessons": 5,
+     "slo": [
+      "identify Eid as an Islamic festival",
+      "practise the phrases of Eid greetings to enhance love among themselves",
+      "appreciate Eid as an Islamic festival"
+     ],
+     "exp": [
+      "sing simple songs/anashid on Eid sourced from: audio recording, resource person, and video recording on digital devices 1.e. laptop, computer",
+      "news tell about Eid day",
+      "watch Fid celebrations on audio-visual aids for example: smart phone, smart board and/or discuss Eid day",
+      "practise Eid greetings (Eid Mubarak; Minal Faizin)",
+      "make and colour Eid greetings cards",
+      "role-play Eid greetings as they exchange gifts"
+     ],
+     "kiq": [
+      "Which celebrations do you know?",
+      "How do we celebrate Eid?"
+     ],
+     "competencies": [
+      "Communication and Collaboration: Skills of listening and speaking are enhanced as learners listen to songs/anashid and news tell.",
+      "Creativity and Imagination: The skill of experimenting is enhanced as learners make and colour Eid greeting cards."
+     ],
+     "values": [
+      "Love: is promoted as learners exchange Eid gifts among themselves.",
+      "Responsibility:accountability enhanced as learners engage in assigned roles such as colouring Fid greeting cards.",
+      "Unity: sharing of available resources is promoted as learners colour Eid greeting cards."
+     ],
+     "pcis": [
+      "Life skills: Skills of effective communication are enhanced as learners respond to simple verbal instructions such as singing songs/anashid on Eid"
+     ],
+     "links": [
+      "As learners listen and sing anashid on Eid, they relate to Creative Activities skill of singing simple songs.",
+      "As learners exchange gifts, they relate to festivals for interpersonal relationship in Environmental Activities"
+     ],
+     "resources": "Qur'an, books of Hadith, course books, digital devices, and reference materials/online sources",
+     "assessment": "Oral assessment, aural assessment, portfolio, and observation",
+     "page": 277,
+     "source": {
+      "pages": [
+       287,
+       288
+      ],
+      "pageBase": "pdf"
+     }
+    }
+   ]
+  }
+ ]
+}
