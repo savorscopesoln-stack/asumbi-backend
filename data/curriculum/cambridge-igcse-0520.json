@@ -1,0 +1,386 @@
+{
+  "key": "cambridge-igcse-0520",
+  "system": "cambridge",
+  "grade": null,
+  "level": "IGCSE",
+  "band": "international",
+  "category": "IGCSE",
+  "subject": "French",
+  "syllabusCode": "0520",
+  "lessonsPerWeek": null,
+  "lessonMinutes": null,
+  "edition": "Cambridge IGCSE 0520 syllabus (2022–2024; archived)",
+  "source": "Cambridge International syllabus",
+  "sourceUrl": "https://www.cambridgeinternational.org/Images/556974-2022-2024-syllabus.pdf",
+  "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0520_y22-24_sy.pdf",
+  "driveUrl": "https://drive.google.com/file/d/10pxvJRrD9EPmsrvvRG6BEfYiWjH_AEY3/view?usp=drivesdk",
+  "sourceType": "alternate mirror",
+  "sourceFilename": "French-2022-2024.pdf",
+  "sourceNote": "Historical Cambridge syllabus edition. Topic headings and assessment summaries are taken from the supplied syllabus; teaching prompts are original suggestions. One lesson per topic is an editable planning placeholder, not an official allocation. The syllabus does not prescribe a weekly timetable. Verify current requirements before examination use. The original Cambridge URL returned 404; a same-edition public mirror copy is archived.",
+  "status": "historical",
+  "built": "cambridge-igcse-2026-12-25",
+  "assessmentObjectives": [
+    "AO1 Listening",
+    "AO2 Reading",
+    "AO3 Speaking",
+    "AO4 Writing"
+  ],
+  "assessmentOverview": {
+    "page": 8,
+    "items": [
+      "Paper 1: Listening – approximately 50 min; 40 marks; 25%.",
+      "Paper 2: Reading – 1 h; 45 marks; 25%.",
+      "Paper 3: Speaking – approximately 10 min; 40 marks; 25%.",
+      "Paper 4: Writing – 1 h; 45 marks; 25%."
+    ]
+  },
+  "strands": [
+    {
+      "no": "1",
+      "name": "Topic areas",
+      "scope": "IGCSE",
+      "subs": [
+        {
+          "no": "A",
+          "name": "Everyday activities",
+          "lessons": 1,
+          "slo": [
+            "Use appropriate language and strategies for everyday activities.",
+            "Respond to a text or task on everyday activities and justify language choices."
+          ],
+          "exp": [
+            "Model a short text or task on everyday activities and identify audience, purpose and language choices.",
+            "Learners produce and improve a short response on everyday activities using peer feedback."
+          ],
+          "kiq": [
+            "How do audience and purpose affect a response about everyday activities?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected accessible texts/audio; vocabulary support; agreed marking criteria.",
+          "assessment": "Short response; peer feedback; targeted language or comprehension check.",
+          "scope": "IGCSE",
+          "syllabusReference": "A",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/556974-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0520_y22-24_sy.pdf",
+            "pages": [
+              13
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          },
+          "syllabusFocus": [
+            "Time expressions; food and drink; the human body and health; travel and transport. These are examples, not a prescriptive list."
+          ]
+        },
+        {
+          "no": "B",
+          "name": "Personal and social life",
+          "lessons": 1,
+          "slo": [
+            "Use appropriate language and strategies for personal and social life.",
+            "Respond to a text or task on personal and social life and justify language choices."
+          ],
+          "exp": [
+            "Model a short text or task on personal and social life and identify audience, purpose and language choices.",
+            "Learners produce and improve a short response on personal and social life using peer feedback."
+          ],
+          "kiq": [
+            "How do audience and purpose affect a response about personal and social life?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected accessible texts/audio; vocabulary support; agreed marking criteria.",
+          "assessment": "Short response; peer feedback; targeted language or comprehension check.",
+          "scope": "IGCSE",
+          "syllabusReference": "B",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/556974-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0520_y22-24_sy.pdf",
+            "pages": [
+              13
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          },
+          "syllabusFocus": [
+            "Self, family and friends; in the home; colours; clothes and accessories; leisure time. These are examples, not a prescriptive list."
+          ]
+        },
+        {
+          "no": "C",
+          "name": "The world around us",
+          "lessons": 1,
+          "slo": [
+            "Use appropriate language and strategies for the world around us.",
+            "Respond to a text or task on the world around us and justify language choices."
+          ],
+          "exp": [
+            "Model a short text or task on the world around us and identify audience, purpose and language choices.",
+            "Learners produce and improve a short response on the world around us using peer feedback."
+          ],
+          "kiq": [
+            "How do audience and purpose affect a response about the world around us?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected accessible texts/audio; vocabulary support; agreed marking criteria.",
+          "assessment": "Short response; peer feedback; targeted language or comprehension check.",
+          "scope": "IGCSE",
+          "syllabusReference": "C",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/556974-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0520_y22-24_sy.pdf",
+            "pages": [
+              13
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          },
+          "syllabusFocus": [
+            "People and places; the natural world, environment, climate and weather; communications and technology; the built environment; measurements; materials."
+          ]
+        },
+        {
+          "no": "D",
+          "name": "The world of work",
+          "lessons": 1,
+          "slo": [
+            "Use appropriate language and strategies for the world of work.",
+            "Respond to a text or task on the world of work and justify language choices."
+          ],
+          "exp": [
+            "Model a short text or task on the world of work and identify audience, purpose and language choices.",
+            "Learners produce and improve a short response on the world of work using peer feedback."
+          ],
+          "kiq": [
+            "How do audience and purpose affect a response about the world of work?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected accessible texts/audio; vocabulary support; agreed marking criteria.",
+          "assessment": "Short response; peer feedback; targeted language or comprehension check.",
+          "scope": "IGCSE",
+          "syllabusReference": "D",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/556974-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0520_y22-24_sy.pdf",
+            "pages": [
+              13
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          },
+          "syllabusFocus": [
+            "Education (learning institutions, education and training, classroom, tools and subjects); work (jobs, careers and the workplace)."
+          ]
+        },
+        {
+          "no": "E",
+          "name": "The international world",
+          "lessons": 1,
+          "slo": [
+            "Use appropriate language and strategies for the international world.",
+            "Respond to a text or task on the international world and justify language choices."
+          ],
+          "exp": [
+            "Model a short text or task on the international world and identify audience, purpose and language choices.",
+            "Learners produce and improve a short response on the international world using peer feedback."
+          ],
+          "kiq": [
+            "How do audience and purpose affect a response about the international world?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected accessible texts/audio; vocabulary support; agreed marking criteria.",
+          "assessment": "Short response; peer feedback; targeted language or comprehension check.",
+          "scope": "IGCSE",
+          "syllabusReference": "E",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/556974-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0520_y22-24_sy.pdf",
+            "pages": [
+              13
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          },
+          "syllabusFocus": [
+            "Countries, nationalities and languages; culture, customs, faiths and celebrations."
+          ]
+        }
+      ]
+    },
+    {
+      "no": "2",
+      "name": "Language skills",
+      "scope": "IGCSE",
+      "subs": [
+        {
+          "no": "S1",
+          "name": "Listening",
+          "lessons": 1,
+          "slo": [
+            "Use appropriate language and strategies for listening.",
+            "Respond to a text or task on listening and justify language choices."
+          ],
+          "exp": [
+            "Model a short text or task on listening and identify audience, purpose and language choices.",
+            "Learners produce and improve a short response on listening using peer feedback."
+          ],
+          "kiq": [
+            "How do audience and purpose affect a response about listening?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected accessible texts/audio; vocabulary support; agreed marking criteria.",
+          "assessment": "Short response; peer feedback; targeted language or comprehension check.",
+          "scope": "IGCSE",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/556974-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0520_y22-24_sy.pdf",
+            "pages": [
+              11
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          },
+          "syllabusFocus": [
+            "Understand short recordings, factual information and ideas; identify main points, details, opinions and attitudes; deduce occasional unknown words from context."
+          ]
+        },
+        {
+          "no": "S2",
+          "name": "Reading",
+          "lessons": 1,
+          "slo": [
+            "Use appropriate language and strategies for reading.",
+            "Respond to a text or task on reading and justify language choices."
+          ],
+          "exp": [
+            "Model a short text or task on reading and identify audience, purpose and language choices.",
+            "Learners produce and improve a short response on reading using peer feedback."
+          ],
+          "kiq": [
+            "How do audience and purpose affect a response about reading?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected accessible texts/audio; vocabulary support; agreed marking criteria.",
+          "assessment": "Short response; peer feedback; targeted language or comprehension check.",
+          "scope": "IGCSE",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/556974-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0520_y22-24_sy.pdf",
+            "pages": [
+              11
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          },
+          "syllabusFocus": [
+            "Understand short simple and authentic texts; identify main points, themes, opinions and ideas; deduce occasional unknown words from context."
+          ]
+        },
+        {
+          "no": "S3",
+          "name": "Speaking",
+          "lessons": 1,
+          "slo": [
+            "Use appropriate language and strategies for speaking.",
+            "Respond to a text or task on speaking and justify language choices."
+          ],
+          "exp": [
+            "Model a short text or task on speaking and identify audience, purpose and language choices.",
+            "Learners produce and improve a short response on speaking using peer feedback."
+          ],
+          "kiq": [
+            "How do audience and purpose affect a response about speaking?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected accessible texts/audio; vocabulary support; agreed marking criteria.",
+          "assessment": "Short response; peer feedback; targeted language or comprehension check.",
+          "scope": "IGCSE",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/556974-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0520_y22-24_sy.pdf",
+            "pages": [
+              11
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          },
+          "syllabusFocus": [
+            "Participate in short social exchanges and unprepared conversations; describe events, hopes and ambitions; communicate with reasonable accuracy and maintain interaction."
+          ]
+        },
+        {
+          "no": "S4",
+          "name": "Writing",
+          "lessons": 1,
+          "slo": [
+            "Use appropriate language and strategies for writing.",
+            "Respond to a text or task on writing and justify language choices."
+          ],
+          "exp": [
+            "Model a short text or task on writing and identify audience, purpose and language choices.",
+            "Learners produce and improve a short response on writing using peer feedback."
+          ],
+          "kiq": [
+            "How do audience and purpose affect a response about writing?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected accessible texts/audio; vocabulary support; agreed marking criteria.",
+          "assessment": "Short response; peer feedback; targeted language or comprehension check.",
+          "scope": "IGCSE",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/556974-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0520_y22-24_sy.pdf",
+            "pages": [
+              12
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          },
+          "syllabusFocus": [
+            "Fill in forms; communicate factual information; write connected texts; describe events and opinions; use simple connectors and appropriate structures."
+          ]
+        }
+      ]
+    }
+  ]
+}

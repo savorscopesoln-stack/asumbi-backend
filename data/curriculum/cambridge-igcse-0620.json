@@ -1,0 +1,452 @@
+{
+  "key": "cambridge-igcse-0620",
+  "system": "cambridge",
+  "grade": null,
+  "level": "IGCSE",
+  "band": "international",
+  "category": "IGCSE",
+  "subject": "Chemistry",
+  "syllabusCode": "0620",
+  "lessonsPerWeek": null,
+  "lessonMinutes": null,
+  "edition": "Cambridge IGCSE 0620 syllabus (2023–2025; archived)",
+  "source": "Cambridge International syllabus",
+  "sourceUrl": "https://www.cambridgeinternational.org/Images/595428-2023-2025-syllabus.pdf",
+  "mirrorUrl": null,
+  "driveUrl": "https://drive.google.com/file/d/1OpaXHXHUwSpqOlE6prUgejRm-zP74pbp/view?usp=drivesdk",
+  "sourceType": "Cambridge (original link)",
+  "sourceFilename": "Chemistry-2023-2025.pdf",
+  "sourceNote": "Historical Cambridge syllabus edition. Topic headings and assessment summaries are taken from the supplied syllabus; teaching prompts are original suggestions. One lesson per topic is an editable planning placeholder, not an official allocation. The syllabus does not prescribe a weekly timetable. Verify current requirements before examination use. Core and Extended (Core plus Supplement) are distinct; check the syllabus for tier-specific content and practical options.",
+  "status": "historical",
+  "built": "cambridge-igcse-2026-12-25",
+  "assessmentObjectives": [
+    "AO1 Knowledge with understanding",
+    "AO2 Handling information and problem-solving",
+    "AO3 Experimental skills and investigations"
+  ],
+  "assessmentOverview": {
+    "page": 9,
+    "items": [
+      "Core: Paper 1 Multiple Choice (45 min, 40 marks, 30%) and Paper 3 Theory (1 h 15 min, 80 marks, 50%).",
+      "Extended: Paper 2 Multiple Choice (45 min, 40 marks, 30%) and Paper 4 Theory (1 h 15 min, 80 marks, 50%).",
+      "All: Paper 5 Practical Test (1 h 15 min) or Paper 6 Alternative to Practical (1 h); 40 marks; 20%."
+    ]
+  },
+  "strands": [
+    {
+      "no": "1",
+      "name": "Subject content",
+      "scope": "IGCSE",
+      "subs": [
+        {
+          "no": "1",
+          "name": "States of matter",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for states of matter.",
+            "Use evidence, a model, diagram or data to explain states of matter."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce states of matter.",
+            "Ask learners to explain and evaluate a claim about states of matter using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of states of matter?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "1",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/595428-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              12
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "2",
+          "name": "Atoms, elements and compounds",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for atoms, elements and compounds.",
+            "Use evidence, a model, diagram or data to explain atoms, elements and compounds."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce atoms, elements and compounds.",
+            "Ask learners to explain and evaluate a claim about atoms, elements and compounds using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of atoms, elements and compounds?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "2",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/595428-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              13
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "3",
+          "name": "Stoichiometry",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for stoichiometry.",
+            "Use evidence, a model, diagram or data to explain stoichiometry."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce stoichiometry.",
+            "Ask learners to explain and evaluate a claim about stoichiometry using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of stoichiometry?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "3",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/595428-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              15
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "4",
+          "name": "Electrochemistry",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for electrochemistry.",
+            "Use evidence, a model, diagram or data to explain electrochemistry."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce electrochemistry.",
+            "Ask learners to explain and evaluate a claim about electrochemistry using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of electrochemistry?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "4",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/595428-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              16
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "5",
+          "name": "Chemical energetics",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for chemical energetics.",
+            "Use evidence, a model, diagram or data to explain chemical energetics."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce chemical energetics.",
+            "Ask learners to explain and evaluate a claim about chemical energetics using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of chemical energetics?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "5",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/595428-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              18
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "6",
+          "name": "Chemical reactions",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for chemical reactions.",
+            "Use evidence, a model, diagram or data to explain chemical reactions."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce chemical reactions.",
+            "Ask learners to explain and evaluate a claim about chemical reactions using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of chemical reactions?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "6",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/595428-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              19
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "7",
+          "name": "Acids, bases and salts",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for acids, bases and salts.",
+            "Use evidence, a model, diagram or data to explain acids, bases and salts."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce acids, bases and salts.",
+            "Ask learners to explain and evaluate a claim about acids, bases and salts using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of acids, bases and salts?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "7",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/595428-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              22
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "8",
+          "name": "The Periodic Table",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for the periodic table.",
+            "Use evidence, a model, diagram or data to explain the periodic table."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce the periodic table.",
+            "Ask learners to explain and evaluate a claim about the periodic table using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of the periodic table?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "8",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/595428-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              24
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "9",
+          "name": "Metals",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for metals.",
+            "Use evidence, a model, diagram or data to explain metals."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce metals.",
+            "Ask learners to explain and evaluate a claim about metals using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of metals?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "9",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/595428-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              25
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "10",
+          "name": "Chemistry of the environment",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for chemistry of the environment.",
+            "Use evidence, a model, diagram or data to explain chemistry of the environment."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce chemistry of the environment.",
+            "Ask learners to explain and evaluate a claim about chemistry of the environment using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of chemistry of the environment?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "10",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/595428-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              29
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "11",
+          "name": "Organic chemistry",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for organic chemistry.",
+            "Use evidence, a model, diagram or data to explain organic chemistry."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce organic chemistry.",
+            "Ask learners to explain and evaluate a claim about organic chemistry using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of organic chemistry?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "11",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/595428-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              31
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "12",
+          "name": "Experimental techniques and chemical analysis",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for experimental techniques and chemical analysis.",
+            "Use evidence, a model, diagram or data to explain experimental techniques and chemical analysis."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce experimental techniques and chemical analysis.",
+            "Ask learners to explain and evaluate a claim about experimental techniques and chemical analysis using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of experimental techniques and chemical analysis?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "12",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/595428-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              37
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    }
+  ]
+}

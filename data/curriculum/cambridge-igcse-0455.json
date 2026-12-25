@@ -1,0 +1,247 @@
+{
+  "key": "cambridge-igcse-0455",
+  "system": "cambridge",
+  "grade": null,
+  "level": "IGCSE",
+  "band": "international",
+  "category": "IGCSE",
+  "subject": "Economics",
+  "syllabusCode": "0455",
+  "lessonsPerWeek": null,
+  "lessonMinutes": null,
+  "edition": "Cambridge IGCSE 0455 syllabus (2023–2025; archived)",
+  "source": "Cambridge International syllabus",
+  "sourceUrl": "https://www.cambridgeinternational.org/Images/596945-2023-2025-syllabus.pdf",
+  "mirrorUrl": null,
+  "driveUrl": "https://drive.google.com/file/d/1819598O3WK2y_v8KsfWANofyCJUb1uAM/view?usp=drivesdk",
+  "sourceType": "Cambridge (original link)",
+  "sourceFilename": "Economics-2023-2025.pdf",
+  "sourceNote": "Historical Cambridge syllabus edition. Topic headings and assessment summaries are taken from the supplied syllabus; teaching prompts are original suggestions. One lesson per topic is an editable planning placeholder, not an official allocation. The syllabus does not prescribe a weekly timetable. Verify current requirements before examination use.",
+  "status": "historical",
+  "built": "cambridge-igcse-2026-12-25",
+  "assessmentObjectives": [
+    "AO1 Knowledge and understanding",
+    "AO2 Analysis",
+    "AO3 Evaluation"
+  ],
+  "assessmentOverview": {
+    "page": 9,
+    "items": [
+      "Paper 1: Multiple Choice – 45 min; 30 marks; 30%.",
+      "Paper 2: Structured Questions – 2 h 15 min; 90 marks; 70%."
+    ]
+  },
+  "strands": [
+    {
+      "no": "1",
+      "name": "Subject content",
+      "scope": "IGCSE",
+      "subs": [
+        {
+          "no": "1",
+          "name": "The basic economic problem",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to the basic economic problem.",
+            "Apply the basic economic problem to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce the basic economic problem with a short case, calculation or data set.",
+            "Ask learners to compare options related to the basic economic problem and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about the basic economic problem?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "IGCSE",
+          "syllabusReference": "1",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/596945-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              11
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "2",
+          "name": "The allocation of resources",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to the allocation of resources.",
+            "Apply the allocation of resources to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce the allocation of resources with a short case, calculation or data set.",
+            "Ask learners to compare options related to the allocation of resources and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about the allocation of resources?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "IGCSE",
+          "syllabusReference": "2",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/596945-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              12
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "3",
+          "name": "Microeconomic decision makers",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to microeconomic decision makers.",
+            "Apply microeconomic decision makers to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce microeconomic decision makers with a short case, calculation or data set.",
+            "Ask learners to compare options related to microeconomic decision makers and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about microeconomic decision makers?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "IGCSE",
+          "syllabusReference": "3",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/596945-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              16
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "4",
+          "name": "Government and the macroeconomy",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to government and the macroeconomy.",
+            "Apply government and the macroeconomy to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce government and the macroeconomy with a short case, calculation or data set.",
+            "Ask learners to compare options related to government and the macroeconomy and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about government and the macroeconomy?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "IGCSE",
+          "syllabusReference": "4",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/596945-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              18
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "5",
+          "name": "Economic development",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to economic development.",
+            "Apply economic development to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce economic development with a short case, calculation or data set.",
+            "Ask learners to compare options related to economic development and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about economic development?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "IGCSE",
+          "syllabusReference": "5",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/596945-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              21
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "6",
+          "name": "International trade and globalisation",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to international trade and globalisation.",
+            "Apply international trade and globalisation to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce international trade and globalisation with a short case, calculation or data set.",
+            "Ask learners to compare options related to international trade and globalisation and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about international trade and globalisation?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "IGCSE",
+          "syllabusReference": "6",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/596945-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              22
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    }
+  ]
+}

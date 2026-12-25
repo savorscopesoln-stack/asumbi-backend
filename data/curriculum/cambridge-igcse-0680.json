@@ -1,0 +1,349 @@
+{
+  "key": "cambridge-igcse-0680",
+  "system": "cambridge",
+  "grade": null,
+  "level": "IGCSE",
+  "band": "international",
+  "category": "IGCSE",
+  "subject": "Environmental Management",
+  "syllabusCode": "0680",
+  "lessonsPerWeek": null,
+  "lessonMinutes": null,
+  "edition": "Cambridge IGCSE 0680 syllabus (2022–2024; archived)",
+  "source": "Cambridge International syllabus",
+  "sourceUrl": "https://www.cambridgeinternational.org/Images/557023-2022-2024-syllabus.pdf",
+  "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0680_y22-24_sy.pdf",
+  "driveUrl": "https://drive.google.com/file/d/1QUdhfNSnzyOoP2akdDTUipfq8QR3yOA0/view?usp=drivesdk",
+  "sourceType": "alternate mirror",
+  "sourceFilename": "Environmental-Management-2022-2024.pdf",
+  "sourceNote": "Historical Cambridge syllabus edition. Topic headings and assessment summaries are taken from the supplied syllabus; teaching prompts are original suggestions. One lesson per topic is an editable planning placeholder, not an official allocation. The syllabus does not prescribe a weekly timetable. Verify current requirements before examination use. The original Cambridge URL returned 404; a same-edition public mirror copy is archived.",
+  "status": "historical",
+  "built": "cambridge-igcse-2026-12-25",
+  "assessmentObjectives": [
+    "AO1 Knowledge and understanding",
+    "AO2 Information handling and analysis",
+    "AO3 Investigation skills and making judgements"
+  ],
+  "assessmentOverview": {
+    "page": 8,
+    "items": [
+      "Paper 1: Theory – 1 h 45 min; 80 marks; 50%.",
+      "Paper 2: Management in context – 1 h 45 min; 80 marks; 50%."
+    ]
+  },
+  "strands": [
+    {
+      "no": "1",
+      "name": "Subject content",
+      "scope": "IGCSE",
+      "subs": [
+        {
+          "no": "1",
+          "name": "Rocks and minerals and their exploitation",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for rocks and minerals and their exploitation.",
+            "Use evidence, a model, diagram or data to explain rocks and minerals and their exploitation."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce rocks and minerals and their exploitation.",
+            "Ask learners to explain and evaluate a claim about rocks and minerals and their exploitation using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of rocks and minerals and their exploitation?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "1",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557023-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0680_y22-24_sy.pdf",
+            "pages": [
+              11
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "2",
+          "name": "Energy and the environment",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for energy and the environment.",
+            "Use evidence, a model, diagram or data to explain energy and the environment."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce energy and the environment.",
+            "Ask learners to explain and evaluate a claim about energy and the environment using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of energy and the environment?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "2",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557023-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0680_y22-24_sy.pdf",
+            "pages": [
+              13
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "3",
+          "name": "Agriculture and the environment",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for agriculture and the environment.",
+            "Use evidence, a model, diagram or data to explain agriculture and the environment."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce agriculture and the environment.",
+            "Ask learners to explain and evaluate a claim about agriculture and the environment using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of agriculture and the environment?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "3",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557023-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0680_y22-24_sy.pdf",
+            "pages": [
+              14
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "4",
+          "name": "Water and its management",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for water and its management.",
+            "Use evidence, a model, diagram or data to explain water and its management."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce water and its management.",
+            "Ask learners to explain and evaluate a claim about water and its management using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of water and its management?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "4",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557023-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0680_y22-24_sy.pdf",
+            "pages": [
+              16
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "5",
+          "name": "Oceans and fisheries",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for oceans and fisheries.",
+            "Use evidence, a model, diagram or data to explain oceans and fisheries."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce oceans and fisheries.",
+            "Ask learners to explain and evaluate a claim about oceans and fisheries using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of oceans and fisheries?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "5",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557023-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0680_y22-24_sy.pdf",
+            "pages": [
+              19
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "6",
+          "name": "Managing natural hazards",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for managing natural hazards.",
+            "Use evidence, a model, diagram or data to explain managing natural hazards."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce managing natural hazards.",
+            "Ask learners to explain and evaluate a claim about managing natural hazards using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of managing natural hazards?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "6",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557023-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0680_y22-24_sy.pdf",
+            "pages": [
+              20
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "7",
+          "name": "The atmosphere and human activities",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for the atmosphere and human activities.",
+            "Use evidence, a model, diagram or data to explain the atmosphere and human activities."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce the atmosphere and human activities.",
+            "Ask learners to explain and evaluate a claim about the atmosphere and human activities using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of the atmosphere and human activities?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "7",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557023-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0680_y22-24_sy.pdf",
+            "pages": [
+              22
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "8",
+          "name": "Human population",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for human population.",
+            "Use evidence, a model, diagram or data to explain human population."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce human population.",
+            "Ask learners to explain and evaluate a claim about human population using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of human population?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "8",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557023-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0680_y22-24_sy.pdf",
+            "pages": [
+              23
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "9",
+          "name": "Natural ecosystems and human activities",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for natural ecosystems and human activities.",
+            "Use evidence, a model, diagram or data to explain natural ecosystems and human activities."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce natural ecosystems and human activities.",
+            "Ask learners to explain and evaluate a claim about natural ecosystems and human activities using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of natural ecosystems and human activities?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "9",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557023-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0680_y22-24_sy.pdf",
+            "pages": [
+              24
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    }
+  ]
+}

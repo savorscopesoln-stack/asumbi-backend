@@ -1,0 +1,883 @@
+{
+  "key": "cambridge-igcse-0457",
+  "system": "cambridge",
+  "grade": null,
+  "level": "IGCSE",
+  "band": "international",
+  "category": "IGCSE",
+  "subject": "Global Perspectives",
+  "syllabusCode": "0457",
+  "lessonsPerWeek": null,
+  "lessonMinutes": null,
+  "edition": "Cambridge IGCSE 0457 syllabus (2022–2024; archived)",
+  "source": "Cambridge International syllabus",
+  "sourceUrl": "https://www.cambridgeinternational.org/Images/555760-2022-2024-syllabus.pdf",
+  "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0457_y22-24_sy.pdf",
+  "driveUrl": "https://drive.google.com/file/d/1uANZOcpOEoNRYBiDaTtccZfjEyxqTa0w/view?usp=drivesdk",
+  "sourceType": "alternate mirror",
+  "sourceFilename": "Global-Perspectives-2022-2024.pdf",
+  "sourceNote": "Historical Cambridge syllabus edition. Topic headings and assessment summaries are taken from the supplied syllabus; teaching prompts are original suggestions. One lesson per topic is an editable planning placeholder, not an official allocation. The syllabus does not prescribe a weekly timetable. Verify current requirements before examination use. Topic choices differ by component. The syllabus assesses skills rather than factual knowledge of the topics; check component-specific requirements. The original Cambridge URL returned 404; a same-edition public mirror copy is archived.",
+  "status": "historical",
+  "built": "cambridge-igcse-2026-12-25",
+  "assessmentObjectives": [
+    "AO1 Research, analysis and evaluation",
+    "AO2 Reflection",
+    "AO3 Communication and collaboration"
+  ],
+  "assessmentOverview": {
+    "page": 9,
+    "items": [
+      "Component 1: Written Examination – 1 h 15 min; 70 marks; 35%.",
+      "Component 2: Individual Report – 60 marks; 30%; 1,500–2,000 words.",
+      "Component 3: Team Project – 70 marks; 35%; includes team and personal elements."
+    ]
+  },
+  "strands": [
+    {
+      "no": "1",
+      "name": "Component 1 – Written Examination",
+      "scope": "IGCSE",
+      "subs": [
+        {
+          "no": "C1.1",
+          "name": "Demographic change",
+          "lessons": 1,
+          "slo": [
+            "Evaluate perspectives and evidence related to demographic change.",
+            "Develop and justify a reasoned response to an issue related to demographic change."
+          ],
+          "exp": [
+            "Compare two perspectives on demographic change and identify claims, evidence and assumptions.",
+            "Learners design a research question or collaborative action related to demographic change and reflect on it."
+          ],
+          "kiq": [
+            "Whose perspective is missing from a discussion of demographic change?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected contrasting sources; research and citation checklist.",
+          "assessment": "Evidence map; source evaluation; justified response or reflection.",
+          "scope": "IGCSE",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/555760-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0457_y22-24_sy.pdf",
+            "pages": [
+              12
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          },
+          "syllabusFocus": [
+            "Component 1 topic option. The syllabus assesses skills, not factual knowledge of the topic."
+          ]
+        },
+        {
+          "no": "C1.2",
+          "name": "Education for all",
+          "lessons": 1,
+          "slo": [
+            "Evaluate perspectives and evidence related to education for all.",
+            "Develop and justify a reasoned response to an issue related to education for all."
+          ],
+          "exp": [
+            "Compare two perspectives on education for all and identify claims, evidence and assumptions.",
+            "Learners design a research question or collaborative action related to education for all and reflect on it."
+          ],
+          "kiq": [
+            "Whose perspective is missing from a discussion of education for all?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected contrasting sources; research and citation checklist.",
+          "assessment": "Evidence map; source evaluation; justified response or reflection.",
+          "scope": "IGCSE",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/555760-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0457_y22-24_sy.pdf",
+            "pages": [
+              12
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "C1.3",
+          "name": "Employment",
+          "lessons": 1,
+          "slo": [
+            "Evaluate perspectives and evidence related to employment.",
+            "Develop and justify a reasoned response to an issue related to employment."
+          ],
+          "exp": [
+            "Compare two perspectives on employment and identify claims, evidence and assumptions.",
+            "Learners design a research question or collaborative action related to employment and reflect on it."
+          ],
+          "kiq": [
+            "Whose perspective is missing from a discussion of employment?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected contrasting sources; research and citation checklist.",
+          "assessment": "Evidence map; source evaluation; justified response or reflection.",
+          "scope": "IGCSE",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/555760-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0457_y22-24_sy.pdf",
+            "pages": [
+              12
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "C1.4",
+          "name": "Fuel and energy",
+          "lessons": 1,
+          "slo": [
+            "Evaluate perspectives and evidence related to fuel and energy.",
+            "Develop and justify a reasoned response to an issue related to fuel and energy."
+          ],
+          "exp": [
+            "Compare two perspectives on fuel and energy and identify claims, evidence and assumptions.",
+            "Learners design a research question or collaborative action related to fuel and energy and reflect on it."
+          ],
+          "kiq": [
+            "Whose perspective is missing from a discussion of fuel and energy?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected contrasting sources; research and citation checklist.",
+          "assessment": "Evidence map; source evaluation; justified response or reflection.",
+          "scope": "IGCSE",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/555760-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0457_y22-24_sy.pdf",
+            "pages": [
+              12
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "C1.5",
+          "name": "Globalisation",
+          "lessons": 1,
+          "slo": [
+            "Evaluate perspectives and evidence related to globalisation.",
+            "Develop and justify a reasoned response to an issue related to globalisation."
+          ],
+          "exp": [
+            "Compare two perspectives on globalisation and identify claims, evidence and assumptions.",
+            "Learners design a research question or collaborative action related to globalisation and reflect on it."
+          ],
+          "kiq": [
+            "Whose perspective is missing from a discussion of globalisation?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected contrasting sources; research and citation checklist.",
+          "assessment": "Evidence map; source evaluation; justified response or reflection.",
+          "scope": "IGCSE",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/555760-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0457_y22-24_sy.pdf",
+            "pages": [
+              12
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "C1.6",
+          "name": "Law and criminality",
+          "lessons": 1,
+          "slo": [
+            "Evaluate perspectives and evidence related to law and criminality.",
+            "Develop and justify a reasoned response to an issue related to law and criminality."
+          ],
+          "exp": [
+            "Compare two perspectives on law and criminality and identify claims, evidence and assumptions.",
+            "Learners design a research question or collaborative action related to law and criminality and reflect on it."
+          ],
+          "kiq": [
+            "Whose perspective is missing from a discussion of law and criminality?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected contrasting sources; research and citation checklist.",
+          "assessment": "Evidence map; source evaluation; justified response or reflection.",
+          "scope": "IGCSE",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/555760-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0457_y22-24_sy.pdf",
+            "pages": [
+              12
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "C1.7",
+          "name": "Migration",
+          "lessons": 1,
+          "slo": [
+            "Evaluate perspectives and evidence related to migration.",
+            "Develop and justify a reasoned response to an issue related to migration."
+          ],
+          "exp": [
+            "Compare two perspectives on migration and identify claims, evidence and assumptions.",
+            "Learners design a research question or collaborative action related to migration and reflect on it."
+          ],
+          "kiq": [
+            "Whose perspective is missing from a discussion of migration?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected contrasting sources; research and citation checklist.",
+          "assessment": "Evidence map; source evaluation; justified response or reflection.",
+          "scope": "IGCSE",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/555760-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0457_y22-24_sy.pdf",
+            "pages": [
+              12
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "C1.8",
+          "name": "Transport systems",
+          "lessons": 1,
+          "slo": [
+            "Evaluate perspectives and evidence related to transport systems.",
+            "Develop and justify a reasoned response to an issue related to transport systems."
+          ],
+          "exp": [
+            "Compare two perspectives on transport systems and identify claims, evidence and assumptions.",
+            "Learners design a research question or collaborative action related to transport systems and reflect on it."
+          ],
+          "kiq": [
+            "Whose perspective is missing from a discussion of transport systems?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected contrasting sources; research and citation checklist.",
+          "assessment": "Evidence map; source evaluation; justified response or reflection.",
+          "scope": "IGCSE",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/555760-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0457_y22-24_sy.pdf",
+            "pages": [
+              12
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    },
+    {
+      "no": "2",
+      "name": "Component 2 – Individual Report",
+      "scope": "IGCSE",
+      "subs": [
+        {
+          "no": "C2.1",
+          "name": "Belief systems",
+          "lessons": 1,
+          "slo": [
+            "Evaluate perspectives and evidence related to belief systems.",
+            "Develop and justify a reasoned response to an issue related to belief systems."
+          ],
+          "exp": [
+            "Compare two perspectives on belief systems and identify claims, evidence and assumptions.",
+            "Learners design a research question or collaborative action related to belief systems and reflect on it."
+          ],
+          "kiq": [
+            "Whose perspective is missing from a discussion of belief systems?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected contrasting sources; research and citation checklist.",
+          "assessment": "Evidence map; source evaluation; justified response or reflection.",
+          "scope": "IGCSE",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/555760-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0457_y22-24_sy.pdf",
+            "pages": [
+              12
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          },
+          "syllabusFocus": [
+            "Component 2 topic option. Candidates choose a topic and devise their own global research question."
+          ]
+        },
+        {
+          "no": "C2.2",
+          "name": "Biodiversity and ecosystem loss",
+          "lessons": 1,
+          "slo": [
+            "Evaluate perspectives and evidence related to biodiversity and ecosystem loss.",
+            "Develop and justify a reasoned response to an issue related to biodiversity and ecosystem loss."
+          ],
+          "exp": [
+            "Compare two perspectives on biodiversity and ecosystem loss and identify claims, evidence and assumptions.",
+            "Learners design a research question or collaborative action related to biodiversity and ecosystem loss and reflect on it."
+          ],
+          "kiq": [
+            "Whose perspective is missing from a discussion of biodiversity and ecosystem loss?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected contrasting sources; research and citation checklist.",
+          "assessment": "Evidence map; source evaluation; justified response or reflection.",
+          "scope": "IGCSE",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/555760-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0457_y22-24_sy.pdf",
+            "pages": [
+              12
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "C2.3",
+          "name": "Changing communities",
+          "lessons": 1,
+          "slo": [
+            "Evaluate perspectives and evidence related to changing communities.",
+            "Develop and justify a reasoned response to an issue related to changing communities."
+          ],
+          "exp": [
+            "Compare two perspectives on changing communities and identify claims, evidence and assumptions.",
+            "Learners design a research question or collaborative action related to changing communities and reflect on it."
+          ],
+          "kiq": [
+            "Whose perspective is missing from a discussion of changing communities?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected contrasting sources; research and citation checklist.",
+          "assessment": "Evidence map; source evaluation; justified response or reflection.",
+          "scope": "IGCSE",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/555760-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0457_y22-24_sy.pdf",
+            "pages": [
+              12
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "C2.4",
+          "name": "Digital world",
+          "lessons": 1,
+          "slo": [
+            "Evaluate perspectives and evidence related to digital world.",
+            "Develop and justify a reasoned response to an issue related to digital world."
+          ],
+          "exp": [
+            "Compare two perspectives on digital world and identify claims, evidence and assumptions.",
+            "Learners design a research question or collaborative action related to digital world and reflect on it."
+          ],
+          "kiq": [
+            "Whose perspective is missing from a discussion of digital world?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected contrasting sources; research and citation checklist.",
+          "assessment": "Evidence map; source evaluation; justified response or reflection.",
+          "scope": "IGCSE",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/555760-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0457_y22-24_sy.pdf",
+            "pages": [
+              12
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "C2.5",
+          "name": "Family",
+          "lessons": 1,
+          "slo": [
+            "Evaluate perspectives and evidence related to family.",
+            "Develop and justify a reasoned response to an issue related to family."
+          ],
+          "exp": [
+            "Compare two perspectives on family and identify claims, evidence and assumptions.",
+            "Learners design a research question or collaborative action related to family and reflect on it."
+          ],
+          "kiq": [
+            "Whose perspective is missing from a discussion of family?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected contrasting sources; research and citation checklist.",
+          "assessment": "Evidence map; source evaluation; justified response or reflection.",
+          "scope": "IGCSE",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/555760-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0457_y22-24_sy.pdf",
+            "pages": [
+              12
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "C2.6",
+          "name": "Humans and other species",
+          "lessons": 1,
+          "slo": [
+            "Evaluate perspectives and evidence related to humans and other species.",
+            "Develop and justify a reasoned response to an issue related to humans and other species."
+          ],
+          "exp": [
+            "Compare two perspectives on humans and other species and identify claims, evidence and assumptions.",
+            "Learners design a research question or collaborative action related to humans and other species and reflect on it."
+          ],
+          "kiq": [
+            "Whose perspective is missing from a discussion of humans and other species?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected contrasting sources; research and citation checklist.",
+          "assessment": "Evidence map; source evaluation; justified response or reflection.",
+          "scope": "IGCSE",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/555760-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0457_y22-24_sy.pdf",
+            "pages": [
+              12
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "C2.7",
+          "name": "Sustainable living",
+          "lessons": 1,
+          "slo": [
+            "Evaluate perspectives and evidence related to sustainable living.",
+            "Develop and justify a reasoned response to an issue related to sustainable living."
+          ],
+          "exp": [
+            "Compare two perspectives on sustainable living and identify claims, evidence and assumptions.",
+            "Learners design a research question or collaborative action related to sustainable living and reflect on it."
+          ],
+          "kiq": [
+            "Whose perspective is missing from a discussion of sustainable living?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected contrasting sources; research and citation checklist.",
+          "assessment": "Evidence map; source evaluation; justified response or reflection.",
+          "scope": "IGCSE",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/555760-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0457_y22-24_sy.pdf",
+            "pages": [
+              12
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "C2.8",
+          "name": "Trade and aid",
+          "lessons": 1,
+          "slo": [
+            "Evaluate perspectives and evidence related to trade and aid.",
+            "Develop and justify a reasoned response to an issue related to trade and aid."
+          ],
+          "exp": [
+            "Compare two perspectives on trade and aid and identify claims, evidence and assumptions.",
+            "Learners design a research question or collaborative action related to trade and aid and reflect on it."
+          ],
+          "kiq": [
+            "Whose perspective is missing from a discussion of trade and aid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected contrasting sources; research and citation checklist.",
+          "assessment": "Evidence map; source evaluation; justified response or reflection.",
+          "scope": "IGCSE",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/555760-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0457_y22-24_sy.pdf",
+            "pages": [
+              12
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    },
+    {
+      "no": "3",
+      "name": "Component 3 – Team Project",
+      "scope": "IGCSE",
+      "subs": [
+        {
+          "no": "C3.1",
+          "name": "Conflict and peace",
+          "lessons": 1,
+          "slo": [
+            "Evaluate perspectives and evidence related to conflict and peace.",
+            "Develop and justify a reasoned response to an issue related to conflict and peace."
+          ],
+          "exp": [
+            "Compare two perspectives on conflict and peace and identify claims, evidence and assumptions.",
+            "Learners design a research question or collaborative action related to conflict and peace and reflect on it."
+          ],
+          "kiq": [
+            "Whose perspective is missing from a discussion of conflict and peace?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected contrasting sources; research and citation checklist.",
+          "assessment": "Evidence map; source evaluation; justified response or reflection.",
+          "scope": "IGCSE",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/555760-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0457_y22-24_sy.pdf",
+            "pages": [
+              12
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          },
+          "syllabusFocus": [
+            "Component 3 topic option. Teams select an aspect of a topic and undertake a collaborative project."
+          ]
+        },
+        {
+          "no": "C3.2",
+          "name": "Disease and health",
+          "lessons": 1,
+          "slo": [
+            "Evaluate perspectives and evidence related to disease and health.",
+            "Develop and justify a reasoned response to an issue related to disease and health."
+          ],
+          "exp": [
+            "Compare two perspectives on disease and health and identify claims, evidence and assumptions.",
+            "Learners design a research question or collaborative action related to disease and health and reflect on it."
+          ],
+          "kiq": [
+            "Whose perspective is missing from a discussion of disease and health?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected contrasting sources; research and citation checklist.",
+          "assessment": "Evidence map; source evaluation; justified response or reflection.",
+          "scope": "IGCSE",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/555760-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0457_y22-24_sy.pdf",
+            "pages": [
+              12
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "C3.3",
+          "name": "Human rights",
+          "lessons": 1,
+          "slo": [
+            "Evaluate perspectives and evidence related to human rights.",
+            "Develop and justify a reasoned response to an issue related to human rights."
+          ],
+          "exp": [
+            "Compare two perspectives on human rights and identify claims, evidence and assumptions.",
+            "Learners design a research question or collaborative action related to human rights and reflect on it."
+          ],
+          "kiq": [
+            "Whose perspective is missing from a discussion of human rights?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected contrasting sources; research and citation checklist.",
+          "assessment": "Evidence map; source evaluation; justified response or reflection.",
+          "scope": "IGCSE",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/555760-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0457_y22-24_sy.pdf",
+            "pages": [
+              12
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "C3.4",
+          "name": "Language and communication",
+          "lessons": 1,
+          "slo": [
+            "Evaluate perspectives and evidence related to language and communication.",
+            "Develop and justify a reasoned response to an issue related to language and communication."
+          ],
+          "exp": [
+            "Compare two perspectives on language and communication and identify claims, evidence and assumptions.",
+            "Learners design a research question or collaborative action related to language and communication and reflect on it."
+          ],
+          "kiq": [
+            "Whose perspective is missing from a discussion of language and communication?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected contrasting sources; research and citation checklist.",
+          "assessment": "Evidence map; source evaluation; justified response or reflection.",
+          "scope": "IGCSE",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/555760-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0457_y22-24_sy.pdf",
+            "pages": [
+              12
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "C3.5",
+          "name": "Poverty and inequality",
+          "lessons": 1,
+          "slo": [
+            "Evaluate perspectives and evidence related to poverty and inequality.",
+            "Develop and justify a reasoned response to an issue related to poverty and inequality."
+          ],
+          "exp": [
+            "Compare two perspectives on poverty and inequality and identify claims, evidence and assumptions.",
+            "Learners design a research question or collaborative action related to poverty and inequality and reflect on it."
+          ],
+          "kiq": [
+            "Whose perspective is missing from a discussion of poverty and inequality?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected contrasting sources; research and citation checklist.",
+          "assessment": "Evidence map; source evaluation; justified response or reflection.",
+          "scope": "IGCSE",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/555760-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0457_y22-24_sy.pdf",
+            "pages": [
+              12
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "C3.6",
+          "name": "Sport and recreation",
+          "lessons": 1,
+          "slo": [
+            "Evaluate perspectives and evidence related to sport and recreation.",
+            "Develop and justify a reasoned response to an issue related to sport and recreation."
+          ],
+          "exp": [
+            "Compare two perspectives on sport and recreation and identify claims, evidence and assumptions.",
+            "Learners design a research question or collaborative action related to sport and recreation and reflect on it."
+          ],
+          "kiq": [
+            "Whose perspective is missing from a discussion of sport and recreation?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected contrasting sources; research and citation checklist.",
+          "assessment": "Evidence map; source evaluation; justified response or reflection.",
+          "scope": "IGCSE",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/555760-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0457_y22-24_sy.pdf",
+            "pages": [
+              12
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "C3.7",
+          "name": "Tradition, culture and identity",
+          "lessons": 1,
+          "slo": [
+            "Evaluate perspectives and evidence related to tradition, culture and identity.",
+            "Develop and justify a reasoned response to an issue related to tradition, culture and identity."
+          ],
+          "exp": [
+            "Compare two perspectives on tradition, culture and identity and identify claims, evidence and assumptions.",
+            "Learners design a research question or collaborative action related to tradition, culture and identity and reflect on it."
+          ],
+          "kiq": [
+            "Whose perspective is missing from a discussion of tradition, culture and identity?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected contrasting sources; research and citation checklist.",
+          "assessment": "Evidence map; source evaluation; justified response or reflection.",
+          "scope": "IGCSE",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/555760-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0457_y22-24_sy.pdf",
+            "pages": [
+              12
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "C3.8",
+          "name": "Water, food and agriculture",
+          "lessons": 1,
+          "slo": [
+            "Evaluate perspectives and evidence related to water, food and agriculture.",
+            "Develop and justify a reasoned response to an issue related to water, food and agriculture."
+          ],
+          "exp": [
+            "Compare two perspectives on water, food and agriculture and identify claims, evidence and assumptions.",
+            "Learners design a research question or collaborative action related to water, food and agriculture and reflect on it."
+          ],
+          "kiq": [
+            "Whose perspective is missing from a discussion of water, food and agriculture?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected contrasting sources; research and citation checklist.",
+          "assessment": "Evidence map; source evaluation; justified response or reflection.",
+          "scope": "IGCSE",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/555760-2022-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0457_y22-24_sy.pdf",
+            "pages": [
+              12
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    }
+  ]
+}

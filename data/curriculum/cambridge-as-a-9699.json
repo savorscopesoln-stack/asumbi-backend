@@ -1,0 +1,488 @@
+{
+  "key": "cambridge-as-a-9699",
+  "system": "cambridge",
+  "grade": null,
+  "level": "AS and A Level",
+  "band": "international",
+  "category": "AS and A Level",
+  "subject": "Sociology",
+  "syllabusCode": "9699",
+  "lessonsPerWeek": null,
+  "lessonMinutes": null,
+  "edition": "Cambridge AS and A Level 9699 syllabus (2021–2023; archived)",
+  "source": "Cambridge International syllabus",
+  "sourceUrl": "https://www.cambridgeinternational.org/Images/502972-2021-2023-syllabus.pdf",
+  "mirrorUrl": null,
+  "driveUrl": "https://drive.google.com/file/d/1e2KBx2d-SSWitC_YZjNzGw_OfPSoiYRk/view?usp=drivesdk",
+  "sourceType": "Cambridge (original link)",
+  "sourceFilename": "Sociology-2021-2023.pdf",
+  "sourceNote": "Historical Cambridge syllabus edition. Topic headings and assessment summaries are taken from the supplied syllabus; teaching prompts are original suggestions. One lesson per topic is an editable planning placeholder, not an official allocation. The syllabus does not prescribe a weekly timetable. Verify current requirements before examination use. A Level candidates study Paper 3 and at least two of the three topic areas for Paper 4 (Globalisation, Media and Religion).",
+  "status": "historical",
+  "built": "cambridge-igcse-2026-12-25",
+  "assessmentObjectives": [
+    "AO1 Knowledge and understanding",
+    "AO2 Interpretation and application",
+    "AO3 Analysis and evaluation"
+  ],
+  "assessmentOverview": {
+    "page": 11,
+    "items": [
+      "Paper 1: Socialisation, identity and methods of research – 1 h 30 min; 60 marks; 50% AS / 25% A.",
+      "Paper 2: The Family – 1 h 30 min; 60 marks; 50% AS / 25% A.",
+      "Paper 3: Education – 1 h 15 min; 50 marks; 20% A.",
+      "Paper 4: Globalisation, Media and Religion – 1 h 45 min; 70 marks; 30% A."
+    ]
+  },
+  "strands": [
+    {
+      "no": "1",
+      "name": "Paper 1 – Socialisation, identity and methods of research",
+      "scope": "AS Level",
+      "subs": [
+        {
+          "no": "1",
+          "name": "Socialisation and the creation of social identity",
+          "lessons": 1,
+          "slo": [
+            "Explain sociological concepts and evidence related to socialisation and the creation of social identity.",
+            "Compare perspectives and evaluate claims about socialisation and the creation of social identity."
+          ],
+          "exp": [
+            "Compare two sociological perspectives on socialisation and the creation of social identity using a short case or evidence set.",
+            "Learners plan and evaluate an argument about socialisation and the creation of social identity using relevant evidence."
+          ],
+          "kiq": [
+            "How convincing is a sociological explanation of socialisation and the creation of social identity?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected studies and evidence; comparison chart.",
+          "assessment": "Concept check; evidence-based paragraph; evaluation of a perspective.",
+          "scope": "AS Level",
+          "syllabusReference": "1",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/502972-2021-2023-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              15
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "2",
+          "name": "Methods of research",
+          "lessons": 1,
+          "slo": [
+            "Explain sociological concepts and evidence related to methods of research.",
+            "Compare perspectives and evaluate claims about methods of research."
+          ],
+          "exp": [
+            "Compare two sociological perspectives on methods of research using a short case or evidence set.",
+            "Learners plan and evaluate an argument about methods of research using relevant evidence."
+          ],
+          "kiq": [
+            "How convincing is a sociological explanation of methods of research?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected studies and evidence; comparison chart.",
+          "assessment": "Concept check; evidence-based paragraph; evaluation of a perspective.",
+          "scope": "AS Level",
+          "syllabusReference": "2",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/502972-2021-2023-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              16
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    },
+    {
+      "no": "2",
+      "name": "Paper 2 – The Family",
+      "scope": "AS Level",
+      "subs": [
+        {
+          "no": "3",
+          "name": "Theories of the family and social change",
+          "lessons": 1,
+          "slo": [
+            "Explain sociological concepts and evidence related to theories of the family and social change.",
+            "Compare perspectives and evaluate claims about theories of the family and social change."
+          ],
+          "exp": [
+            "Compare two sociological perspectives on theories of the family and social change using a short case or evidence set.",
+            "Learners plan and evaluate an argument about theories of the family and social change using relevant evidence."
+          ],
+          "kiq": [
+            "How convincing is a sociological explanation of theories of the family and social change?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected studies and evidence; comparison chart.",
+          "assessment": "Concept check; evidence-based paragraph; evaluation of a perspective.",
+          "scope": "AS Level",
+          "syllabusReference": "3",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/502972-2021-2023-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              17
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "4",
+          "name": "Family roles and changing relationships",
+          "lessons": 1,
+          "slo": [
+            "Explain sociological concepts and evidence related to family roles and changing relationships.",
+            "Compare perspectives and evaluate claims about family roles and changing relationships."
+          ],
+          "exp": [
+            "Compare two sociological perspectives on family roles and changing relationships using a short case or evidence set.",
+            "Learners plan and evaluate an argument about family roles and changing relationships using relevant evidence."
+          ],
+          "kiq": [
+            "How convincing is a sociological explanation of family roles and changing relationships?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected studies and evidence; comparison chart.",
+          "assessment": "Concept check; evidence-based paragraph; evaluation of a perspective.",
+          "scope": "AS Level",
+          "syllabusReference": "4",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/502972-2021-2023-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              17
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        }
+      ]
+    },
+    {
+      "no": "3",
+      "name": "Paper 3 – Education",
+      "scope": "A Level",
+      "subs": [
+        {
+          "no": "5",
+          "name": "Education and society",
+          "lessons": 1,
+          "slo": [
+            "Explain sociological concepts and evidence related to education and society.",
+            "Compare perspectives and evaluate claims about education and society."
+          ],
+          "exp": [
+            "Compare two sociological perspectives on education and society using a short case or evidence set.",
+            "Learners plan and evaluate an argument about education and society using relevant evidence."
+          ],
+          "kiq": [
+            "How convincing is a sociological explanation of education and society?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected studies and evidence; comparison chart.",
+          "assessment": "Concept check; evidence-based paragraph; evaluation of a perspective.",
+          "scope": "A Level",
+          "syllabusReference": "5",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/502972-2021-2023-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              18
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "6",
+          "name": "Education and inequality",
+          "lessons": 1,
+          "slo": [
+            "Explain sociological concepts and evidence related to education and inequality.",
+            "Compare perspectives and evaluate claims about education and inequality."
+          ],
+          "exp": [
+            "Compare two sociological perspectives on education and inequality using a short case or evidence set.",
+            "Learners plan and evaluate an argument about education and inequality using relevant evidence."
+          ],
+          "kiq": [
+            "How convincing is a sociological explanation of education and inequality?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected studies and evidence; comparison chart.",
+          "assessment": "Concept check; evidence-based paragraph; evaluation of a perspective.",
+          "scope": "A Level",
+          "syllabusReference": "6",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/502972-2021-2023-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              18
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        }
+      ]
+    },
+    {
+      "no": "4",
+      "name": "Paper 4 – Globalisation",
+      "scope": "A Level",
+      "subs": [
+        {
+          "no": "7",
+          "name": "Key debates, concepts and perspectives",
+          "lessons": 1,
+          "slo": [
+            "Explain sociological concepts and evidence related to key debates, concepts and perspectives.",
+            "Compare perspectives and evaluate claims about key debates, concepts and perspectives."
+          ],
+          "exp": [
+            "Compare two sociological perspectives on key debates, concepts and perspectives using a short case or evidence set.",
+            "Learners plan and evaluate an argument about key debates, concepts and perspectives using relevant evidence."
+          ],
+          "kiq": [
+            "How convincing is a sociological explanation of key debates, concepts and perspectives?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected studies and evidence; comparison chart.",
+          "assessment": "Concept check; evidence-based paragraph; evaluation of a perspective.",
+          "scope": "A Level",
+          "syllabusReference": "7",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/502972-2021-2023-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              19
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "8",
+          "name": "Contemporary issues",
+          "lessons": 1,
+          "slo": [
+            "Explain sociological concepts and evidence related to contemporary issues.",
+            "Compare perspectives and evaluate claims about contemporary issues."
+          ],
+          "exp": [
+            "Compare two sociological perspectives on contemporary issues using a short case or evidence set.",
+            "Learners plan and evaluate an argument about contemporary issues using relevant evidence."
+          ],
+          "kiq": [
+            "How convincing is a sociological explanation of contemporary issues?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected studies and evidence; comparison chart.",
+          "assessment": "Concept check; evidence-based paragraph; evaluation of a perspective.",
+          "scope": "A Level",
+          "syllabusReference": "8",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/502972-2021-2023-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              20
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    },
+    {
+      "no": "5",
+      "name": "Paper 4 – Media",
+      "scope": "A Level",
+      "subs": [
+        {
+          "no": "9",
+          "name": "Ownership and control of media",
+          "lessons": 1,
+          "slo": [
+            "Explain sociological concepts and evidence related to ownership and control of media.",
+            "Compare perspectives and evaluate claims about ownership and control of media."
+          ],
+          "exp": [
+            "Compare two sociological perspectives on ownership and control of media using a short case or evidence set.",
+            "Learners plan and evaluate an argument about ownership and control of media using relevant evidence."
+          ],
+          "kiq": [
+            "How convincing is a sociological explanation of ownership and control of media?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected studies and evidence; comparison chart.",
+          "assessment": "Concept check; evidence-based paragraph; evaluation of a perspective.",
+          "scope": "A Level",
+          "syllabusReference": "9",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/502972-2021-2023-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              21
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "10",
+          "name": "Media representation and effects",
+          "lessons": 1,
+          "slo": [
+            "Explain sociological concepts and evidence related to media representation and effects.",
+            "Compare perspectives and evaluate claims about media representation and effects."
+          ],
+          "exp": [
+            "Compare two sociological perspectives on media representation and effects using a short case or evidence set.",
+            "Learners plan and evaluate an argument about media representation and effects using relevant evidence."
+          ],
+          "kiq": [
+            "How convincing is a sociological explanation of media representation and effects?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected studies and evidence; comparison chart.",
+          "assessment": "Concept check; evidence-based paragraph; evaluation of a perspective.",
+          "scope": "A Level",
+          "syllabusReference": "10",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/502972-2021-2023-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              22
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    },
+    {
+      "no": "6",
+      "name": "Paper 4 – Religion",
+      "scope": "A Level",
+      "subs": [
+        {
+          "no": "11",
+          "name": "Religion and social order",
+          "lessons": 1,
+          "slo": [
+            "Explain sociological concepts and evidence related to religion and social order.",
+            "Compare perspectives and evaluate claims about religion and social order."
+          ],
+          "exp": [
+            "Compare two sociological perspectives on religion and social order using a short case or evidence set.",
+            "Learners plan and evaluate an argument about religion and social order using relevant evidence."
+          ],
+          "kiq": [
+            "How convincing is a sociological explanation of religion and social order?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected studies and evidence; comparison chart.",
+          "assessment": "Concept check; evidence-based paragraph; evaluation of a perspective.",
+          "scope": "A Level",
+          "syllabusReference": "11",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/502972-2021-2023-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              22
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "12",
+          "name": "The influence of religion",
+          "lessons": 1,
+          "slo": [
+            "Explain sociological concepts and evidence related to the influence of religion.",
+            "Compare perspectives and evaluate claims about the influence of religion."
+          ],
+          "exp": [
+            "Compare two sociological perspectives on the influence of religion using a short case or evidence set.",
+            "Learners plan and evaluate an argument about the influence of religion using relevant evidence."
+          ],
+          "kiq": [
+            "How convincing is a sociological explanation of the influence of religion?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected studies and evidence; comparison chart.",
+          "assessment": "Concept check; evidence-based paragraph; evaluation of a perspective.",
+          "scope": "A Level",
+          "syllabusReference": "12",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/502972-2021-2023-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              23
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    }
+  ]
+}

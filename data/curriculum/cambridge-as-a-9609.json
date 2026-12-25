@@ -1,0 +1,1475 @@
+{
+  "key": "cambridge-as-a-9609",
+  "system": "cambridge",
+  "grade": null,
+  "level": "AS and A Level",
+  "band": "international",
+  "category": "AS and A Level",
+  "subject": "Business",
+  "syllabusCode": "9609",
+  "lessonsPerWeek": null,
+  "lessonMinutes": null,
+  "edition": "Cambridge AS and A Level 9609 syllabus (2022; archived)",
+  "source": "Cambridge International syllabus",
+  "sourceUrl": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+  "mirrorUrl": null,
+  "driveUrl": "https://drive.google.com/file/d/1275Lya5TePaifX642cd-IUflFt9kF9us/view?usp=drivesdk",
+  "sourceType": "Cambridge (original link)",
+  "sourceFilename": "Business-2022.pdf",
+  "sourceNote": "Historical Cambridge syllabus edition. Topic headings and assessment summaries are taken from the supplied syllabus; teaching prompts are original suggestions. One lesson per topic is an editable planning placeholder, not an official allocation. The syllabus does not prescribe a weekly timetable. Verify current requirements before examination use.",
+  "status": "historical",
+  "built": "cambridge-igcse-2026-12-25",
+  "assessmentObjectives": [
+    "AO1 Knowledge and understanding",
+    "AO2 Application",
+    "AO3 Analysis",
+    "AO4 Evaluation"
+  ],
+  "assessmentOverview": {
+    "page": 11,
+    "items": [
+      "Paper 1: Short answer and essay – 1 h 15 min; 40 marks; 40% AS / 20% A.",
+      "Paper 2: Data response – 1 h 30 min; 60 marks; 60% AS / 30% A.",
+      "Paper 3: Case study – 3 h; 100 marks; 50% A only."
+    ]
+  },
+  "strands": [
+    {
+      "no": "1",
+      "name": "AS Level – Business and its environment",
+      "scope": "AS Level",
+      "subs": [
+        {
+          "no": "AS1.1",
+          "name": "Enterprise",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to enterprise.",
+            "Apply enterprise to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce enterprise with a short case, calculation or data set.",
+            "Ask learners to compare options related to enterprise and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about enterprise?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "AS Level",
+          "syllabusReference": "1.1",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              16
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "AS1.2",
+          "name": "Business structure",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to business structure.",
+            "Apply business structure to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce business structure with a short case, calculation or data set.",
+            "Ask learners to compare options related to business structure and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about business structure?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "AS Level",
+          "syllabusReference": "1.2",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              17
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "AS1.3",
+          "name": "Size of business",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to size of business.",
+            "Apply size of business to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce size of business with a short case, calculation or data set.",
+            "Ask learners to compare options related to size of business and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about size of business?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "AS Level",
+          "syllabusReference": "1.3",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              17
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "AS1.4",
+          "name": "Business objectives",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to business objectives.",
+            "Apply business objectives to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce business objectives with a short case, calculation or data set.",
+            "Ask learners to compare options related to business objectives and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about business objectives?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "AS Level",
+          "syllabusReference": "1.4",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              17
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "AS1.5",
+          "name": "Stakeholders in a business",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to stakeholders in a business.",
+            "Apply stakeholders in a business to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce stakeholders in a business with a short case, calculation or data set.",
+            "Ask learners to compare options related to stakeholders in a business and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about stakeholders in a business?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "AS Level",
+          "syllabusReference": "1.5",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              18
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    },
+    {
+      "no": "2",
+      "name": "AS Level – People in organisations",
+      "scope": "AS Level",
+      "subs": [
+        {
+          "no": "AS2.1",
+          "name": "Management and leadership",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to management and leadership.",
+            "Apply management and leadership to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce management and leadership with a short case, calculation or data set.",
+            "Ask learners to compare options related to management and leadership and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about management and leadership?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "AS Level",
+          "syllabusReference": "2.1",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              18
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "AS2.2",
+          "name": "Motivation",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to motivation.",
+            "Apply motivation to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce motivation with a short case, calculation or data set.",
+            "Ask learners to compare options related to motivation and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about motivation?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "AS Level",
+          "syllabusReference": "2.2",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              19
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "AS2.3",
+          "name": "Human resource management",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to human resource management.",
+            "Apply human resource management to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce human resource management with a short case, calculation or data set.",
+            "Ask learners to compare options related to human resource management and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about human resource management?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "AS Level",
+          "syllabusReference": "2.3",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              19
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    },
+    {
+      "no": "3",
+      "name": "AS Level – Marketing",
+      "scope": "AS Level",
+      "subs": [
+        {
+          "no": "AS3.1",
+          "name": "What is marketing?",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to what is marketing.",
+            "Apply what is marketing to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce what is marketing with a short case, calculation or data set.",
+            "Ask learners to compare options related to what is marketing and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about what is marketing?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "AS Level",
+          "syllabusReference": "3.1",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              20
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "AS3.2",
+          "name": "Market research",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to market research.",
+            "Apply market research to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce market research with a short case, calculation or data set.",
+            "Ask learners to compare options related to market research and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about market research?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "AS Level",
+          "syllabusReference": "3.2",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              20
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "AS3.3",
+          "name": "The marketing mix",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to the marketing mix.",
+            "Apply the marketing mix to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce the marketing mix with a short case, calculation or data set.",
+            "Ask learners to compare options related to the marketing mix and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about the marketing mix?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "AS Level",
+          "syllabusReference": "3.3",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              21
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    },
+    {
+      "no": "4",
+      "name": "AS Level – Operations and project management",
+      "scope": "AS Level",
+      "subs": [
+        {
+          "no": "AS4.1",
+          "name": "The nature of operations",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to the nature of operations.",
+            "Apply the nature of operations to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce the nature of operations with a short case, calculation or data set.",
+            "Ask learners to compare options related to the nature of operations and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about the nature of operations?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "AS Level",
+          "syllabusReference": "4.1",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              22
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "AS4.2",
+          "name": "Operations planning",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to operations planning.",
+            "Apply operations planning to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce operations planning with a short case, calculation or data set.",
+            "Ask learners to compare options related to operations planning and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about operations planning?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "AS Level",
+          "syllabusReference": "4.2",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              22
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "AS4.3",
+          "name": "Inventory management",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to inventory management.",
+            "Apply inventory management to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce inventory management with a short case, calculation or data set.",
+            "Ask learners to compare options related to inventory management and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about inventory management?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "AS Level",
+          "syllabusReference": "4.3",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              23
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    },
+    {
+      "no": "5",
+      "name": "AS Level – Finance and accounting",
+      "scope": "AS Level",
+      "subs": [
+        {
+          "no": "AS5.1",
+          "name": "The need for business finance",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to the need for business finance.",
+            "Apply the need for business finance to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce the need for business finance with a short case, calculation or data set.",
+            "Ask learners to compare options related to the need for business finance and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about the need for business finance?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "AS Level",
+          "syllabusReference": "5.1",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              23
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "AS5.2",
+          "name": "Sources of finance",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to sources of finance.",
+            "Apply sources of finance to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce sources of finance with a short case, calculation or data set.",
+            "Ask learners to compare options related to sources of finance and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about sources of finance?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "AS Level",
+          "syllabusReference": "5.2",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              23
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "AS5.3",
+          "name": "Costs",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to costs.",
+            "Apply costs to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce costs with a short case, calculation or data set.",
+            "Ask learners to compare options related to costs and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about costs?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "AS Level",
+          "syllabusReference": "5.3",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              24
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "AS5.4",
+          "name": "Accounting fundamentals",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to accounting fundamentals.",
+            "Apply accounting fundamentals to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce accounting fundamentals with a short case, calculation or data set.",
+            "Ask learners to compare options related to accounting fundamentals and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about accounting fundamentals?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "AS Level",
+          "syllabusReference": "5.4",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              24
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "AS5.5",
+          "name": "Forecasting and managing cash flows",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to forecasting and managing cash flows.",
+            "Apply forecasting and managing cash flows to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce forecasting and managing cash flows with a short case, calculation or data set.",
+            "Ask learners to compare options related to forecasting and managing cash flows and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about forecasting and managing cash flows?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "AS Level",
+          "syllabusReference": "5.5",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              25
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    },
+    {
+      "no": "6",
+      "name": "A Level – Business and its environment",
+      "scope": "A Level",
+      "subs": [
+        {
+          "no": "AL1.2",
+          "name": "Business structure",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to business structure.",
+            "Apply business structure to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce business structure with a short case, calculation or data set.",
+            "Ask learners to compare options related to business structure and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about business structure?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "A Level",
+          "syllabusReference": "1.2",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              26
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "AL1.3",
+          "name": "Size of business",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to size of business.",
+            "Apply size of business to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce size of business with a short case, calculation or data set.",
+            "Ask learners to compare options related to size of business and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about size of business?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "A Level",
+          "syllabusReference": "1.3",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              26
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "AL1.6",
+          "name": "External influences on business activity",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to external influences on business activity.",
+            "Apply external influences on business activity to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce external influences on business activity with a short case, calculation or data set.",
+            "Ask learners to compare options related to external influences on business activity and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about external influences on business activity?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "A Level",
+          "syllabusReference": "1.6",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              27
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    },
+    {
+      "no": "7",
+      "name": "A Level – People in organisations",
+      "scope": "A Level",
+      "subs": [
+        {
+          "no": "AL2.3",
+          "name": "Human resource management",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to human resource management.",
+            "Apply human resource management to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce human resource management with a short case, calculation or data set.",
+            "Ask learners to compare options related to human resource management and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about human resource management?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "A Level",
+          "syllabusReference": "2.3",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              28
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "AL2.4",
+          "name": "Organisational structure",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to organisational structure.",
+            "Apply organisational structure to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce organisational structure with a short case, calculation or data set.",
+            "Ask learners to compare options related to organisational structure and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about organisational structure?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "A Level",
+          "syllabusReference": "2.4",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              29
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "AL2.5",
+          "name": "Business communication",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to business communication.",
+            "Apply business communication to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce business communication with a short case, calculation or data set.",
+            "Ask learners to compare options related to business communication and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about business communication?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "A Level",
+          "syllabusReference": "2.5",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              29
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    },
+    {
+      "no": "8",
+      "name": "A Level – Marketing",
+      "scope": "A Level",
+      "subs": [
+        {
+          "no": "AL3.4",
+          "name": "Marketing planning",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to marketing planning.",
+            "Apply marketing planning to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce marketing planning with a short case, calculation or data set.",
+            "Ask learners to compare options related to marketing planning and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about marketing planning?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "A Level",
+          "syllabusReference": "3.4",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              30
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "AL3.5",
+          "name": "Globalisation and international marketing",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to globalisation and international marketing.",
+            "Apply globalisation and international marketing to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce globalisation and international marketing with a short case, calculation or data set.",
+            "Ask learners to compare options related to globalisation and international marketing and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about globalisation and international marketing?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "A Level",
+          "syllabusReference": "3.5",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              30
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        }
+      ]
+    },
+    {
+      "no": "9",
+      "name": "A Level – Operations and project management",
+      "scope": "A Level",
+      "subs": [
+        {
+          "no": "AL4.2",
+          "name": "Operations planning",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to operations planning.",
+            "Apply operations planning to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce operations planning with a short case, calculation or data set.",
+            "Ask learners to compare options related to operations planning and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about operations planning?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "A Level",
+          "syllabusReference": "4.2",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              31
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "AL4.4",
+          "name": "Capacity utilisation",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to capacity utilisation.",
+            "Apply capacity utilisation to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce capacity utilisation with a short case, calculation or data set.",
+            "Ask learners to compare options related to capacity utilisation and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about capacity utilisation?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "A Level",
+          "syllabusReference": "4.4",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              31
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "AL4.5",
+          "name": "Lean production and quality management",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to lean production and quality management.",
+            "Apply lean production and quality management to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce lean production and quality management with a short case, calculation or data set.",
+            "Ask learners to compare options related to lean production and quality management and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about lean production and quality management?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "A Level",
+          "syllabusReference": "4.5",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              31
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "AL4.6",
+          "name": "Project management",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to project management.",
+            "Apply project management to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce project management with a short case, calculation or data set.",
+            "Ask learners to compare options related to project management and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about project management?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "A Level",
+          "syllabusReference": "4.6",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              32
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    },
+    {
+      "no": "10",
+      "name": "A Level – Finance and accounting",
+      "scope": "A Level",
+      "subs": [
+        {
+          "no": "AL5.3",
+          "name": "Costs",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to costs.",
+            "Apply costs to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce costs with a short case, calculation or data set.",
+            "Ask learners to compare options related to costs and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about costs?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "A Level",
+          "syllabusReference": "5.3",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              32
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "AL5.6",
+          "name": "Budgets",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to budgets.",
+            "Apply budgets to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce budgets with a short case, calculation or data set.",
+            "Ask learners to compare options related to budgets and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about budgets?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "A Level",
+          "syllabusReference": "5.6",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              33
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "AL5.7",
+          "name": "Contents of published accounts",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to contents of published accounts.",
+            "Apply contents of published accounts to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce contents of published accounts with a short case, calculation or data set.",
+            "Ask learners to compare options related to contents of published accounts and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about contents of published accounts?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "A Level",
+          "syllabusReference": "5.7",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              33
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "AL5.8",
+          "name": "Analysis of published accounts",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to analysis of published accounts.",
+            "Apply analysis of published accounts to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce analysis of published accounts with a short case, calculation or data set.",
+            "Ask learners to compare options related to analysis of published accounts and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about analysis of published accounts?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "A Level",
+          "syllabusReference": "5.8",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              33
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "AL5.9",
+          "name": "Investment appraisal",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to investment appraisal.",
+            "Apply investment appraisal to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce investment appraisal with a short case, calculation or data set.",
+            "Ask learners to compare options related to investment appraisal and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about investment appraisal?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "A Level",
+          "syllabusReference": "5.9",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              34
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    },
+    {
+      "no": "11",
+      "name": "A Level – Strategic management",
+      "scope": "A Level",
+      "subs": [
+        {
+          "no": "AL6.1",
+          "name": "What is strategic management?",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to what is strategic management.",
+            "Apply what is strategic management to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce what is strategic management with a short case, calculation or data set.",
+            "Ask learners to compare options related to what is strategic management and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about what is strategic management?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "A Level",
+          "syllabusReference": "6.1",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              34
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "AL6.2",
+          "name": "Strategic analysis",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to strategic analysis.",
+            "Apply strategic analysis to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce strategic analysis with a short case, calculation or data set.",
+            "Ask learners to compare options related to strategic analysis and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about strategic analysis?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "A Level",
+          "syllabusReference": "6.2",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              35
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "AL6.3",
+          "name": "Strategic choice",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to strategic choice.",
+            "Apply strategic choice to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce strategic choice with a short case, calculation or data set.",
+            "Ask learners to compare options related to strategic choice and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about strategic choice?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "A Level",
+          "syllabusReference": "6.3",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              35
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "AL6.4",
+          "name": "Strategic implementation",
+          "lessons": 1,
+          "slo": [
+            "Explain key concepts and terminology related to strategic implementation.",
+            "Apply strategic implementation to a case or data set and justify a decision."
+          ],
+          "exp": [
+            "Introduce strategic implementation with a short case, calculation or data set.",
+            "Ask learners to compare options related to strategic implementation and justify a recommendation."
+          ],
+          "kiq": [
+            "Which evidence would change a decision about strategic implementation?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected case/data; calculator and chart paper where appropriate.",
+          "assessment": "Short case response; calculation or diagram check; justified recommendation.",
+          "scope": "A Level",
+          "syllabusReference": "6.4",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557413-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              35
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,193 @@
+{
+  "key": "cambridge-igcse-0549",
+  "system": "cambridge",
+  "grade": null,
+  "level": "IGCSE",
+  "band": "international",
+  "category": "IGCSE",
+  "subject": "Hindi",
+  "syllabusCode": "0549",
+  "lessonsPerWeek": null,
+  "lessonMinutes": null,
+  "edition": "Cambridge IGCSE 0549 syllabus (2023–2025; archived)",
+  "source": "Cambridge International syllabus",
+  "sourceUrl": "https://www.cambridgeinternational.org/Images/597032-2023-2025-syllabus.pdf",
+  "mirrorUrl": null,
+  "driveUrl": "https://drive.google.com/file/d/1blFGqRCQ0UATOTASH_s8lMrvac0sJS7e/view?usp=drivesdk",
+  "sourceType": "Cambridge (original link)",
+  "sourceFilename": "Hindi-2023-2025.pdf",
+  "sourceNote": "Historical Cambridge syllabus edition. Topic headings and assessment summaries are taken from the supplied syllabus; teaching prompts are original suggestions. One lesson per topic is an editable planning placeholder, not an official allocation. The syllabus does not prescribe a weekly timetable. Verify current requirements before examination use. This is Hindi as a Second Language. The syllabus notes that availability may vary by administrative zone; verify before entry.",
+  "status": "historical",
+  "built": "cambridge-igcse-2026-12-25",
+  "assessmentObjectives": [
+    "AO1 Reading",
+    "AO2 Writing",
+    "AO3 Listening",
+    "AO4 Speaking (optional)"
+  ],
+  "assessmentOverview": {
+    "page": 8,
+    "items": [
+      "Paper 1: Reading and Writing – 2 h; 60 marks; 67%.",
+      "Paper 2: Listening – approximately 35–45 min; 30 marks; 33%.",
+      "Component 3: Speaking – approximately 10–12 min; 60 marks; optional and separately endorsed."
+    ]
+  },
+  "strands": [
+    {
+      "no": "1",
+      "name": "Language skills",
+      "scope": "IGCSE",
+      "subs": [
+        {
+          "no": "1",
+          "name": "Reading",
+          "lessons": 1,
+          "slo": [
+            "Use appropriate language and strategies for reading.",
+            "Respond to a text or task on reading and justify language choices."
+          ],
+          "exp": [
+            "Model a short text or task on reading and identify audience, purpose and language choices.",
+            "Learners produce and improve a short response on reading using peer feedback."
+          ],
+          "kiq": [
+            "How do audience and purpose affect a response about reading?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected accessible texts/audio; vocabulary support; agreed marking criteria.",
+          "assessment": "Short response; peer feedback; targeted language or comprehension check.",
+          "scope": "IGCSE",
+          "syllabusReference": "1",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/597032-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              11
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          },
+          "syllabusFocus": [
+            "Identify and select details; select and organise relevant information; identify ideas, opinions and attitudes; understand implied meaning and connections in texts."
+          ]
+        },
+        {
+          "no": "2",
+          "name": "Writing",
+          "lessons": 1,
+          "slo": [
+            "Use appropriate language and strategies for writing.",
+            "Respond to a text or task on writing and justify language choices."
+          ],
+          "exp": [
+            "Model a short text or task on writing and identify audience, purpose and language choices.",
+            "Learners produce and improve a short response on writing using peer feedback."
+          ],
+          "kiq": [
+            "How do audience and purpose affect a response about writing?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected accessible texts/audio; vocabulary support; agreed marking criteria.",
+          "assessment": "Short response; peer feedback; targeted language or comprehension check.",
+          "scope": "IGCSE",
+          "syllabusReference": "2",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/597032-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              11
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          },
+          "syllabusFocus": [
+            "Communicate factual information, ideas and arguments in appropriate Hindi; use register and style; organise ideas and use grammatical structures and punctuation."
+          ]
+        },
+        {
+          "no": "3",
+          "name": "Listening",
+          "lessons": 1,
+          "slo": [
+            "Use appropriate language and strategies for listening.",
+            "Respond to a text or task on listening and justify language choices."
+          ],
+          "exp": [
+            "Model a short text or task on listening and identify audience, purpose and language choices.",
+            "Learners produce and improve a short response on listening using peer feedback."
+          ],
+          "kiq": [
+            "How do audience and purpose affect a response about listening?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected accessible texts/audio; vocabulary support; agreed marking criteria.",
+          "assessment": "Short response; peer feedback; targeted language or comprehension check.",
+          "scope": "IGCSE",
+          "syllabusReference": "3",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/597032-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              11
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          },
+          "syllabusFocus": [
+            "Understand factual information and ideas from recordings; select relevant details; identify opinions and attitudes and understand implied meaning."
+          ]
+        },
+        {
+          "no": "4",
+          "name": "Speaking (optional)",
+          "lessons": 1,
+          "slo": [
+            "Use appropriate language and strategies for speaking (optional).",
+            "Respond to a text or task on speaking (optional) and justify language choices."
+          ],
+          "exp": [
+            "Model a short text or task on speaking (optional) and identify audience, purpose and language choices.",
+            "Learners produce and improve a short response on speaking (optional) using peer feedback."
+          ],
+          "kiq": [
+            "How do audience and purpose affect a response about speaking (optional)?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected accessible texts/audio; vocabulary support; agreed marking criteria.",
+          "assessment": "Short response; peer feedback; targeted language or comprehension check.",
+          "scope": "IGCSE",
+          "syllabusReference": "4",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/597032-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              12
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          },
+          "syllabusFocus": [
+            "Communicate factual information, ideas and arguments; give a short clear presentation; respond to questions and participate in a conversation. Speaking is optional and separately endorsed."
+          ]
+        }
+      ]
+    }
+  ]
+}

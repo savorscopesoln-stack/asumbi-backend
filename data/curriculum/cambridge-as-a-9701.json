@@ -1,0 +1,1353 @@
+{
+  "key": "cambridge-as-a-9701",
+  "system": "cambridge",
+  "grade": null,
+  "level": "AS and A Level",
+  "band": "international",
+  "category": "AS and A Level",
+  "subject": "Chemistry",
+  "syllabusCode": "9701",
+  "lessonsPerWeek": null,
+  "lessonMinutes": null,
+  "edition": "Cambridge AS and A Level 9701 syllabus (2022–2024; archived)",
+  "source": "Cambridge International syllabus",
+  "sourceUrl": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+  "mirrorUrl": null,
+  "driveUrl": "https://drive.google.com/file/d/1pZCTLvnurvWBlLdahu3julvW-tphPgcd/view?usp=drivesdk",
+  "sourceType": "Cambridge (original link)",
+  "sourceFilename": "Chemistry-2022-2024.pdf",
+  "sourceNote": "Historical Cambridge syllabus edition. Topic headings and assessment summaries are taken from the supplied syllabus; teaching prompts are original suggestions. One lesson per topic is an editable planning placeholder, not an official allocation. The syllabus does not prescribe a weekly timetable. Verify current requirements before examination use. Practical skills are part of the syllabus; Paper 3 and Paper 5 have specific practical requirements.",
+  "status": "historical",
+  "built": "cambridge-igcse-2026-12-25",
+  "assessmentObjectives": [
+    "AO1 Knowledge and understanding",
+    "AO2 Handling, applying and evaluating information",
+    "AO3 Experimental skills and investigations"
+  ],
+  "assessmentOverview": {
+    "page": 11,
+    "items": [
+      "Paper 1: Multiple Choice – 1 h 15 min; 40 marks; 31% AS / 15.5% A.",
+      "Paper 2: AS Level Structured Questions – 1 h 15 min; 60 marks; 46% AS / 23% A.",
+      "Paper 3: Advanced Practical Skills – 2 h; 40 marks; 23% AS / 11.5% A.",
+      "Paper 4: A Level Structured Questions – 2 h; 100 marks; 38.5% A.",
+      "Paper 5: Planning, Analysis and Evaluation – 1 h 15 min; 30 marks; 11.5% A."
+    ]
+  },
+  "strands": [
+    {
+      "no": "1",
+      "name": "AS Level – Physical chemistry",
+      "scope": "AS Level",
+      "subs": [
+        {
+          "no": "1",
+          "name": "Atomic structure",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for atomic structure.",
+            "Use evidence, a model, diagram or data to explain atomic structure."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce atomic structure.",
+            "Ask learners to explain and evaluate a claim about atomic structure using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of atomic structure?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "AS Level",
+          "syllabusReference": "1",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              16
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "2",
+          "name": "Atoms, molecules and stoichiometry",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for atoms, molecules and stoichiometry.",
+            "Use evidence, a model, diagram or data to explain atoms, molecules and stoichiometry."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce atoms, molecules and stoichiometry.",
+            "Ask learners to explain and evaluate a claim about atoms, molecules and stoichiometry using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of atoms, molecules and stoichiometry?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "AS Level",
+          "syllabusReference": "2",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              18
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "3",
+          "name": "Chemical bonding",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for chemical bonding.",
+            "Use evidence, a model, diagram or data to explain chemical bonding."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce chemical bonding.",
+            "Ask learners to explain and evaluate a claim about chemical bonding using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of chemical bonding?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "AS Level",
+          "syllabusReference": "3",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              19
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "4",
+          "name": "States of matter",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for states of matter.",
+            "Use evidence, a model, diagram or data to explain states of matter."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce states of matter.",
+            "Ask learners to explain and evaluate a claim about states of matter using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of states of matter?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "AS Level",
+          "syllabusReference": "4",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              21
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "5",
+          "name": "Chemical energetics",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for chemical energetics.",
+            "Use evidence, a model, diagram or data to explain chemical energetics."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce chemical energetics.",
+            "Ask learners to explain and evaluate a claim about chemical energetics using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of chemical energetics?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "AS Level",
+          "syllabusReference": "5",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              22
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "6",
+          "name": "Electrochemistry",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for electrochemistry.",
+            "Use evidence, a model, diagram or data to explain electrochemistry."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce electrochemistry.",
+            "Ask learners to explain and evaluate a claim about electrochemistry using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of electrochemistry?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "AS Level",
+          "syllabusReference": "6",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              23
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "7",
+          "name": "Equilibria",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for equilibria.",
+            "Use evidence, a model, diagram or data to explain equilibria."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce equilibria.",
+            "Ask learners to explain and evaluate a claim about equilibria using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of equilibria?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "AS Level",
+          "syllabusReference": "7",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              23
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "8",
+          "name": "Reaction kinetics",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for reaction kinetics.",
+            "Use evidence, a model, diagram or data to explain reaction kinetics."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce reaction kinetics.",
+            "Ask learners to explain and evaluate a claim about reaction kinetics using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of reaction kinetics?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "AS Level",
+          "syllabusReference": "8",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              24
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    },
+    {
+      "no": "2",
+      "name": "AS Level – Inorganic chemistry",
+      "scope": "AS Level",
+      "subs": [
+        {
+          "no": "9",
+          "name": "The Periodic Table: chemical periodicity",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for the periodic table: chemical periodicity.",
+            "Use evidence, a model, diagram or data to explain the periodic table: chemical periodicity."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce the periodic table: chemical periodicity.",
+            "Ask learners to explain and evaluate a claim about the periodic table: chemical periodicity using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of the periodic table: chemical periodicity?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "AS Level",
+          "syllabusReference": "9",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              25
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "10",
+          "name": "Group 2",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for group 2.",
+            "Use evidence, a model, diagram or data to explain group 2."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce group 2.",
+            "Ask learners to explain and evaluate a claim about group 2 using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of group 2?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "AS Level",
+          "syllabusReference": "10",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              26
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "11",
+          "name": "Group 17",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for group 17.",
+            "Use evidence, a model, diagram or data to explain group 17."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce group 17.",
+            "Ask learners to explain and evaluate a claim about group 17 using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of group 17?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "AS Level",
+          "syllabusReference": "11",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              26
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "12",
+          "name": "Nitrogen and sulfur",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for nitrogen and sulfur.",
+            "Use evidence, a model, diagram or data to explain nitrogen and sulfur."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce nitrogen and sulfur.",
+            "Ask learners to explain and evaluate a claim about nitrogen and sulfur using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of nitrogen and sulfur?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "AS Level",
+          "syllabusReference": "12",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              27
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    },
+    {
+      "no": "3",
+      "name": "AS Level – Organic chemistry",
+      "scope": "AS Level",
+      "subs": [
+        {
+          "no": "13",
+          "name": "An introduction to AS Level organic chemistry",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for an introduction to as level organic chemistry.",
+            "Use evidence, a model, diagram or data to explain an introduction to as level organic chemistry."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce an introduction to as level organic chemistry.",
+            "Ask learners to explain and evaluate a claim about an introduction to as level organic chemistry using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of an introduction to as level organic chemistry?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "AS Level",
+          "syllabusReference": "13",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              28
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "14",
+          "name": "Hydrocarbons",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for hydrocarbons.",
+            "Use evidence, a model, diagram or data to explain hydrocarbons."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce hydrocarbons.",
+            "Ask learners to explain and evaluate a claim about hydrocarbons using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of hydrocarbons?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "AS Level",
+          "syllabusReference": "14",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              31
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "15",
+          "name": "Halogen compounds",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for halogen compounds.",
+            "Use evidence, a model, diagram or data to explain halogen compounds."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce halogen compounds.",
+            "Ask learners to explain and evaluate a claim about halogen compounds using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of halogen compounds?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "AS Level",
+          "syllabusReference": "15",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              32
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "16",
+          "name": "Hydroxy compounds",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for hydroxy compounds.",
+            "Use evidence, a model, diagram or data to explain hydroxy compounds."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce hydroxy compounds.",
+            "Ask learners to explain and evaluate a claim about hydroxy compounds using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of hydroxy compounds?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "AS Level",
+          "syllabusReference": "16",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              33
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "17",
+          "name": "Carbonyl compounds",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for carbonyl compounds.",
+            "Use evidence, a model, diagram or data to explain carbonyl compounds."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce carbonyl compounds.",
+            "Ask learners to explain and evaluate a claim about carbonyl compounds using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of carbonyl compounds?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "AS Level",
+          "syllabusReference": "17",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              34
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "18",
+          "name": "Carboxylic acids and derivatives",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for carboxylic acids and derivatives.",
+            "Use evidence, a model, diagram or data to explain carboxylic acids and derivatives."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce carboxylic acids and derivatives.",
+            "Ask learners to explain and evaluate a claim about carboxylic acids and derivatives using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of carboxylic acids and derivatives?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "AS Level",
+          "syllabusReference": "18",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              34
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "19",
+          "name": "Nitrogen compounds",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for nitrogen compounds.",
+            "Use evidence, a model, diagram or data to explain nitrogen compounds."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce nitrogen compounds.",
+            "Ask learners to explain and evaluate a claim about nitrogen compounds using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of nitrogen compounds?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "AS Level",
+          "syllabusReference": "19",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              35
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "20",
+          "name": "Polymerisation",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for polymerisation.",
+            "Use evidence, a model, diagram or data to explain polymerisation."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce polymerisation.",
+            "Ask learners to explain and evaluate a claim about polymerisation using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of polymerisation?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "AS Level",
+          "syllabusReference": "20",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              35
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "21",
+          "name": "Organic synthesis",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for organic synthesis.",
+            "Use evidence, a model, diagram or data to explain organic synthesis."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce organic synthesis.",
+            "Ask learners to explain and evaluate a claim about organic synthesis using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of organic synthesis?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "AS Level",
+          "syllabusReference": "21",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              35
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    },
+    {
+      "no": "4",
+      "name": "AS Level – Analysis",
+      "scope": "AS Level",
+      "subs": [
+        {
+          "no": "22",
+          "name": "Analytical techniques",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for analytical techniques.",
+            "Use evidence, a model, diagram or data to explain analytical techniques."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce analytical techniques.",
+            "Ask learners to explain and evaluate a claim about analytical techniques using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of analytical techniques?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "AS Level",
+          "syllabusReference": "22",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              36
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    },
+    {
+      "no": "5",
+      "name": "A Level – Physical chemistry",
+      "scope": "A Level",
+      "subs": [
+        {
+          "no": "23",
+          "name": "Chemical energetics",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for chemical energetics.",
+            "Use evidence, a model, diagram or data to explain chemical energetics."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce chemical energetics.",
+            "Ask learners to explain and evaluate a claim about chemical energetics using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of chemical energetics?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "A Level",
+          "syllabusReference": "23",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              37
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "24",
+          "name": "Electrochemistry",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for electrochemistry.",
+            "Use evidence, a model, diagram or data to explain electrochemistry."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce electrochemistry.",
+            "Ask learners to explain and evaluate a claim about electrochemistry using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of electrochemistry?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "A Level",
+          "syllabusReference": "24",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              38
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "25",
+          "name": "Equilibria",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for equilibria.",
+            "Use evidence, a model, diagram or data to explain equilibria."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce equilibria.",
+            "Ask learners to explain and evaluate a claim about equilibria using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of equilibria?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "A Level",
+          "syllabusReference": "25",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              39
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "26",
+          "name": "Reaction kinetics",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for reaction kinetics.",
+            "Use evidence, a model, diagram or data to explain reaction kinetics."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce reaction kinetics.",
+            "Ask learners to explain and evaluate a claim about reaction kinetics using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of reaction kinetics?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "A Level",
+          "syllabusReference": "26",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              40
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    },
+    {
+      "no": "6",
+      "name": "A Level – Inorganic chemistry",
+      "scope": "A Level",
+      "subs": [
+        {
+          "no": "27",
+          "name": "Group 2",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for group 2.",
+            "Use evidence, a model, diagram or data to explain group 2."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce group 2.",
+            "Ask learners to explain and evaluate a claim about group 2 using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of group 2?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "A Level",
+          "syllabusReference": "27",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              41
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "28",
+          "name": "Chemistry of transition elements",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for chemistry of transition elements.",
+            "Use evidence, a model, diagram or data to explain chemistry of transition elements."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce chemistry of transition elements.",
+            "Ask learners to explain and evaluate a claim about chemistry of transition elements using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of chemistry of transition elements?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "A Level",
+          "syllabusReference": "28",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              41
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        }
+      ]
+    },
+    {
+      "no": "7",
+      "name": "A Level – Organic chemistry",
+      "scope": "A Level",
+      "subs": [
+        {
+          "no": "29",
+          "name": "An introduction to A Level organic chemistry",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for an introduction to a level organic chemistry.",
+            "Use evidence, a model, diagram or data to explain an introduction to a level organic chemistry."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce an introduction to a level organic chemistry.",
+            "Ask learners to explain and evaluate a claim about an introduction to a level organic chemistry using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of an introduction to a level organic chemistry?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "A Level",
+          "syllabusReference": "29",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              44
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "30",
+          "name": "Hydrocarbons",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for hydrocarbons.",
+            "Use evidence, a model, diagram or data to explain hydrocarbons."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce hydrocarbons.",
+            "Ask learners to explain and evaluate a claim about hydrocarbons using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of hydrocarbons?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "A Level",
+          "syllabusReference": "30",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              46
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "31",
+          "name": "Halogen compounds",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for halogen compounds.",
+            "Use evidence, a model, diagram or data to explain halogen compounds."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce halogen compounds.",
+            "Ask learners to explain and evaluate a claim about halogen compounds using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of halogen compounds?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "A Level",
+          "syllabusReference": "31",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              46
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "32",
+          "name": "Hydroxy compounds",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for hydroxy compounds.",
+            "Use evidence, a model, diagram or data to explain hydroxy compounds."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce hydroxy compounds.",
+            "Ask learners to explain and evaluate a claim about hydroxy compounds using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of hydroxy compounds?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "A Level",
+          "syllabusReference": "32",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              46
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "33",
+          "name": "Carboxylic acids and derivatives",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for carboxylic acids and derivatives.",
+            "Use evidence, a model, diagram or data to explain carboxylic acids and derivatives."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce carboxylic acids and derivatives.",
+            "Ask learners to explain and evaluate a claim about carboxylic acids and derivatives using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of carboxylic acids and derivatives?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "A Level",
+          "syllabusReference": "33",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              47
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "34",
+          "name": "Nitrogen compounds",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for nitrogen compounds.",
+            "Use evidence, a model, diagram or data to explain nitrogen compounds."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce nitrogen compounds.",
+            "Ask learners to explain and evaluate a claim about nitrogen compounds using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of nitrogen compounds?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "A Level",
+          "syllabusReference": "34",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              48
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "35",
+          "name": "Polymerisation",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for polymerisation.",
+            "Use evidence, a model, diagram or data to explain polymerisation."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce polymerisation.",
+            "Ask learners to explain and evaluate a claim about polymerisation using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of polymerisation?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "A Level",
+          "syllabusReference": "35",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              49
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "36",
+          "name": "Organic synthesis",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for organic synthesis.",
+            "Use evidence, a model, diagram or data to explain organic synthesis."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce organic synthesis.",
+            "Ask learners to explain and evaluate a claim about organic synthesis using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of organic synthesis?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "A Level",
+          "syllabusReference": "36",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              50
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    },
+    {
+      "no": "8",
+      "name": "A Level – Analysis",
+      "scope": "A Level",
+      "subs": [
+        {
+          "no": "37",
+          "name": "Analytical techniques",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for analytical techniques.",
+            "Use evidence, a model, diagram or data to explain analytical techniques."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce analytical techniques.",
+            "Ask learners to explain and evaluate a claim about analytical techniques using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of analytical techniques?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "A Level",
+          "syllabusReference": "37",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554616-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              50
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        }
+      ]
+    }
+  ]
+}

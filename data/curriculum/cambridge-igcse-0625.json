@@ -1,0 +1,248 @@
+{
+  "key": "cambridge-igcse-0625",
+  "system": "cambridge",
+  "grade": null,
+  "level": "IGCSE",
+  "band": "international",
+  "category": "IGCSE",
+  "subject": "Physics",
+  "syllabusCode": "0625",
+  "lessonsPerWeek": null,
+  "lessonMinutes": null,
+  "edition": "Cambridge IGCSE 0625 syllabus (2023–2025; archived)",
+  "source": "Cambridge International syllabus",
+  "sourceUrl": "https://www.cambridgeinternational.org/Images/595430-2023-2025-syllabus.pdf",
+  "mirrorUrl": null,
+  "driveUrl": "https://drive.google.com/file/d/1h0iCUDNF8ytI5XOw9QvHpKTCO0nAnkA7/view?usp=drivesdk",
+  "sourceType": "Cambridge (original link)",
+  "sourceFilename": "Physics-2023-2025.pdf",
+  "sourceNote": "Historical Cambridge syllabus edition. Topic headings and assessment summaries are taken from the supplied syllabus; teaching prompts are original suggestions. One lesson per topic is an editable planning placeholder, not an official allocation. The syllabus does not prescribe a weekly timetable. Verify current requirements before examination use. Core and Extended (Core plus Supplement) are distinct; check the syllabus for tier-specific content and practical options.",
+  "status": "historical",
+  "built": "cambridge-igcse-2026-12-25",
+  "assessmentObjectives": [
+    "AO1 Knowledge with understanding",
+    "AO2 Handling information and problem-solving",
+    "AO3 Experimental skills and investigations"
+  ],
+  "assessmentOverview": {
+    "page": 9,
+    "items": [
+      "Core: Paper 1 Multiple Choice (45 min, 40 marks, 30%) and Paper 3 Theory (1 h 15 min, 80 marks, 50%).",
+      "Extended: Paper 2 Multiple Choice (45 min, 40 marks, 30%) and Paper 4 Theory (1 h 15 min, 80 marks, 50%).",
+      "All: Paper 5 Practical Test (1 h 15 min) or Paper 6 Alternative to Practical (1 h); 40 marks; 20%."
+    ]
+  },
+  "strands": [
+    {
+      "no": "1",
+      "name": "Subject content",
+      "scope": "IGCSE",
+      "subs": [
+        {
+          "no": "1",
+          "name": "Motion, forces and energy",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for motion, forces and energy.",
+            "Use evidence, a model, diagram or data to explain motion, forces and energy."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce motion, forces and energy.",
+            "Ask learners to explain and evaluate a claim about motion, forces and energy using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of motion, forces and energy?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "1",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/595430-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              12
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "2",
+          "name": "Thermal physics",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for thermal physics.",
+            "Use evidence, a model, diagram or data to explain thermal physics."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce thermal physics.",
+            "Ask learners to explain and evaluate a claim about thermal physics using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of thermal physics?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "2",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/595430-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              18
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "3",
+          "name": "Waves",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for waves.",
+            "Use evidence, a model, diagram or data to explain waves."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce waves.",
+            "Ask learners to explain and evaluate a claim about waves using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of waves?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "3",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/595430-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              22
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "4",
+          "name": "Electricity and magnetism",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for electricity and magnetism.",
+            "Use evidence, a model, diagram or data to explain electricity and magnetism."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce electricity and magnetism.",
+            "Ask learners to explain and evaluate a claim about electricity and magnetism using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of electricity and magnetism?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "4",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/595430-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              27
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "5",
+          "name": "Nuclear physics",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for nuclear physics.",
+            "Use evidence, a model, diagram or data to explain nuclear physics."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce nuclear physics.",
+            "Ask learners to explain and evaluate a claim about nuclear physics using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of nuclear physics?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "5",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/595430-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              34
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "6",
+          "name": "Space physics",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for space physics.",
+            "Use evidence, a model, diagram or data to explain space physics."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce space physics.",
+            "Ask learners to explain and evaluate a claim about space physics using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of space physics?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "6",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/595430-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              37
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    }
+  ]
+}

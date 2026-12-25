@@ -1,0 +1,1248 @@
+{
+  "key": "cambridge-igcse-0654",
+  "system": "cambridge",
+  "grade": null,
+  "level": "IGCSE",
+  "band": "international",
+  "category": "IGCSE",
+  "subject": "Co-ordinated Science",
+  "syllabusCode": "0654",
+  "lessonsPerWeek": null,
+  "lessonMinutes": null,
+  "edition": "Cambridge IGCSE 0654 syllabus (2022; archived)",
+  "source": "Cambridge International syllabus",
+  "sourceUrl": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+  "mirrorUrl": null,
+  "driveUrl": "https://drive.google.com/file/d/1gn7NWEt9N3fqv1dVvCZE4_KgrcsDyxQ6/view?usp=drivesdk",
+  "sourceType": "Cambridge (original link)",
+  "sourceFilename": "Co-ordinated-Science-2022.pdf",
+  "sourceNote": "Historical Cambridge syllabus edition. Topic headings and assessment summaries are taken from the supplied syllabus; teaching prompts are original suggestions. One lesson per topic is an editable planning placeholder, not an official allocation. The syllabus does not prescribe a weekly timetable. Verify current requirements before examination use. Double Award. The syllabus distinguishes Core and Extended content; grades are double grades (for example CC or A*A*).",
+  "status": "historical",
+  "built": "cambridge-igcse-2026-12-25",
+  "assessmentObjectives": [
+    "AO1 Knowledge with understanding",
+    "AO2 Handling information and problem-solving",
+    "AO3 Experimental skills and investigations"
+  ],
+  "assessmentOverview": {
+    "page": 11,
+    "items": [
+      "Core: Paper 1 Multiple Choice (45 min, 40 marks, 30%) and Paper 3 Theory (2 h, 120 marks, 50%).",
+      "Extended: Paper 2 Multiple Choice (45 min, 40 marks, 30%) and Paper 4 Theory (2 h, 120 marks, 50%).",
+      "All: Paper 5 Practical Test (2 h) or Paper 6 Alternative to Practical (1 h 30 min); 60 marks; 20%."
+    ]
+  },
+  "strands": [
+    {
+      "no": "1",
+      "name": "Biology",
+      "scope": "IGCSE",
+      "subs": [
+        {
+          "no": "B1",
+          "name": "Characteristics of living organisms",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for characteristics of living organisms.",
+            "Use evidence, a model, diagram or data to explain characteristics of living organisms."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce characteristics of living organisms.",
+            "Ask learners to explain and evaluate a claim about characteristics of living organisms using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of characteristics of living organisms?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "B1",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              14
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "B2",
+          "name": "Cells",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for cells.",
+            "Use evidence, a model, diagram or data to explain cells."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce cells.",
+            "Ask learners to explain and evaluate a claim about cells using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of cells?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "B2",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              15
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "B3",
+          "name": "Biological molecules",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for biological molecules.",
+            "Use evidence, a model, diagram or data to explain biological molecules."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce biological molecules.",
+            "Ask learners to explain and evaluate a claim about biological molecules using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of biological molecules?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "B3",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              16
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "B4",
+          "name": "Enzymes",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for enzymes.",
+            "Use evidence, a model, diagram or data to explain enzymes."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce enzymes.",
+            "Ask learners to explain and evaluate a claim about enzymes using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of enzymes?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "B4",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              16
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "B5",
+          "name": "Plant nutrition",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for plant nutrition.",
+            "Use evidence, a model, diagram or data to explain plant nutrition."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce plant nutrition.",
+            "Ask learners to explain and evaluate a claim about plant nutrition using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of plant nutrition?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "B5",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              17
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "B6",
+          "name": "Animal nutrition",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for animal nutrition.",
+            "Use evidence, a model, diagram or data to explain animal nutrition."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce animal nutrition.",
+            "Ask learners to explain and evaluate a claim about animal nutrition using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of animal nutrition?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "B6",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              18
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "B7",
+          "name": "Transport",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for transport.",
+            "Use evidence, a model, diagram or data to explain transport."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce transport.",
+            "Ask learners to explain and evaluate a claim about transport using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of transport?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "B7",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              21
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "B8",
+          "name": "Gas exchange and respiration",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for gas exchange and respiration.",
+            "Use evidence, a model, diagram or data to explain gas exchange and respiration."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce gas exchange and respiration.",
+            "Ask learners to explain and evaluate a claim about gas exchange and respiration using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of gas exchange and respiration?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "B8",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              23
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "B9",
+          "name": "Coordination and response",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for coordination and response.",
+            "Use evidence, a model, diagram or data to explain coordination and response."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce coordination and response.",
+            "Ask learners to explain and evaluate a claim about coordination and response using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of coordination and response?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "B9",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              25
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "B10",
+          "name": "Reproduction",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for reproduction.",
+            "Use evidence, a model, diagram or data to explain reproduction."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce reproduction.",
+            "Ask learners to explain and evaluate a claim about reproduction using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of reproduction?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "B10",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              27
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "B11",
+          "name": "Inheritance",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for inheritance.",
+            "Use evidence, a model, diagram or data to explain inheritance."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce inheritance.",
+            "Ask learners to explain and evaluate a claim about inheritance using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of inheritance?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "B11",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              30
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "B12",
+          "name": "Organisms and their environment",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for organisms and their environment.",
+            "Use evidence, a model, diagram or data to explain organisms and their environment."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce organisms and their environment.",
+            "Ask learners to explain and evaluate a claim about organisms and their environment using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of organisms and their environment?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "B12",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              33
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "B13",
+          "name": "Human influences on ecosystems",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for human influences on ecosystems.",
+            "Use evidence, a model, diagram or data to explain human influences on ecosystems."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce human influences on ecosystems.",
+            "Ask learners to explain and evaluate a claim about human influences on ecosystems using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of human influences on ecosystems?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "B13",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              34
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    },
+    {
+      "no": "2",
+      "name": "Chemistry",
+      "scope": "IGCSE",
+      "subs": [
+        {
+          "no": "C1",
+          "name": "The particulate nature of matter",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for the particulate nature of matter.",
+            "Use evidence, a model, diagram or data to explain the particulate nature of matter."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce the particulate nature of matter.",
+            "Ask learners to explain and evaluate a claim about the particulate nature of matter using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of the particulate nature of matter?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "C1",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              35
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "C2",
+          "name": "Experimental techniques",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for experimental techniques.",
+            "Use evidence, a model, diagram or data to explain experimental techniques."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce experimental techniques.",
+            "Ask learners to explain and evaluate a claim about experimental techniques using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of experimental techniques?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "C2",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              35
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "C3",
+          "name": "Atoms, elements and compounds",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for atoms, elements and compounds.",
+            "Use evidence, a model, diagram or data to explain atoms, elements and compounds."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce atoms, elements and compounds.",
+            "Ask learners to explain and evaluate a claim about atoms, elements and compounds using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of atoms, elements and compounds?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "C3",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              36
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "C4",
+          "name": "Stoichiometry",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for stoichiometry.",
+            "Use evidence, a model, diagram or data to explain stoichiometry."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce stoichiometry.",
+            "Ask learners to explain and evaluate a claim about stoichiometry using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of stoichiometry?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "C4",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              38
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "C5",
+          "name": "Electricity and chemistry",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for electricity and chemistry.",
+            "Use evidence, a model, diagram or data to explain electricity and chemistry."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce electricity and chemistry.",
+            "Ask learners to explain and evaluate a claim about electricity and chemistry using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of electricity and chemistry?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "C5",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              39
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "C6",
+          "name": "Energy changes in chemical reactions",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for energy changes in chemical reactions.",
+            "Use evidence, a model, diagram or data to explain energy changes in chemical reactions."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce energy changes in chemical reactions.",
+            "Ask learners to explain and evaluate a claim about energy changes in chemical reactions using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of energy changes in chemical reactions?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "C6",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              40
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "C7",
+          "name": "Chemical reactions",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for chemical reactions.",
+            "Use evidence, a model, diagram or data to explain chemical reactions."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce chemical reactions.",
+            "Ask learners to explain and evaluate a claim about chemical reactions using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of chemical reactions?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "C7",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              40
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "C8",
+          "name": "Acids, bases and salts",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for acids, bases and salts.",
+            "Use evidence, a model, diagram or data to explain acids, bases and salts."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce acids, bases and salts.",
+            "Ask learners to explain and evaluate a claim about acids, bases and salts using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of acids, bases and salts?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "C8",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              41
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "C9",
+          "name": "The Periodic Table",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for the periodic table.",
+            "Use evidence, a model, diagram or data to explain the periodic table."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce the periodic table.",
+            "Ask learners to explain and evaluate a claim about the periodic table using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of the periodic table?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "C9",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              42
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "C10",
+          "name": "Metals",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for metals.",
+            "Use evidence, a model, diagram or data to explain metals."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce metals.",
+            "Ask learners to explain and evaluate a claim about metals using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of metals?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "C10",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              44
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "C11",
+          "name": "Air and water",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for air and water.",
+            "Use evidence, a model, diagram or data to explain air and water."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce air and water.",
+            "Ask learners to explain and evaluate a claim about air and water using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of air and water?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "C11",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              45
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "C12",
+          "name": "Sulfur",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for sulfur.",
+            "Use evidence, a model, diagram or data to explain sulfur."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce sulfur.",
+            "Ask learners to explain and evaluate a claim about sulfur using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of sulfur?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "C12",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              47
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "C13",
+          "name": "Carbonates",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for carbonates.",
+            "Use evidence, a model, diagram or data to explain carbonates."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce carbonates.",
+            "Ask learners to explain and evaluate a claim about carbonates using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of carbonates?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "C13",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              47
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "C14",
+          "name": "Organic chemistry",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for organic chemistry.",
+            "Use evidence, a model, diagram or data to explain organic chemistry."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce organic chemistry.",
+            "Ask learners to explain and evaluate a claim about organic chemistry using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of organic chemistry?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "C14",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              47
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    },
+    {
+      "no": "3",
+      "name": "Physics",
+      "scope": "IGCSE",
+      "subs": [
+        {
+          "no": "P1",
+          "name": "Motion",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for motion.",
+            "Use evidence, a model, diagram or data to explain motion."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce motion.",
+            "Ask learners to explain and evaluate a claim about motion using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of motion?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "P1",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              50
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "P2",
+          "name": "Work, energy and power",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for work, energy and power.",
+            "Use evidence, a model, diagram or data to explain work, energy and power."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce work, energy and power.",
+            "Ask learners to explain and evaluate a claim about work, energy and power using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of work, energy and power?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "P2",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              52
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "P3",
+          "name": "Thermal physics",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for thermal physics.",
+            "Use evidence, a model, diagram or data to explain thermal physics."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce thermal physics.",
+            "Ask learners to explain and evaluate a claim about thermal physics using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of thermal physics?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "P3",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              55
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "P4",
+          "name": "Properties of waves, including light and sound",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for properties of waves, including light and sound.",
+            "Use evidence, a model, diagram or data to explain properties of waves, including light and sound."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce properties of waves, including light and sound.",
+            "Ask learners to explain and evaluate a claim about properties of waves, including light and sound using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of properties of waves, including light and sound?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "P4",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              57
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "P5",
+          "name": "Electricity and magnetism",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for electricity and magnetism.",
+            "Use evidence, a model, diagram or data to explain electricity and magnetism."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce electricity and magnetism.",
+            "Ask learners to explain and evaluate a claim about electricity and magnetism using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of electricity and magnetism?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "P5",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              60
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "P6",
+          "name": "Electric circuits",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for electric circuits.",
+            "Use evidence, a model, diagram or data to explain electric circuits."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce electric circuits.",
+            "Ask learners to explain and evaluate a claim about electric circuits using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of electric circuits?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "P6",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              61
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "P7",
+          "name": "Electromagnetic effects",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for electromagnetic effects.",
+            "Use evidence, a model, diagram or data to explain electromagnetic effects."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce electromagnetic effects.",
+            "Ask learners to explain and evaluate a claim about electromagnetic effects using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of electromagnetic effects?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "P7",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              63
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "P8",
+          "name": "Atomic physics",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for atomic physics.",
+            "Use evidence, a model, diagram or data to explain atomic physics."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce atomic physics.",
+            "Ask learners to explain and evaluate a claim about atomic physics using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of atomic physics?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "IGCSE",
+          "syllabusReference": "P8",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/557020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              64
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    }
+  ]
+}

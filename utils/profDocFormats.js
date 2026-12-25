@@ -126,17 +126,17 @@ const FORMATS = {
     key: "cambridge", label: "Cambridge schemes of work", authority: "Cambridge International curriculum framework / syllabus",
     words: { strand: "Unit", subStrand: "Topic", lesson: "Lesson", subject: "Subject", className: "Year / stage", learner: "learner", teacher: "Teacher" },
     scheme: { title: "Scheme of Work (Medium-term Plan)", header: [F("syllabusCode", "Syllabus / framework code"), F("stage", "Stage / year")],
-      columns: [C("week", "Week", 4), C("lesson", "Lesson", 4), C("strand", "Unit", 11), C("subStrand", "Topic", 12), C("slo", "Learning objectives (codes)", 22, { list: true }),
+      columns: [C("week", "Week", 4), C("lesson", "Lesson", 4), C("strand", "Unit", 11), C("subStrand", "Topic", 12), C("subNo", "Syllabus ref. / PDF page", 8), C("slo", "Suggested learning objectives", 22, { list: true }),
         C("exp", "Suggested teaching activities", 24, { list: true }), C("resources", "Resources", 12), C("assessment", "Assessment for learning", 11), C("reflection", "Notes", 8)] },
     lesson: {
       title: "Lesson Plan (Short-term Plan)",
-      fields: [F("date", "Date", { date: true }), F("time", "Time"), F("strand", "Unit"), F("subStrand", "Topic")],
-      sections: [F("slo", "Learning objectives (framework codes)", { list: true }), F("objectives", "Lesson objectives"), F("success", "Success criteria"), F("vocabulary", "Vocabulary / key terms"), F("prior", "Previous learning")],
+      fields: [F("date", "Date", { date: true }), F("time", "Time"), F("strand", "Unit"), F("subStrand", "Topic"), F("sourceRef", "Syllabus ref. / PDF page")],
+      sections: [F("slo", "Suggested learning objectives", { list: true }), F("objectives", "Lesson objectives"), F("success", "Success criteria"), F("vocabulary", "Vocabulary / key terms"), F("prior", "Previous learning"), F("resources", "Teaching and learning resources")],
       steps: { label: "Plan", columns: [C("stage", "Stage", 12), C("time", "Time", 6), C("teacher", "Planned activities", 34), C("learner", "Learner activities", 24), C("aids", "Resources", 12)],
         defaults: [{ stage: "Starter", time: "10 min" }, { stage: "Main activities", time: "25 min" }, { stage: "Plenary", time: "5 min" }] },
       closing: [F("differentiation", "Differentiation"), F("assessment", "Assessment for learning"), F("reflection", "Reflection")],
     },
-    record: { title: "Record of Work Covered", columns: [C("week", "Week", 5), C("date", "Date", 8, { date: true }), C("lesson", "Lesson", 5), C("strand", "Unit", 15), C("subStrand", "Topic", 15), C("workDone", "Objectives covered", 28), C("reflection", "Notes", 16), C("sign", "Sign", 6, { sign: true })] },
+    record: { title: "Record of Work Covered", columns: [C("week", "Week", 4), C("date", "Date", 8, { date: true }), C("lesson", "Lesson", 4), C("strand", "Unit", 10), C("subStrand", "Topic", 12), C("subNo", "Syllabus ref. / PDF page", 8), C("slo", "Planned objectives (reference only)", 18, { list: true }), C("workDone", "Work actually covered", 22), C("reflection", "Notes", 10), C("sign", "Covered / sign", 6, { sign: true })] },
     defaults: { resources: "Coursebook, workbook, digital resources", assessment: "Questioning, mini whiteboards, exit ticket", lessonMinutes: 40 },
   },
   edexcel: {
@@ -204,11 +204,11 @@ const FORMATS = {
 // Dedicated 8-4-4 teacher-facing format, based on the topic-based layout.
 FORMATS.eight44 = { ...FORMATS.knec, key: "eight44", label: "Kenya 8-4-4", authority: "Kenya 8-4-4 syllabus supplied by the teacher", words: { ...FORMATS.knec.words, learner: "learner", teacher: "Teacher" } };
 const TYPE_FORMAT = { eight44: "eight44", primary: "cbe", junior: "cbe", senior: "cbe", ttc: "dte", tvet: "cbet", tti: "knec", cambridge: "cambridge", edexcel: "edexcel", ib: "ib", american: "american" };
-// Built-in KICD curriculum library applies to these types (ttc: the DTE designs); the rest bring their own syllabus (school library).
-const LIBRARY_TYPES = new Set(["primary", "junior", "senior", "ttc"]);
-// Which built-in designs each library type sees: KICD CBE school designs, or the KICD Diploma in Teacher
-// Education (DTE, Pre-Primary and Primary) designs for teacher training colleges.
-const TYPE_SYSTEM = { primary: "cbe", junior: "cbe", senior: "cbe", ttc: "dte" };
+// Built-in curriculum libraries: KICD CBE/DTE, plus the archived Cambridge IGCSE and AS/A Level syllabuses.
+// Other types continue to bring their own syllabus (school library).
+const LIBRARY_TYPES = new Set(["primary", "junior", "senior", "ttc", "cambridge"]);
+// Which built-in designs each library type sees; Cambridge remains separate from KICD.
+const TYPE_SYSTEM = { primary: "cbe", junior: "cbe", senior: "cbe", ttc: "dte", cambridge: "cambridge" };
 // Library grade bands a type uses
 // Internal numeric identifiers: -1 = PP1, 0 = PP2. They are labels, not actual grade numbers.
 const TYPE_GRADES = { primary: [-1, 6], junior: [7, 9], senior: [10, 12] };
@@ -227,7 +227,7 @@ function kindTitle(format, kind) {
 }
 
 /* Lesson-plan field and section keys a scheme row fills (stored as canonical keys). */
-const LESSON_FROM_ROW = ["strand", "subStrand", "subNo", "slo", "kiq", "resources", "competencies", "values", "pcis", "links"];
+const LESSON_FROM_ROW = ["strand", "subStrand", "subNo", "sourceRef", "slo", "kiq", "resources", "competencies", "values", "pcis", "links"];
 
 /* Default term weeks (Kenyan school calendar; schools edit them). */
 const TERM_WEEKS = { 1: 13, 2: 14, 3: 9 };

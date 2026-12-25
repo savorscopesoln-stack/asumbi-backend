@@ -41,6 +41,7 @@ const express = require("express");
 const sql = require("mssql");
 const F = require("../utils/profDocFormats");
 const G = require("../utils/profDocsGen");
+const CAM = require("../utils/cambridgePlanning");
 const LIB = require("../utils/curriculumLibrary");
 const X = require("../utils/profDocExport");
 const P = require("../utils/pedagogy");
@@ -356,7 +357,7 @@ async function libraryList(ctx) {
   const school = await ctx.repo.listSchoolDesigns();
   // update 41: a copy of a retired key (g10-mathematics) still replaces its successor (g10-core-mathematics)
   const replaced = new Set(school.map((d) => d.base_key).filter(Boolean).map(LIB.canonicalKey));
-  const out = builtin.filter((d) => !replaced.has(d.key)).map((d) => ({ ...LIB.summarise(d), origin: "kicd", recommended: system === "cbe" ? !!band && d.grade != null && d.grade >= band[0] && d.grade <= band[1] : true }));
+  const out = builtin.filter((d) => !replaced.has(d.key)).map((d) => ({ ...LIB.summarise(d), origin: system === "cambridge" ? "cambridge" : "kicd", recommended: system === "cbe" ? !!band && d.grade != null && d.grade >= band[0] && d.grade <= band[1] : true }));
   for (const d of school) {
     const base = d.base_key ? LIB.builtinDesign(d.base_key) : null;
     out.push({ ...LIB.summarise({ key: schoolKey(d.id), grade: d.grade, level: d.level, subject: d.subject, category: base ? base.category : "", lessonsPerWeek: d.lessons_per_week, edition: d.edition || "School design", strands: d.strands }),
@@ -378,7 +379,7 @@ async function designFor(ctx, key) {
   if (!F.LIBRARY_TYPES.has(ctx.type)) return null;
   const d = LIB.builtinDesign(k);
   if (!d || LIB.systemOf(d) !== F.TYPE_SYSTEM[ctx.type]) return null;
-  return { ...d, origin: "kicd" };
+  return { ...d, origin: F.TYPE_SYSTEM[ctx.type] === "cambridge" ? "cambridge" : "kicd" };
 }
 
 /** Lesson length: the design's (KICD: 30 min lower primary ... 60 min DTE), else the format's default. */
@@ -511,7 +512,7 @@ router.get("/my/assignments", async (req, res) => {
     const list = await ctx.repo.assignments(tid ?? null);
     const lib = await libraryList(ctx);
     const out = list.map((a) => {
-      const m = G.matchDesign(lib, { className: a.className, subject: a.subject });
+      const m = G.matchDesign(lib, { className: a.className, subject: a.subject, syllabusCode: a.syllabusCode, system: F.TYPE_SYSTEM[ctx.type] });
       return { ...a, designKey: m ? m.key : null, designLabel: m ? `${m.subject} · ${m.grade === -1 ? "PP1" : m.grade === 0 ? "PP2" : m.grade != null ? `Grade ${m.grade}` : m.system === "dte" ? "DTE (KICD)" : m.level || "School design"}` : null };
     });
     res.json({ assignments: out });
@@ -570,7 +571,7 @@ router.get("/docs/:id", async (req, res) => {
 
 function cleanBody(kind, rows) { return kind === "lesson_plan" ? G.cleanPlan(rows) : G.cleanRows(rows); }
 function cleanHeader(h, format) {
-  const allowed = new Set(["teacher", "subject", "className", "lessonsPerWeek", "weeks", "startWeek", "edition", "designKey", "date", "sloOpener", "coursebook", ...(format.scheme.header || []).map((x) => x.key)]);  // update 47: sloOpener on/off
+  const allowed = new Set(["teacher", "subject", "className", "lessonsPerWeek", "weeks", "startWeek", "edition", "designKey", "date", "sloOpener", "coursebook", ...(format.key === "cambridge" ? ["sourceUrl", "mirrorUrl", "driveUrl", "sourceNote"] : []), ...(format.scheme.header || []).map((x) => x.key)]);  // update 47: sloOpener on/off
   const out = {};
   for (const [k, v] of Object.entries(h && typeof h === "object" ? h : {})) if (allowed.has(k)) out[k] = clip(v, 600);
   return out;
@@ -590,6 +591,8 @@ router.post("/docs", async (req, res) => {
     let autoTitle = null;
     // update 34: a lesson plan can start on its own (no scheme needed) — blank in the school's format, or
     // filled from one sub strand (topic) of a curriculum design: outcomes, inquiry questions, experiences, values...
+    let designHeader = {};
+    if (b.designKey && ctx.format.key === "cambridge") { const d = await designFor(ctx, b.designKey); if (d) designHeader = CAM.designHeader(d); }
     if (b.kind === "lesson_plan" && !(rows.sections && Object.values(rows.sections).some((v) => (Array.isArray(v) ? v.length : String(v || "").trim())))) {
       let seed = {};
       let seedMinutes = 0;
@@ -602,14 +605,15 @@ router.post("/docs", async (req, res) => {
         seedDesign = design;
         for (const st of design.strands || []) {
           const sb = (st.subs || []).find((x) => String(x.no) === subNo);
-          if (sb) { seed = { strand: sb.strand || st.name, subStrand: sb.name, subNo: sb.no, slo: sb.slo, exp: sb.exp, kiq: sb.kiq, competencies: sb.competencies, values: sb.values, pcis: sb.pcis, links: sb.links }; break; }
+          if (sb) { seed = { strand: sb.strand || st.name, subStrand: sb.name, subNo: sb.no, slo: sb.slo, exp: sb.exp, kiq: sb.kiq, competencies: sb.competencies, values: sb.values, pcis: sb.pcis, links: sb.links,
+            ...(CAM.isCambridge(design) ? { sourceRef: CAM.sourceReference(sb), resources: sb.resources, assessment: sb.assessment } : {}) }; break; }
         }
         if (!seed.subStrand) return res.status(400).json({ message: "That sub strand is not in the design." });
       } else if (b.topic) seed = { subStrand: clip(b.topic, 200) };
       rows = G.cleanPlan(G.lessonPlanFromRow(seed, ctx.format, { minutes: seedMinutes, subject, className, designKey: b.designKey ? String(b.designKey) : "", design: seedDesign, coursebook: clip((b.header && b.header.coursebook) || b.coursebook || "", 200) }));
       if (seed.subStrand) autoTitle = `${F.kindTitle(ctx.format, "lesson_plan")}: ${seed.subStrand} (${className})`;
     }
-    const header = { ...cleanHeader(b.header, ctx.format), teacher: actor(req), subject, className };
+    const header = { ...cleanHeader(b.header, ctx.format), ...designHeader, teacher: actor(req), subject, className };
     const id = await ctx.repo.insertDoc({
       teacher_id: ctx.me, teacher_name: actor(req), kind: b.kind, format: ctx.format.key, subject_id: toInt(b.subjectId), subject, class_id: toInt(b.classId), class_name: className,
       term, year, title: clip(b.title, 200) || (autoTitle && autoTitle.slice(0, 200)) || `${F.kindTitle(ctx.format, b.kind)}: ${subject}, ${className}`, design_key: b.designKey ? clip(b.designKey, 90) : null, source_id: toInt(b.sourceId), header, rows,
@@ -660,7 +664,7 @@ router.post("/docs/:id/record", async (req, res) => {
     const id = await ctx.repo.insertDoc({
       teacher_id: ctx.me, teacher_name: actor(req), kind: "record", format: s.format, subject_id: s.subject_id, subject: s.subject, class_id: s.class_id, class_name: s.class_name,
       term: s.term, year: s.year, title: `${F.kindTitle(ctx.format, "record")}: ${s.subject}, ${s.class_name}`, design_key: s.design_key, source_id: s.id,
-      header: { ...s.header }, rows: G.recordFromScheme(s.rows),
+      header: { ...s.header }, rows: G.recordFromScheme(s.rows, ctx.format),
     });
     res.status(201).json({ id });
   } catch (err) { fail(res, "RECORD", err, "Could not start the record of work"); }
@@ -675,7 +679,8 @@ router.post("/docs/:id/lesson-plan", async (req, res) => {
     // competencies, values, issues and links come from the design's sub-strand
     let extra = {};
     const design = s.design_key ? await designFor(ctx, s.design_key) : null;
-    if (design) for (const st of design.strands || []) for (const sb of st.subs || []) if (String(sb.no) === String(row.subNo)) extra = { competencies: sb.competencies, values: sb.values, pcis: sb.pcis, links: sb.links, pool: sb.exp, sloAll: sb.slo };
+    if (design) for (const st of design.strands || []) for (const sb of st.subs || []) if (String(sb.no) === String(row.subNo)) extra = { competencies: sb.competencies, values: sb.values, pcis: sb.pcis, links: sb.links, pool: sb.exp, sloAll: sb.slo,
+      ...(CAM.isCambridge(design) ? { sourceRef: CAM.sourceReference(sb) } : {}) };
     const plan = G.lessonPlanFromRow({ ...row, ...extra }, ctx.format, { minutes: lessonMinutesOf(ctx, design), subject: (design && design.subject) || s.subject, design, className: s.class_name, designKey: s.design_key || "" });
     plan.fields.week = String(row.week || ""); plan.fields.lessonNo = String(row.lesson || "");
     const id = await ctx.repo.insertDoc({

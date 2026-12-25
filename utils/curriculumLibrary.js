@@ -28,6 +28,12 @@ function builtinIndex() {
     const raw = JSON.parse(fs.readFileSync(path.join(DIR, "index.json"), "utf8"));
     INDEX = raw.designs || [];
     ALIASES = raw.aliases && typeof raw.aliases === "object" ? raw.aliases : {};
+    const cambridge = path.join(DIR, "cambridge-index.json");
+    if (fs.existsSync(cambridge)) {
+      const extra = JSON.parse(fs.readFileSync(cambridge, "utf8"));
+      const keys = new Set(INDEX.map((d) => d.key));
+      for (const d of (extra.designs || [])) if (d && d.system === "cambridge" && !keys.has(d.key)) { INDEX.push(d); keys.add(d.key); }
+    }
   } catch (err) {
     console.error("[curriculum] library index missing:", err.message);
     INDEX = [];
@@ -58,7 +64,7 @@ function builtinDesign(key) {
   }
 }
 
-/** Curriculum system of a design row: "cbe" (Grades 1 to 12) or "dte" (Diploma in Teacher Education). */
+/** Curriculum system of a design row: "cbe", "dte", or "cambridge" (historical IGCSE and AS/A syllabus archive). */
 function systemOf(d) { return (d && d.system) || "cbe"; }
 
 /** Built-in designs a library type may open: its own system only (a college never sees Grade 4 designs). */
@@ -84,6 +90,7 @@ function summarise(d, extra = {}) {
     lessonMinutes: d.lessonMinutes || null, edition: d.edition || "", source: d.source || "",
     strands: Array.isArray(strands) ? strands.length : strands, subStrands: Array.isArray(strands) ? strands.reduce((n, s) => n + (s.subs || []).length, 0) : d.subStrands,
     lessons: Array.isArray(strands) ? strands.reduce((n, s) => n + (s.subs || []).reduce((m, x) => m + (Number(x.lessons) || 0), 0), 0) : d.lessons,
+    ...(systemOf(d) === "cambridge" ? { syllabusCode: d.syllabusCode, sourceUrl: d.sourceUrl, mirrorUrl: d.mirrorUrl, driveUrl: d.driveUrl, status: d.status } : {}),
     ...extra,
   };
 }

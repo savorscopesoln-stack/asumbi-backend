@@ -1,0 +1,390 @@
+{
+  "key": "cambridge-igcse-0478",
+  "system": "cambridge",
+  "grade": null,
+  "level": "IGCSE",
+  "band": "international",
+  "category": "IGCSE",
+  "subject": "Computer Science",
+  "syllabusCode": "0478",
+  "lessonsPerWeek": null,
+  "lessonMinutes": null,
+  "edition": "Cambridge IGCSE 0478 syllabus (2023–2025; archived)",
+  "source": "Cambridge International syllabus",
+  "sourceUrl": "https://www.cambridgeinternational.org/Images/595424-2023-2025-syllabus.pdf",
+  "mirrorUrl": null,
+  "driveUrl": "https://drive.google.com/file/d/1ZqmxmaniKH2v-y-tDObxE-SEdNOOw8lp/view?usp=drivesdk",
+  "sourceType": "Cambridge (original link)",
+  "sourceFilename": "Computer-Science-2023-2025.pdf",
+  "sourceNote": "Historical Cambridge syllabus edition. Topic headings and assessment summaries are taken from the supplied syllabus; teaching prompts are original suggestions. One lesson per topic is an editable planning placeholder, not an official allocation. The syllabus does not prescribe a weekly timetable. Verify current requirements before examination use.",
+  "status": "historical",
+  "built": "cambridge-igcse-2026-12-25",
+  "assessmentObjectives": [
+    "AO1 Demonstrate knowledge and understanding of the principles and concepts of computer science",
+    "AO2 Apply knowledge and understanding to a given context, including analysis and design of computational or programming problems",
+    "AO3 Provide solutions by evaluating computer systems, making reasoned judgements and presenting conclusions"
+  ],
+  "assessmentOverview": {
+    "page": 9,
+    "items": [
+      "Paper 1: Computer Systems – 1 h 45 min; 75 marks; 50%.",
+      "Paper 2: Algorithms, Programming and Logic – 1 h 45 min; 75 marks; 50%."
+    ]
+  },
+  "strands": [
+    {
+      "no": "1",
+      "name": "Computer systems",
+      "scope": "IGCSE",
+      "subs": [
+        {
+          "no": "1",
+          "name": "Data representation",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for data representation.",
+            "Demonstrate a correct method or digital solution for data representation."
+          ],
+          "exp": [
+            "Model a worked example of data representation and ask learners to trace or explain it.",
+            "Give a short practical task on data representation; compare solutions and check for errors."
+          ],
+          "kiq": [
+            "How can we test that a solution for data representation is correct and appropriate?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; computer/software where relevant; teacher-selected examples; accessibility-checked digital resources.",
+          "assessment": "Short practical task; peer checking; explanation of a method or error.",
+          "scope": "IGCSE",
+          "syllabusReference": "1",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/595424-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              11
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "2",
+          "name": "Data transmission",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for data transmission.",
+            "Demonstrate a correct method or digital solution for data transmission."
+          ],
+          "exp": [
+            "Model a worked example of data transmission and ask learners to trace or explain it.",
+            "Give a short practical task on data transmission; compare solutions and check for errors."
+          ],
+          "kiq": [
+            "How can we test that a solution for data transmission is correct and appropriate?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; computer/software where relevant; teacher-selected examples; accessibility-checked digital resources.",
+          "assessment": "Short practical task; peer checking; explanation of a method or error.",
+          "scope": "IGCSE",
+          "syllabusReference": "2",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/595424-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              14
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "3",
+          "name": "Hardware",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for hardware.",
+            "Demonstrate a correct method or digital solution for hardware."
+          ],
+          "exp": [
+            "Model a worked example of hardware and ask learners to trace or explain it.",
+            "Give a short practical task on hardware; compare solutions and check for errors."
+          ],
+          "kiq": [
+            "How can we test that a solution for hardware is correct and appropriate?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; computer/software where relevant; teacher-selected examples; accessibility-checked digital resources.",
+          "assessment": "Short practical task; peer checking; explanation of a method or error.",
+          "scope": "IGCSE",
+          "syllabusReference": "3",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/595424-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              16
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "4",
+          "name": "Software",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for software.",
+            "Demonstrate a correct method or digital solution for software."
+          ],
+          "exp": [
+            "Model a worked example of software and ask learners to trace or explain it.",
+            "Give a short practical task on software; compare solutions and check for errors."
+          ],
+          "kiq": [
+            "How can we test that a solution for software is correct and appropriate?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; computer/software where relevant; teacher-selected examples; accessibility-checked digital resources.",
+          "assessment": "Short practical task; peer checking; explanation of a method or error.",
+          "scope": "IGCSE",
+          "syllabusReference": "4",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/595424-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              19
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "5",
+          "name": "The internet and its uses",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for the internet and its uses.",
+            "Demonstrate a correct method or digital solution for the internet and its uses."
+          ],
+          "exp": [
+            "Model a worked example of the internet and its uses and ask learners to trace or explain it.",
+            "Give a short practical task on the internet and its uses; compare solutions and check for errors."
+          ],
+          "kiq": [
+            "How can we test that a solution for the internet and its uses is correct and appropriate?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; computer/software where relevant; teacher-selected examples; accessibility-checked digital resources.",
+          "assessment": "Short practical task; peer checking; explanation of a method or error.",
+          "scope": "IGCSE",
+          "syllabusReference": "5",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/595424-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              21
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "6",
+          "name": "Automated and emerging technologies",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for automated and emerging technologies.",
+            "Demonstrate a correct method or digital solution for automated and emerging technologies."
+          ],
+          "exp": [
+            "Model a worked example of automated and emerging technologies and ask learners to trace or explain it.",
+            "Give a short practical task on automated and emerging technologies; compare solutions and check for errors."
+          ],
+          "kiq": [
+            "How can we test that a solution for automated and emerging technologies is correct and appropriate?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; computer/software where relevant; teacher-selected examples; accessibility-checked digital resources.",
+          "assessment": "Short practical task; peer checking; explanation of a method or error.",
+          "scope": "IGCSE",
+          "syllabusReference": "6",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/595424-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              23
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    },
+    {
+      "no": "2",
+      "name": "Algorithms, programming and logic",
+      "scope": "IGCSE",
+      "subs": [
+        {
+          "no": "7",
+          "name": "Algorithm design and problem-solving",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for algorithm design and problem-solving.",
+            "Demonstrate a correct method or digital solution for algorithm design and problem-solving."
+          ],
+          "exp": [
+            "Model a worked example of algorithm design and problem-solving and ask learners to trace or explain it.",
+            "Give a short practical task on algorithm design and problem-solving; compare solutions and check for errors."
+          ],
+          "kiq": [
+            "How can we test that a solution for algorithm design and problem-solving is correct and appropriate?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; computer/software where relevant; teacher-selected examples; accessibility-checked digital resources.",
+          "assessment": "Short practical task; peer checking; explanation of a method or error.",
+          "scope": "IGCSE",
+          "syllabusReference": "7",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/595424-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              25
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "8",
+          "name": "Programming",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for programming.",
+            "Demonstrate a correct method or digital solution for programming."
+          ],
+          "exp": [
+            "Model a worked example of programming and ask learners to trace or explain it.",
+            "Give a short practical task on programming; compare solutions and check for errors."
+          ],
+          "kiq": [
+            "How can we test that a solution for programming is correct and appropriate?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; computer/software where relevant; teacher-selected examples; accessibility-checked digital resources.",
+          "assessment": "Short practical task; peer checking; explanation of a method or error.",
+          "scope": "IGCSE",
+          "syllabusReference": "8",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/595424-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              27
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "9",
+          "name": "Databases",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for databases.",
+            "Demonstrate a correct method or digital solution for databases."
+          ],
+          "exp": [
+            "Model a worked example of databases and ask learners to trace or explain it.",
+            "Give a short practical task on databases; compare solutions and check for errors."
+          ],
+          "kiq": [
+            "How can we test that a solution for databases is correct and appropriate?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; computer/software where relevant; teacher-selected examples; accessibility-checked digital resources.",
+          "assessment": "Short practical task; peer checking; explanation of a method or error.",
+          "scope": "IGCSE",
+          "syllabusReference": "9",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/595424-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              30
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "10",
+          "name": "Boolean logic",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for boolean logic.",
+            "Demonstrate a correct method or digital solution for boolean logic."
+          ],
+          "exp": [
+            "Model a worked example of boolean logic and ask learners to trace or explain it.",
+            "Give a short practical task on boolean logic; compare solutions and check for errors."
+          ],
+          "kiq": [
+            "How can we test that a solution for boolean logic is correct and appropriate?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; computer/software where relevant; teacher-selected examples; accessibility-checked digital resources.",
+          "assessment": "Short practical task; peer checking; explanation of a method or error.",
+          "scope": "IGCSE",
+          "syllabusReference": "10",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/595424-2023-2025-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              31
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    }
+  ]
+}

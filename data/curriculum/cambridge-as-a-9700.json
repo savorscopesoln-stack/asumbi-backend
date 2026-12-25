@@ -1,0 +1,699 @@
+{
+  "key": "cambridge-as-a-9700",
+  "system": "cambridge",
+  "grade": null,
+  "level": "AS and A Level",
+  "band": "international",
+  "category": "AS and A Level",
+  "subject": "Biology",
+  "syllabusCode": "9700",
+  "lessonsPerWeek": null,
+  "lessonMinutes": null,
+  "edition": "Cambridge AS and A Level 9700 syllabus (2022–2024; archived)",
+  "source": "Cambridge International syllabus",
+  "sourceUrl": "https://www.cambridgeinternational.org/Images/554607-2022-2024-syllabus.pdf",
+  "mirrorUrl": null,
+  "driveUrl": "https://drive.google.com/file/d/1NKQjHq7o3zPy2Xpnj0D_2C0NBbDjEXCp/view?usp=drivesdk",
+  "sourceType": "Cambridge (original link)",
+  "sourceFilename": "Biology-2022-2024.pdf",
+  "sourceNote": "Historical Cambridge syllabus edition. Topic headings and assessment summaries are taken from the supplied syllabus; teaching prompts are original suggestions. One lesson per topic is an editable planning placeholder, not an official allocation. The syllabus does not prescribe a weekly timetable. Verify current requirements before examination use. Practical skills are part of the syllabus; Paper 3 and Paper 5 have specific practical requirements.",
+  "status": "historical",
+  "built": "cambridge-igcse-2026-12-25",
+  "assessmentObjectives": [
+    "AO1 Knowledge and understanding",
+    "AO2 Handling, applying and evaluating information",
+    "AO3 Experimental skills and investigations"
+  ],
+  "assessmentOverview": {
+    "page": 10,
+    "items": [
+      "Paper 1: Multiple Choice – 1 h 15 min; 40 marks; 31% AS / 15.5% A.",
+      "Paper 2: AS Level Structured Questions – 1 h 15 min; 60 marks; 46% AS / 23% A.",
+      "Paper 3: Advanced Practical Skills – 2 h; 40 marks; 23% AS / 11.5% A.",
+      "Paper 4: A Level Structured Questions – 2 h; 100 marks; 38.5% A.",
+      "Paper 5: Planning, Analysis and Evaluation – 1 h 15 min; 30 marks; 11.5% A."
+    ]
+  },
+  "strands": [
+    {
+      "no": "1",
+      "name": "AS Level subject content",
+      "scope": "AS Level",
+      "subs": [
+        {
+          "no": "1",
+          "name": "Cell structure",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for cell structure.",
+            "Use evidence, a model, diagram or data to explain cell structure."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce cell structure.",
+            "Ask learners to explain and evaluate a claim about cell structure using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of cell structure?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "AS Level",
+          "syllabusReference": "1",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554607-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              14
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "2",
+          "name": "Biological molecules",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for biological molecules.",
+            "Use evidence, a model, diagram or data to explain biological molecules."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce biological molecules.",
+            "Ask learners to explain and evaluate a claim about biological molecules using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of biological molecules?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "AS Level",
+          "syllabusReference": "2",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554607-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              16
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "3",
+          "name": "Enzymes",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for enzymes.",
+            "Use evidence, a model, diagram or data to explain enzymes."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce enzymes.",
+            "Ask learners to explain and evaluate a claim about enzymes using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of enzymes?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "AS Level",
+          "syllabusReference": "3",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554607-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              19
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "4",
+          "name": "Cell membranes and transport",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for cell membranes and transport.",
+            "Use evidence, a model, diagram or data to explain cell membranes and transport."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce cell membranes and transport.",
+            "Ask learners to explain and evaluate a claim about cell membranes and transport using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of cell membranes and transport?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "AS Level",
+          "syllabusReference": "4",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554607-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              20
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "5",
+          "name": "The mitotic cell cycle",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for the mitotic cell cycle.",
+            "Use evidence, a model, diagram or data to explain the mitotic cell cycle."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce the mitotic cell cycle.",
+            "Ask learners to explain and evaluate a claim about the mitotic cell cycle using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of the mitotic cell cycle?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "AS Level",
+          "syllabusReference": "5",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554607-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              22
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "6",
+          "name": "Nucleic acids and protein synthesis",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for nucleic acids and protein synthesis.",
+            "Use evidence, a model, diagram or data to explain nucleic acids and protein synthesis."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce nucleic acids and protein synthesis.",
+            "Ask learners to explain and evaluate a claim about nucleic acids and protein synthesis using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of nucleic acids and protein synthesis?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "AS Level",
+          "syllabusReference": "6",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554607-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              23
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "7",
+          "name": "Transport in plants",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for transport in plants.",
+            "Use evidence, a model, diagram or data to explain transport in plants."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce transport in plants.",
+            "Ask learners to explain and evaluate a claim about transport in plants using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of transport in plants?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "AS Level",
+          "syllabusReference": "7",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554607-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              25
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "8",
+          "name": "Transport in mammals",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for transport in mammals.",
+            "Use evidence, a model, diagram or data to explain transport in mammals."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce transport in mammals.",
+            "Ask learners to explain and evaluate a claim about transport in mammals using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of transport in mammals?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "AS Level",
+          "syllabusReference": "8",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554607-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              26
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "9",
+          "name": "Gas exchange",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for gas exchange.",
+            "Use evidence, a model, diagram or data to explain gas exchange."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce gas exchange.",
+            "Ask learners to explain and evaluate a claim about gas exchange using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of gas exchange?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "AS Level",
+          "syllabusReference": "9",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554607-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              28
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "10",
+          "name": "Infectious diseases",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for infectious diseases.",
+            "Use evidence, a model, diagram or data to explain infectious diseases."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce infectious diseases.",
+            "Ask learners to explain and evaluate a claim about infectious diseases using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of infectious diseases?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "AS Level",
+          "syllabusReference": "10",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554607-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              29
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "11",
+          "name": "Immunity",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for immunity.",
+            "Use evidence, a model, diagram or data to explain immunity."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce immunity.",
+            "Ask learners to explain and evaluate a claim about immunity using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of immunity?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "AS Level",
+          "syllabusReference": "11",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554607-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              30
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    },
+    {
+      "no": "2",
+      "name": "A Level subject content",
+      "scope": "A Level",
+      "subs": [
+        {
+          "no": "12",
+          "name": "Energy and respiration",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for energy and respiration.",
+            "Use evidence, a model, diagram or data to explain energy and respiration."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce energy and respiration.",
+            "Ask learners to explain and evaluate a claim about energy and respiration using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of energy and respiration?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "A Level",
+          "syllabusReference": "12",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554607-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              31
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "13",
+          "name": "Photosynthesis",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for photosynthesis.",
+            "Use evidence, a model, diagram or data to explain photosynthesis."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce photosynthesis.",
+            "Ask learners to explain and evaluate a claim about photosynthesis using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of photosynthesis?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "A Level",
+          "syllabusReference": "13",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554607-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              33
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "14",
+          "name": "Homeostasis",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for homeostasis.",
+            "Use evidence, a model, diagram or data to explain homeostasis."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce homeostasis.",
+            "Ask learners to explain and evaluate a claim about homeostasis using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of homeostasis?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "A Level",
+          "syllabusReference": "14",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554607-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              35
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "15",
+          "name": "Control and coordination",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for control and coordination.",
+            "Use evidence, a model, diagram or data to explain control and coordination."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce control and coordination.",
+            "Ask learners to explain and evaluate a claim about control and coordination using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of control and coordination?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "A Level",
+          "syllabusReference": "15",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554607-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              37
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "16",
+          "name": "Inheritance",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for inheritance.",
+            "Use evidence, a model, diagram or data to explain inheritance."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce inheritance.",
+            "Ask learners to explain and evaluate a claim about inheritance using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of inheritance?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "A Level",
+          "syllabusReference": "16",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554607-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              38
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "17",
+          "name": "Selection and evolution",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for selection and evolution.",
+            "Use evidence, a model, diagram or data to explain selection and evolution."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce selection and evolution.",
+            "Ask learners to explain and evaluate a claim about selection and evolution using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of selection and evolution?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "A Level",
+          "syllabusReference": "17",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554607-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              40
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "18",
+          "name": "Classification, biodiversity and conservation",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for classification, biodiversity and conservation.",
+            "Use evidence, a model, diagram or data to explain classification, biodiversity and conservation."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce classification, biodiversity and conservation.",
+            "Ask learners to explain and evaluate a claim about classification, biodiversity and conservation using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of classification, biodiversity and conservation?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "A Level",
+          "syllabusReference": "18",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554607-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              42
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "19",
+          "name": "Genetic technology",
+          "lessons": 1,
+          "slo": [
+            "Explain the key ideas and terminology for genetic technology.",
+            "Use evidence, a model, diagram or data to explain genetic technology."
+          ],
+          "exp": [
+            "Use a labelled diagram, data set or safe demonstration to introduce genetic technology.",
+            "Ask learners to explain and evaluate a claim about genetic technology using evidence."
+          ],
+          "kiq": [
+            "What evidence supports an explanation of genetic technology?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected diagrams/data; approved practical materials only where appropriate; follow school safety rules.",
+          "assessment": "Diagnostic question; labelled diagram or data response; short explanation with evidence.",
+          "scope": "A Level",
+          "syllabusReference": "19",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/554607-2022-2024-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              44
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    }
+  ]
+}

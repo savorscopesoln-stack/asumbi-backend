@@ -12,6 +12,7 @@
 ========================================================================= */
 
 const ASK = require("./askExperiences");
+const CAM = require("./cambridgePlanning");
 
 const MAX_ROWS = 800;
 const MAX_TEXT = 2000;
@@ -82,6 +83,7 @@ function generateScheme(p) {
     for (let i = 0; i < n; i++) {
       queue.push({
         strand: clip(sub.strand || strand.name, 200), subStrand: clip(sub.name, 200), subNo: clip(sub.no, 20),
+        ...(CAM.isCambridge(p.design) ? { sourceRef: CAM.sourceReference(sub) } : {}),
         part: n > 1 ? `${i + 1}/${n}` : "",
         slo: spread(sub.slo || [], n, i),
         exp: ask ? ASK.askExperiences({ exp: spread(sub.exp || [], n, i), pool: sub.exp, slo: sub.slo, topic: sub.name, index: i, vary: true, subject, designKey, used }, p.format) : spread(sub.exp || [], n, i),
@@ -121,22 +123,33 @@ function generateScheme(p) {
 }
 
 /** A record of work from a scheme: one row per lesson, to be dated and reflected on as the term runs. */
-function recordFromScheme(schemeRows) {
+function recordFromScheme(schemeRows, format) {
+  const cambridge = format && format.key === "cambridge";
   return (schemeRows || []).map((r) => (r.break
     ? { week: r.week, break: r.break }
-    : { week: r.week, lesson: r.lesson, ...(r.lessonMarker ? { lessonMarker: r.lessonMarker } : {}), ...(r.periods ? { periods: r.periods } : {}), date: "", strand: r.strand || "", subStrand: r.subStrand || "", workDone: list(r.slo).slice(0, 3).join("; "), reflection: "", covered: false }));
+    : { week: r.week, lesson: r.lesson, ...(r.lessonMarker ? { lessonMarker: r.lessonMarker } : {}), ...(r.periods ? { periods: r.periods } : {}), ...(cambridge && r.teachingPeriods != null ? { teachingPeriods: r.teachingPeriods } : {}),
+      ...(cambridge && r.subNo ? { subNo: r.subNo } : {}), ...(cambridge && r.sourceRef ? { sourceRef: r.sourceRef } : {}), ...(cambridge && r.part ? { part: r.part } : {}),
+      date: "", strand: r.strand || "", subStrand: r.subStrand || "", ...(cambridge ? { slo: list(r.slo).slice(0, 3) } : {}),
+      workDone: cambridge ? "" : list(r.slo).slice(0, 3).join("; "), reflection: "", covered: false }));
 }
 
 /** A lesson plan pre-filled from one scheme lesson. */
 function lessonPlanFromRow(row, format, opts = {}) {
   const r = row || {};
   const learners = (() => { const w = (format && format.words && format.words.learner) || "learner"; return w.endsWith("s") ? w : `${w}s`; })();
-  const fields = { strand: clip(r.strand, 200), subStrand: clip(r.subStrand, 200), subNo: clip(r.subNo || "", 40) };
+  const fields = { strand: clip(r.strand, 200), subStrand: clip(r.subStrand, 200), subNo: clip(r.subNo || "", 40), ...(r.sourceRef ? { sourceRef: clip(r.sourceRef, 300) } : {}) };
   const sections = {
     slo: list(r.slo), kiq: list(r.kiq), resources: clip(r.resources || "", 600),
     competencies: list(r.competencies), values: list(r.values), pcis: list(r.pcis), links: list(r.links),
   };
   if (r.references) sections.references = clip(r.references, 400);
+  if (format && format.key === "cambridge") {
+    if (r.assessment) sections.assessment = clip(r.assessment, 300);
+    if (!fields.sourceRef && opts.design && r.subNo) {
+      const sub = chosenSubs(opts.design, [r.subNo]).map((x) => x.sub)[0];
+      if (sub) fields.sourceRef = CAM.sourceReference(sub);
+    }
+  }
   let exp = list(r.exp);
   // Pre-primary keeps the source / teacher experiences; older-learner filler can be inappropriate.
   const prePrimary = isPrePrimary(opts.design, opts.className);
@@ -241,7 +254,8 @@ function isPrePrimary(design, className) {
   const inferred = gradeOf(className || (design && design.level) || "");
   return inferred === -1 || inferred === 0;
 }
-function matchDesign(index, { className, grade, subject }) {
+function matchDesign(index, { className, grade, subject, syllabusCode, system }) {
+  if (system === "cambridge" || (index || []).some((d) => d && d.system === "cambridge")) return CAM.matchDesign(index, { className, subject, syllabusCode });
   const g = grade == null || grade === "" ? gradeOf(className) : Number(grade);
   const want = normSubject(subject);
   if (!want) return null;
@@ -299,7 +313,7 @@ function compliance({ assignments, docs, term, year }) {
 }
 
 /* ---------- input limits ---------- */
-const ROW_KEYS = ["week", "lesson", "break", "lessonMarker", "periods", "teachingPeriods", "strand", "subStrand", "subNo", "part", "slo", "exp", "kiq", "resources", "assessment", "reflection", "trainer", "references",
+const ROW_KEYS = ["week", "lesson", "break", "lessonMarker", "periods", "teachingPeriods", "strand", "subStrand", "subNo", "sourceRef", "part", "slo", "exp", "kiq", "resources", "assessment", "reflection", "trainer", "references",
   "differentiation", "atl", "date", "workDone", "covered", "competencies", "values", "pcis", "links"];
 const LIST_KEYS = new Set(["slo", "exp", "kiq", "competencies", "values", "pcis", "links"]);
 function cleanRows(rows) {

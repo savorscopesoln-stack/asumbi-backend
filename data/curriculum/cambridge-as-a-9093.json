@@ -1,0 +1,364 @@
+{
+  "key": "cambridge-as-a-9093",
+  "system": "cambridge",
+  "grade": null,
+  "level": "AS and A Level",
+  "band": "international",
+  "category": "AS and A Level",
+  "subject": "English Language",
+  "syllabusCode": "9093",
+  "lessonsPerWeek": null,
+  "lessonMinutes": null,
+  "edition": "Cambridge AS and A Level 9093 syllabus (2021–2023; archived)",
+  "source": "Cambridge International syllabus",
+  "sourceUrl": "https://www.cambridgeinternational.org/Images/502932-2021-2023-syllabus.pdf",
+  "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/9093_y21-23_sy.pdf",
+  "driveUrl": "https://drive.google.com/file/d/1ywoqhfmo963e5I5nb8jC6Tm3Gef26ysO/view?usp=drivesdk",
+  "sourceType": "alternate mirror",
+  "sourceFilename": "English-Language-2021-2023.pdf",
+  "sourceNote": "Historical Cambridge syllabus edition. Topic headings and assessment summaries are taken from the supplied syllabus; teaching prompts are original suggestions. One lesson per topic is an editable planning placeholder, not an official allocation. The syllabus does not prescribe a weekly timetable. Verify current requirements before examination use. The original Cambridge URL returned 404; a same-edition public mirror copy is archived.",
+  "status": "historical",
+  "built": "cambridge-igcse-2026-12-25",
+  "assessmentObjectives": [
+    "AO1 Read and demonstrate understanding of a wide variety of texts",
+    "AO2 Write effectively, creatively, accurately and appropriately, for a range of audiences and purposes",
+    "AO3 Analyse the ways in which writers’ and speakers’ choices of form, structure and language produce meaning and style",
+    "AO4 Demonstrate understanding of linguistic issues, concepts, methods and approaches",
+    "AO5 Analyse and synthesise language data from a variety of sources"
+  ],
+  "assessmentOverview": {
+    "page": 9,
+    "items": [
+      "Paper 1: Reading – 2 h 15 min; 50 marks; 50% AS / 25% A.",
+      "Paper 2: Writing – 2 h; 50 marks; 50% AS / 25% A.",
+      "Paper 3: Language Analysis – 2 h 15 min; 50 marks; 25% A.",
+      "Paper 4: Language Topics – 2 h 15 min; 50 marks; 25% A."
+    ]
+  },
+  "strands": [
+    {
+      "no": "1",
+      "name": "AS Level – Paper 1: Reading",
+      "scope": "AS Level",
+      "subs": [
+        {
+          "no": "P1.1",
+          "name": "Knowledge and understanding of textual forms",
+          "lessons": 1,
+          "slo": [
+            "Use appropriate language and strategies for knowledge and understanding of textual forms.",
+            "Respond to a text or task on knowledge and understanding of textual forms and justify language choices."
+          ],
+          "exp": [
+            "Model a short text or task on knowledge and understanding of textual forms and identify audience, purpose and language choices.",
+            "Learners produce and improve a short response on knowledge and understanding of textual forms using peer feedback."
+          ],
+          "kiq": [
+            "How do audience and purpose affect a response about knowledge and understanding of textual forms?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected accessible texts/audio; vocabulary support; agreed marking criteria.",
+          "assessment": "Short response; peer feedback; targeted language or comprehension check.",
+          "scope": "AS Level",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/502932-2021-2023-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/9093_y21-23_sy.pdf",
+            "pages": [
+              11
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          },
+          "syllabusFocus": [
+            "Conventions of written textual forms; linguistic elements and literary features; audience; how genre, purpose and context contribute to meaning."
+          ]
+        },
+        {
+          "no": "P1.2",
+          "name": "Reading and analytical skills and techniques",
+          "lessons": 1,
+          "slo": [
+            "Use appropriate language and strategies for reading and analytical skills and techniques.",
+            "Respond to a text or task on reading and analytical skills and techniques and justify language choices."
+          ],
+          "exp": [
+            "Model a short text or task on reading and analytical skills and techniques and identify audience, purpose and language choices.",
+            "Learners produce and improve a short response on reading and analytical skills and techniques using peer feedback."
+          ],
+          "kiq": [
+            "How do audience and purpose affect a response about reading and analytical skills and techniques?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected accessible texts/audio; vocabulary support; agreed marking criteria.",
+          "assessment": "Short response; peer feedback; targeted language or comprehension check.",
+          "scope": "AS Level",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/502932-2021-2023-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/9093_y21-23_sy.pdf",
+            "pages": [
+              12
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          },
+          "syllabusFocus": [
+            "Read unseen texts; analyse linguistic elements; use evidence and quotations precisely; compare style and linguistic elements in a directed response."
+          ]
+        }
+      ]
+    },
+    {
+      "no": "2",
+      "name": "AS Level – Paper 2: Writing",
+      "scope": "AS Level",
+      "subs": [
+        {
+          "no": "P2.1",
+          "name": "Knowledge and understanding of writing",
+          "lessons": 1,
+          "slo": [
+            "Use appropriate language and strategies for knowledge and understanding of writing.",
+            "Respond to a text or task on knowledge and understanding of writing and justify language choices."
+          ],
+          "exp": [
+            "Model a short text or task on knowledge and understanding of writing and identify audience, purpose and language choices.",
+            "Learners produce and improve a short response on knowledge and understanding of writing using peer feedback."
+          ],
+          "kiq": [
+            "How do audience and purpose affect a response about knowledge and understanding of writing?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected accessible texts/audio; vocabulary support; agreed marking criteria.",
+          "assessment": "Short response; peer feedback; targeted language or comprehension check.",
+          "scope": "AS Level",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/502932-2021-2023-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/9093_y21-23_sy.pdf",
+            "pages": [
+              12
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          },
+          "syllabusFocus": [
+            "The knowledge and understanding required in Paper 2 is the same as Paper 1: textual conventions, linguistic elements, audience, genre, purpose and context."
+          ]
+        },
+        {
+          "no": "P2.2",
+          "name": "Writing skills and techniques",
+          "lessons": 1,
+          "slo": [
+            "Use appropriate language and strategies for writing skills and techniques.",
+            "Respond to a text or task on writing skills and techniques and justify language choices."
+          ],
+          "exp": [
+            "Model a short text or task on writing skills and techniques and identify audience, purpose and language choices.",
+            "Learners produce and improve a short response on writing skills and techniques using peer feedback."
+          ],
+          "kiq": [
+            "How do audience and purpose affect a response about writing skills and techniques?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected accessible texts/audio; vocabulary support; agreed marking criteria.",
+          "assessment": "Short response; peer feedback; targeted language or comprehension check.",
+          "scope": "AS Level",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/502932-2021-2023-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/9093_y21-23_sy.pdf",
+            "pages": [
+              13
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          },
+          "syllabusFocus": [
+            "Write for a specified audience and purpose; structure longer writing and paragraphs; use linguistic elements and literary features; reflect on and evaluate writing."
+          ]
+        }
+      ]
+    },
+    {
+      "no": "3",
+      "name": "A Level – Paper 3: Language Analysis",
+      "scope": "A Level",
+      "subs": [
+        {
+          "no": "P3.1",
+          "name": "Language change",
+          "lessons": 1,
+          "slo": [
+            "Use appropriate language and strategies for language change.",
+            "Respond to a text or task on language change and justify language choices."
+          ],
+          "exp": [
+            "Model a short text or task on language change and identify audience, purpose and language choices.",
+            "Learners produce and improve a short response on language change using peer feedback."
+          ],
+          "kiq": [
+            "How do audience and purpose affect a response about language change?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected accessible texts/audio; vocabulary support; agreed marking criteria.",
+          "assessment": "Short response; peer feedback; targeted language or comprehension check.",
+          "scope": "A Level",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/502932-2021-2023-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/9093_y21-23_sy.pdf",
+            "pages": [
+              14
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          },
+          "syllabusFocus": [
+            "Explore how English adapts to social, cultural, political and technological contexts; chronology, language change concepts and theories; interpret language data."
+          ]
+        },
+        {
+          "no": "P3.2",
+          "name": "Child language acquisition",
+          "lessons": 1,
+          "slo": [
+            "Use appropriate language and strategies for child language acquisition.",
+            "Respond to a text or task on child language acquisition and justify language choices."
+          ],
+          "exp": [
+            "Model a short text or task on child language acquisition and identify audience, purpose and language choices.",
+            "Learners produce and improve a short response on child language acquisition using peer feedback."
+          ],
+          "kiq": [
+            "How do audience and purpose affect a response about child language acquisition?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected accessible texts/audio; vocabulary support; agreed marking criteria.",
+          "assessment": "Short response; peer feedback; targeted language or comprehension check.",
+          "scope": "A Level",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/502932-2021-2023-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/9093_y21-23_sy.pdf",
+            "pages": [
+              15
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          },
+          "syllabusFocus": [
+            "Explore early development (0–8 years), stages and functions of spoken language, theories and conventions of spoken language transcripts."
+          ]
+        }
+      ]
+    },
+    {
+      "no": "4",
+      "name": "A Level – Paper 4: Language Topics",
+      "scope": "A Level",
+      "subs": [
+        {
+          "no": "P4.1",
+          "name": "English in the world",
+          "lessons": 1,
+          "slo": [
+            "Use appropriate language and strategies for english in the world.",
+            "Respond to a text or task on english in the world and justify language choices."
+          ],
+          "exp": [
+            "Model a short text or task on english in the world and identify audience, purpose and language choices.",
+            "Learners produce and improve a short response on english in the world using peer feedback."
+          ],
+          "kiq": [
+            "How do audience and purpose affect a response about english in the world?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected accessible texts/audio; vocabulary support; agreed marking criteria.",
+          "assessment": "Short response; peer feedback; targeted language or comprehension check.",
+          "scope": "A Level",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/502932-2021-2023-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/9093_y21-23_sy.pdf",
+            "pages": [
+              16
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          },
+          "syllabusFocus": [
+            "Explore global English, variation and change, and issues concerning the status and use of English in different contexts."
+          ]
+        },
+        {
+          "no": "P4.2",
+          "name": "Language and the self",
+          "lessons": 1,
+          "slo": [
+            "Use appropriate language and strategies for language and the self.",
+            "Respond to a text or task on language and the self and justify language choices."
+          ],
+          "exp": [
+            "Model a short text or task on language and the self and identify audience, purpose and language choices.",
+            "Learners produce and improve a short response on language and the self using peer feedback."
+          ],
+          "kiq": [
+            "How do audience and purpose affect a response about language and the self?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected accessible texts/audio; vocabulary support; agreed marking criteria.",
+          "assessment": "Short response; peer feedback; targeted language or comprehension check.",
+          "scope": "A Level",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/502932-2021-2023-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/9093_y21-23_sy.pdf",
+            "pages": [
+              17
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          },
+          "syllabusFocus": [
+            "Explore how language relates to identity, representation and social context; analyse and evaluate language data and perspectives."
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1373 @@
+{
+  "key": "cambridge-as-a-9709",
+  "system": "cambridge",
+  "grade": null,
+  "level": "AS and A Level",
+  "band": "international",
+  "category": "AS and A Level",
+  "subject": "Mathematics",
+  "syllabusCode": "9709",
+  "lessonsPerWeek": null,
+  "lessonMinutes": null,
+  "edition": "Cambridge AS and A Level 9709 syllabus (2020–2022; archived)",
+  "source": "Cambridge International syllabus",
+  "sourceUrl": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+  "mirrorUrl": null,
+  "driveUrl": "https://drive.google.com/file/d/1Yacqa0o_N0Ho-FlIIblrQ1u-JFPGcIBR/view?usp=drivesdk",
+  "sourceType": "Cambridge (original link)",
+  "sourceFilename": "Mathematics-2020-2022.pdf",
+  "sourceNote": "Historical Cambridge syllabus edition. Topic headings and assessment summaries are taken from the supplied syllabus; teaching prompts are original suggestions. One lesson per topic is an editable planning placeholder, not an official allocation. The syllabus does not prescribe a weekly timetable. Verify current requirements before examination use. Component routes are not interchangeable. Check the syllabus route/combination rules before selecting components.",
+  "status": "historical",
+  "built": "cambridge-igcse-2026-12-25",
+  "assessmentObjectives": [
+    "AO1 Knowledge and understanding",
+    "AO2 Application and communication"
+  ],
+  "assessmentOverview": {
+    "page": 12,
+    "items": [
+      "Paper 1: Pure Mathematics 1 – 1 h 50 min; 75 marks; 60% AS / 30% A.",
+      "Paper 2: Pure Mathematics 2 – 1 h 15 min; 50 marks; 40% AS only.",
+      "Paper 3: Pure Mathematics 3 – 1 h 50 min; 75 marks; 30% A only.",
+      "Paper 4: Mechanics – 1 h 15 min; 50 marks; 40% AS / 20% A.",
+      "Paper 5: Probability & Statistics 1 – 1 h 15 min; 50 marks; 40% AS / 20% A.",
+      "Paper 6: Probability & Statistics 2 – 1 h 15 min; 50 marks; 20% A only."
+    ]
+  },
+  "strands": [
+    {
+      "no": "1",
+      "name": "Pure Mathematics 1 – Paper 1",
+      "scope": "AS and A Level",
+      "subs": [
+        {
+          "no": "1.1",
+          "name": "Quadratics",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for quadratics.",
+            "Use correct notation and justify working for quadratics."
+          ],
+          "exp": [
+            "Model a worked example on quadratics, then ask learners to explain each step.",
+            "Use graded practice on quadratics and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for quadratics is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "AS and A Level",
+          "syllabusReference": "1.1",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              15
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "1.2",
+          "name": "Functions",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for functions.",
+            "Use correct notation and justify working for functions."
+          ],
+          "exp": [
+            "Model a worked example on functions, then ask learners to explain each step.",
+            "Use graded practice on functions and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for functions is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "AS and A Level",
+          "syllabusReference": "1.2",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              16
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "1.3",
+          "name": "Coordinate geometry",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for coordinate geometry.",
+            "Use correct notation and justify working for coordinate geometry."
+          ],
+          "exp": [
+            "Model a worked example on coordinate geometry, then ask learners to explain each step.",
+            "Use graded practice on coordinate geometry and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for coordinate geometry is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "AS and A Level",
+          "syllabusReference": "1.3",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              16
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "1.4",
+          "name": "Circular measure",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for circular measure.",
+            "Use correct notation and justify working for circular measure."
+          ],
+          "exp": [
+            "Model a worked example on circular measure, then ask learners to explain each step.",
+            "Use graded practice on circular measure and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for circular measure is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "AS and A Level",
+          "syllabusReference": "1.4",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              17
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "1.5",
+          "name": "Trigonometry",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for trigonometry.",
+            "Use correct notation and justify working for trigonometry."
+          ],
+          "exp": [
+            "Model a worked example on trigonometry, then ask learners to explain each step.",
+            "Use graded practice on trigonometry and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for trigonometry is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "AS and A Level",
+          "syllabusReference": "1.5",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              17
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "1.6",
+          "name": "Series",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for series.",
+            "Use correct notation and justify working for series."
+          ],
+          "exp": [
+            "Model a worked example on series, then ask learners to explain each step.",
+            "Use graded practice on series and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for series is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "AS and A Level",
+          "syllabusReference": "1.6",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              17
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "1.7",
+          "name": "Differentiation",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for differentiation.",
+            "Use correct notation and justify working for differentiation."
+          ],
+          "exp": [
+            "Model a worked example on differentiation, then ask learners to explain each step.",
+            "Use graded practice on differentiation and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for differentiation is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "AS and A Level",
+          "syllabusReference": "1.7",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              18
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "1.8",
+          "name": "Integration",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for integration.",
+            "Use correct notation and justify working for integration."
+          ],
+          "exp": [
+            "Model a worked example on integration, then ask learners to explain each step.",
+            "Use graded practice on integration and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for integration is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "AS and A Level",
+          "syllabusReference": "1.8",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              18
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    },
+    {
+      "no": "2",
+      "name": "Pure Mathematics 2 – Paper 2",
+      "scope": "AS Level",
+      "subs": [
+        {
+          "no": "2.1",
+          "name": "Algebra",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for algebra.",
+            "Use correct notation and justify working for algebra."
+          ],
+          "exp": [
+            "Model a worked example on algebra, then ask learners to explain each step.",
+            "Use graded practice on algebra and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for algebra is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "AS Level",
+          "syllabusReference": "2.1",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              19
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "2.2",
+          "name": "Logarithmic and exponential functions",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for logarithmic and exponential functions.",
+            "Use correct notation and justify working for logarithmic and exponential functions."
+          ],
+          "exp": [
+            "Model a worked example on logarithmic and exponential functions, then ask learners to explain each step.",
+            "Use graded practice on logarithmic and exponential functions and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for logarithmic and exponential functions is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "AS Level",
+          "syllabusReference": "2.2",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              19
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "2.3",
+          "name": "Trigonometry",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for trigonometry.",
+            "Use correct notation and justify working for trigonometry."
+          ],
+          "exp": [
+            "Model a worked example on trigonometry, then ask learners to explain each step.",
+            "Use graded practice on trigonometry and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for trigonometry is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "AS Level",
+          "syllabusReference": "2.3",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              20
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "2.4",
+          "name": "Differentiation",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for differentiation.",
+            "Use correct notation and justify working for differentiation."
+          ],
+          "exp": [
+            "Model a worked example on differentiation, then ask learners to explain each step.",
+            "Use graded practice on differentiation and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for differentiation is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "AS Level",
+          "syllabusReference": "2.4",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              20
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "2.5",
+          "name": "Integration",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for integration.",
+            "Use correct notation and justify working for integration."
+          ],
+          "exp": [
+            "Model a worked example on integration, then ask learners to explain each step.",
+            "Use graded practice on integration and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for integration is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "AS Level",
+          "syllabusReference": "2.5",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              20
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "2.6",
+          "name": "Numerical solution of equations",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for numerical solution of equations.",
+            "Use correct notation and justify working for numerical solution of equations."
+          ],
+          "exp": [
+            "Model a worked example on numerical solution of equations, then ask learners to explain each step.",
+            "Use graded practice on numerical solution of equations and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for numerical solution of equations is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "AS Level",
+          "syllabusReference": "2.6",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              21
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    },
+    {
+      "no": "3",
+      "name": "Pure Mathematics 3 – Paper 3",
+      "scope": "A Level",
+      "subs": [
+        {
+          "no": "3.1",
+          "name": "Algebra",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for algebra.",
+            "Use correct notation and justify working for algebra."
+          ],
+          "exp": [
+            "Model a worked example on algebra, then ask learners to explain each step.",
+            "Use graded practice on algebra and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for algebra is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "A Level",
+          "syllabusReference": "3.1",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              22
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "3.2",
+          "name": "Logarithmic and exponential functions",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for logarithmic and exponential functions.",
+            "Use correct notation and justify working for logarithmic and exponential functions."
+          ],
+          "exp": [
+            "Model a worked example on logarithmic and exponential functions, then ask learners to explain each step.",
+            "Use graded practice on logarithmic and exponential functions and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for logarithmic and exponential functions is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "A Level",
+          "syllabusReference": "3.2",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              23
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "3.3",
+          "name": "Trigonometry",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for trigonometry.",
+            "Use correct notation and justify working for trigonometry."
+          ],
+          "exp": [
+            "Model a worked example on trigonometry, then ask learners to explain each step.",
+            "Use graded practice on trigonometry and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for trigonometry is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "A Level",
+          "syllabusReference": "3.3",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              23
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "3.4",
+          "name": "Differentiation",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for differentiation.",
+            "Use correct notation and justify working for differentiation."
+          ],
+          "exp": [
+            "Model a worked example on differentiation, then ask learners to explain each step.",
+            "Use graded practice on differentiation and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for differentiation is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "A Level",
+          "syllabusReference": "3.4",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              24
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "3.5",
+          "name": "Integration",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for integration.",
+            "Use correct notation and justify working for integration."
+          ],
+          "exp": [
+            "Model a worked example on integration, then ask learners to explain each step.",
+            "Use graded practice on integration and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for integration is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "A Level",
+          "syllabusReference": "3.5",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              24
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "3.6",
+          "name": "Numerical solution of equations",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for numerical solution of equations.",
+            "Use correct notation and justify working for numerical solution of equations."
+          ],
+          "exp": [
+            "Model a worked example on numerical solution of equations, then ask learners to explain each step.",
+            "Use graded practice on numerical solution of equations and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for numerical solution of equations is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "A Level",
+          "syllabusReference": "3.6",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              25
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "3.7",
+          "name": "Vectors",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for vectors.",
+            "Use correct notation and justify working for vectors."
+          ],
+          "exp": [
+            "Model a worked example on vectors, then ask learners to explain each step.",
+            "Use graded practice on vectors and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for vectors is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "A Level",
+          "syllabusReference": "3.7",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              25
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "3.8",
+          "name": "Differential equations",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for differential equations.",
+            "Use correct notation and justify working for differential equations."
+          ],
+          "exp": [
+            "Model a worked example on differential equations, then ask learners to explain each step.",
+            "Use graded practice on differential equations and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for differential equations is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "A Level",
+          "syllabusReference": "3.8",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              26
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "3.9",
+          "name": "Complex numbers",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for complex numbers.",
+            "Use correct notation and justify working for complex numbers."
+          ],
+          "exp": [
+            "Model a worked example on complex numbers, then ask learners to explain each step.",
+            "Use graded practice on complex numbers and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for complex numbers is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "A Level",
+          "syllabusReference": "3.9",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              26
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    },
+    {
+      "no": "4",
+      "name": "Mechanics – Paper 4",
+      "scope": "AS and A Level",
+      "subs": [
+        {
+          "no": "4.1",
+          "name": "Forces and equilibrium",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for forces and equilibrium.",
+            "Use correct notation and justify working for forces and equilibrium."
+          ],
+          "exp": [
+            "Model a worked example on forces and equilibrium, then ask learners to explain each step.",
+            "Use graded practice on forces and equilibrium and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for forces and equilibrium is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "AS and A Level",
+          "syllabusReference": "4.1",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              27
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "4.2",
+          "name": "Kinematics of motion in a straight line",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for kinematics of motion in a straight line.",
+            "Use correct notation and justify working for kinematics of motion in a straight line."
+          ],
+          "exp": [
+            "Model a worked example on kinematics of motion in a straight line, then ask learners to explain each step.",
+            "Use graded practice on kinematics of motion in a straight line and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for kinematics of motion in a straight line is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "AS and A Level",
+          "syllabusReference": "4.2",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              28
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "4.3",
+          "name": "Momentum",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for momentum.",
+            "Use correct notation and justify working for momentum."
+          ],
+          "exp": [
+            "Model a worked example on momentum, then ask learners to explain each step.",
+            "Use graded practice on momentum and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for momentum is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "AS and A Level",
+          "syllabusReference": "4.3",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              28
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "4.4",
+          "name": "Newton’s laws of motion",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for newton’s laws of motion.",
+            "Use correct notation and justify working for newton’s laws of motion."
+          ],
+          "exp": [
+            "Model a worked example on newton’s laws of motion, then ask learners to explain each step.",
+            "Use graded practice on newton’s laws of motion and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for newton’s laws of motion is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "AS and A Level",
+          "syllabusReference": "4.4",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              29
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "4.5",
+          "name": "Energy, work and power",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for energy, work and power.",
+            "Use correct notation and justify working for energy, work and power."
+          ],
+          "exp": [
+            "Model a worked example on energy, work and power, then ask learners to explain each step.",
+            "Use graded practice on energy, work and power and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for energy, work and power is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "AS and A Level",
+          "syllabusReference": "4.5",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              29
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    },
+    {
+      "no": "5",
+      "name": "Probability & Statistics 1 – Paper 5",
+      "scope": "AS and A Level",
+      "subs": [
+        {
+          "no": "5.1",
+          "name": "Representation of data",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for representation of data.",
+            "Use correct notation and justify working for representation of data."
+          ],
+          "exp": [
+            "Model a worked example on representation of data, then ask learners to explain each step.",
+            "Use graded practice on representation of data and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for representation of data is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "AS and A Level",
+          "syllabusReference": "5.1",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              30
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "5.2",
+          "name": "Permutations and combinations",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for permutations and combinations.",
+            "Use correct notation and justify working for permutations and combinations."
+          ],
+          "exp": [
+            "Model a worked example on permutations and combinations, then ask learners to explain each step.",
+            "Use graded practice on permutations and combinations and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for permutations and combinations is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "AS and A Level",
+          "syllabusReference": "5.2",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              30
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "5.3",
+          "name": "Probability",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for probability.",
+            "Use correct notation and justify working for probability."
+          ],
+          "exp": [
+            "Model a worked example on probability, then ask learners to explain each step.",
+            "Use graded practice on probability and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for probability is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "AS and A Level",
+          "syllabusReference": "5.3",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              31
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "5.4",
+          "name": "Discrete random variables",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for discrete random variables.",
+            "Use correct notation and justify working for discrete random variables."
+          ],
+          "exp": [
+            "Model a worked example on discrete random variables, then ask learners to explain each step.",
+            "Use graded practice on discrete random variables and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for discrete random variables is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "AS and A Level",
+          "syllabusReference": "5.4",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              31
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "5.5",
+          "name": "The normal distribution",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for the normal distribution.",
+            "Use correct notation and justify working for the normal distribution."
+          ],
+          "exp": [
+            "Model a worked example on the normal distribution, then ask learners to explain each step.",
+            "Use graded practice on the normal distribution and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for the normal distribution is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "AS and A Level",
+          "syllabusReference": "5.5",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              32
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    },
+    {
+      "no": "6",
+      "name": "Probability & Statistics 2 – Paper 6",
+      "scope": "A Level",
+      "subs": [
+        {
+          "no": "6.1",
+          "name": "The Poisson distribution",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for the poisson distribution.",
+            "Use correct notation and justify working for the poisson distribution."
+          ],
+          "exp": [
+            "Model a worked example on the poisson distribution, then ask learners to explain each step.",
+            "Use graded practice on the poisson distribution and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for the poisson distribution is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "A Level",
+          "syllabusReference": "6.1",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              33
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "6.2",
+          "name": "Linear combinations of random variables",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for linear combinations of random variables.",
+            "Use correct notation and justify working for linear combinations of random variables."
+          ],
+          "exp": [
+            "Model a worked example on linear combinations of random variables, then ask learners to explain each step.",
+            "Use graded practice on linear combinations of random variables and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for linear combinations of random variables is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "A Level",
+          "syllabusReference": "6.2",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              33
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "6.3",
+          "name": "Continuous random variables",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for continuous random variables.",
+            "Use correct notation and justify working for continuous random variables."
+          ],
+          "exp": [
+            "Model a worked example on continuous random variables, then ask learners to explain each step.",
+            "Use graded practice on continuous random variables and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for continuous random variables is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "A Level",
+          "syllabusReference": "6.3",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              34
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "6.4",
+          "name": "Sampling and estimation",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for sampling and estimation.",
+            "Use correct notation and justify working for sampling and estimation."
+          ],
+          "exp": [
+            "Model a worked example on sampling and estimation, then ask learners to explain each step.",
+            "Use graded practice on sampling and estimation and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for sampling and estimation is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "A Level",
+          "syllabusReference": "6.4",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              34
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "6.5",
+          "name": "Hypothesis tests",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for hypothesis tests.",
+            "Use correct notation and justify working for hypothesis tests."
+          ],
+          "exp": [
+            "Model a worked example on hypothesis tests, then ask learners to explain each step.",
+            "Use graded practice on hypothesis tests and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for hypothesis tests is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "A Level",
+          "syllabusReference": "6.5",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/415060-2020-2022-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              35
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    }
+  ]
+}

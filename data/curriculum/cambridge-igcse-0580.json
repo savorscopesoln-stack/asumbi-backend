@@ -1,0 +1,370 @@
+{
+  "key": "cambridge-igcse-0580",
+  "system": "cambridge",
+  "grade": null,
+  "level": "IGCSE",
+  "band": "international",
+  "category": "IGCSE",
+  "subject": "Mathematics",
+  "syllabusCode": "0580",
+  "lessonsPerWeek": null,
+  "lessonMinutes": null,
+  "edition": "Cambridge IGCSE 0580 syllabus (2023–2024; archived)",
+  "source": "Cambridge International syllabus",
+  "sourceUrl": "https://www.cambridgeinternational.org/Images/597037-2023-2024-syllabus.pdf",
+  "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0580_y23-24_sy.pdf",
+  "driveUrl": "https://drive.google.com/file/d/1l3yafDG07AWyUwnxpwxR-Q757bGEs7et/view?usp=drivesdk",
+  "sourceType": "alternate mirror",
+  "sourceFilename": "Mathematics-2023-2024.pdf",
+  "sourceNote": "Historical Cambridge syllabus edition. Topic headings and assessment summaries are taken from the supplied syllabus; teaching prompts are original suggestions. One lesson per topic is an editable planning placeholder, not an official allocation. The syllabus does not prescribe a weekly timetable. Verify current requirements before examination use. Core and Extended are distinct; check the separate Core/Extended content tables. The overview is not a prescribed teaching order. The original Cambridge URL returned 404; a same-edition public mirror copy is archived.",
+  "status": "historical",
+  "built": "cambridge-igcse-2026-12-25",
+  "assessmentObjectives": [
+    "AO1 Demonstrate knowledge and understanding of mathematical techniques",
+    "AO2 Reason, interpret and communicate mathematically when solving problems"
+  ],
+  "assessmentOverview": {
+    "page": 9,
+    "items": [
+      "Core: Paper 1 (1 h, 56 marks, 35%) and Paper 3 (2 h, 104 marks, 65%).",
+      "Extended: Paper 2 (1 h 30 min, 70 marks, 35%) and Paper 4 (2 h 30 min, 130 marks, 65%).",
+      "A scientific calculator is required for all papers."
+    ]
+  },
+  "strands": [
+    {
+      "no": "1",
+      "name": "Number",
+      "scope": "Core and Extended",
+      "subs": [
+        {
+          "no": "1",
+          "name": "Number",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for number.",
+            "Use correct notation and justify working for number."
+          ],
+          "exp": [
+            "Model a worked example on number, then ask learners to explain each step.",
+            "Use graded practice on number and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for number is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "Core and Extended",
+          "syllabusReference": "C1 / E1",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/597037-2023-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0580_y23-24_sy.pdf",
+            "pages": [
+              12
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        }
+      ]
+    },
+    {
+      "no": "2",
+      "name": "Algebra",
+      "scope": "Core and Extended",
+      "subs": [
+        {
+          "no": "2",
+          "name": "Algebra and graphs",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for algebra and graphs.",
+            "Use correct notation and justify working for algebra and graphs."
+          ],
+          "exp": [
+            "Model a worked example on algebra and graphs, then ask learners to explain each step.",
+            "Use graded practice on algebra and graphs and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for algebra and graphs is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "Core and Extended",
+          "syllabusReference": "C2 / E2",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/597037-2023-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0580_y23-24_sy.pdf",
+            "pages": [
+              16
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "3",
+          "name": "Coordinate geometry",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for coordinate geometry.",
+            "Use correct notation and justify working for coordinate geometry."
+          ],
+          "exp": [
+            "Model a worked example on coordinate geometry, then ask learners to explain each step.",
+            "Use graded practice on coordinate geometry and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for coordinate geometry is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "Core and Extended",
+          "syllabusReference": "C3 / E3",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/597037-2023-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0580_y23-24_sy.pdf",
+            "pages": [
+              22
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    },
+    {
+      "no": "3",
+      "name": "Shape and space",
+      "scope": "Core and Extended",
+      "subs": [
+        {
+          "no": "4",
+          "name": "Geometry",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for geometry.",
+            "Use correct notation and justify working for geometry."
+          ],
+          "exp": [
+            "Model a worked example on geometry, then ask learners to explain each step.",
+            "Use graded practice on geometry and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for geometry is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "Core and Extended",
+          "syllabusReference": "C4 / E4",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/597037-2023-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0580_y23-24_sy.pdf",
+            "pages": [
+              24
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "5",
+          "name": "Mensuration",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for mensuration.",
+            "Use correct notation and justify working for mensuration."
+          ],
+          "exp": [
+            "Model a worked example on mensuration, then ask learners to explain each step.",
+            "Use graded practice on mensuration and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for mensuration is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "Core and Extended",
+          "syllabusReference": "C5 / E5",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/597037-2023-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0580_y23-24_sy.pdf",
+            "pages": [
+              28
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "6",
+          "name": "Trigonometry",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for trigonometry.",
+            "Use correct notation and justify working for trigonometry."
+          ],
+          "exp": [
+            "Model a worked example on trigonometry, then ask learners to explain each step.",
+            "Use graded practice on trigonometry and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for trigonometry is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "Core and Extended",
+          "syllabusReference": "C6 / E6",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/597037-2023-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0580_y23-24_sy.pdf",
+            "pages": [
+              30
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        },
+        {
+          "no": "7",
+          "name": "Vectors and transformations",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for vectors and transformations.",
+            "Use correct notation and justify working for vectors and transformations."
+          ],
+          "exp": [
+            "Model a worked example on vectors and transformations, then ask learners to explain each step.",
+            "Use graded practice on vectors and transformations and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for vectors and transformations is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "Core and Extended",
+          "syllabusReference": "C7 / E7",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/597037-2023-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0580_y23-24_sy.pdf",
+            "pages": [
+              32
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    },
+    {
+      "no": "4",
+      "name": "Probability and statistics",
+      "scope": "Core and Extended",
+      "subs": [
+        {
+          "no": "8",
+          "name": "Probability",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for probability.",
+            "Use correct notation and justify working for probability."
+          ],
+          "exp": [
+            "Model a worked example on probability, then ask learners to explain each step.",
+            "Use graded practice on probability and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for probability is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "Core and Extended",
+          "syllabusReference": "C8 / E8",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/597037-2023-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0580_y23-24_sy.pdf",
+            "pages": [
+              34
+            ],
+            "pageBase": "pdf",
+            "locator": "group start; see the linked syllabus for the detailed topic"
+          }
+        },
+        {
+          "no": "9",
+          "name": "Statistics",
+          "lessons": 1,
+          "slo": [
+            "Explain and apply the key methods for statistics.",
+            "Use correct notation and justify working for statistics."
+          ],
+          "exp": [
+            "Model a worked example on statistics, then ask learners to explain each step.",
+            "Use graded practice on statistics and compare two valid methods."
+          ],
+          "kiq": [
+            "How can I check whether a method for statistics is valid?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; teacher-selected worked examples; calculator where permitted; graph paper or digital tools as appropriate.",
+          "assessment": "Mini-whiteboard check; worked solution with reasoning; exit ticket.",
+          "scope": "Core and Extended",
+          "syllabusReference": "C9 / E9",
+          "referenceType": "syllabus reference",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/597037-2023-2024-syllabus.pdf",
+            "mirrorUrl": "https://syllabus.papacambridge.com/directories/CAIE/CAIE-syllabus/upload/0580_y23-24_sy.pdf",
+            "pages": [
+              36
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          }
+        }
+      ]
+    }
+  ]
+}

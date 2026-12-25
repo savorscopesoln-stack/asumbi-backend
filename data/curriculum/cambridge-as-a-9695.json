@@ -1,0 +1,1086 @@
+{
+  "key": "cambridge-as-a-9695",
+  "system": "cambridge",
+  "grade": null,
+  "level": "AS and A Level",
+  "band": "international",
+  "category": "AS and A Level",
+  "subject": "Literature in English",
+  "syllabusCode": "9695",
+  "lessonsPerWeek": null,
+  "lessonMinutes": null,
+  "edition": "Cambridge AS and A Level 9695 syllabus (2021–2023; archived)",
+  "source": "Cambridge International syllabus",
+  "sourceUrl": "https://www.cambridgeinternational.org/Images/502967-2021-2023-syllabus.pdf",
+  "mirrorUrl": null,
+  "driveUrl": "https://drive.google.com/file/d/1lWO3P8ApsxlqJYjHmjDnuEGKCBNygk0D/view?usp=drivesdk",
+  "sourceType": "Cambridge (original link)",
+  "sourceFilename": "Literature-in-English-2021-2023.pdf",
+  "sourceNote": "Historical Cambridge syllabus edition. Topic headings and assessment summaries are taken from the supplied syllabus; teaching prompts are original suggestions. One lesson per topic is an editable planning placeholder, not an official allocation. The syllabus does not prescribe a weekly timetable. Verify current requirements before examination use. Set texts rotate by exam year. The archive contains the 2021, 2022 and 2023 lists; consult the PDF before teaching or selecting a text.",
+  "status": "historical",
+  "built": "cambridge-igcse-2026-12-25",
+  "assessmentObjectives": [
+    "AO1 Knowledge and understanding",
+    "AO2 Analysis",
+    "AO3 Personal response",
+    "AO4 Communication",
+    "AO5 Evaluation of opinion"
+  ],
+  "assessmentOverview": {
+    "page": 9,
+    "items": [
+      "Paper 1: Drama and Poetry – 2 h; 50 marks; 50% AS / 25% A.",
+      "Paper 2: Prose and Unseen – 2 h; 50 marks; 50% AS / 25% A.",
+      "Paper 3: Shakespeare and Drama – 2 h; 50 marks; 25% A.",
+      "Paper 4: Pre- and Post-1900 Poetry and Prose – 2 h; 50 marks; 25% A."
+    ]
+  },
+  "strands": [
+    {
+      "no": "1",
+      "name": "AS Level – Paper 1",
+      "scope": "AS Level",
+      "subs": [
+        {
+          "no": "P1.1",
+          "name": "Drama",
+          "lessons": 1,
+          "slo": [
+            "Analyse how writers shape meaning in drama.",
+            "Support an interpretation of drama with precise textual evidence."
+          ],
+          "exp": [
+            "Close-read a short extract related to drama and annotate choices of language, form and structure.",
+            "Learners compare interpretations of drama and support them with evidence."
+          ],
+          "kiq": [
+            "How does a writer’s choice shape a reader’s response to drama?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; authorised set texts or teacher-selected extracts; annotation guide.",
+          "assessment": "Annotation; short analytical paragraph; evidence-based discussion.",
+          "scope": "AS Level",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/502967-2021-2023-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              12
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          },
+          "syllabusFocus": [
+            "AS Paper 1, Section A: study one set drama text from the options for the examination year."
+          ]
+        },
+        {
+          "no": "P1.2",
+          "name": "Poetry",
+          "lessons": 1,
+          "slo": [
+            "Analyse how writers shape meaning in poetry.",
+            "Support an interpretation of poetry with precise textual evidence."
+          ],
+          "exp": [
+            "Close-read a short extract related to poetry and annotate choices of language, form and structure.",
+            "Learners compare interpretations of poetry and support them with evidence."
+          ],
+          "kiq": [
+            "How does a writer’s choice shape a reader’s response to poetry?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; authorised set texts or teacher-selected extracts; annotation guide.",
+          "assessment": "Annotation; short analytical paragraph; evidence-based discussion.",
+          "scope": "AS Level",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/502967-2021-2023-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              12
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          },
+          "syllabusFocus": [
+            "AS Paper 1, Section B: study one set poetry text from the options for the examination year."
+          ]
+        }
+      ]
+    },
+    {
+      "no": "2",
+      "name": "AS Level – Paper 2",
+      "scope": "AS Level",
+      "subs": [
+        {
+          "no": "P2.1",
+          "name": "Prose",
+          "lessons": 1,
+          "slo": [
+            "Analyse how writers shape meaning in prose.",
+            "Support an interpretation of prose with precise textual evidence."
+          ],
+          "exp": [
+            "Close-read a short extract related to prose and annotate choices of language, form and structure.",
+            "Learners compare interpretations of prose and support them with evidence."
+          ],
+          "kiq": [
+            "How does a writer’s choice shape a reader’s response to prose?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; authorised set texts or teacher-selected extracts; annotation guide.",
+          "assessment": "Annotation; short analytical paragraph; evidence-based discussion.",
+          "scope": "AS Level",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/502967-2021-2023-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              13
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          },
+          "syllabusFocus": [
+            "AS Paper 2, Section A: study one set prose text from the options for the examination year."
+          ]
+        },
+        {
+          "no": "P2.2",
+          "name": "Unseen",
+          "lessons": 1,
+          "slo": [
+            "Analyse how writers shape meaning in unseen.",
+            "Support an interpretation of unseen with precise textual evidence."
+          ],
+          "exp": [
+            "Close-read a short extract related to unseen and annotate choices of language, form and structure.",
+            "Learners compare interpretations of unseen and support them with evidence."
+          ],
+          "kiq": [
+            "How does a writer’s choice shape a reader’s response to unseen?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; authorised set texts or teacher-selected extracts; annotation guide.",
+          "assessment": "Annotation; short analytical paragraph; evidence-based discussion.",
+          "scope": "AS Level",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/502967-2021-2023-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              13
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          },
+          "syllabusFocus": [
+            "AS Paper 2, Section B: prepare to respond to an unseen text that may be poetry, prose or drama."
+          ]
+        }
+      ]
+    },
+    {
+      "no": "3",
+      "name": "A Level – Paper 3",
+      "scope": "A Level",
+      "subs": [
+        {
+          "no": "P3.1",
+          "name": "Shakespeare",
+          "lessons": 1,
+          "slo": [
+            "Analyse how writers shape meaning in shakespeare.",
+            "Support an interpretation of shakespeare with precise textual evidence."
+          ],
+          "exp": [
+            "Close-read a short extract related to shakespeare and annotate choices of language, form and structure.",
+            "Learners compare interpretations of shakespeare and support them with evidence."
+          ],
+          "kiq": [
+            "How does a writer’s choice shape a reader’s response to shakespeare?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; authorised set texts or teacher-selected extracts; annotation guide.",
+          "assessment": "Annotation; short analytical paragraph; evidence-based discussion.",
+          "scope": "A Level",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/502967-2021-2023-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              13
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          },
+          "syllabusFocus": [
+            "A Level Paper 3, Section A: study one Shakespeare set text from the options for the examination year."
+          ]
+        },
+        {
+          "no": "P3.2",
+          "name": "Drama",
+          "lessons": 1,
+          "slo": [
+            "Analyse how writers shape meaning in drama.",
+            "Support an interpretation of drama with precise textual evidence."
+          ],
+          "exp": [
+            "Close-read a short extract related to drama and annotate choices of language, form and structure.",
+            "Learners compare interpretations of drama and support them with evidence."
+          ],
+          "kiq": [
+            "How does a writer’s choice shape a reader’s response to drama?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; authorised set texts or teacher-selected extracts; annotation guide.",
+          "assessment": "Annotation; short analytical paragraph; evidence-based discussion.",
+          "scope": "A Level",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/502967-2021-2023-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              13
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          },
+          "syllabusFocus": [
+            "A Level Paper 3, Section B: study one set drama text from the options for the examination year."
+          ]
+        }
+      ]
+    },
+    {
+      "no": "4",
+      "name": "A Level – Paper 4",
+      "scope": "A Level",
+      "subs": [
+        {
+          "no": "P4.1",
+          "name": "Pre-1900 poetry and prose",
+          "lessons": 1,
+          "slo": [
+            "Analyse how writers shape meaning in pre-1900 poetry and prose.",
+            "Support an interpretation of pre-1900 poetry and prose with precise textual evidence."
+          ],
+          "exp": [
+            "Close-read a short extract related to pre-1900 poetry and prose and annotate choices of language, form and structure.",
+            "Learners compare interpretations of pre-1900 poetry and prose and support them with evidence."
+          ],
+          "kiq": [
+            "How does a writer’s choice shape a reader’s response to pre-1900 poetry and prose?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; authorised set texts or teacher-selected extracts; annotation guide.",
+          "assessment": "Annotation; short analytical paragraph; evidence-based discussion.",
+          "scope": "A Level",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/502967-2021-2023-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              14
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          },
+          "syllabusFocus": [
+            "A Level Paper 4, Section A: choose a pre-1900 poetry or prose text. Candidates must answer one poetry and one prose question across the two sections."
+          ]
+        },
+        {
+          "no": "P4.2",
+          "name": "Post-1900 poetry and prose",
+          "lessons": 1,
+          "slo": [
+            "Analyse how writers shape meaning in post-1900 poetry and prose.",
+            "Support an interpretation of post-1900 poetry and prose with precise textual evidence."
+          ],
+          "exp": [
+            "Close-read a short extract related to post-1900 poetry and prose and annotate choices of language, form and structure.",
+            "Learners compare interpretations of post-1900 poetry and prose and support them with evidence."
+          ],
+          "kiq": [
+            "How does a writer’s choice shape a reader’s response to post-1900 poetry and prose?"
+          ],
+          "competencies": [],
+          "values": [],
+          "pcis": [],
+          "links": [],
+          "resources": "Syllabus; authorised set texts or teacher-selected extracts; annotation guide.",
+          "assessment": "Annotation; short analytical paragraph; evidence-based discussion.",
+          "scope": "A Level",
+          "syllabusReference": null,
+          "referenceType": "library label",
+          "source": {
+            "url": "https://www.cambridgeinternational.org/Images/502967-2021-2023-syllabus.pdf",
+            "mirrorUrl": null,
+            "pages": [
+              14
+            ],
+            "pageBase": "pdf",
+            "locator": "topic heading or explicit syllabus location"
+          },
+          "syllabusFocus": [
+            "A Level Paper 4, Section B: choose a post-1900 poetry or prose text. Candidates must answer one poetry and one prose question across the two sections."
+          ]
+        }
+      ]
+    }
+  ],
+  "setTexts": [
+    {
+      "year": 2021,
+      "paper": "1",
+      "section": "A Drama",
+      "author": "Arthur Miller",
+      "title": "All My Sons",
+      "page": 12
+    },
+    {
+      "year": 2021,
+      "paper": "1",
+      "section": "A Drama",
+      "author": "William Shakespeare",
+      "title": "Much Ado About Nothing",
+      "page": 12
+    },
+    {
+      "year": 2021,
+      "paper": "1",
+      "section": "A Drama",
+      "author": "Wole Soyinka",
+      "title": "The Trials of Brother Jero and Jero’s Metamorphosis",
+      "page": 12
+    },
+    {
+      "year": 2021,
+      "paper": "1",
+      "section": "A Drama",
+      "author": "Thomas Middleton and William Rowley",
+      "title": "The Changeling",
+      "page": 12
+    },
+    {
+      "year": 2021,
+      "paper": "1",
+      "section": "B Poetry",
+      "author": "Robert Browning",
+      "title": "Selected Poems",
+      "page": 12
+    },
+    {
+      "year": 2021,
+      "paper": "1",
+      "section": "B Poetry",
+      "author": "Owen Sheers",
+      "title": "Skirrid Hill",
+      "page": 12
+    },
+    {
+      "year": 2021,
+      "paper": "1",
+      "section": "B Poetry",
+      "author": "Songs of Ourselves, Volume 2",
+      "title": "Selected Poems",
+      "page": 12
+    },
+    {
+      "year": 2021,
+      "paper": "1",
+      "section": "B Poetry",
+      "author": "Gillian Clarke",
+      "title": "Selected Poems",
+      "page": 12
+    },
+    {
+      "year": 2021,
+      "paper": "2",
+      "section": "A Prose",
+      "author": "E M Forster",
+      "title": "Howards End",
+      "page": 13
+    },
+    {
+      "year": 2021,
+      "paper": "2",
+      "section": "A Prose",
+      "author": "Andrea Levy",
+      "title": "Small Island",
+      "page": 13
+    },
+    {
+      "year": 2021,
+      "paper": "2",
+      "section": "A Prose",
+      "author": "Stories of Ourselves, Volume 2",
+      "title": "Selected Stories",
+      "page": 13
+    },
+    {
+      "year": 2021,
+      "paper": "2",
+      "section": "A Prose",
+      "author": "Ngũgĩ wa Thiong’o",
+      "title": "Petals of Blood",
+      "page": 13
+    },
+    {
+      "year": 2021,
+      "paper": "2",
+      "section": "B Unseen",
+      "author": "",
+      "title": "Unseen text",
+      "page": 13
+    },
+    {
+      "year": 2021,
+      "paper": "3",
+      "section": "A Shakespeare",
+      "author": "William Shakespeare",
+      "title": "The Winter’s Tale",
+      "page": 13
+    },
+    {
+      "year": 2021,
+      "paper": "3",
+      "section": "A Shakespeare",
+      "author": "William Shakespeare",
+      "title": "King Lear",
+      "page": 13
+    },
+    {
+      "year": 2021,
+      "paper": "3",
+      "section": "B Drama",
+      "author": "Athol Fugard",
+      "title": "The Township Plays (The Island, Sizwe Bansi is Dead, Nongogo, No-Good Friday)",
+      "page": 13
+    },
+    {
+      "year": 2021,
+      "paper": "3",
+      "section": "B Drama",
+      "author": "Tennessee Williams",
+      "title": "The Glass Menagerie",
+      "page": 13
+    },
+    {
+      "year": 2021,
+      "paper": "3",
+      "section": "B Drama",
+      "author": "Tom Stoppard",
+      "title": "Indian Ink",
+      "page": 13
+    },
+    {
+      "year": 2021,
+      "paper": "4",
+      "section": "A Pre-1900 Poetry and Prose",
+      "author": "Geoffrey Chaucer",
+      "title": "The Knight’s Tale",
+      "page": 14
+    },
+    {
+      "year": 2021,
+      "paper": "4",
+      "section": "A Pre-1900 Poetry and Prose",
+      "author": "Emily Dickinson",
+      "title": "Selected Poems",
+      "page": 14
+    },
+    {
+      "year": 2021,
+      "paper": "4",
+      "section": "A Pre-1900 Poetry and Prose",
+      "author": "John Milton",
+      "title": "Paradise Lost: Books IX and X (1674)",
+      "page": 14
+    },
+    {
+      "year": 2021,
+      "paper": "4",
+      "section": "A Pre-1900 Poetry and Prose",
+      "author": "Jane Austen",
+      "title": "Persuasion",
+      "page": 14
+    },
+    {
+      "year": 2021,
+      "paper": "4",
+      "section": "A Pre-1900 Poetry and Prose",
+      "author": "Thomas Hardy",
+      "title": "Tess of the D’Urbervilles",
+      "page": 14
+    },
+    {
+      "year": 2021,
+      "paper": "4",
+      "section": "A Pre-1900 Poetry and Prose",
+      "author": "Charles Dickens",
+      "title": "Oliver Twist",
+      "page": 14
+    },
+    {
+      "year": 2021,
+      "paper": "4",
+      "section": "B Post-1900 Poetry and Prose",
+      "author": "Derek Walcott",
+      "title": "Selected Poems",
+      "page": 14
+    },
+    {
+      "year": 2021,
+      "paper": "4",
+      "section": "B Post-1900 Poetry and Prose",
+      "author": "Stephen Spender",
+      "title": "Selected Poems",
+      "page": 14
+    },
+    {
+      "year": 2021,
+      "paper": "4",
+      "section": "B Post-1900 Poetry and Prose",
+      "author": "Jackie Kay",
+      "title": "Selected Poems from Darling: New & Selected Poems",
+      "page": 14
+    },
+    {
+      "year": 2021,
+      "paper": "4",
+      "section": "B Post-1900 Poetry and Prose",
+      "author": "Virginia Woolf",
+      "title": "Mrs Dalloway",
+      "page": 14
+    },
+    {
+      "year": 2021,
+      "paper": "4",
+      "section": "B Post-1900 Poetry and Prose",
+      "author": "Margaret Atwood",
+      "title": "The Handmaid’s Tale",
+      "page": 14
+    },
+    {
+      "year": 2021,
+      "paper": "4",
+      "section": "B Post-1900 Poetry and Prose",
+      "author": "Barbara Kingsolver",
+      "title": "The Poisonwood Bible",
+      "page": 14
+    },
+    {
+      "year": 2022,
+      "paper": "1",
+      "section": "A Drama",
+      "author": "Arthur Miller",
+      "title": "All My Sons",
+      "page": 22
+    },
+    {
+      "year": 2022,
+      "paper": "1",
+      "section": "A Drama",
+      "author": "William Shakespeare",
+      "title": "Much Ado About Nothing",
+      "page": 22
+    },
+    {
+      "year": 2022,
+      "paper": "1",
+      "section": "A Drama",
+      "author": "Wole Soyinka",
+      "title": "The Trials of Brother Jero and Jero’s Metamorphosis",
+      "page": 22
+    },
+    {
+      "year": 2022,
+      "paper": "1",
+      "section": "A Drama",
+      "author": "Thomas Middleton and William Rowley",
+      "title": "The Changeling",
+      "page": 22
+    },
+    {
+      "year": 2022,
+      "paper": "1",
+      "section": "B Poetry",
+      "author": "Robert Browning",
+      "title": "Selected Poems",
+      "page": 22
+    },
+    {
+      "year": 2022,
+      "paper": "1",
+      "section": "B Poetry",
+      "author": "Owen Sheers",
+      "title": "Skirrid Hill",
+      "page": 22
+    },
+    {
+      "year": 2022,
+      "paper": "1",
+      "section": "B Poetry",
+      "author": "Songs of Ourselves, Volume 2",
+      "title": "Selected Poems",
+      "page": 22
+    },
+    {
+      "year": 2022,
+      "paper": "1",
+      "section": "B Poetry",
+      "author": "Gillian Clarke",
+      "title": "Selected Poems",
+      "page": 22
+    },
+    {
+      "year": 2022,
+      "paper": "2",
+      "section": "A Prose",
+      "author": "Ian McEwan",
+      "title": "Atonement",
+      "page": 22
+    },
+    {
+      "year": 2022,
+      "paper": "2",
+      "section": "A Prose",
+      "author": "Mark Twain",
+      "title": "The Adventures of Huckleberry Finn",
+      "page": 22
+    },
+    {
+      "year": 2022,
+      "paper": "2",
+      "section": "A Prose",
+      "author": "Stories of Ourselves, Volume 2",
+      "title": "Selected Stories",
+      "page": 22
+    },
+    {
+      "year": 2022,
+      "paper": "2",
+      "section": "A Prose",
+      "author": "Ngũgĩ wa Thiong’o",
+      "title": "Petals of Blood",
+      "page": 22
+    },
+    {
+      "year": 2022,
+      "paper": "2",
+      "section": "B Unseen",
+      "author": "",
+      "title": "Unseen text",
+      "page": 22
+    },
+    {
+      "year": 2022,
+      "paper": "3",
+      "section": "A Shakespeare",
+      "author": "William Shakespeare",
+      "title": "The Merchant of Venice",
+      "page": 23
+    },
+    {
+      "year": 2022,
+      "paper": "3",
+      "section": "A Shakespeare",
+      "author": "William Shakespeare",
+      "title": "King Lear",
+      "page": 23
+    },
+    {
+      "year": 2022,
+      "paper": "3",
+      "section": "B Drama",
+      "author": "Athol Fugard",
+      "title": "The Train Driver and Other Plays (The Train Driver, Coming Home, Have You Seen Us?)",
+      "page": 23
+    },
+    {
+      "year": 2022,
+      "paper": "3",
+      "section": "B Drama",
+      "author": "Shelagh Stephenson",
+      "title": "An Experiment with an Air Pump",
+      "page": 23
+    },
+    {
+      "year": 2022,
+      "paper": "3",
+      "section": "B Drama",
+      "author": "Tom Stoppard",
+      "title": "Indian Ink",
+      "page": 23
+    },
+    {
+      "year": 2022,
+      "paper": "4",
+      "section": "A Pre-1900 Poetry and Prose",
+      "author": "Geoffrey Chaucer",
+      "title": "The Knight’s Tale",
+      "page": 23
+    },
+    {
+      "year": 2022,
+      "paper": "4",
+      "section": "A Pre-1900 Poetry and Prose",
+      "author": "Emily Dickinson",
+      "title": "Selected Poems",
+      "page": 23
+    },
+    {
+      "year": 2022,
+      "paper": "4",
+      "section": "A Pre-1900 Poetry and Prose",
+      "author": "John Milton",
+      "title": "Paradise Lost: Books IX and X (1674)",
+      "page": 23
+    },
+    {
+      "year": 2022,
+      "paper": "4",
+      "section": "A Pre-1900 Poetry and Prose",
+      "author": "Jane Austen",
+      "title": "Persuasion",
+      "page": 23
+    },
+    {
+      "year": 2022,
+      "paper": "4",
+      "section": "A Pre-1900 Poetry and Prose",
+      "author": "Bram Stoker",
+      "title": "Dracula",
+      "page": 23
+    },
+    {
+      "year": 2022,
+      "paper": "4",
+      "section": "A Pre-1900 Poetry and Prose",
+      "author": "Charles Dickens",
+      "title": "Oliver Twist",
+      "page": 23
+    },
+    {
+      "year": 2022,
+      "paper": "4",
+      "section": "B Post-1900 Poetry and Prose",
+      "author": "Sujata Bhatt",
+      "title": "Selected Poems from Point No Point",
+      "page": 23
+    },
+    {
+      "year": 2022,
+      "paper": "4",
+      "section": "B Post-1900 Poetry and Prose",
+      "author": "Stephen Spender",
+      "title": "Selected Poems",
+      "page": 23
+    },
+    {
+      "year": 2022,
+      "paper": "4",
+      "section": "B Post-1900 Poetry and Prose",
+      "author": "Jackie Kay",
+      "title": "Selected Poems from Darling: New & Selected Poems",
+      "page": 23
+    },
+    {
+      "year": 2022,
+      "paper": "4",
+      "section": "B Post-1900 Poetry and Prose",
+      "author": "Virginia Woolf",
+      "title": "Mrs Dalloway",
+      "page": 23
+    },
+    {
+      "year": 2022,
+      "paper": "4",
+      "section": "B Post-1900 Poetry and Prose",
+      "author": "Margaret Atwood",
+      "title": "The Handmaid’s Tale",
+      "page": 23
+    },
+    {
+      "year": 2022,
+      "paper": "4",
+      "section": "B Post-1900 Poetry and Prose",
+      "author": "Barbara Kingsolver",
+      "title": "The Poisonwood Bible",
+      "page": 23
+    },
+    {
+      "year": 2023,
+      "paper": "1",
+      "section": "A Drama",
+      "author": "Tennessee Williams",
+      "title": "Cat on a Hot Tin Roof (ISBN-10: 0141190280)",
+      "page": 31
+    },
+    {
+      "year": 2023,
+      "paper": "1",
+      "section": "A Drama",
+      "author": "William Shakespeare",
+      "title": "Measure for Measure",
+      "page": 31
+    },
+    {
+      "year": 2023,
+      "paper": "1",
+      "section": "A Drama",
+      "author": "Wole Soyinka",
+      "title": "The Trials of Brother Jero and Jero’s Metamorphosis",
+      "page": 31
+    },
+    {
+      "year": 2023,
+      "paper": "1",
+      "section": "A Drama",
+      "author": "Thomas Middleton and William Rowley",
+      "title": "The Changeling",
+      "page": 31
+    },
+    {
+      "year": 2023,
+      "paper": "1",
+      "section": "B Poetry",
+      "author": "Robert Browning",
+      "title": "Selected Poems",
+      "page": 31
+    },
+    {
+      "year": 2023,
+      "paper": "1",
+      "section": "B Poetry",
+      "author": "Simon Armitage",
+      "title": "Sir Gawain and the Green Knight",
+      "page": 31
+    },
+    {
+      "year": 2023,
+      "paper": "1",
+      "section": "B Poetry",
+      "author": "Songs of Ourselves, Volume 2",
+      "title": "Selected Poems (new selection for 2023)",
+      "page": 31
+    },
+    {
+      "year": 2023,
+      "paper": "1",
+      "section": "B Poetry",
+      "author": "Gillian Clarke",
+      "title": "Selected Poems",
+      "page": 31
+    },
+    {
+      "year": 2023,
+      "paper": "2",
+      "section": "A Prose",
+      "author": "Ian McEwan",
+      "title": "Atonement",
+      "page": 31
+    },
+    {
+      "year": 2023,
+      "paper": "2",
+      "section": "A Prose",
+      "author": "Mark Twain",
+      "title": "The Adventures of Huckleberry Finn",
+      "page": 31
+    },
+    {
+      "year": 2023,
+      "paper": "2",
+      "section": "A Prose",
+      "author": "Stories of Ourselves, Volume 2",
+      "title": "Selected Stories",
+      "page": 31
+    },
+    {
+      "year": 2023,
+      "paper": "2",
+      "section": "A Prose",
+      "author": "Ngũgĩ wa Thiong’o",
+      "title": "Petals of Blood",
+      "page": 31
+    },
+    {
+      "year": 2023,
+      "paper": "2",
+      "section": "B Unseen",
+      "author": "",
+      "title": "Unseen text",
+      "page": 31
+    },
+    {
+      "year": 2023,
+      "paper": "3",
+      "section": "A Shakespeare",
+      "author": "William Shakespeare",
+      "title": "The Merchant of Venice",
+      "page": 32
+    },
+    {
+      "year": 2023,
+      "paper": "3",
+      "section": "A Shakespeare",
+      "author": "William Shakespeare",
+      "title": "King Lear",
+      "page": 32
+    },
+    {
+      "year": 2023,
+      "paper": "3",
+      "section": "B Drama",
+      "author": "Athol Fugard",
+      "title": "The Train Driver and Other Plays (The Train Driver, Coming Home, Have You Seen Us?)",
+      "page": 32
+    },
+    {
+      "year": 2023,
+      "paper": "3",
+      "section": "B Drama",
+      "author": "Shelagh Stephenson",
+      "title": "An Experiment with an Air Pump",
+      "page": 32
+    },
+    {
+      "year": 2023,
+      "paper": "3",
+      "section": "B Drama",
+      "author": "Tom Stoppard",
+      "title": "Indian Ink",
+      "page": 32
+    },
+    {
+      "year": 2023,
+      "paper": "4",
+      "section": "A Pre-1900 Poetry and Prose",
+      "author": "Geoffrey Chaucer",
+      "title": "The Merchant’s Prologue and Tale",
+      "page": 32
+    },
+    {
+      "year": 2023,
+      "paper": "4",
+      "section": "A Pre-1900 Poetry and Prose",
+      "author": "John Donne",
+      "title": "Selected Poems",
+      "page": 32
+    },
+    {
+      "year": 2023,
+      "paper": "4",
+      "section": "A Pre-1900 Poetry and Prose",
+      "author": "Emily Dickinson",
+      "title": "Selected Poems",
+      "page": 32
+    },
+    {
+      "year": 2023,
+      "paper": "4",
+      "section": "A Pre-1900 Poetry and Prose",
+      "author": "Jane Austen",
+      "title": "Persuasion",
+      "page": 32
+    },
+    {
+      "year": 2023,
+      "paper": "4",
+      "section": "A Pre-1900 Poetry and Prose",
+      "author": "Bram Stoker",
+      "title": "Dracula",
+      "page": 32
+    },
+    {
+      "year": 2023,
+      "paper": "4",
+      "section": "A Pre-1900 Poetry and Prose",
+      "author": "Thomas Hardy",
+      "title": "Far from the Madding Crowd",
+      "page": 32
+    },
+    {
+      "year": 2023,
+      "paper": "4",
+      "section": "B Post-1900 Poetry and Prose",
+      "author": "Sujata Bhatt",
+      "title": "Selected Poems from Point No Point",
+      "page": 32
+    },
+    {
+      "year": 2023,
+      "paper": "4",
+      "section": "B Post-1900 Poetry and Prose",
+      "author": "Stephen Spender",
+      "title": "Selected Poems",
+      "page": 32
+    },
+    {
+      "year": 2023,
+      "paper": "4",
+      "section": "B Post-1900 Poetry and Prose",
+      "author": "Jackie Kay",
+      "title": "Selected Poems from Darling: New & Selected Poems",
+      "page": 32
+    },
+    {
+      "year": 2023,
+      "paper": "4",
+      "section": "B Post-1900 Poetry and Prose",
+      "author": "James Joyce",
+      "title": "Dubliners",
+      "page": 32
+    },
+    {
+      "year": 2023,
+      "paper": "4",
+      "section": "B Post-1900 Poetry and Prose",
+      "author": "Margaret Atwood",
+      "title": "The Handmaid’s Tale",
+      "page": 32
+    },
+    {
+      "year": 2023,
+      "paper": "4",
+      "section": "B Post-1900 Poetry and Prose",
+      "author": "Jean Rhys",
+      "title": "Wide Sargasso Sea",
+      "page": 32
+    }
+  ]
+}

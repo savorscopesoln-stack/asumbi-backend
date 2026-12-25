@@ -10,6 +10,7 @@ const F = require("../profDocFormats");
 const G = require("../profDocsGen");
 const SCH = require("./schedule");
 const LIB = require("../curriculumLibrary");
+const CAM = require("../cambridgePlanning");
 
 const err = R.err;
 const RECEIPT_RE = /^[A-Z0-9]{8,12}$/;
@@ -172,14 +173,14 @@ function library(type) {
   const t = R.typeOf(type);
   if (!t || !t.library) return [];
   const band = t.grades;
-  return LIB.builtinForSystem(t.system).map((d) => ({ ...LIB.summarise(d), recommended: t.system === "cbe" ? !!band && d.grade != null && d.grade >= band[0] && d.grade <= band[1] : true }))
+  return LIB.builtinForSystem(t.system).map((d) => ({ ...LIB.summarise(d), ...(t.system === "cambridge" ? { origin: "cambridge", syllabusCode: d.syllabusCode, sourceUrl: d.sourceUrl, mirrorUrl: d.mirrorUrl, status: d.status } : {}), recommended: t.system === "cbe" ? !!band && d.grade != null && d.grade >= band[0] && d.grade <= band[1] : true }))
     .sort((a, b) => (b.recommended - a.recommended) || ((a.grade ?? 99) - (b.grade ?? 99)) || String(a.category || "").localeCompare(String(b.category || "")) || a.subject.localeCompare(b.subject));
 }
 function builtinDesign(type, key) {
   const t = R.typeOf(type);
   if (!t || !t.library) return null;
   const d = LIB.builtinDesign(String(key || ""));
-  return d && LIB.systemOf(d) === t.system ? d : null;
+  return d && LIB.systemOf(d) === t.system ? (t.system === "cambridge" ? { ...d, origin: "cambridge" } : d) : null;
 }
 /* A built-in design (designKey) or the teacher's own syllabus typed as an outline (design: { subject, strands }). */
 function resolveDesign(type, b) {
@@ -211,10 +212,11 @@ function basics(b, customer) {
   if (!(term >= 1 && term <= F.maxTermForType(R.typeOf(b.type) ? b.type : customer && customer.school_type)) || !(year >= 2000 && year <= 2100)) throw err(400, "Choose the term and year.");
   return { subject, className, term, year, teacher: R.str(b.teacherName, 120) || customer.name, school: R.str(b.schoolName, 160) || customer.school_name || "" };
 }
-function headerFor(b, format, base) {
-  const allowed = new Set((format.scheme.header || []).map((x) => x.key));
-  const extra = {};
-  for (const [k, v] of Object.entries(b.header && typeof b.header === "object" ? b.header : {})) if (allowed.has(k)) extra[k] = R.str(v, 600);
+function headerFor(b, format, base, design) {
+  const allowed = new Set([...(format.scheme.header || []).map((x) => x.key), ...(format.key === "cambridge" ? ["edition", "sourceUrl", "mirrorUrl", "driveUrl", "sourceNote"] : [])]);
+  const extra = { ...CAM.designHeader(design) };
+  for (const [k, v] of Object.entries(b.header && typeof b.header === "object" ? b.header : {})) if (allowed.has(k) && (v != null && String(v).trim())) extra[k] = R.str(v, 600);
+  Object.assign(extra, CAM.designHeader(design));
   const h = b.header && typeof b.header === "object" ? b.header : {};
   if (h.sloOpener != null) extra.sloOpener = F.sloOpenerOn({ sloOpener: h.sloOpener }) ? "on" : "off"; // update 47
   if (h.coursebook) extra.coursebook = R.str(h.coursebook, 300);
@@ -267,7 +269,7 @@ async function generateScheme(store, customer, body, settings) {
   const summary = { totalLessons: built.out.totalLessons, placedLessons: built.out.placedLessons, capacity: built.out.capacity, unplaced: built.out.unplaced || [], rows: built.out.rows.length };
   if (!b.save) return { preview: true, summary, rows: R.maskRows(built.out.rows, R.mergeSettings(settings).previewRows), price: R.priceFor("scheme", settings) };
   const base = basics(b, customer);
-  const header = { ...headerFor(b, built.format, base), lessonsPerWeek: built.perWeek, weeks: built.weeks, startWeek: built.startWeek, edition: built.design ? built.design.edition || "" : "" };
+  const header = { ...headerFor(b, built.format, base, built.design), lessonsPerWeek: built.perWeek, weeks: built.weeks, startWeek: built.startWeek, edition: built.design ? built.design.edition || "" : "" };
   const id = await store.insertDoc({
     customer_id: customer.id, kind: "scheme", school_type: type, format: built.format.key, subject: base.subject, class_name: base.className, term: base.term, year: base.year,
     title: R.str(b.title, 200) || `${F.kindTitle(built.format, "scheme")}: ${base.subject}, ${base.className}`, design_key: built.designKey, design: built.custom, source_id: null, row_index: null,
@@ -301,14 +303,15 @@ async function createLessonPlan(store, customer, body) {
   if (design && b.subNo) {
     const hit = findSub(design, b.subNo);
     if (!hit) throw err(400, "That topic is not in the design.");
-    seed = { strand: hit.sb.strand || hit.st.name, subStrand: hit.sb.name, subNo: hit.sb.no, slo: hit.sb.slo, exp: hit.sb.exp, kiq: hit.sb.kiq, competencies: hit.sb.competencies, values: hit.sb.values, pcis: hit.sb.pcis, links: hit.sb.links, pool: hit.sb.exp, sloAll: hit.sb.slo };
+    seed = { strand: hit.sb.strand || hit.st.name, subStrand: hit.sb.name, subNo: hit.sb.no, slo: hit.sb.slo, exp: hit.sb.exp, kiq: hit.sb.kiq, competencies: hit.sb.competencies, values: hit.sb.values, pcis: hit.sb.pcis, links: hit.sb.links, pool: hit.sb.exp, sloAll: hit.sb.slo,
+      ...(CAM.isCambridge(design) ? { sourceRef: CAM.sourceReference(hit.sb), resources: hit.sb.resources, assessment: hit.sb.assessment } : {}) };
   } else if (b.topic) seed = { subStrand: R.str(b.topic, 200) };
   else throw err(400, "Pick the topic from a curriculum design, or type the topic.");
   const plan = G.cleanPlan(G.lessonPlanFromRow(seed, format, { minutes: R.int(b.minutes, 0) || lessonMinutes(design, format), subject: (design && design.subject) || base.subject, className: base.className, designKey, design: seed.subNo ? design : null, coursebook: R.str((b.header && b.header.coursebook) || b.coursebook || "", 200) }));
   const id = await store.insertDoc({
     customer_id: customer.id, kind: "lesson_plan", school_type: type, format: format.key, subject: base.subject, class_name: base.className, term: base.term, year: base.year,
     title: `${F.kindTitle(format, "lesson_plan")}: ${seed.subStrand} (${base.className})`.slice(0, 200), design_key: designKey, design: custom, source_id: null, row_index: null,
-    header: headerFor(b, format, base), rows: plan,
+    header: headerFor(b, format, base, design), rows: plan,
   });
   await store.audit(`T:${customer.id}`, "doc.created", "doc", id, { kind: "lesson_plan", type });
   const prepaid = await spendPlanCredit(store, customer, id);
@@ -351,7 +354,7 @@ async function recordFromScheme(store, customer, schemeId, settings) {
   const existing = (await store.listDocs(customer.id)).find((d) => d.kind === "record" && d.source_id === s.id);
   if (existing) return { id: existing.id, existing: true };
   const { format } = formatFor(s.school_type);
-  const rows = G.recordFromScheme(s.rows);
+  const rows = G.recordFromScheme(s.rows, format);
   const problem = recordRuleProblem(format, s, rows, settings);
   if (problem) throw problem;
   const id = await store.insertDoc({
@@ -372,7 +375,8 @@ async function planFromScheme(store, customer, schemeId, rowIndex) {
   const { format } = formatFor(s.school_type);
   const design = designOfDoc(s);
   const hit = design ? findSub(design, row.subNo) : null;
-  const extra = hit ? { competencies: hit.sb.competencies, values: hit.sb.values, pcis: hit.sb.pcis, links: hit.sb.links, pool: hit.sb.exp, sloAll: hit.sb.slo } : {};
+  const extra = hit ? { competencies: hit.sb.competencies, values: hit.sb.values, pcis: hit.sb.pcis, links: hit.sb.links, pool: hit.sb.exp, sloAll: hit.sb.slo,
+    ...(CAM.isCambridge(design) ? { sourceRef: CAM.sourceReference(hit.sb) } : {}) } : {};
   const plan = G.lessonPlanFromRow({ ...row, ...extra }, format, { minutes: lessonMinutes(design, format) * (Number(row.periods) === 2 ? 2 : 1), subject: (design && design.subject) || s.subject, design, className: s.class_name, designKey: s.design_key || "" });
   plan.fields.week = String(row.week || ""); plan.fields.lessonNo = String(row.lesson || "");
   const id = await store.insertDoc({
@@ -423,7 +427,7 @@ async function updateDoc(store, customer, id, body) {
   if (b.year != null) { const y = R.int(b.year); if (y >= 2000 && y <= 2100) patch.year = y; }
   if (b.header && typeof b.header === "object") {
     const { format } = formatFor(d.school_type);
-    const allowed = new Set(["teacher", "school", "subject", "className", "lessonsPerWeek", "weeks", "startWeek", "edition", "date", "sloOpener", "coursebook", ...(format.scheme.header || []).map((x) => x.key)]);
+    const allowed = new Set(["teacher", "school", "subject", "className", "lessonsPerWeek", "weeks", "startWeek", "edition", "date", "sloOpener", "coursebook", ...(format.key === "cambridge" ? ["sourceUrl", "mirrorUrl", "driveUrl", "sourceNote"] : []), ...(format.scheme.header || []).map((x) => x.key)]);
     const h = { ...(d.header || {}) };
     for (const [k, v] of Object.entries(b.header)) if (allowed.has(k)) h[k] = R.str(v, 600);
     if (patch.subject) h.subject = patch.subject;

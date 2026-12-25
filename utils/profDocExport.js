@@ -37,8 +37,15 @@ function headerFields(doc, format) {
     [termWord, `${termWord} ${doc.term || h.term || ""}, ${doc.year || h.year || ""}`.trim()],
   ];
   if (doc.kind === "scheme" && h.lessonsPerWeek) out.push([`${w.lesson}s per week`, String(h.lessonsPerWeek)]);
-  if (doc.kind === "scheme" && h.edition) out.push(["Curriculum design", h.edition]);
+  if (h.edition && (doc.kind === "scheme" || format.key === "cambridge")) out.push(["Curriculum design", h.edition]);
   for (const f of format.scheme.header || []) if (h[f.key]) out.push([f.label, h[f.key]]);
+  if (format.key === "cambridge") {
+    if (h.driveUrl) out.push(["Archived syllabus (Drive)", h.driveUrl]);
+    if (h.sourceUrl) out.push(["Original syllabus link", h.sourceUrl]);
+    if (h.mirrorUrl) out.push(["Same-edition mirror", h.mirrorUrl]);
+    if (h.sourceNote) out.push(["Source / planning note", h.sourceNote]);
+    if (doc.kind === "record") out.push(["Record guidance", "Planned objectives are reference prompts, not evidence of teaching. Enter the actual work, dates and notes; tick Covered only after teaching."]);
+  }
   return out;
 }
 
@@ -58,6 +65,7 @@ function tableRows(doc, format) {
     for (const c of cols) {
       if (c.key === "sign") o.sign = r.covered ? "✓" : "";
       else if (c.key === "lesson" && r.lessonMarker) o.lesson = `${flat(r.lesson)}\n${r.lessonMarker}`;
+      else if (c.key === "subNo" && format.key === "cambridge") o.subNo = r.sourceRef || (r.subNo ? `Topic ID: ${r.subNo}` : "");
       else if (c.key === "subStrand" && r.part && doc.kind === "scheme") o.subStrand = `${r.subNo ? `${r.subNo} ` : ""}${r.subStrand || ""}${r.part ? ` (${r.part})` : ""}`.trim();
       else if (c.key === "slo" && opener) o.slo = F.withOpener((Array.isArray(r.slo) ? r.slo : r.slo ? [r.slo] : []).map(unlabel), opener) ?? flat(r.slo);
       else o[c.key] = flat(r[c.key]);
