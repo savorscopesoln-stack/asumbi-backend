@@ -48,6 +48,7 @@ const recentFails = (key, now) => {
   if (list.length) loginFails.set(key, list); else loginFails.delete(key);
   return list;
 };
+const retryAt = (fails, max) => [...fails].sort((a, b) => a - b)[Math.max(0, fails.length - max)] + LOGIN_WINDOW_MS;
 const loginGuard = (req, res, next) => {
   const now = Date.now();
   if (loginFails.size > 50000) loginFails.clear(); // memory cap under a flood
@@ -55,7 +56,14 @@ const loginGuard = (req, res, next) => {
   const user = String((req.body && req.body.username) || "").trim().toLowerCase().slice(0, 100);
   const ipKey = "ip:" + ip;
   const userKey = "u:" + ip + ":" + user;
-  if (recentFails(ipKey, now).length >= LOGIN_MAX_PER_IP || (user && recentFails(userKey, now).length >= LOGIN_MAX_PER_USER)) {
+  const ipFails = recentFails(ipKey, now);
+  const userFails = user ? recentFails(userKey, now) : [];
+  const ipBlocked = ipFails.length >= LOGIN_MAX_PER_IP;
+  const userBlocked = userFails.length >= LOGIN_MAX_PER_USER;
+  if (ipBlocked || userBlocked) {
+    const unblockAt = Math.max(ipBlocked ? retryAt(ipFails, LOGIN_MAX_PER_IP) : 0, userBlocked ? retryAt(userFails, LOGIN_MAX_PER_USER) : 0);
+    const retryAfter = Math.max(1, Math.ceil((unblockAt - now) / 1000));
+    if (typeof res.setHeader === "function") res.setHeader("Retry-After", String(retryAfter));
     return res.status(429).json({ message: "Too many failed sign-in attempts. Please wait 10 minutes and try again, or ask an administrator to reset your password." });
   }
   res.on("finish", () => {

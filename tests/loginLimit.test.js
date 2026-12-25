@@ -24,6 +24,8 @@ test("login: 10 failures per username+address, then 429; others unaffected", asy
     router._loginFails.set("ip:203.0.113.5", Array.from({ length: 10 }, () => now));
     const blocked = await post("Victim ", "203.0.113.5");
     assert.strictEqual(blocked.status, 429);
+    const retry = Number(blocked.headers.get("retry-after"));
+    assert.ok(retry >= 1 && retry <= 600, `Retry-After is a positive bounded delay: ${retry}`);
     assert.match((await blocked.json()).message, /Too many failed sign-in attempts/);
     const other = await post("someoneelse", "203.0.113.5");
     assert.notStrictEqual(other.status, 429, "a different username from the same address is not blocked");

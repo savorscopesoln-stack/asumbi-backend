@@ -167,7 +167,8 @@ const corsOptions = {
     // (D9) The old "savorscopesoln" Vercel preview pattern was removed: no live site uses it.
     if (origin === "https://asumbi.vercel.app") return callback(null, true);
 
-    callback(new Error("Not allowed by CORS: " + origin));
+    // Deny browser access without turning a disallowed Origin into an application 500.
+  callback(null, false);
   },
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   allowedHeaders: ["Content-Type", "Authorization", "X-Client-Device", "X-SafeExamBrowser-RequestHash", "X-SafeExamBrowser-ConfigKeyHash", "X-Offline-Computer", "X-Offline-Op", "X-Db-Tenant"], // update 10: offline school computers + the exam-mode status of a signed-out device
