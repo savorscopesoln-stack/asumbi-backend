@@ -1661,6 +1661,8 @@ const parseQuestionsDocx = async (req, res) => {
     };
 
     const mammothOptions = {
+      // Uploaded DOCX style maps are untrusted and are not used by the question importer.
+      includeEmbeddedStyleMap: false,
       convertImage: mammoth.images.imgElement((image) =>
         image.read().then((buffer) => {
           const ext = extByType[image.contentType] || ".png";
