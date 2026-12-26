@@ -35,10 +35,11 @@
 const crypto = require("crypto");
 const sql = require("mssql");
 const { deviceKeyFor, isDeviceAllowed, recordRejection, resolveStudentId } = require("./deviceRestriction");
+const kiosk = require("./kioskAccess");
 
 const SEB_REQUIRED_CODE = "SEB_REQUIRED";
 const SEB_REQUIRED_MESSAGE =
-  "This exam must be taken in Safe Exam Browser (SEB). Open the exam using the SEB file or link from your teacher, then sign in again.";
+  "This exam must be taken in Doravo Exam Kiosk or Safe Exam Browser (SEB). Open Doravo Exam Kiosk, or use the SEB file or link from your teacher, then sign in again.";
 
 const HEX64 = /^[0-9a-f]{64}$/;
 
@@ -142,6 +143,8 @@ async function checkSeb(req, pool, tenant, assessmentId, opts = {}) {
   if (!assessmentId) return { blocked: false };
   const cfg = await loadSebConfig(pool, tenant, assessmentId);
   if (!cfg.required) return { blocked: false };
+  if (kiosk.validKiosk(req, tenant, assessmentId, candidateUrls(req))) return { blocked: false, mode: "kiosk" };
+  const kioskInvalid = kiosk.looksLikeKiosk(req) || !!req.get?.("x-doravo-kiosk-token") || !!req.get?.("x-doravo-kiosk-proof");
 
   if (cfg.keys.length) {
     if (hasValidSebHash(req, cfg.keys)) return { blocked: false, mode: "key" };
@@ -150,25 +153,26 @@ async function checkSeb(req, pool, tenant, assessmentId, opts = {}) {
     const stale = looksLikeSeb(req);
     const reason = stale ? "SEB is running with an old or different configuration (key hash not matching)" : "SEB key hash missing or not matching";
     if (await sebExemption(req, pool, tenant, assessmentId, opts, reason)) return { blocked: false, mode: "admin-allowed" };
-    return { blocked: true, reason, stale };
+    return { blocked: true, reason: kioskInvalid ? "Invalid Doravo kiosk enrollment or request proof" : reason, stale, kioskInvalid };
   }
   // No key saved yet: weak User-Agent check only.
   if (looksLikeSeb(req)) return { blocked: false, mode: "user-agent" };
   const reason = "Not Safe Exam Browser (no key saved; User-Agent check)";
   if (await sebExemption(req, pool, tenant, assessmentId, opts, reason)) return { blocked: false, mode: "admin-allowed" };
-  return { blocked: true, reason };
+  return { blocked: true, reason: kioskInvalid ? "Invalid Doravo kiosk enrollment or request proof" : reason, kioskInvalid };
 }
 
 const SEB_STALE_MESSAGE =
   "Safe Exam Browser is open, but with an old or different exam file. Quit Safe Exam Browser completely (Cmd+Q), delete any older exam .seb files, download the exam file again and open it.";
 
-function sendSebBlocked(res, stale = false) {
+function sendSebBlocked(res, stale = false, kioskInvalid = false) {
   return res.status(403).json({
     success: false,
     code: SEB_REQUIRED_CODE,
     sebRequired: true,
     sebStale: !!stale,
-    message: stale ? SEB_STALE_MESSAGE : SEB_REQUIRED_MESSAGE,
+    kioskInvalid: !!kioskInvalid,
+    message: kioskInvalid ? "Doravo Exam Kiosk enrollment or request proof is invalid. Reopen the exam in the kiosk, or ask your invigilator." : stale ? SEB_STALE_MESSAGE : SEB_REQUIRED_MESSAGE,
   });
 }
 
@@ -183,7 +187,7 @@ async function enforceSeb(req, res, next) {
       toInt(req.body?.assessmentId) ||
       toInt(req.user?.examAssessmentId);
     const result = await checkSeb(req, req.pool, req.user?.tenant, assessmentId);
-    if (result.blocked) return sendSebBlocked(res, result.stale);
+    if (result.blocked) return sendSebBlocked(res, result.stale, result.kioskInvalid);
     return next();
   } catch (err) {
     console.error("ENFORCE SEB ERROR:", err);

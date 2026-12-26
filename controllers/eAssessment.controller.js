@@ -1214,7 +1214,7 @@ const examLogin = async (req, res) => {
 
     // Safe Exam Browser switch: refuse to issue a token to any other browser.
     const sebCheck = await checkSeb(req, pool, tenant, assessment.id, { username });
-    if (sebCheck.blocked) return sendSebBlocked(res, sebCheck.stale);
+    if (sebCheck.blocked) return sendSebBlocked(res, sebCheck.stale, sebCheck.kioskInvalid);
 
     // Trainee access list + open/close window (see utils/examAccess.js).
     // 400 (never 401/403) on purpose — see the note above this function.
@@ -4315,7 +4315,9 @@ const getSecuritySettings = async (req, res) => {
     const r = await pool.request().input("id", sql.Int, id)
       .query(`SELECT ${SECURITY_FIELDS.join(", ")} FROM e_assessments WHERE id = @id`);
     if (!r.recordset.length) return res.status(404).json({ message: "Assessment not found" });
-    res.json({ success: true, security: securityFromRow(r.recordset[0]) });
+    const security = securityFromRow(r.recordset[0]);
+    if (/\bDoravoExamKiosk\/\d/i.test(String(req.get("user-agent") || ""))) security.require_screen_share = false;
+    res.json({ success: true, security });
   } catch (err) {
     console.error("GET SECURITY SETTINGS ERROR:", err);
     res.status(500).json({ message: "Failed to load the security settings" });

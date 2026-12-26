@@ -53,7 +53,7 @@ def main():
             shutil.copyfileobj(src, gz)
     (ASSETS / "node.sha256").write_text(NODE_SHA + "\n")
     fetch(LICENSE_URL, ROOT / "LICENSE-NODE.txt")
-    files = [ROOT / n for n in ["package.json", "server.js", "store.js", "model.js", "contract.js", "sync.js", "seb-file.js", "x509.js", "license.js", "public-key.txt", "LICENSE-NODE.txt"]]
+    files = [ROOT / n for n in ["package.json", "server.js", "store.js", "model.js", "contract.js", "sync.js", "seb-file.js", "kiosk-proof.js", "x509.js", "license.js", "public-key.txt", "LICENSE-NODE.txt"]]
     files += sorted(p for p in (ROOT / "public").rglob("*") if p.is_file())
     with zipfile.ZipFile(ASSETS / "payload.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for p in files:
@@ -68,7 +68,7 @@ def main():
     out = ROOT / "windows" / "Doravo-School-Server-template.exe"
     out.parent.mkdir(parents=True, exist_ok=True)
     env = {**os.environ, "GOOS": "windows", "GOARCH": "amd64", "CGO_ENABLED": "0"}
-    subprocess.run(["go", "build", "-trimpath", "-ldflags=-s -w", "-o", str(out), "."], cwd=LAUNCHER, env=env, check=True)
+    subprocess.run(["go", "build", "-buildvcs=false", "-trimpath", "-ldflags=-s -w", "-o", str(out), "."], cwd=LAUNCHER, env=env, check=True)
     print(out)
     print("SHA256", sha(out))
 

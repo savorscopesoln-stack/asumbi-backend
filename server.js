@@ -171,7 +171,7 @@ const corsOptions = {
   callback(null, false);
   },
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization", "X-Client-Device", "X-SafeExamBrowser-RequestHash", "X-SafeExamBrowser-ConfigKeyHash", "X-Offline-Computer", "X-Offline-Op", "X-Db-Tenant"], // update 10: offline school computers + the exam-mode status of a signed-out device
+  allowedHeaders: ["Content-Type", "Authorization", "X-Client-Device", "X-SafeExamBrowser-RequestHash", "X-SafeExamBrowser-ConfigKeyHash", "X-Doravo-Kiosk-Token", "X-Doravo-Kiosk-Proof", "X-Doravo-Kiosk-Time", "X-Doravo-Kiosk-Nonce", "X-Offline-Computer", "X-Offline-Op", "X-Db-Tenant"], // update 10: offline school computers + the exam-mode status of a signed-out device
   // Main Examination Excel/PDF exports (Phase 12-13) set Content-Disposition
   // for the download filename; without exposing it cross-origin, the browser
   // can still download the file's bytes but the frontend can't read the

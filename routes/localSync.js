@@ -3,7 +3,7 @@ const router = express.Router();
 
 const {
   createSyncDevice, getSyncDevices, revokeSyncDevice, reissueSyncDevice, getSyncLogs, deleteSyncLogs, deleteSyncLog,
-  pullPackage, pullExamPackage, pushResults, getMyAssessments, downloadSchoolServer,
+  pullPackage, pullExamPackage, pushResults, getMyAssessments, downloadSchoolServer, configureSchoolServer,
 } = require("../controllers/syncController");
 
 const { protect, requirePage, authorize } = require("../middleware/authMiddleware");
@@ -11,6 +11,7 @@ const { authenticateSyncDevice } = require("../middleware/syncDeviceAuth");
 
 /* ===== Admin/teacher-facing device management (normal JWT auth) ===== */
 router.post("/school-server/download", protect, requirePage("E-Assessments"), authorize("admin"), downloadSchoolServer);
+router.post("/school-server/configure", protect, requirePage("E-Assessments"), authorize("admin"), configureSchoolServer);
 router.post("/devices", protect, requirePage("E-Assessments"), createSyncDevice);
 router.get("/devices", protect, requirePage("E-Assessments"), getSyncDevices);
 router.put("/devices/:id/revoke", protect, requirePage("E-Assessments"), revokeSyncDevice);

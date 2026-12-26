@@ -77,6 +77,7 @@ const { runQuestionDocUpload } = require("../middleware/questionDocUpload");
 const { examLoginConcurrencyGuard } = require("../middleware/examLoginConcurrencyGuard");
 const { enforceDesktopOnly } = require("../utils/deviceRestriction");
 const { enforceSeb } = require("../utils/sebRestriction");
+const { enroll: enrollKiosk } = require("../controllers/kiosk.controller");
 // Student exam routes: desktop-only check, then the Safe Exam Browser check.
 const enforceExamClient = [enforceDesktopOnly, enforceSeb];
 const { activityLogger, preResolveQuestion } = require("../utils/eAssessmentActivityLog");
@@ -305,6 +306,7 @@ router.post("/submissions/:id/request-remark", protect, authorize("student", "te
 // stay above the "/:id" route below so "/public/covers" isn't parsed
 // as an :id.
 router.get("/public/covers", getPublicAssessmentCovers);
+router.post("/public/:id/kiosk-enroll", enrollKiosk);
 router.get("/public/:id/seb-info", getSebInfo);
 router.get("/public/:id/seb-config", downloadSebConfig);
 

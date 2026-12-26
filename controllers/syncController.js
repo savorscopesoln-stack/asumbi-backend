@@ -139,51 +139,54 @@ const getSyncDevices = async (req, res) => {
   }
 };
 
-// POST /api/local-sync/school-server/download — school admin only.
-// The generic PE is streamed once; a signed, tenant-bound tail is appended per
-// download. The platform signing key is never embedded or returned to a school.
+// The platform signs a school-specific envelope. Native apps append it to their bundled generic PE.
+async function prepareSchoolServer(req, { template = false } = {}) {
+  const tenant = String(req.user?.tenant || req.tenant || "default").toLowerCase();
+  const problem = (status, code, message) => { throw new schoolServer.DownloadError(status, code, message); };
+  if (!/^[a-z0-9_-]{1,50}$/.test(tenant) || (req.tenant && String(req.tenant).toLowerCase() !== tenant)) problem(403, "WRONG_SCHOOL", "The school account and database do not match.");
+  const key = schoolServer.secret(), api = schoolServer.apiUrl(req), file = template ? schoolServer.template() : null, pool = req.pool;
+  let schoolName = tenant;
+  try { const row = await pool.request().query(`SELECT TOP 1 schoolName FROM SchoolSettings WHERE id=1`); schoolName = Array.from(String(row.recordset?.[0]?.schoolName || tenant)).slice(0, 200).join(""); } catch (e) { if (e.number !== 207 && e.number !== 208) throw e; }
+  const rawToken = schoolServer.token(), operatorPassword = schoolServer.password(), requested = Number(req.body?.device_id || 0);
+  if (requested && (!Number.isInteger(requested) || requested < 1)) problem(400, "BAD_DEVICE", "Invalid device ID.");
+  let deviceId;
+  if (requested) {
+    const existing = await pool.request().input("id", sql.Int, requested).query(`SELECT id, device_name, tenant_key, school_server FROM e_assessment_sync_devices WHERE id=@id`);
+    const row = existing.recordset?.[0];
+    if (!row) problem(404, "NOT_FOUND", "School server device not found.");
+    if (!schoolWide(row) || String(row.tenant_key || "").toLowerCase() !== tenant) problem(403, "WRONG_SCHOOL", "This device does not belong to your school.");
+    await pool.request().input("id", sql.Int, requested).input("token_hash", sql.NVarChar(128), hashToken(rawToken)).input("tenant_key", sql.NVarChar(50), tenant).query(`UPDATE e_assessment_sync_devices SET token_hash=@token_hash, tenant_key=@tenant_key, is_active=1 WHERE id=@id`);
+    deviceId = requested;
+  } else {
+    const name = String(req.body?.device_name || "Windows school server").trim().slice(0, 120) || "Windows school server";
+    const inserted = await pool.request().input("device_name", sql.NVarChar(200), name).input("token_hash", sql.NVarChar(128), hashToken(rawToken)).input("tenant_key", sql.NVarChar(50), tenant).input("created_by", sql.Int, req.user?.id || null).query(`INSERT INTO e_assessment_sync_devices (device_name,token_hash,tenant_key,created_by,school_server) OUTPUT INSERTED.id VALUES (@device_name,@token_hash,@tenant_key,@created_by,1)`);
+    deviceId = Number(inserted.recordset?.[0]?.id);
+    if (!Number.isInteger(deviceId) || deviceId < 1) throw new Error("Device registration did not return an ID.");
+  }
+  const config = schoolServer.payload({ tenant, school: schoolName, api, token: rawToken, password: operatorPassword, deviceId });
+  return { tenant, file, config, envelope: schoolServer.envelope(config, key), operatorPassword, deviceId };
+}
+function schoolServerError(e, res) {
+  if (e instanceof schoolServer.DownloadError) return res.status(e.status).json({ success: false, code: e.code, message: e.message });
+  if (e.number === 207 || e.number === 208) return res.status(503).json({ success: false, code: "LAN_DOWNLOAD_UNAVAILABLE", message: "Apply the Doravo LAN sync migration before downloading the Windows server." });
+  console.error("LAN EXE DOWNLOAD ERROR:", e.message);
+  if (!res.headersSent) return res.status(500).json({ success: false, message: "Could not prepare the Windows school server. Try again." });
+  if (!res.destroyed) res.destroy();
+}
 const downloadSchoolServer = async (req, res) => {
   try {
-    const tenant = String(req.user?.tenant || req.tenant || "default").toLowerCase();
-    if (!/^[a-z0-9_-]{1,50}$/.test(tenant) || (req.tenant && String(req.tenant).toLowerCase() !== tenant)) return res.status(403).json({ success: false, code: "WRONG_SCHOOL", message: "The school account and database do not match." });
-    const key = schoolServer.secret();
-    const api = schoolServer.apiUrl(req);
-    const file = schoolServer.template();
-    const pool = req.pool;
-    let schoolName = tenant;
-    try { const row = await pool.request().query(`SELECT TOP 1 schoolName FROM SchoolSettings WHERE id=1`); schoolName = Array.from(String(row.recordset?.[0]?.schoolName || tenant)).slice(0, 200).join(""); } catch (e) { if (e.number !== 207 && e.number !== 208) throw e; }
-    const rawToken = schoolServer.token();
-    const operatorPassword = schoolServer.password();
-    const requested = Number(req.body?.device_id || 0);
-    if (requested && (!Number.isInteger(requested) || requested < 1)) return res.status(400).json({ success: false, message: "Invalid device ID." });
-    let deviceId;
-    if (requested) {
-      const existing = await pool.request().input("id", sql.Int, requested).query(`SELECT id, device_name, tenant_key, school_server FROM e_assessment_sync_devices WHERE id=@id`);
-      const row = existing.recordset?.[0];
-      if (!row) return res.status(404).json({ success: false, message: "School server device not found." });
-      if (!schoolWide(row) || String(row.tenant_key || "").toLowerCase() !== tenant) return res.status(403).json({ success: false, code: "WRONG_SCHOOL", message: "This device does not belong to your school." });
-      await pool.request().input("id", sql.Int, requested).input("token_hash", sql.NVarChar(128), hashToken(rawToken)).input("tenant_key", sql.NVarChar(50), tenant).query(`UPDATE e_assessment_sync_devices SET token_hash=@token_hash, tenant_key=@tenant_key, is_active=1 WHERE id=@id`);
-      deviceId = requested;
-    } else {
-      const name = String(req.body?.device_name || "Windows school server").trim().slice(0, 120) || "Windows school server";
-      const inserted = await pool.request().input("device_name", sql.NVarChar(200), name).input("token_hash", sql.NVarChar(128), hashToken(rawToken)).input("tenant_key", sql.NVarChar(50), tenant).input("created_by", sql.Int, req.user?.id || null).query(`INSERT INTO e_assessment_sync_devices (device_name,token_hash,tenant_key,created_by,school_server) OUTPUT INSERTED.id VALUES (@device_name,@token_hash,@tenant_key,@created_by,1)`);
-      deviceId = Number(inserted.recordset?.[0]?.id);
-      if (!Number.isInteger(deviceId) || deviceId < 1) throw new Error("Device registration did not return an ID.");
-    }
-    const config = schoolServer.payload({ tenant, school: schoolName, api, token: rawToken, password: operatorPassword, deviceId });
-    const tail = schoolServer.tailBytes(schoolServer.envelope(config, key));
-    res.set({ "Content-Type": "application/octet-stream", "Content-Disposition": `attachment; filename="${schoolServer.filename(tenant)}"`, "Content-Length": String(file.size + tail.length), "Cache-Control": "private, no-store, max-age=0", "Pragma": "no-cache", "X-Content-Type-Options": "nosniff", "X-Accel-Buffering": "no", "X-Doravo-Operator-Password": operatorPassword, "X-Doravo-School-Key": tenant, "X-Doravo-Device-Id": String(deviceId), "X-Doravo-Download-Id": config.download_id });
-    const stream = fs.createReadStream(file.file);
+    const p = await prepareSchoolServer(req, { template: true }), tail = schoolServer.tailBytes(p.envelope);
+    res.set({ "Content-Type": "application/octet-stream", "Content-Disposition": `attachment; filename="${schoolServer.filename(p.tenant)}"`, "Content-Length": String(p.file.size + tail.length), "Cache-Control": "private, no-store, max-age=0", "Pragma": "no-cache", "X-Content-Type-Options": "nosniff", "X-Accel-Buffering": "no", "X-Doravo-Operator-Password": p.operatorPassword, "X-Doravo-School-Key": p.tenant, "X-Doravo-Device-Id": String(p.deviceId), "X-Doravo-Download-Id": p.config.download_id });
+    const stream = fs.createReadStream(p.file.file);
     stream.on("error", (e) => { console.error("LAN EXE STREAM ERROR:", e.message); if (!res.destroyed) res.destroy(e); });
     stream.on("end", () => { if (!res.destroyed) res.end(tail); });
     stream.pipe(res, { end: false });
-  } catch (e) {
-    if (e instanceof schoolServer.DownloadError) return res.status(e.status).json({ success: false, code: e.code, message: e.message });
-    if (e.number === 207 || e.number === 208) return res.status(503).json({ success: false, code: "LAN_DOWNLOAD_UNAVAILABLE", message: "Apply the Doravo LAN sync migration before downloading the Windows server." });
-    console.error("LAN EXE DOWNLOAD ERROR:", e.message);
-    if (!res.headersSent) return res.status(500).json({ success: false, message: "Could not prepare the Windows school server. Try again." });
-    if (!res.destroyed) res.destroy();
-  }
+  } catch (e) { return schoolServerError(e, res); }
+};
+const configureSchoolServer = async (req, res) => {
+  res.set({ "Cache-Control": "private, no-store, max-age=0", "Pragma": "no-cache" });
+  try { const p = await prepareSchoolServer(req); return res.json({ success: true, envelope: JSON.stringify(p.envelope), filename: schoolServer.filename(p.tenant), operator_password: p.operatorPassword, school_key: p.tenant, device_id: p.deviceId, download_id: p.config.download_id }); }
+  catch (e) { return schoolServerError(e, res); }
 };
 
 // PUT /api/local-sync/devices/:id/revoke
@@ -780,5 +783,5 @@ const pushResults = (req, res) => require("../utils/lanSyncPush").pushResults(re
 
 module.exports = {
   createSyncDevice, getSyncDevices, revokeSyncDevice, reissueSyncDevice, getSyncLogs, deleteSyncLogs, deleteSyncLog,
-  pullPackage, pullExamPackage, pushResults, getMyAssessments, downloadSchoolServer,
+  pullPackage, pullExamPackage, pushResults, getMyAssessments, downloadSchoolServer, configureSchoolServer,
 };

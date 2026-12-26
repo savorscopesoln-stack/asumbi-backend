@@ -476,7 +476,9 @@
      Wi-Fi on. Then "internet off" means: the open internet cannot be reached. The school
      server may still answer (that is how the answers are sent right after Submit). */
   function inSeb() { return /\bSEB\//.test(navigator.userAgent || "") || !!window.SafeExamBrowser; }
-  function lockOn() { return !ROOM_MODE && !!S.mode.internet_lock && inSeb(); }
+  function inKiosk() { return !!window.DoravoKiosk?.available || /\bDoravoExamKiosk\//.test(navigator.userAgent || ""); }
+  function kioskBlocks() { try { return !!window.DoravoKiosk?.blockInternet?.(); } catch { return false; } }
+  function lockOn() { return !ROOM_MODE && ((!!S.mode.internet_lock && inSeb()) || (inKiosk() && kioskBlocks())); }
   function canSend() { return S.online || (lockOn() && S.serverUp); }
   function checkInternet() {
     if (navigator.onLine === false) { S.serverUp = false; return Promise.resolve(false); }
@@ -680,11 +682,11 @@
     } else if (p) {
       var m = p.meta;
       var info = h("div", { class: "meta" }, h("span", { text: p.student.name }), h("span", { text: m.subject || "" }), h("span", { text: hm(m.from_ms) + " to " + hm(m.until_ms) }), h("span", { text: (m.duration_minutes || "") + " minutes" }), h("span", { text: m.question_count + " questions" }));
-      if (!S.netChecked && S.mode.internet_lock && inSeb()) {
+      if (!S.netChecked && ((S.mode.internet_lock && inSeb()) || (inKiosk() && kioskBlocks()))) {
         card.appendChild(step(1));
         card.appendChild(h("div", { class: "icon-circle spin" }, icon("loader", 20)));
         card.appendChild(h("h1", { text: "Paper downloaded. Checking the internet block." }));
-        card.appendChild(h("p", { class: "muted", style: "margin:0", text: "Safe Exam Browser should be blocking the internet. Leave Wi-Fi on. This takes a few seconds." }));
+        card.appendChild(h("p", { class: "muted", style: "margin:0", text: (inKiosk() ? "Doravo Exam Kiosk" : "Safe Exam Browser") + " should be blocking the internet. Leave Wi-Fi on. This takes a few seconds." }));
       } else if (!S.netChecked || S.online) {
         card.appendChild(step(1));
         card.appendChild(h("div", { class: "icon-circle", "data-tone": "success" }, icon("check", 20)));
@@ -710,7 +712,7 @@
         card.appendChild(step(2));
         card.appendChild(h("div", { class: "icon-circle" }, icon("lock", 20)));
         card.appendChild(h("h1", { text: lockOn() ? "Internet is blocked. Enter the exam password." : "Internet is off. Enter the exam password." }));
-        if (lockOn()) card.appendChild(inline("success", "Safe Exam Browser is blocking the internet, so you do not need to switch Wi-Fi off. Leave it on."));
+        if (lockOn()) card.appendChild(inline("success", (inKiosk() ? "Doravo Exam Kiosk" : "Safe Exam Browser") + " is blocking the internet, so you do not need to switch Wi-Fi off. Leave it on."));
         card.appendChild(h("p", { style: "margin:0;font-weight:600", text: m.title }));
         card.appendChild(info);
         if (chk.locked) card.appendChild(inline("warning", chk.why, roomLinked() ? " The request is on the invigilator's screen." : ""));
