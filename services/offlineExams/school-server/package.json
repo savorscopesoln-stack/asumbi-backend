@@ -1,0 +1,12 @@
+{
+  "name": "doravo-school-exam-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Doravo central school LAN exam server (Node built-ins only)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/school-server.test.js tests/windows-binding.test.js"
+  },
+  "engines": { "node": ">=18" }
+}

@@ -2119,6 +2119,11 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       )
     `);
     await pool.request().query(`
+      IF COL_LENGTH(N'e_assessment_sync_devices', N'school_server') IS NULL
+        AND OBJECT_ID(N'e_assessment_sync_devices', N'U') IS NOT NULL
+        ALTER TABLE e_assessment_sync_devices ADD school_server BIT NOT NULL DEFAULT 0
+    `);
+    await pool.request().query(`
       IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessment_sync_device_assessments' AND xtype='U')
       CREATE TABLE e_assessment_sync_device_assessments (
         id INT IDENTITY(1,1) PRIMARY KEY,
@@ -2149,6 +2154,19 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
         WHERE Name = N'sync_batch_id' AND Object_ID = Object_ID(N'e_assessment_submissions')
       )
       ALTER TABLE e_assessment_submissions ADD sync_batch_id NVARCHAR(64) NULL
+    `);
+
+    // Central LAN sync receipts: empty/duplicate-only batches and evidence
+    // remain idempotent even when no submission row exists to mark a batch.
+    await pool.request().query(`
+      IF OBJECT_ID(N'e_assessment_sync_receipts', N'U') IS NULL
+      CREATE TABLE e_assessment_sync_receipts (device_id INT NOT NULL, e_assessment_id INT NOT NULL, batch_id NVARCHAR(64) NOT NULL, payload_hash NVARCHAR(64) NOT NULL, inserted_count INT NOT NULL DEFAULT 0, created_at DATETIME NOT NULL DEFAULT GETDATE(), CONSTRAINT PK_e_assessment_sync_receipts PRIMARY KEY (device_id,e_assessment_id,batch_id));
+      IF OBJECT_ID(N'e_assessment_sync_evidence', N'U') IS NULL
+      CREATE TABLE e_assessment_sync_evidence (evidence_id NVARCHAR(64) NOT NULL PRIMARY KEY, e_assessment_id INT NOT NULL, student_id INT NOT NULL, device_id INT NOT NULL, created_at DATETIME NOT NULL DEFAULT GETDATE());
+      IF OBJECT_ID(N'e_assessment_sync_events', N'U') IS NULL
+      CREATE TABLE e_assessment_sync_events (event_id NVARCHAR(64) NOT NULL PRIMARY KEY, created_at DATETIME NOT NULL DEFAULT GETDATE());
+      IF OBJECT_ID(N'e_assessment_submissions', N'U') IS NOT NULL AND COL_LENGTH(N'e_assessment_submissions', N'sync_batch_id') IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'e_assessment_submissions') AND name='IX_ea_sync_batch')
+      CREATE INDEX IX_ea_sync_batch ON e_assessment_submissions(sync_batch_id) WHERE sync_batch_id IS NOT NULL;
     `);
 
     // tenant_key patch for DBs that already had this table before this

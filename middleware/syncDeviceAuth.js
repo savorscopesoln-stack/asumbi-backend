@@ -33,7 +33,7 @@ const authenticateSyncDevice = async (req, res, next) => {
     const result = await pool.request()
       .input("token_hash", require("mssql").NVarChar(128), hashToken(raw))
       .query(`
-        SELECT id, device_name, is_active
+        SELECT TOP 1 *
         FROM e_assessment_sync_devices
         WHERE token_hash = @token_hash
       `);
@@ -41,6 +41,10 @@ const authenticateSyncDevice = async (req, res, next) => {
     const device = result.recordset[0];
     if (!device) {
       return res.status(401).json({ success: false, message: "Invalid sync device token" });
+    }
+    const schoolServer = device.school_server === true || device.school_server === 1 || device.school_server === "1";
+    if (schoolServer && String(device.tenant_key || "").toLowerCase() !== tenantKey) {
+      return res.status(401).json({ success: false, code: "WRONG_SCHOOL", message: "This Windows server is locked to a different Doravo school." });
     }
     if (!device.is_active) {
       // Distinct from "invalid": the token used to be valid and the device
@@ -69,7 +73,7 @@ const authenticateSyncDevice = async (req, res, next) => {
       });
     }
 
-    req.syncDevice = device;
+    req.syncDevice = { id: device.id, device_name: device.device_name, is_active: device.is_active, tenant_key: device.tenant_key, school_server: schoolServer };
     next();
   } catch (err) {
     console.error("SYNC DEVICE AUTH ERROR:", err);

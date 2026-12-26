@@ -1,6 +1,25 @@
 const sql = require("mssql");
 const crypto = require("crypto");
 const { hashToken } = require("../middleware/syncDeviceAuth");
+const fs = require("fs");
+const path = require("path");
+const { resolveUploadFile } = require("../utils/uploadPaths");
+const schoolServer = require("../utils/lanSchoolServer");
+const schoolWide = (d) => d?.school_server === true || d?.school_server === 1 || d?.school_server === "1";
+
+// A scoped sync device is trusted to hold the package, but students must never
+// see its answer key. Inline same-school assets so a LAN pull is truly offline.
+function inlineAsset(value, kind, tenant) {
+  if (typeof value !== "string" || !value || value.startsWith("data:")) return value;
+  let pathname = value;
+  if (/^https?:\/\//i.test(value)) { try { pathname = new URL(value).pathname; } catch { return value; } }
+  if (!pathname.startsWith("/uploads/")) return value;
+  const f = resolveUploadFile(pathname, kind, { tenant });
+  if (!f || !fs.existsSync(f)) return value;
+  try { const b = fs.readFileSync(f); if (b.length > (kind === "cover-pages" ? 20 : 8) * 1024 * 1024) return value; const types = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".pdf": "application/pdf" }; const type = types[path.extname(f).toLowerCase()]; return type ? `data:${type};base64,${b.toString("base64")}` : value; } catch { return value; }
+}
+
+async function optional(pool, query, aid) { try { return (await pool.request().input("aid", sql.Int, aid).query(query)).recordset || []; } catch (e) { if (e.number === 207 || e.number === 208) return []; throw e; } }
 
 // Records a pull/push attempt — success OR failure — so "Recent sync
 // activity" actually reflects reality. Previously only successful pulls
@@ -94,7 +113,7 @@ const getSyncDevices = async (req, res) => {
   try {
     const pool = req.pool;
     const devices = await pool.request().query(`
-      SELECT d.id, d.device_name, d.tenant_key, d.is_active, d.last_pull_at, d.last_push_at, d.createdAt
+      SELECT d.*
       FROM e_assessment_sync_devices d
       ORDER BY d.createdAt DESC
     `);
@@ -112,11 +131,58 @@ const getSyncDevices = async (req, res) => {
 
     res.json({
       success: true,
-      devices: devices.recordset.map((d) => ({ ...d, assessments: byDevice[d.id] || [] })),
+      devices: devices.recordset.map((d) => ({ id: d.id, device_name: d.device_name, tenant_key: d.tenant_key, is_active: d.is_active, last_pull_at: d.last_pull_at, last_push_at: d.last_push_at, createdAt: d.createdAt, school_server: schoolWide(d), assessments: byDevice[d.id] || [] })), 
     });
   } catch (err) {
     console.error("GET SYNC DEVICES ERROR:", err);
     res.status(500).json({ success: false, message: "Server error" });
+  }
+};
+
+// POST /api/local-sync/school-server/download — school admin only.
+// The generic PE is streamed once; a signed, tenant-bound tail is appended per
+// download. The platform signing key is never embedded or returned to a school.
+const downloadSchoolServer = async (req, res) => {
+  try {
+    const tenant = String(req.user?.tenant || req.tenant || "default").toLowerCase();
+    if (!/^[a-z0-9_-]{1,50}$/.test(tenant) || (req.tenant && String(req.tenant).toLowerCase() !== tenant)) return res.status(403).json({ success: false, code: "WRONG_SCHOOL", message: "The school account and database do not match." });
+    const key = schoolServer.secret();
+    const api = schoolServer.apiUrl(req);
+    const file = schoolServer.template();
+    const pool = req.pool;
+    let schoolName = tenant;
+    try { const row = await pool.request().query(`SELECT TOP 1 schoolName FROM SchoolSettings WHERE id=1`); schoolName = Array.from(String(row.recordset?.[0]?.schoolName || tenant)).slice(0, 200).join(""); } catch (e) { if (e.number !== 207 && e.number !== 208) throw e; }
+    const rawToken = schoolServer.token();
+    const operatorPassword = schoolServer.password();
+    const requested = Number(req.body?.device_id || 0);
+    if (requested && (!Number.isInteger(requested) || requested < 1)) return res.status(400).json({ success: false, message: "Invalid device ID." });
+    let deviceId;
+    if (requested) {
+      const existing = await pool.request().input("id", sql.Int, requested).query(`SELECT id, device_name, tenant_key, school_server FROM e_assessment_sync_devices WHERE id=@id`);
+      const row = existing.recordset?.[0];
+      if (!row) return res.status(404).json({ success: false, message: "School server device not found." });
+      if (!schoolWide(row) || String(row.tenant_key || "").toLowerCase() !== tenant) return res.status(403).json({ success: false, code: "WRONG_SCHOOL", message: "This device does not belong to your school." });
+      await pool.request().input("id", sql.Int, requested).input("token_hash", sql.NVarChar(128), hashToken(rawToken)).input("tenant_key", sql.NVarChar(50), tenant).query(`UPDATE e_assessment_sync_devices SET token_hash=@token_hash, tenant_key=@tenant_key, is_active=1 WHERE id=@id`);
+      deviceId = requested;
+    } else {
+      const name = String(req.body?.device_name || "Windows school server").trim().slice(0, 120) || "Windows school server";
+      const inserted = await pool.request().input("device_name", sql.NVarChar(200), name).input("token_hash", sql.NVarChar(128), hashToken(rawToken)).input("tenant_key", sql.NVarChar(50), tenant).input("created_by", sql.Int, req.user?.id || null).query(`INSERT INTO e_assessment_sync_devices (device_name,token_hash,tenant_key,created_by,school_server) OUTPUT INSERTED.id VALUES (@device_name,@token_hash,@tenant_key,@created_by,1)`);
+      deviceId = Number(inserted.recordset?.[0]?.id);
+      if (!Number.isInteger(deviceId) || deviceId < 1) throw new Error("Device registration did not return an ID.");
+    }
+    const config = schoolServer.payload({ tenant, school: schoolName, api, token: rawToken, password: operatorPassword, deviceId });
+    const tail = schoolServer.tailBytes(schoolServer.envelope(config, key));
+    res.set({ "Content-Type": "application/octet-stream", "Content-Disposition": `attachment; filename="${schoolServer.filename(tenant)}"`, "Content-Length": String(file.size + tail.length), "Cache-Control": "private, no-store, max-age=0", "Pragma": "no-cache", "X-Content-Type-Options": "nosniff", "X-Accel-Buffering": "no", "X-Doravo-Operator-Password": operatorPassword, "X-Doravo-School-Key": tenant, "X-Doravo-Device-Id": String(deviceId), "X-Doravo-Download-Id": config.download_id });
+    const stream = fs.createReadStream(file.file);
+    stream.on("error", (e) => { console.error("LAN EXE STREAM ERROR:", e.message); if (!res.destroyed) res.destroy(e); });
+    stream.on("end", () => { if (!res.destroyed) res.end(tail); });
+    stream.pipe(res, { end: false });
+  } catch (e) {
+    if (e instanceof schoolServer.DownloadError) return res.status(e.status).json({ success: false, code: e.code, message: e.message });
+    if (e.number === 207 || e.number === 208) return res.status(503).json({ success: false, code: "LAN_DOWNLOAD_UNAVAILABLE", message: "Apply the Doravo LAN sync migration before downloading the Windows server." });
+    console.error("LAN EXE DOWNLOAD ERROR:", e.message);
+    if (!res.headersSent) return res.status(500).json({ success: false, message: "Could not prepare the Windows school server. Try again." });
+    if (!res.destroyed) res.destroy();
   }
 };
 
@@ -252,16 +318,21 @@ const deleteSyncLog = async (req, res) => {
 // out into its own helper so pullExamPackage (whole-Main-Examination
 // bundle, see below) can build one of these per subject without
 // duplicating the question/option/image/roster queries.
-async function buildAssessmentPackage(pool, assessmentId) {
+async function buildAssessmentPackage(pool, assessmentId, tenant = "default") {
   const aRes = await pool.request()
     .input("id", sql.Int, assessmentId)
-    .query(`
-      SELECT id, title, subject, class_id, year_of_study, duration_minutes,
-             total_marks, instructions, exam_password, cover_page_url
-      FROM e_assessments WHERE id = @id
-    `);
+    .query(`SELECT * FROM e_assessments WHERE id = @id`);
   if (!aRes.recordset.length) return null;
-  const assessment = aRes.recordset[0];
+  const row = aRes.recordset[0];
+  const assessment = {};
+  for (const k of ["id", "title", "subject", "class_id", "year_of_study", "duration_minutes", "total_marks", "instructions", "exam_password", "cover_page_url", "status", "active_status", "available_from", "available_until", "started_at", "schedule_opened_at", "schedule_closed_at", "restrict_students", "desktop_only", "require_seb", "seb_keys", "seb_quit_password", "require_camera", "require_screen_share", "require_fullscreen", "lock_on_violations", "music_paper", "art_paper", "auto_capitalize", "auto_fullstop", "use_device_cache", "offline_mode"]) if (row[k] !== undefined) assessment[k] = row[k];
+  const classRows = await optional(pool, `SELECT name FROM Classes WHERE id = (SELECT class_id FROM e_assessments WHERE id=@aid)`, assessmentId); if (classRows.length) assessment.class_name = classRows[0].name;
+  const linked = await optional(pool, `SELECT TOP 1 ess.id, ess.main_examination_id, ess.start_time, ess.end_time, ess.duration_minutes, ess.venue, ess.instructions, ess.status, me.name AS main_exam_name FROM exam_subject_sessions ess LEFT JOIN main_examinations me ON me.id = ess.main_examination_id WHERE ess.e_assessment_id = @aid ORDER BY CASE WHEN ess.status = 'draft' THEN 1 ELSE 0 END, ess.id DESC`, assessmentId);
+  const session = linked[0] || null;
+  if (session) Object.assign(assessment, { main_examination_id: session.main_examination_id, main_exam_name: session.main_exam_name, session_id: session.id, session_status: session.status, venue: session.venue });
+  assessment.cover_page_url = inlineAsset(assessment.cover_page_url, "cover-pages", tenant);
+  const configRows = await optional(pool, `SELECT file_name, data FROM e_assessment_seb_configs WHERE assessment_id = @aid`, assessmentId);
+  if (configRows.length) { assessment.seb_config_name = configRows[0].file_name; if (Buffer.isBuffer(configRows[0].data)) assessment.seb_config_data = configRows[0].data.toString("base64"); }
 
   const qRes = await pool.request()
     .input("aid", sql.Int, assessmentId)
@@ -281,29 +352,34 @@ async function buildAssessmentPackage(pool, assessmentId) {
     `);
     options = oRes.recordset;
     const iRes = await pool.request().query(`
-      SELECT question_id, image_url, sort_order
+      SELECT id, question_id, image_url, sort_order
       FROM e_assessment_question_images WHERE question_id IN (${idList}) ORDER BY sort_order
     `);
-    images = iRes.recordset;
+    images = iRes.recordset.map((i) => ({ ...i, src: inlineAsset(i.image_url, "question-images", tenant) }));
   }
 
-  // Roster: students in the assessment's class, so the local server can
-  // validate exam logins entirely offline. Students has no class_id
-  // column — class membership is matched by name (Students.studentClass
-  // = Classes.name), same as everywhere else in this codebase. Also
-  // honor year_of_study-targeted assessments the same way, or a
-  // whole-year assessment would pull an empty roster.
+  // Roster: preserve class/year targeting plus the same active/restricted/
+  // deactivated rules as examAccess.js. No portal password hashes are needed.
   const rosterRes = await pool.request()
-    .input("class_id", sql.Int, assessment.class_id)
-    .input("year_of_study", sql.Int, assessment.year_of_study)
+    .input("class_id", sql.Int, assessment.class_id ?? null)
+    .input("year_of_study", sql.Int, assessment.year_of_study ?? null)
+    .input("aid", sql.Int, assessmentId)
     .query(`
-      SELECT DISTINCT st.id, st.username, st.name
+      SELECT DISTINCT st.id, st.username, st.name, st.status
       FROM Students st
-      WHERE st.studentClass = (SELECT name FROM Classes WHERE id = @class_id)
+      WHERE (@class_id IS NULL AND @year_of_study IS NULL)
+         OR st.studentClass = (SELECT name FROM Classes WHERE id = @class_id)
          OR (@year_of_study IS NOT NULL AND st.yearOfStudy = @year_of_study)
+         OR EXISTS (SELECT 1 FROM e_assessment_allowed_students al
+                    WHERE al.e_assessment_id = @aid AND al.student_id = st.id)
     `);
-
-  return { assessment, questions, options, images, roster: rosterRes.recordset };
+  const allowed = await optional(pool, `SELECT student_id FROM e_assessment_allowed_students WHERE e_assessment_id = @aid`, assessmentId);
+  const blocked = await optional(pool, `SELECT student_id FROM e_assessment_blocked_students`, assessmentId);
+  const submissions = await optional(pool, `SELECT student_id FROM e_assessment_submissions WHERE e_assessment_id = @aid`, assessmentId);
+  const sessions = await optional(pool, `SELECT student_id, resit_allowed, attempt_no, resit_policy, status FROM e_assessment_exam_sessions WHERE e_assessment_id = @aid`, assessmentId);
+  const access = new Set(allowed.map((x) => Number(x.student_id))); const denied = new Set(blocked.map((x) => Number(x.student_id))); const done = new Set(submissions.map((x) => Number(x.student_id))); const bySession = new Map(sessions.map((x) => [Number(x.student_id), x]));
+  const roster = rosterRes.recordset.map((s) => { const ss = bySession.get(Number(s.id)) || {}; return { ...s, is_allowed: access.has(Number(s.id)), is_deactivated: denied.has(Number(s.id)), has_submission: done.has(Number(s.id)), resit_allowed: !!ss.resit_allowed, attempt_no: ss.attempt_no || 1, resit_policy: ss.resit_policy || null, session_status: ss.status || null }; });
+  return { assessment, questions, options, images, roster, session };
 }
 
 const pullPackage = async (req, res) => {
@@ -314,7 +390,7 @@ const pullPackage = async (req, res) => {
 
     // Scope check: this device must be explicitly authorized for this
     // assessment (the "modular — only what it needs" boundary).
-    const scope = await pool.request()
+    const scope = schoolWide(req.syncDevice) ? { recordset: [{ x: 1 }] } : await pool.request()
       .input("device_id", sql.Int, deviceId)
       .input("assessment_id", sql.Int, assessmentId)
       .query(`
@@ -329,7 +405,7 @@ const pullPackage = async (req, res) => {
       return res.status(403).json({ success: false, message: "This device is not authorized for that assessment" });
     }
 
-    const built = await buildAssessmentPackage(pool, assessmentId);
+    const built = await buildAssessmentPackage(pool, assessmentId, req.tenant);
     if (!built) {
       await logSyncAttempt(pool, {
         deviceId, assessmentId, direction: "pull", status: "error",
@@ -337,18 +413,20 @@ const pullPackage = async (req, res) => {
       });
       return res.status(404).json({ success: false, message: "Assessment not found" });
     }
-    const { assessment, questions, options, images, roster } = built;
+    const { assessment, questions, options, images, roster, session } = built;
 
     // Attach options/images to their question client-side (keeps the
     // package simple and flat — the local server can nest them itself).
     const packageOut = {
       package_format: 1,
+      tenant_key: String(req.tenant || "default").toLowerCase(),
       exported_at: new Date().toISOString(),
       assessment,
       questions,
       options,
       images,
       roster,
+      ...(session ? { session } : {}),
     };
 
     await logSyncAttempt(pool, {
@@ -433,7 +511,7 @@ const pullExamPackage = async (req, res) => {
     const timetable = sessions.map((s) => ({
       id: s.id, subject: s.subject, class_id: s.class_id, exam_date: s.exam_date,
       start_time: s.start_time, end_time: s.end_time, duration_minutes: s.duration_minutes,
-      venue: s.venue, status: s.status,
+      venue: s.venue, instructions: s.instructions, status: s.status,
     }));
 
     const subjects = [];
@@ -443,7 +521,7 @@ const pullExamPackage = async (req, res) => {
         subjects.push({ session_id: s.id, subject: s.subject, e_assessment_id: null, package: null });
         continue;
       }
-      const built = await buildAssessmentPackage(pool, s.e_assessment_id);
+      const built = await buildAssessmentPackage(pool, s.e_assessment_id, req.tenant);
       if (!built) {
         subjects.push({ session_id: s.id, subject: s.subject, e_assessment_id: s.e_assessment_id, package: null });
         continue;
@@ -453,11 +531,13 @@ const pullExamPackage = async (req, res) => {
         session_id: s.id, subject: s.subject, e_assessment_id: s.e_assessment_id,
         package: {
           package_format: 1,
-          assessment: built.assessment,
+          tenant_key: String(req.tenant || "default").toLowerCase(),
+          assessment: { ...built.assessment, main_examination_id: examination.id, main_exam_name: examination.name, session_id: s.id, session_status: s.status, venue: s.venue },
           questions: built.questions,
           options: built.options,
           images: built.images,
           roster: built.roster,
+          session: { ...built.session, ...s },
         },
       });
 
@@ -477,7 +557,7 @@ const pullExamPackage = async (req, res) => {
       // it in the same table pushResults()/pullPackage() already trust
       // — INSERT only if the pairing doesn't already exist, so this is
       // safe to run again on every re-pull.
-      if (deviceId) {
+      if (deviceId && !schoolWide(req.syncDevice)) {
         await pool.request()
           .input("device_id", sql.Int, deviceId)
           .input("assessment_id", sql.Int, s.e_assessment_id)
@@ -507,6 +587,7 @@ const pullExamPackage = async (req, res) => {
       success: true,
       package: {
         package_format: 1,
+        tenant_key: String(req.tenant || "default").toLowerCase(),
         exported_at: new Date().toISOString(),
         examination: { id: examination.id, name: examination.name, academic_year: examination.academic_year, term: examination.term, exam_code: examCode },
         timetable,
@@ -527,7 +608,7 @@ const pullExamPackage = async (req, res) => {
    POST /api/local-sync/push   (header: X-Sync-Token)
    body: { assessment_id, batch_id, submissions: [{ student_id, submitted_at, answers: [...] }] }
 ========================================================================= */
-const pushResults = async (req, res) => {
+const pushResultsLegacy = async (req, res) => {
   const pool = req.pool;
   const transaction = new sql.Transaction(pool);
   try {
@@ -680,22 +761,24 @@ const pushResults = async (req, res) => {
 const getMyAssessments = async (req, res) => {
   try {
     const pool = req.pool;
-    const result = await pool.request()
-      .input("device_id", sql.Int, req.syncDevice.id)
-      .query(`
+    const result = schoolWide(req.syncDevice)
+      ? await pool.request().query(`SELECT id, title, active_status, status FROM e_assessments ORDER BY id DESC`)
+      : await pool.request().input("device_id", sql.Int, req.syncDevice.id).query(`
         SELECT a.id, a.title, a.active_status, a.status
         FROM e_assessment_sync_device_assessments da
         JOIN e_assessments a ON a.id = da.e_assessment_id
         WHERE da.device_id = @device_id
       `);
-    res.json({ success: true, assessments: result.recordset });
+    res.json({ success: true, tenant_key: String(req.tenant || "default").toLowerCase(), school_wide: schoolWide(req.syncDevice), assessments: result.recordset });
   } catch (err) {
     console.error("GET MY ASSESSMENTS ERROR:", err);
     res.status(500).json({ success: false, message: "Server error" });
   }
 };
 
+const pushResults = (req, res) => require("../utils/lanSyncPush").pushResults(req, res, { logSyncAttempt });
+
 module.exports = {
   createSyncDevice, getSyncDevices, revokeSyncDevice, reissueSyncDevice, getSyncLogs, deleteSyncLogs, deleteSyncLog,
-  pullPackage, pullExamPackage, pushResults, getMyAssessments,
+  pullPackage, pullExamPackage, pushResults, getMyAssessments, downloadSchoolServer,
 };

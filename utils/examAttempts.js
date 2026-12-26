@@ -32,7 +32,7 @@ async function insertAnswers(transaction, submissionId, assessmentId, answers) {
     .query(`SELECT id, correct_answer, marks, question_type FROM e_assessment_questions WHERE e_assessment_id = @assessment_id`);
   const questionMap = {};
   questionRows.recordset.forEach((q) => { questionMap[q.id] = q; });
-  const hasEssay = questionRows.recordset.some((q) => q.question_type === "essay");
+  const hasEssay = questionRows.recordset.some((q) => q.question_type === "essay" || q.question_type === "descriptive");
 
   for (const ans of answers) {
     if (!ans || !ans.question_id) continue;
@@ -226,7 +226,7 @@ function persistAttempt(pool, args, opts = {}) {
 function draftToAnswerArray(draftObj, questionTypes) {
   return Object.entries(draftObj || {}).map(([qid, val]) => {
     const type = questionTypes[qid];
-    return type === "essay"
+    return type === "essay" || type === "descriptive"
       ? { question_id: Number(qid), essay_answer: val == null ? "" : String(val) }
       : { question_id: Number(qid), selected_option: val || null };
   });
@@ -299,4 +299,4 @@ async function finalizeExpiredAttempts(pool) {
   return submitted;
 }
 
-module.exports = { persistAttempt, finalizeExpiredAttempts, draftToAnswerArray, FINALIZE_GRACE_MINUTES };
+module.exports = { persistAttempt, finalizeExpiredAttempts, draftToAnswerArray, FINALIZE_GRACE_MINUTES, insertAnswers, archiveSubmission };

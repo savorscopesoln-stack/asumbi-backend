@@ -179,7 +179,7 @@ const corsOptions = {
   // bug in the export code itself) — so the report file downloads would
   // silently fall back to a generic name in production. Exposed here rather
   // than only working in dev (where the Vite proxy makes it same-origin).
-  exposedHeaders: ["Content-Disposition", "X-Doc-No", "X-Doc-Code", "X-Doc-Url", "X-Pack-Files", "X-Pack-Skipped"], // update 17: document number + verification code of a server-drawn PDF
+  exposedHeaders: ["Content-Disposition", "X-Doc-No", "X-Doc-Code", "X-Doc-Url", "X-Pack-Files", "X-Pack-Skipped", "X-Doravo-Operator-Password", "X-Doravo-School-Key", "X-Doravo-Device-Id", "X-Doravo-Download-Id"], // update 17: document number + verification code of a server-drawn PDF; LAN EXE one-time operator password
   credentials: true,
   // update 45: let the browser keep the CORS "preflight" answer for 2 hours (Chrome's limit). Without it
   // Chrome keeps it 5 seconds per URL, so nearly every API call from www.doravocore.co.ke made two trips to
