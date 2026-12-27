@@ -1,5 +1,6 @@
 const sql = require("mssql");
 const { clockStartSql } = require("./examClock");
+const { resitAccessError } = require("./resitSchedule");
 const { queueFor } = require("./submitQueue");
 const { withTransientRetry } = require("./transientDbRetry");
 
@@ -23,6 +24,21 @@ const { withTransientRetry } = require("./transientDbRetry");
 // student's own browser auto-submits at time-up, so this only matters when
 // that didn't happen.
 const FINALIZE_GRACE_MINUTES = 2;
+
+// Blank editor markup (e.g. <p><br></p>) must not replace a prior mark at expiry.
+function hasSavedAnswers(draft) {
+  if (!draft || typeof draft !== "object") return false;
+  return Object.values(draft).some((v) => {
+    if (v == null) return false;
+    if (typeof v === "string") {
+      if (/<(?:img|svg|canvas)\b/i.test(v)) return true;
+      return v.replace(/<[^>]*>/g, "").replace(/&(?:nbsp|ensp|emsp|#160|#xa0|#32);/gi, " ").trim().length > 0;
+    }
+    if (typeof v === "number") return Number.isFinite(v);
+    if (typeof v === "boolean") return v;
+    return typeof v === "object" && Object.keys(v).length > 0;
+  });
+}
 
 /* Accepts the answer array the exam page submits:
    [{ question_id, selected_option }] or [{ question_id, essay_answer }] */
@@ -143,8 +159,18 @@ async function persistAttemptNow(pool, { assessmentId, studentId, answers, auto 
     const sessRow = await new sql.Request(transaction)
       .input("aid", sql.Int, Number(assessmentId))
       .input("sid", sql.Int, Number(studentId))
-      .query(`SELECT id, resit_allowed, attempt_no, resit_policy FROM e_assessment_exam_sessions WHERE e_assessment_id = @aid AND student_id = @sid`);
+      .query(`SELECT id, status, activated_at, resit_allowed, attempt_no, resit_policy, resit_starts_at, resit_expires_at, resit_expired_at
+              FROM e_assessment_exam_sessions WHERE e_assessment_id = @aid AND student_id = @sid`);
     const sess = sessRow.recordset[0];
+    const scheduleError = resitAccessError(sess);
+    if (scheduleError) {
+      const autoAtExpiry = auto && scheduleError.code === "RESIT_EXPIRED" && sess?.resit_allowed && sess.activated_at
+        && ["active", "locked", "issued"].includes(sess.status) && !sess.resit_expired_at;
+      if (!autoAtExpiry) {
+        await transaction.rollback();
+        return { ok: false, reason: scheduleError.code, message: scheduleError.message, submissionId: existing.recordset[0]?.id };
+      }
+    }
 
     if (existing.recordset.length > 0) {
       if (!(sess && sess.resit_allowed)) {
@@ -242,17 +268,25 @@ function draftToAnswerArray(draftObj, questionTypes) {
    An admin can still unlock a locked session any time BEFORE the time ends;
    once it has been auto-submitted it is finished and can no longer be unlocked. */
 async function finalizeExpiredAttempts(pool) {
+  // An unused scheduled resit must expire even if nobody opened it. Keep the
+  // old submission untouched; the next grant can issue a fresh window/token.
+  await pool.request().query(`
+    UPDATE e_assessment_exam_sessions
+    SET status = 'ended', ended_at = GETDATE(), resit_allowed = 0, resit_expired_at = GETUTCDATE()
+    WHERE status = 'issued' AND activated_at IS NULL AND resit_allowed = 1
+      AND resit_expires_at IS NOT NULL AND resit_expires_at <= GETUTCDATE()
+  `);
   const due = await pool.request()
     .input("grace", sql.Int, FINALIZE_GRACE_MINUTES)
     .query(`
-      SELECT es.id AS session_id, es.status AS session_status, es.e_assessment_id, es.student_id, d.answers_json
+      SELECT es.id AS session_id, es.status AS session_status, es.e_assessment_id, es.student_id, es.resit_allowed, es.resit_expires_at, d.answers_json
       FROM e_assessment_exam_sessions es
       INNER JOIN e_assessments a ON a.id = es.e_assessment_id
       LEFT JOIN e_assessment_drafts d
         ON d.e_assessment_id = es.e_assessment_id AND d.student_id = es.student_id
       WHERE (es.status IN ('active','locked') OR es.status = 'issued')
-        AND es.activated_at IS NOT NULL
-        AND DATEADD(MINUTE, ISNULL(a.duration_minutes, 30) + @grace, ${clockStartSql("a", "es")}) < GETDATE()
+        AND ((es.activated_at IS NOT NULL AND DATEADD(MINUTE, ISNULL(a.duration_minutes, 30) + @grace, ${clockStartSql("a", "es")}) < GETDATE())
+             OR (es.resit_allowed = 1 AND es.resit_expires_at IS NOT NULL AND es.resit_expires_at <= GETUTCDATE()))
     `);
 
   let submitted = 0;
@@ -261,12 +295,14 @@ async function finalizeExpiredAttempts(pool) {
       let draft = {};
       try { draft = row.answers_json ? JSON.parse(row.answers_json) : {}; } catch (_) { draft = {}; }
 
-      if (!Object.keys(draft).length) {
+      if (!hasSavedAnswers(draft)) {
         // Nothing was ever saved — just close the session so it stops
         // showing as Active; there is no work to submit.
         await pool.request().input("id", sql.Int, row.session_id).query(`
           UPDATE e_assessment_exam_sessions
-          SET status = 'ended', ended_at = GETDATE(), auto_submitted = 1
+          SET status = 'ended', ended_at = GETDATE(), auto_submitted = 1,
+              resit_expired_at = CASE WHEN resit_allowed = 1 AND resit_expires_at IS NOT NULL AND resit_expires_at <= GETUTCDATE() THEN GETUTCDATE() ELSE resit_expired_at END,
+              resit_allowed = 0
           WHERE id = @id AND status IN ('active','locked','issued')
         `);
         continue;
@@ -289,7 +325,9 @@ async function finalizeExpiredAttempts(pool) {
         console.log(`📥 Auto-submitted unfinished exam from autosave (assessment ${row.e_assessment_id}, student ${row.student_id}${row.session_status === "locked" ? ", device was LOCKED" : ""})`);
       } else {
         await pool.request().input("id", sql.Int, row.session_id).query(`
-          UPDATE e_assessment_exam_sessions SET status = 'ended', ended_at = GETDATE() WHERE id = @id AND status IN ('active','locked','issued')
+          UPDATE e_assessment_exam_sessions SET status = 'ended', ended_at = GETDATE(),
+            resit_expired_at = CASE WHEN resit_allowed = 1 AND resit_expires_at IS NOT NULL AND resit_expires_at <= GETUTCDATE() THEN GETUTCDATE() ELSE resit_expired_at END,
+            resit_allowed = 0 WHERE id = @id AND status IN ('active','locked','issued')
         `);
       }
     } catch (err) {
@@ -299,4 +337,4 @@ async function finalizeExpiredAttempts(pool) {
   return submitted;
 }
 
-module.exports = { persistAttempt, finalizeExpiredAttempts, draftToAnswerArray, FINALIZE_GRACE_MINUTES, insertAnswers, archiveSubmission };
+module.exports = { persistAttempt, finalizeExpiredAttempts, draftToAnswerArray, hasSavedAnswers, FINALIZE_GRACE_MINUTES, insertAnswers, archiveSubmission };

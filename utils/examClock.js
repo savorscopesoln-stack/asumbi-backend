@@ -20,13 +20,21 @@
 
 // `a` = alias of e_assessments, `es` = alias of e_assessment_exam_sessions.
 const clockStartSql = (a = "a", es = "es") => `
-  (CASE WHEN ISNULL(${es}.attempt_no, 1) <= 1
+  (CASE WHEN ISNULL(${es}.attempt_no, 1) <= 1 AND ISNULL(${es}.resit_allowed, 0) = 0
          AND ${a}.started_at IS NOT NULL
          AND ${a}.started_at < ${es}.activated_at
         THEN ${a}.started_at ELSE ${es}.activated_at END)`;
 
-// Seconds left (can be negative) for a session row, on the DB clock.
-const secondsLeftSql = (a = "a", es = "es") =>
+const durationSecondsSql = (a = "a", es = "es") =>
   `DATEDIFF(SECOND, GETDATE(), DATEADD(MINUTE, ISNULL(${a}.duration_minutes, 30), ${clockStartSql(a, es)}))`;
+const resitExpirySecondsSql = (es = "es") =>
+  `CASE WHEN ISNULL(${es}.resit_allowed, 0) = 1 AND ${es}.resit_expires_at IS NOT NULL THEN DATEDIFF(SECOND, GETUTCDATE(), ${es}.resit_expires_at) END`;
 
-module.exports = { clockStartSql, secondsLeftSql };
+// Seconds left (can be negative). The explicit expiry caps an ongoing resit
+// even when the student's own activation would otherwise give a full duration.
+const secondsLeftSql = (a = "a", es = "es") => `
+  (CASE WHEN (${resitExpirySecondsSql(es)}) IS NOT NULL
+         AND (${resitExpirySecondsSql(es)}) < ${durationSecondsSql(a, es)}
+        THEN ${resitExpirySecondsSql(es)} ELSE ${durationSecondsSql(a, es)} END)`;
+
+module.exports = { clockStartSql, durationSecondsSql, resitExpirySecondsSql, secondsLeftSql };

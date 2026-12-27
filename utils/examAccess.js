@@ -107,7 +107,7 @@ async function isOfflinePaper(pool, assessmentId, tenant, deps = {}) {
 // timer even if the closing time passes (same rule as the main-exam scheduler).
 // allowOffline: skip the offline-paper rule (a session already running online,
 // or a replay/resit an admin granted). tenant: the school key, for the licence check.
-async function checkStudentAccess(pool, assessmentId, studentId, { skipWindow = false, allowOffline = false, tenant = null, deps } = {}) {
+async function checkStudentAccess(pool, assessmentId, studentId, { skipWindow = false, allowOffline = false, explicitResit = false, tenant = null, deps } = {}) {
   let r;
   try {
     r = await pool.request()
@@ -138,7 +138,10 @@ async function checkStudentAccess(pool, assessmentId, studentId, { skipWindow = 
   }
   const row = r.recordset[0];
   if (!row) return { allowed: true }; // unknown student/assessment: other checks report it
-  const result = evaluateAccess(skipWindow ? { ...row, available_from: null, available_until: null } : row);
+  const result = evaluateAccess({ ...row,
+    ...(skipWindow ? { available_from: null, available_until: null } : {}),
+    ...(explicitResit ? { restrict_students: 0 } : {}),
+  });
   if (!result.allowed || allowOffline) return result;
   if (await isOfflinePaper(pool, assessmentId, tenant, deps)) {
     return { allowed: false, code: "OFFLINE_PAPER", offline: true, message: OFFLINE_PAPER_MESSAGE };

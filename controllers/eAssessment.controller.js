@@ -13,9 +13,10 @@ const { coverPageUrlFor, deleteCoverPageByUrl } = require("../middleware/coverPa
 const { questionImagesDir, questionImageUrlFor, deleteQuestionImageByUrl } = require("../middleware/questionImageUpload");
 const { saveViolationPhoto, violationPhotoUrlFor } = require("../middleware/violationPhotoUpload");
 const { getPool, listTenantKeys } = require("../config/db");
-const { persistAttempt, draftToAnswerArray, FINALIZE_GRACE_MINUTES } = require("../utils/examAttempts");
+const { persistAttempt, draftToAnswerArray, hasSavedAnswers, FINALIZE_GRACE_MINUTES } = require("../utils/examAttempts");
 const { isQueueBusy } = require("../utils/submitQueue");
-const { clockStartSql, secondsLeftSql } = require("../utils/examClock");
+const { clockStartSql, secondsLeftSql, resitExpirySecondsSql } = require("../utils/examClock");
+const { parseResitSchedule, formatEAT, resitState, resitAccessError, resitVisibleSql, resitListedSql } = require("../utils/resitSchedule");
 const { queryActivityLog, logActivity } = require("../utils/eAssessmentActivityLog");
 const { generateAttendancePdf } = require("../utils/eAssessmentAttendance");
 const assignmentEngine = require("../utils/assignmentEngine");
@@ -64,22 +65,26 @@ const SQL_IS_UPCOMING = `(ISNULL(ea.active_status, 'Inactive') <> 'Active'
 const SQL_ACTIVE_OR_UPCOMING = `(${SQL_IS_ACTIVE} OR ${SQL_IS_UPCOMING})`;
 const SQL_SCHEDULE_STATE = `CASE WHEN ${SQL_IS_ACTIVE} THEN 'active' WHEN ${SQL_IS_UPCOMING} THEN 'upcoming' ELSE 'closed' END`;
 
-// A student with an admin-granted resit / replay that hasn't been started yet.
-// Such a student may enter even though the paper is closed (Inactive, or outside
-// its open/close window) — that is the whole point of a replay.
-const hasPendingResit = async (pool, assessmentId, studentId) => {
+// An explicit resit overrides paper targeting and its window, but never its
+// own start/expiry. Also return scheduled/expired rows so login can explain why
+// access is refused instead of silently falling through to a normal attempt.
+const getResitAccess = async (pool, assessmentId, studentId) => {
   try {
     const r = await pool.request()
       .input("aid", sql.Int, assessmentId)
       .input("sid", sql.Int, studentId)
-      .query(`SELECT 1 AS ok FROM e_assessment_exam_sessions
-              WHERE e_assessment_id = @aid AND student_id = @sid AND resit_allowed = 1 AND status = 'issued'`);
-    return r.recordset.length > 0;
+      .query(`SELECT status, resit_allowed, attempt_no, resit_starts_at, resit_expires_at, resit_expired_at
+              FROM e_assessment_exam_sessions WHERE e_assessment_id = @aid AND student_id = @sid`);
+    const row = r.recordset[0];
+    const state = resitState(row);
+    const open = state === "open" && ["issued", "active", "locked"].includes(row?.status);
+    return { row, state, open, error: resitAccessError(row) };
   } catch (e) {
-    if (e && (e.number === 207 || e.number === 208)) return false; // resit columns not migrated
+    if (e && (e.number === 207 || e.number === 208)) return { row: null, state: null, open: false, error: null };
     throw e;
   }
 };
+const hasPendingResit = async (pool, assessmentId, studentId) => (await getResitAccess(pool, assessmentId, studentId)).open;
 
 // History must never break the real action it describes.
 const safeRecord = async (pool, args) => { try { return await assignmentEngine.recordBatch(pool, args); } catch (e) { console.error("ASSIGNMENT HISTORY ERROR:", e.message); return null; } };
@@ -565,8 +570,13 @@ const getEAssessments = async (req, res) => {
         ${isStudent ? `,
         sub.id AS my_submission_id, sub.status AS my_submission_status,
         sub.score AS my_score, sub.submitted_at AS my_submitted_at,
-        ISNULL(mysess.resit_allowed, 0) AS my_resit_allowed,
-        ISNULL(mysess.attempt_no, 1) AS my_attempt_no` : ""}
+        CASE WHEN ${resitListedSql("mysess")} THEN 1 ELSE 0 END AS my_resit_allowed,
+        ISNULL(mysess.attempt_no, 1) AS my_attempt_no,
+        mysess.status AS my_session_status, mysess.resit_starts_at AS my_resit_starts_at,
+        mysess.resit_expires_at AS my_resit_expires_at,
+        CASE WHEN mysess.resit_expired_at IS NOT NULL OR (mysess.resit_allowed = 1 AND mysess.resit_expires_at IS NOT NULL AND mysess.resit_expires_at <= GETUTCDATE()) THEN 'expired'
+             WHEN mysess.resit_allowed = 1 AND mysess.resit_starts_at IS NOT NULL AND mysess.resit_starts_at > GETUTCDATE() THEN 'scheduled'
+             WHEN mysess.resit_allowed = 1 THEN 'open' ELSE NULL END AS my_resit_state` : ""}
         ,${SQL_SCHEDULE_STATE} AS schedule_state,
         CASE WHEN EXISTS (SELECT 1 FROM exam_subject_sessions xs JOIN main_examinations xm ON xm.id = xs.main_examination_id
                           WHERE xs.e_assessment_id = ea.id AND xm.status = 'archived') THEN 1 ELSE 0 END AS exam_archived,
@@ -615,12 +625,15 @@ const getEAssessments = async (req, res) => {
               )
               OR ea.year_of_study = (SELECT yearOfStudy FROM Students WHERE id = @studentId)
             )
-            AND (${SQL_ACTIVE_OR_UPCOMING}
-                 OR (ISNULL(mysess.resit_allowed, 0) = 1 AND mysess.status = 'issued'))
+            AND ${SQL_ACTIVE_OR_UPCOMING}
+            AND NOT (mysess.resit_expired_at IS NOT NULL OR (mysess.resit_allowed = 1 AND mysess.resit_expires_at IS NOT NULL AND mysess.resit_expires_at <= GETUTCDATE()))
             AND (ISNULL(ea.restrict_students, 0) = 0
                  OR EXISTS (SELECT 1 FROM e_assessment_allowed_students al
                             WHERE al.e_assessment_id = ea.id AND al.student_id = @studentId))
           )
+          -- An explicit resit overrides class/year and the paper's allow-list, but
+          -- never global student deactivation or its own start/expiry.
+          OR ${resitListedSql("mysess")}
           -- A student's OWN marked papers stay listed for good: once a teacher has released the
           -- marks they must never vanish just because the paper was stopped / closed, the
           -- student moved to another class or year, or the access list changed. (Results
@@ -724,6 +737,7 @@ const getPublicAssessmentCovers = async (req, res) => {
 // poll of one student don't each hit the database. Only successful lookups cached.
 const identifyCache = new Map();
 const IDENTIFY_TTL_MS = 15000;
+const clearResitCaches = () => { identifyCache.clear(); examSessionsCache.clear(); };
 
 const identifyStudentForExams = async (req, res) => {
   try {
@@ -785,23 +799,28 @@ const identifyStudentForExams = async (req, res) => {
       .query(`
         SELECT TOP 100 ea.id, ea.title, ea.subject, ea.duration_minutes,
           ea.cover_page_url, ISNULL(ea.require_seb, 0) AS require_seb,
-          CASE WHEN ea.available_until IS NULL THEN NULL
+          CASE WHEN ${resitListedSql("mysess")} AND mysess.resit_expires_at IS NOT NULL
+                 THEN DATEDIFF(SECOND, GETUTCDATE(), mysess.resit_expires_at)
+               WHEN ${resitListedSql("mysess")} THEN NULL
+               WHEN ea.available_until IS NULL THEN NULL
                ELSE DATEDIFF(SECOND, GETDATE(), ea.available_until) END AS seconds_until_end,
-          CASE WHEN ${SQL_IS_ACTIVE} THEN 0 ELSE 1 END AS is_resit
+          CASE WHEN ${resitListedSql("mysess")} AND mysess.resit_starts_at IS NOT NULL
+                 THEN DATEDIFF(SECOND, GETUTCDATE(), mysess.resit_starts_at) ELSE NULL END AS seconds_until_start,
+          CASE WHEN ${resitListedSql("mysess")} THEN 1 ELSE 0 END AS is_resit,
+          mysess.resit_starts_at, mysess.resit_expires_at,
+          CASE WHEN mysess.resit_expired_at IS NOT NULL OR (${resitListedSql("mysess")} AND mysess.resit_expires_at IS NOT NULL AND mysess.resit_expires_at <= GETUTCDATE()) THEN 'expired'
+               WHEN ${resitVisibleSql("mysess")} AND mysess.resit_starts_at > GETUTCDATE() THEN 'scheduled'
+               WHEN ${resitVisibleSql("mysess")} THEN 'open' ELSE NULL END AS resit_state
         FROM e_assessments ea
-        WHERE (
-            ${SQL_IS_ACTIVE}
-            OR EXISTS (SELECT 1 FROM e_assessment_exam_sessions es
-                       WHERE es.e_assessment_id = ea.id AND es.student_id = @sid
-                         AND es.resit_allowed = 1 AND es.status = 'issued')
-          )
-          AND (
-            (ea.class_id IS NULL AND ea.year_of_study IS NULL)
-            OR ea.class_id IN (SELECT c.id FROM Classes c WHERE c.name = @cls)
-            OR (ea.year_of_study IS NOT NULL AND CAST(ea.year_of_study AS NVARCHAR(20)) = @yr)
-            OR EXISTS (SELECT 1 FROM e_assessment_allowed_students al
-                       WHERE al.e_assessment_id = ea.id AND al.student_id = @sid)
-          )
+        LEFT JOIN e_assessment_exam_sessions mysess ON mysess.e_assessment_id = ea.id AND mysess.student_id = @sid
+        WHERE ${resitListedSql("mysess")}
+          OR (${SQL_IS_ACTIVE}
+              AND NOT (mysess.resit_expired_at IS NOT NULL OR (mysess.resit_allowed = 1 AND mysess.resit_expires_at IS NOT NULL AND mysess.resit_expires_at <= GETUTCDATE()))
+              AND ((ea.class_id IS NULL AND ea.year_of_study IS NULL)
+                   OR ea.class_id IN (SELECT c.id FROM Classes c WHERE c.name = @cls)
+                   OR (ea.year_of_study IS NOT NULL AND CAST(ea.year_of_study AS NVARCHAR(20)) = @yr)
+                   OR EXISTS (SELECT 1 FROM e_assessment_allowed_students al
+                              WHERE al.e_assessment_id = ea.id AND al.student_id = @sid)))
         ORDER BY ea.id DESC
       `);
 
@@ -809,8 +828,9 @@ const identifyStudentForExams = async (req, res) => {
     for (const row of result.recordset || []) {
       let allowed = true;
       let offline = false;
+      if (row.is_resit && row.resit_state === "expired") { assessments.push({ ...row, require_seb: !!row.require_seb, offline: false }); continue; }
       try {
-        const check = await checkStudentAccess(pool, row.id, student.id, { skipWindow: !!row.is_resit, allowOffline: !!row.is_resit, tenant });
+        const check = await checkStudentAccess(pool, row.id, student.id, { skipWindow: !!row.is_resit, allowOffline: !!row.is_resit, explicitResit: !!row.is_resit, tenant });
         // An offline paper stays on the list, flagged, so the student is sent to
         // the offline exams page instead of starting it online.
         offline = check.code === "OFFLINE_PAPER";
@@ -880,15 +900,19 @@ const getEAssessmentById = async (req, res) => {
         .input("aid", sql.Int, assessmentId)
         .input("sid", sql.Int, req.user.id)
         .query(`
-          SELECT ${secondsLeftSql("a", "es")} AS seconds_left
+          SELECT CASE WHEN es.activated_at IS NOT NULL THEN ${secondsLeftSql("a", "es")} END AS seconds_left,
+                 ${resitExpirySecondsSql("es")} AS resit_seconds_left,
+                 es.status, es.resit_allowed, es.resit_starts_at, es.resit_expires_at, es.resit_expired_at
           FROM e_assessment_exam_sessions es
           INNER JOIN e_assessments a ON a.id = es.e_assessment_id
-          WHERE es.e_assessment_id = @aid AND es.student_id = @sid AND es.activated_at IS NOT NULL
+          WHERE es.e_assessment_id = @aid AND es.student_id = @sid
         `);
-      const left = sessionResult.recordset[0]?.seconds_left;
-      // Not activated yet (shouldn't normally happen — this endpoint is only
-      // called after activation) — fall back to full duration.
+      const session = sessionResult.recordset[0];
+      const scheduleError = resitAccessError(session);
+      if (scheduleError) return res.status(scheduleError.status).json({ code: scheduleError.code, message: scheduleError.message });
+      const left = session?.seconds_left;
       remaining_seconds = left == null ? totalSeconds : Math.max(0, Number(left));
+      if (session?.resit_seconds_left != null) remaining_seconds = Math.min(remaining_seconds, Math.max(0, Number(session.resit_seconds_left)));
     }
 
     const questionResult = await pool.request()
@@ -1148,6 +1172,11 @@ const examLogin = async (req, res) => {
       });
     }
 
+    let resit;
+    try { resit = await getResitAccess(pool, assessment.id, student.id); }
+    catch (dbErr) { return respondDbBusy(res, dbErr); }
+    if (resit.error) return res.status(resit.error.status).json({ success: false, code: resit.error.code, message: resit.error.message });
+
     // OFFLINE PAPER: the exam password is right, so instead of an online exam
     // session hand back a short-lived launch code. The student site puts it in
     // the Safe Exam Browser file; the offline exams page swaps it for the paper
@@ -1160,9 +1189,8 @@ const examLogin = async (req, res) => {
       try { offlinePaper = await isOfflinePaper(pool, assessment.id, tenant); }
       catch (dbErr) { return respondDbBusy(res, dbErr); }
       if (offlinePaper) {
-        let online = false;
+        let online = resit.open;
         try {
-          online = await hasPendingResit(pool, assessment.id, student.id);
           if (!online) {
             const live = await pool.request().input("aid", sql.Int, assessment.id).input("sid", sql.Int, student.id)
               .query(`SELECT TOP 1 1 AS x FROM e_assessment_exam_sessions WHERE e_assessment_id = @aid AND student_id = @sid AND status = 'active'`);
@@ -1199,13 +1227,9 @@ const examLogin = async (req, res) => {
     // comparison on purpose: a NULL active_status is NOT treated as active,
     // matching the student list query in getEAssessments.
     // Exception: a student who was granted a resit / replay of a closed paper.
-    let replayEntry = false;
-    if (assessment.active_status !== "Active") {
-      try { replayEntry = await hasPendingResit(pool, assessment.id, student.id); }
-      catch (dbErr) { return respondDbBusy(res, dbErr); }
-      if (!replayEntry) {
-        return res.status(400).json({ success: false, message: "This assessment isn't active right now." });
-      }
+    const replayEntry = resit.open;
+    if (assessment.active_status !== "Active" && !replayEntry) {
+      return res.status(400).json({ success: false, message: "This assessment isn't active right now." });
     }
 
     // Desktop-only switch: reject phones/tablets before any token is issued.
@@ -1221,7 +1245,7 @@ const examLogin = async (req, res) => {
     let accessCheck;
     try {
       // A granted replay is allowed outside the paper's open/close window.
-      const pendingResit = replayEntry || await hasPendingResit(pool, assessment.id, student.id);
+      const pendingResit = replayEntry;
       // Offline paper: no online sign-in, except a session already running
       // online or a replay an admin granted (both handled online as before).
       let liveOnline = false;
@@ -1231,7 +1255,7 @@ const examLogin = async (req, res) => {
           .catch(() => ({ recordset: [] }));
         liveOnline = !!live.recordset.length;
       }
-      accessCheck = await checkStudentAccess(pool, assessment.id, student.id, { skipWindow: pendingResit, allowOffline: pendingResit || liveOnline, tenant });
+      accessCheck = await checkStudentAccess(pool, assessment.id, student.id, { skipWindow: pendingResit, allowOffline: pendingResit || liveOnline, explicitResit: pendingResit, tenant });
     }
     catch (dbErr) { return respondDbBusy(res, dbErr); }
     if (!accessCheck.allowed) {
@@ -1976,6 +2000,7 @@ const findOtherLiveSession = async (pool, studentId, assessmentId) => {
         AND es.e_assessment_id <> @aid
         AND es.status = 'active'
         AND es.activated_at IS NOT NULL
+        AND (ISNULL(es.resit_allowed, 0) = 0 OR es.resit_expires_at IS NULL OR es.resit_expires_at > GETUTCDATE())
         AND DATEADD(MINUTE, ISNULL(a.duration_minutes, 30) + @grace, ${clockStartSql("a", "es")}) > GETDATE()
       ORDER BY es.activated_at DESC
     `);
@@ -2005,6 +2030,8 @@ const startExamSession = async (req, res) => {
       .input("aid", sql.Int, e_assessment_id)
       .input("sid", sql.Int, student_id)
       .query(`SELECT * FROM e_assessment_exam_sessions WHERE e_assessment_id = @aid AND student_id = @sid`);
+    const resitError = resitAccessError(existing.recordset[0]);
+    if (resitError) return res.status(resitError.status).json({ code: resitError.code, message: resitError.message });
 
     // ONE SESSION PER STUDENT: a student can only be sitting one exam at a
     // time. If they already have a live (active, still inside its time
@@ -2025,8 +2052,8 @@ const startExamSession = async (req, res) => {
     // (session active) keeps their own timer past the closing time.
     {
       const midExam = existing.recordset[0]?.status === "active";
-      const pendingReplay = !!existing.recordset[0]?.resit_allowed && existing.recordset[0]?.status === "issued";
-      const access = await checkStudentAccess(pool, e_assessment_id, student_id, { skipWindow: midExam || pendingReplay, allowOffline: midExam || pendingReplay, tenant: req.tenant });
+      const pendingReplay = resitState(existing.recordset[0]) === "open" && ["issued", "active", "locked"].includes(existing.recordset[0]?.status);
+      const access = await checkStudentAccess(pool, e_assessment_id, student_id, { skipWindow: midExam || pendingReplay, allowOffline: midExam || pendingReplay, explicitResit: pendingReplay, tenant: req.tenant });
       if (!access.allowed) {
         return res.status(409).json({ code: access.code, offline: !!access.offline, message: access.message });
       }
@@ -2128,6 +2155,8 @@ const activateExamSession = async (req, res) => {
 
     if (!result.recordset.length) return res.status(404).json({ message: "Invalid or expired token" });
     const row = result.recordset[0];
+    const resitError = resitAccessError(row);
+    if (resitError) return res.status(resitError.status).json({ code: resitError.code, message: resitError.message });
 
     if (row.status === "locked") {
       return res.status(423).json({ locked: true, message: "This exam session is locked. Ask an admin to unlock it." });
@@ -2143,7 +2172,8 @@ const activateExamSession = async (req, res) => {
       // mid-exam coming back, so — like start-exam does for an active session —
       // the open/close window must not shut them out after the lock.
       const resumingAfterUnlock = !!row.activated_at;
-      const access = await checkStudentAccess(pool, row.e_assessment_id, student_id, { skipWindow: resumingAfterUnlock || !!row.resit_allowed, allowOffline: resumingAfterUnlock || !!row.resit_allowed, tenant: req.tenant });
+      const explicitResit = resitState(row) === "open";
+      const access = await checkStudentAccess(pool, row.e_assessment_id, student_id, { skipWindow: resumingAfterUnlock || explicitResit, allowOffline: resumingAfterUnlock || explicitResit, explicitResit, tenant: req.tenant });
       if (!access.allowed) {
         return res.status(409).json({ code: access.code, offline: !!access.offline, message: access.message });
       }
@@ -2152,8 +2182,9 @@ const activateExamSession = async (req, res) => {
       const timeCheck = await pool.request()
         .input("aid", sql.Int, row.e_assessment_id)
         .input("attempt", sql.Int, row.attempt_no || 1)
+        .input("resit", sql.Bit, row.resit_allowed ? 1 : 0)
         .query(`
-          SELECT CASE WHEN @attempt <= 1 AND a.started_at IS NOT NULL
+          SELECT CASE WHEN @attempt <= 1 AND @resit = 0 AND a.started_at IS NOT NULL
                       THEN DATEDIFF(SECOND, GETDATE(), DATEADD(MINUTE, ISNULL(a.duration_minutes, 30), a.started_at)) END AS paper_seconds_left
           FROM e_assessments a WHERE a.id = @aid
         `);
@@ -2236,7 +2267,8 @@ const heartbeatExamSession = async (req, res) => {
       .input("token", sql.Char(6), token)
       .input("device", sql.NVarChar(200), device_id)
       .query(`UPDATE e_assessment_exam_sessions SET last_heartbeat = GETDATE()
-              WHERE token = @token AND status = 'active' AND device_id = @device`);
+              WHERE token = @token AND status = 'active' AND device_id = @device
+                AND (ISNULL(resit_allowed, 0) = 0 OR resit_expires_at IS NULL OR resit_expires_at > GETUTCDATE())`);
     if (fast.rowsAffected[0]) return res.json({ locked: false, ended: false });
 
     const result = await pool.request().input("token", sql.Char(6), token)
@@ -2244,6 +2276,8 @@ const heartbeatExamSession = async (req, res) => {
     if (!result.recordset.length) return res.status(404).json({ locked: false, ended: true, message: "Session not found" });
 
     const row = result.recordset[0];
+    const scheduleError = resitAccessError(row);
+    if (scheduleError) return res.status(scheduleError.status).json({ locked: false, ended: scheduleError.code === "RESIT_EXPIRED", code: scheduleError.code, message: scheduleError.message });
     if (row.status === "ended") return res.json({ locked: false, ended: true });
     if (row.status === "locked") return res.status(423).json({ locked: true, ended: false });
 
@@ -2318,9 +2352,11 @@ const autosaveExamAnswers = async (req, res) => {
     const sessRes = await pool.request()
       .input("aid", sql.Int, assessmentId)
       .input("sid", sql.Int, student_id)
-      .query(`SELECT status, token, device_id FROM e_assessment_exam_sessions WHERE e_assessment_id = @aid AND student_id = @sid`);
+      .query(`SELECT status, token, device_id, resit_allowed, resit_starts_at, resit_expires_at, resit_expired_at FROM e_assessment_exam_sessions WHERE e_assessment_id = @aid AND student_id = @sid`);
     const sess = sessRes.recordset[0];
     if (!sess) return res.status(404).json({ message: "No exam session found" });
+    const scheduleError = resitAccessError(sess);
+    if (scheduleError) return res.status(scheduleError.status).json({ code: scheduleError.code, ended: scheduleError.code === "RESIT_EXPIRED", message: scheduleError.message });
     if (sess.status === "ended") return res.status(409).json({ ended: true, message: "This assessment has already been completed" });
     // A LOCKED session still accepts a save from the device that is bound to it.
     // The student's progress must reach the server the moment a device locks
@@ -2445,6 +2481,10 @@ const getExamDraft = async (req, res) => {
     if (req.user?.examOnly && req.user.examAssessmentId !== assessmentId) {
       return res.status(403).json({ message: "This exam session isn't valid for this assessment" });
     }
+    const sr = await pool.request().input("aid", sql.Int, assessmentId).input("sid", sql.Int, student_id)
+      .query(`SELECT status, resit_allowed, resit_starts_at, resit_expires_at, resit_expired_at FROM e_assessment_exam_sessions WHERE e_assessment_id = @aid AND student_id = @sid`);
+    const scheduleError = resitAccessError(sr.recordset[0]);
+    if (scheduleError) return res.status(scheduleError.status).json({ code: scheduleError.code, message: scheduleError.message });
     const r = await pool.request()
       .input("aid", sql.Int, assessmentId)
       .input("sid", sql.Int, student_id)
@@ -2493,11 +2533,32 @@ const getExamDraft = async (req, res) => {
 const grantResit = async (req, res) => {
   try {
     const pool = req.pool;
-    const assessmentId = toInt(req.body.assessment_id);
-    const studentId = toInt(req.body.student_id);
-    if (!assessmentId || !studentId) {
+    const assessmentId = toInt(req.body?.assessment_id);
+    const studentId = toInt(req.body?.student_id);
+    if (!assessmentId || assessmentId < 1 || !studentId || studentId < 1) {
       return res.status(400).json({ message: "assessment_id and student_id are required" });
     }
+    const schedule = req.resitSchedule || parseResitSchedule(req.body);
+    if (schedule.error) return res.status(400).json({ success: false, message: schedule.error });
+
+    let assessment = req.resitContext?.assessment;
+    if (!assessment) {
+      const assessmentRes = await pool.request().input("aid", sql.Int, assessmentId)
+        .query(`SELECT id, title FROM e_assessments WHERE id = @aid`);
+      assessment = assessmentRes.recordset[0];
+    }
+    if (!assessment) return res.status(404).json({ message: "Assessment not found" });
+    let student = req.resitContext?.student;
+    if (!student) {
+      const studentRes = await pool.request().input("sid", sql.Int, studentId)
+        .query(`SELECT st.id, st.status,
+                  CASE WHEN EXISTS (SELECT 1 FROM e_assessment_blocked_students bz WHERE bz.student_id = st.id) THEN 1 ELSE 0 END AS deactivated
+                FROM Students st WHERE st.id = @sid`);
+      student = studentRes.recordset[0];
+    }
+    if (!student) return res.status(404).json({ message: "Student not found" });
+    if (!isActiveStudent(student.status)) return res.status(409).json({ message: "This student's account is not active." });
+    if (student.deactivated) return res.status(409).json({ message: "This student's e-assessment access is deactivated." });
 
     const sessRes = await pool.request()
       .input("aid", sql.Int, assessmentId)
@@ -2510,20 +2571,17 @@ const grantResit = async (req, res) => {
       .query(`SELECT id FROM e_assessment_submissions WHERE e_assessment_id = @aid AND student_id = @sid`);
     const hasSubmission = subRes.recordset.length > 0;
 
-    if (!sess && !hasSubmission) {
-      return res.status(404).json({ message: "This student has not sat this assessment yet" });
-    }
-    if (sess && sess.resit_allowed) {
+    if (sess && sess.resit_allowed && ["issued", "active", "locked"].includes(sess.status) && resitState(sess) !== "expired") {
       return res.status(409).json({ message: "A resit has already been granted and not yet taken" });
     }
-    if (sess && (sess.status === "active" || sess.status === "locked") && !hasSubmission) {
+    if (sess && (sess.status === "active" || sess.status === "locked") && !hasSubmission && resitState(sess) !== "expired") {
       return res.status(409).json({ message: "This student is still sitting the exam. Unlock or wait for them to finish first." });
     }
 
-    // "replace": the resit's mark replaces the old one. "keep_best": the
-    // official mark becomes whichever of the two is higher.
     const policy = req.body.score_policy === "keep_best" ? "keep_best" : "replace";
-    const nextAttempt = (sess?.attempt_no || 1) + 1;
+    const expiredUnused = !!sess && !sess.activated_at && !hasSubmission && (sess.resit_expired_at || (sess.resit_allowed && resitState(sess) === "expired" && sess.status === "issued"));
+    const hadAttempt = !!(hasSubmission || (sess && !expiredUnused && (sess.activated_at || sess.status !== "issued" || sess.resit_allowed)));
+    const nextAttempt = expiredUnused ? (sess.attempt_no || 1) : hadAttempt ? (sess?.attempt_no || 1) + 1 : 1;
     const grantedBy = toInt(req.user?.id);
 
     let newToken = null;
@@ -2531,23 +2589,29 @@ const grantResit = async (req, res) => {
       const t = generateToken();
       try {
         if (sess) {
-          await pool.request()
+          const updated = await pool.request()
             .input("id", sql.Int, sess.id)
             .input("token", sql.Char(6), t)
             .input("attempt", sql.Int, nextAttempt)
             .input("by", sql.Int, grantedBy)
             .input("policy", sql.NVarChar(20), policy)
+            .input("starts", sql.DateTime2, schedule.starts)
+            .input("expires", sql.DateTime2, schedule.expires)
             .query(`
               UPDATE e_assessment_exam_sessions
               SET status = 'issued', token = @token, device_id = NULL, device_label = NULL,
                   locked_at = NULL, lock_reason = NULL, ended_at = NULL, activated_at = NULL,
                   last_heartbeat = NULL, auto_submitted = 0,
                   resit_allowed = 1, attempt_no = @attempt, resit_policy = @policy,
-                  resit_granted_at = GETDATE(), resit_granted_by = @by
-              WHERE id = @id
+                  resit_granted_at = GETUTCDATE(), resit_granted_by = @by,
+                  resit_starts_at = @starts, resit_expires_at = @expires, resit_expired_at = NULL
+              WHERE id = @id AND ((ISNULL(resit_allowed, 0) = 0 AND (status NOT IN ('active','locked')
+                    OR EXISTS (SELECT 1 FROM e_assessment_submissions sub WHERE sub.e_assessment_id = e_assessment_exam_sessions.e_assessment_id AND sub.student_id = e_assessment_exam_sessions.student_id)))
+                    OR status = 'ended' OR resit_expired_at IS NOT NULL
+                    OR (resit_expires_at IS NOT NULL AND resit_expires_at <= GETUTCDATE()))
             `);
+          if (updated.rowsAffected && updated.rowsAffected[0] === 0) return res.status(409).json({ message: "A resit has already been granted and not yet taken" });
         } else {
-          // Submission exists but its session row is gone (older data) — recreate it.
           await pool.request()
             .input("aid", sql.Int, assessmentId)
             .input("sid", sql.Int, studentId)
@@ -2555,37 +2619,39 @@ const grantResit = async (req, res) => {
             .input("attempt", sql.Int, nextAttempt)
             .input("by", sql.Int, grantedBy)
             .input("policy", sql.NVarChar(20), policy)
+            .input("starts", sql.DateTime2, schedule.starts)
+            .input("expires", sql.DateTime2, schedule.expires)
             .query(`
               INSERT INTO e_assessment_exam_sessions
-                (e_assessment_id, student_id, token, status, resit_allowed, attempt_no, resit_policy, resit_granted_at, resit_granted_by)
-              VALUES (@aid, @sid, @token, 'issued', 1, @attempt, @policy, GETDATE(), @by)
+                (e_assessment_id, student_id, token, status, resit_allowed, attempt_no, resit_policy, resit_granted_at, resit_granted_by, resit_starts_at, resit_expires_at)
+              VALUES (@aid, @sid, @token, 'issued', 1, @attempt, @policy, GETUTCDATE(), @by, @starts, @expires)
             `);
         }
         newToken = t;
       } catch (e) {
-        if (e.number === 2627 || e.number === 2601) continue; // token collision — try another
+        if (e.number === 2627 || e.number === 2601) continue;
         throw e;
       }
     }
     if (!newToken) return res.status(500).json({ message: "Could not issue a new exam token. Please try again." });
 
-    // Start the resit from a clean slate.
-    await pool.request()
-      .input("aid", sql.Int, assessmentId)
-      .input("sid", sql.Int, studentId)
+    await pool.request().input("aid", sql.Int, assessmentId).input("sid", sql.Int, studentId)
       .query(`DELETE FROM e_assessment_drafts WHERE e_assessment_id = @aid AND student_id = @sid`);
+    clearResitCaches();
 
-    try {
-      const info = await pool.request().input("aid", sql.Int, assessmentId)
-        .query(`SELECT title FROM e_assessments WHERE id = @aid`);
-      await notifyOne(pool, studentId, "Students", {
-        title: "Resit Opportunity",
-        message: `You have been given another attempt at "${info.recordset[0]?.title || "an assessment"}". Sign in to the exam to retake it.`,
-        type: "exam",
-      });
-    } catch (e) { console.error("RESIT NOTIFY ERROR:", e.message); }
+    if (!req.skipResitNotification) {
+      try {
+        const when = schedule.starts.getTime() <= Date.now() + 1000 ? "now" : `on ${formatEAT(schedule.starts)}`;
+        await notifyOne(pool, studentId, "Students", {
+          title: "Resit Opportunity",
+          message: `You have been given another attempt at "${assessment.title || "an assessment"}". It opens ${when} and expires on ${formatEAT(schedule.expires)}. Sign in to the exam during that window.`,
+          type: "exam",
+        });
+      } catch (e) { console.error("RESIT NOTIFY ERROR:", e.message); }
+    }
 
-    res.json({ success: true, message: "Resit granted", attempt_no: nextAttempt, score_policy: policy });
+    res.json({ success: true, message: "Resit granted", attempt_no: nextAttempt, score_policy: policy,
+      starts_at: schedule.starts.toISOString(), expires_at: schedule.expires.toISOString(), scheduled: schedule.starts.getTime() > Date.now() });
   } catch (err) {
     console.error("GRANT RESIT ERROR:", err);
     res.status(500).json({ message: err.message });
@@ -2603,13 +2669,15 @@ const cancelResit = async (req, res) => {
       .input("sid", sql.Int, studentId)
       .query(`
         UPDATE e_assessment_exam_sessions
-        SET resit_allowed = 0, status = 'ended', ended_at = GETDATE(),
+        SET resit_allowed = 0, status = 'ended', ended_at = GETDATE(), resit_expired_at = NULL,
             attempt_no = CASE WHEN attempt_no > 1 THEN attempt_no - 1 ELSE 1 END
-        WHERE e_assessment_id = @aid AND student_id = @sid AND resit_allowed = 1 AND status = 'issued'
+        WHERE e_assessment_id = @aid AND student_id = @sid AND resit_allowed = 1 AND status = 'issued' AND activated_at IS NULL
+          AND (resit_expires_at IS NULL OR resit_expires_at > GETUTCDATE())
       `);
-    if (!r.rowsAffected[0]) {
-      return res.status(409).json({ message: "No pending resit to cancel (the student may have already started it)" });
+    if (r.rowsAffected && !r.rowsAffected[0]) {
+      return res.status(409).json({ message: "No pending resit to cancel (it may have expired or the student may have already started it)" });
     }
+    clearResitCaches();
     res.json({ success: true, message: "Resit cancelled" });
   } catch (err) {
     console.error("CANCEL RESIT ERROR:", err);
@@ -2632,10 +2700,12 @@ const examSessionStatus = async (req, res) => {
     const result = await pool.request()
       .input("token", sql.Char(6), token)
       .input("sid", sql.Int, student_id)
-      .query(`SELECT status, device_id, lock_reason FROM e_assessment_exam_sessions WHERE token = @token AND student_id = @sid`);
+      .query(`SELECT status, device_id, lock_reason, resit_allowed, resit_starts_at, resit_expires_at, resit_expired_at FROM e_assessment_exam_sessions WHERE token = @token AND student_id = @sid`);
     if (!result.recordset.length) return res.status(404).json({ message: "Invalid or expired token" });
 
     const row = result.recordset[0];
+    const scheduleError = resitAccessError(row);
+    if (scheduleError) return res.status(scheduleError.status).json({ code: scheduleError.code, message: scheduleError.message, ended: scheduleError.code === "RESIT_EXPIRED" });
     res.json({
       status: row.status,
       locked: row.status === "locked",
@@ -2747,8 +2817,12 @@ const describeExamSession = (r) => {
     : null;
   const progress = total ? `${answered} of ${total} answered` : `${answered} answered`;
 
+  const resit_state = resitState(r);
   let group, step, label;
-  if (r.status === "ended") {
+  if (r.resit_expired_at || (resit_state === "expired" && r.status === "issued")) {
+    group = "not_started"; step = r.activated_at ? 3 : 1;
+    label = r.activated_at ? "Resit expired — no saved answers" : "Resit expired — not taken";
+  } else if (r.status === "ended") {
     group = "submitted"; step = 4;
     label = `Submitted — ${progress}${r.auto_submitted ? " (auto-submitted at time up)" : ""}`;
   } else if (r.status === "locked") {
@@ -2763,12 +2837,13 @@ const describeExamSession = (r) => {
   } else {
     group = "not_started"; step = 1;
     label = r.activated_at ? "Unlocked — waiting to resume"
+          : resit_state === "scheduled" ? `Resit scheduled — opens ${formatEAT(r.resit_starts_at)}`
           : r.resit_allowed ? "Resit granted — hasn't entered yet"
           : "Token issued — hasn't entered yet";
   }
 
   const { draft_answered_count, last_heartbeat_age, submitted_answer_count, ...rest } = r; // never ship the drafts themselves
-  return { ...rest, group, step, step_label: label, answered_count: answered, total_questions: total, connection };
+  return { ...rest, resit_state, group, step, step_label: label, answered_count: answered, total_questions: total, connection };
 };
 
 // Admin: every exam session (not started / active / locked / submitted) with its
@@ -2788,7 +2863,7 @@ const queryExamSessions = async (pool, aid) => {
   const result = await request.query(`
       SELECT es.id, es.e_assessment_id, es.student_id, es.token, es.status, es.device_id, es.device_label,
              es.issued_at, es.activated_at, es.last_heartbeat, es.locked_at, es.lock_reason, es.ended_at,
-             es.auto_submitted, es.resit_allowed, es.attempt_no,
+             es.auto_submitted, es.resit_allowed, es.attempt_no, es.resit_starts_at, es.resit_expires_at, es.resit_expired_at,
              st.name AS student_name, st.studentClass AS student_class, st.username AS student_username,
              a.title AS assessment_title, a.subject AS subject_name,
              ISNULL(a.duration_minutes, 30) AS duration_minutes,
@@ -2817,7 +2892,7 @@ const queryExamSessions = async (pool, aid) => {
       -- aggregated once, instead of a correlated COUNT per session row (slow with many students)
       LEFT JOIN (SELECT session_id, COUNT(*) AS n FROM e_assessment_violation_photos GROUP BY session_id) vpc ON vpc.session_id = es.id
       LEFT JOIN (SELECT e_assessment_id, COUNT(*) AS n FROM e_assessment_questions GROUP BY e_assessment_id) qc ON qc.e_assessment_id = es.e_assessment_id
-      WHERE (es.status IN ('locked','active','issued') OR (es.status = 'ended' AND sub.id IS NOT NULL))
+      WHERE (es.status IN ('locked','active','issued') OR (es.status = 'ended' AND (sub.id IS NOT NULL OR es.resit_expired_at IS NOT NULL)))
         AND ${notArchived("es.e_assessment_id")}
         ${aid ? "AND es.e_assessment_id = @aid" : ""}
       ORDER BY CASE es.status WHEN 'locked' THEN 0 WHEN 'active' THEN 1 WHEN 'issued' THEN 2 ELSE 3 END,
@@ -2863,6 +2938,7 @@ const getUnsubmittedSessions = async (req, res) => {
       LEFT JOIN Students st ON st.id = es.student_id
       WHERE es.status = 'ended'
         AND ISNULL(es.resit_allowed, 0) = 0
+        AND (es.activated_at IS NOT NULL OR es.resit_expired_at IS NULL)
         AND ${notArchived("es.e_assessment_id")}
         AND NOT EXISTS (
           SELECT 1 FROM e_assessment_submissions s
@@ -2988,7 +3064,7 @@ const forceSubmitSession = async (pool, row) => {
     UPDATE e_assessment_exam_sessions SET status = 'ended', ended_at = GETDATE(), auto_submitted = 1
     WHERE id = @id AND status IN ('active','locked','issued')`);
 
-  if (!Object.keys(draft).length) { await closeSession(); return "closed_no_answers"; }
+  if (!hasSavedAnswers(draft)) { await closeSession(); return "closed_no_answers"; }
 
   const q = await pool.request().input("aid", sql.Int, row.e_assessment_id)
     .query(`SELECT id, question_type FROM e_assessment_questions WHERE e_assessment_id = @aid`);
@@ -3294,7 +3370,9 @@ const getViolationPhotos = async (req, res) => {
 const submitEAssessment = async (req, res) => {
   const pool = req.pool;
   try {
-    const { assessment_id, answers, token, device_id } = req.body;
+    const { assessment_id, token, device_id } = req.body;
+    let answers = req.body.answers;
+    const auto = req.body.auto === true;
     const student_id = req.user?.id;
 
     if (!assessment_id || !Array.isArray(answers)) {
@@ -3309,20 +3387,48 @@ const submitEAssessment = async (req, res) => {
       return res.status(403).json({ success: false, message: "This exam session isn't valid for this assessment" });
     }
 
-    // Validate the exam session token/device before accepting the submission
+    // Validate the exam session token/device before accepting the submission.
+    let session = null;
     if (token) {
-      const sessionCheck = await pool.request()
-        .input("token", sql.Char(6), token)
+      const sessionCheck = await pool.request().input("token", sql.Char(6), token)
         .query(`SELECT * FROM e_assessment_exam_sessions WHERE token = @token`);
-      const session = sessionCheck.recordset[0];
-      if (session) {
-        if (session.status === "locked") {
-          return res.status(423).json({ success: false, message: "Exam session is locked. Submission rejected." });
-        }
-        if (session.device_id && device_id && session.device_id !== device_id) {
-          return res.status(423).json({ success: false, message: "Device mismatch. Submission rejected." });
-        }
+      session = sessionCheck.recordset[0];
+      if (!session) return res.status(404).json({ success: false, message: "Invalid or expired exam token." });
+      if ((session.e_assessment_id != null && Number(session.e_assessment_id) !== Number(assessment_id))
+          || (session.student_id != null && Number(session.student_id) !== Number(student_id))) {
+        return res.status(403).json({ success: false, message: "This token does not belong to this student or assessment." });
       }
+      if (session.status === "locked" && !(auto && resitAccessError(session)?.code === "RESIT_EXPIRED")) return res.status(423).json({ success: false, message: "Exam session is locked. Submission rejected." });
+      if (session.device_id && device_id && session.device_id !== device_id) return res.status(423).json({ success: false, message: "Device mismatch. Submission rejected." });
+    } else if (auto) {
+      const sessionCheck = await pool.request().input("aid", sql.Int, toInt(assessment_id)).input("sid", sql.Int, student_id)
+        .query(`SELECT * FROM e_assessment_exam_sessions WHERE e_assessment_id = @aid AND student_id = @sid`);
+      session = sessionCheck.recordset[0];
+    }
+    const scheduleError = resitAccessError(session);
+    if (scheduleError) {
+      const expired = scheduleError.code === "RESIT_EXPIRED";
+      if (!expired || !auto || !session?.activated_at || !session.resit_allowed || session.resit_expired_at) {
+        if (expired && auto && session?.resit_expired_at) return res.json({ success: true, expired: true, submission_id: null });
+        return res.status(scheduleError.status).json({ success: false, code: scheduleError.code, message: scheduleError.message });
+      }
+      // At the hard cutoff only the server's last autosave can be submitted.
+      // An offline device may not add or change answers after expiry.
+      const draft = await pool.request().input("aid", sql.Int, toInt(assessment_id)).input("sid", sql.Int, student_id)
+        .query(`SELECT answers_json FROM e_assessment_drafts WHERE e_assessment_id = @aid AND student_id = @sid`);
+      let saved = {};
+      try { saved = draft.recordset[0]?.answers_json ? JSON.parse(draft.recordset[0].answers_json) : {}; } catch { saved = {}; }
+      if (!hasSavedAnswers(saved)) {
+        await pool.request().input("aid", sql.Int, toInt(assessment_id)).input("sid", sql.Int, student_id).query(`
+          UPDATE e_assessment_exam_sessions SET status = 'ended', ended_at = GETDATE(), resit_allowed = 0, resit_expired_at = GETUTCDATE(), auto_submitted = 1
+          WHERE e_assessment_id = @aid AND student_id = @sid AND resit_allowed = 1`);
+        return res.json({ success: true, expired: true, submission_id: null });
+      }
+      const qs = await pool.request().input("aid", sql.Int, toInt(assessment_id))
+        .query(`SELECT id, question_type FROM e_assessment_questions WHERE e_assessment_id = @aid`);
+      const types = {};
+      (qs.recordset || []).forEach((q) => { types[q.id] = q.question_type; });
+      answers = draftToAnswerArray(saved, types);
     }
 
     // One shared code path (utils/examAttempts) writes the submission, so a
@@ -3333,9 +3439,13 @@ const submitEAssessment = async (req, res) => {
       assessmentId: Number(assessment_id),
       studentId: Number(student_id),
       answers,
+      auto,
     });
 
     if (!result.ok) {
+      if (result.reason === "RESIT_EXPIRED" || result.reason === "RESIT_NOT_STARTED") {
+        return res.status(result.reason === "RESIT_EXPIRED" ? 410 : 409).json({ success: false, code: result.reason, message: result.message });
+      }
       return res.status(409).json({
         success: false,
         message: "You have already submitted this assessment",
@@ -6798,6 +6908,7 @@ const setCountsToExam = async (req, res) => {
 module.exports = {
   getTeacherSetup, getTeacherClassStudents, getTeacherAssessmentStudents, setTeacherAssessmentStudents, getCountsOptions, setCountsToExam, // update 79
   generateToken, // used by examReplay.controller (first sitting for students who never sat the paper)
+  clearResitCaches,
   setDesktopOnly,
   setMusicPaper,
   setArtPaper,

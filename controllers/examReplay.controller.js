@@ -1,5 +1,6 @@
 const sql = require("mssql");
 const { logExamAudit } = require("../utils/examAuditLog");
+const { parseResitSchedule, formatEAT } = require("../utils/resitSchedule");
 
 /* =========================================================================
    REPLAY PAPER (Main Examination)
@@ -36,13 +37,13 @@ async function loadDoneSession(pool, mainExamId, id) {
 }
 
 // Runs an existing (req,res) controller in-process and returns what it answered.
-async function callController(fn, req, body) {
+async function callController(fn, req, body, extra = {}) {
   const out = { status: 200, body: null };
   const res = {
     status(c) { out.status = c; return res; },
     json(b) { out.body = b; return res; },
   };
-  await fn({ pool: req.pool, user: req.user, body }, res);
+  await fn({ pool: req.pool, user: req.user, body, ...extra }, res);
   return out;
 }
 
@@ -63,6 +64,7 @@ async function loadAbsentStudents(pool, assessmentId) {
     SELECT es.student_id FROM e_assessment_exam_sessions es
     WHERE es.e_assessment_id = @aid
       AND NOT (es.status = 'issued' AND ISNULL(es.resit_allowed, 0) = 0)
+      AND NOT (es.resit_expired_at IS NOT NULL AND es.activated_at IS NULL)
     UNION
     SELECT sub.student_id FROM e_assessment_submissions sub WHERE sub.e_assessment_id = @aid`);
   const sat = new Set(used.recordset.map((r) => r.student_id));
@@ -70,7 +72,7 @@ async function loadAbsentStudents(pool, assessmentId) {
 }
 
 // Gives one absent student their first sitting (kept as attempt 1: there is nothing to replace).
-async function grantFirstSitting(pool, req, assessmentId, studentId, title) {
+async function grantFirstSitting(pool, req, assessmentId, studentId, title, schedule) {
   const { generateToken } = require("./eAssessment.controller"); // lazy: avoids a load-order cycle
   const by = toInt(req.user?.id);
   let token = null;
@@ -80,20 +82,24 @@ async function grantFirstSitting(pool, req, assessmentId, studentId, title) {
       const upd = await pool.request()
         .input("aid", sql.Int, assessmentId).input("sid", sql.Int, studentId)
         .input("token", sql.Char(6), t).input("by", sql.Int, by)
+        .input("starts", sql.DateTime2, schedule.starts).input("expires", sql.DateTime2, schedule.expires)
         .query(`
           UPDATE e_assessment_exam_sessions
           SET token = @token, status = 'issued', device_id = NULL, device_label = NULL, locked_at = NULL,
               lock_reason = NULL, ended_at = NULL, activated_at = NULL, last_heartbeat = NULL, auto_submitted = 0,
-              resit_allowed = 1, resit_policy = 'replace', resit_granted_at = GETDATE(), resit_granted_by = @by
-          WHERE e_assessment_id = @aid AND student_id = @sid AND status = 'issued' AND ISNULL(resit_allowed, 0) = 0`);
-      if (!upd.rowsAffected[0]) {
+              resit_allowed = 1, attempt_no = 1, resit_policy = 'replace', resit_granted_at = GETUTCDATE(), resit_granted_by = @by,
+              resit_starts_at = @starts, resit_expires_at = @expires, resit_expired_at = NULL
+          WHERE e_assessment_id = @aid AND student_id = @sid AND ((status = 'issued' AND ISNULL(resit_allowed, 0) = 0)
+                OR (resit_expired_at IS NOT NULL AND activated_at IS NULL))`);
+      if (!upd.rowsAffected?.[0]) {
         await pool.request()
           .input("aid", sql.Int, assessmentId).input("sid", sql.Int, studentId)
           .input("token", sql.Char(6), t).input("by", sql.Int, by)
+          .input("starts", sql.DateTime2, schedule.starts).input("expires", sql.DateTime2, schedule.expires)
           .query(`
             INSERT INTO e_assessment_exam_sessions
-              (e_assessment_id, student_id, token, status, resit_allowed, attempt_no, resit_policy, resit_granted_at, resit_granted_by)
-            VALUES (@aid, @sid, @token, 'issued', 1, 1, 'replace', GETDATE(), @by)`);
+              (e_assessment_id, student_id, token, status, resit_allowed, attempt_no, resit_policy, resit_granted_at, resit_granted_by, resit_starts_at, resit_expires_at)
+            VALUES (@aid, @sid, @token, 'issued', 1, 1, 'replace', GETUTCDATE(), @by, @starts, @expires)`);
       }
       token = t;
     } catch (e) {
@@ -104,11 +110,13 @@ async function grantFirstSitting(pool, req, assessmentId, studentId, title) {
   if (!token) return { ok: false, message: "Could not issue an exam token. Please try again." };
   await pool.request().input("aid", sql.Int, assessmentId).input("sid", sql.Int, studentId)
     .query(`DELETE FROM e_assessment_drafts WHERE e_assessment_id = @aid AND student_id = @sid`);
+  try { require("./eAssessment.controller").clearResitCaches?.(); } catch (_) { /* optional cache */ }
   try {
     const { notifyOne } = require("../utils/notify");
+    const when = schedule.starts.getTime() <= Date.now() + 1000 ? "now" : `on ${formatEAT(schedule.starts)}`;
     await notifyOne(pool, studentId, "Students", {
       title: "Exam Opportunity",
-      message: `You have been given a chance to sit "${title || "an assessment"}". Sign in to the exam to take it.`,
+      message: `You have been given a chance to sit "${title || "an assessment"}". It opens ${when} and expires on ${formatEAT(schedule.expires)}. Sign in during that window.`,
       type: "exam",
     });
   } catch (e) { console.error("FIRST SITTING NOTIFY ERROR:", e.message); }
@@ -134,11 +142,12 @@ const getReplayCandidates = async (req, res) => {
       LEFT JOIN e_assessment_submissions sub
              ON sub.e_assessment_id = es.e_assessment_id AND sub.student_id = es.student_id
       WHERE es.e_assessment_id = @aid
-        AND (es.status = 'ended' OR sub.id IS NOT NULL OR es.resit_allowed = 1)`;
+        AND (es.status = 'ended' OR sub.id IS NOT NULL OR es.resit_allowed = 1)
+        AND NOT (es.resit_expired_at IS NOT NULL AND es.activated_at IS NULL AND sub.id IS NULL)`;
 
     const counts = await pool.request().input("aid", sql.Int, session.e_assessment_id).query(`
       SELECT COUNT(*) AS total,
-             SUM(CASE WHEN ISNULL(es.resit_allowed, 0) = 1 AND es.status = 'issued' THEN 1 ELSE 0 END) AS pending,
+             SUM(CASE WHEN ISNULL(es.resit_allowed, 0) = 1 AND es.status = 'issued' AND (es.resit_expires_at IS NULL OR es.resit_expires_at > GETUTCDATE()) THEN 1 ELSE 0 END) AS pending,
              SUM(CASE WHEN ISNULL(es.attempt_no, 1) > 1 THEN 1 ELSE 0 END) AS replayed
       ${base}`);
 
@@ -170,7 +179,7 @@ const getReplayCandidates = async (req, res) => {
       const rows = await request.query(`
         SELECT TOP 50 es.student_id, st.name, st.username, st.studentClass AS class_name,
                es.status AS session_status, ISNULL(es.attempt_no, 1) AS attempt_no,
-               ISNULL(es.resit_allowed, 0) AS resit_allowed,
+               ISNULL(es.resit_allowed, 0) AS resit_allowed, es.resit_expires_at,
                sub.score, sub.status AS submission_status
         ${base} AND ${likes.join(" AND ")}
         ORDER BY st.name`);
@@ -202,6 +211,9 @@ const grantReplay = async (req, res) => {
     if (!mainExamId || !id) return res.status(400).json({ success: false, message: "Invalid id" });
     const { session, error } = await loadDoneSession(pool, mainExamId, id);
     if (error) return res.status(error.code).json({ success: false, message: error.message });
+    const schedule = parseResitSchedule(req.body);
+    if (schedule.error) return res.status(400).json({ success: false, message: schedule.error });
+    const window = { starts_at: schedule.starts.toISOString(), expires_at: schedule.expires.toISOString() };
 
     // "Select all": every student who sat this paper and does not already have a
     // replay waiting. The server resolves the list so a big class never has to be
@@ -217,7 +229,7 @@ const grantReplay = async (req, res) => {
                ON sub.e_assessment_id = es.e_assessment_id AND sub.student_id = es.student_id
         WHERE es.e_assessment_id = @aid
           AND (es.status = 'ended' OR sub.id IS NOT NULL)
-          AND NOT (ISNULL(es.resit_allowed, 0) = 1 AND es.status = 'issued')`);
+          AND NOT (ISNULL(es.resit_allowed, 0) = 1 AND es.status = 'issued' AND (es.resit_expires_at IS NULL OR es.resit_expires_at > GETUTCDATE()))`);
       ids = rows.recordset.map((r) => r.student_id).filter(Boolean);
       if (!ids.length && !wantAllAbsent && !(Array.isArray(req.body?.student_ids) && req.body.student_ids.length)) {
         return res.status(409).json({ success: false, message: "Every student who sat this paper already has a replay waiting." });
@@ -243,14 +255,14 @@ const grantReplay = async (req, res) => {
     for (const studentId of ids) {
       if (absentSet.has(studentId)) {
         // never sat it: a first sitting, not a re-sit (the paper's audience was checked above)
-        const out = await grantFirstSitting(pool, req, session.e_assessment_id, studentId, session.subject);
+        const out = await grantFirstSitting(pool, req, session.e_assessment_id, studentId, session.subject, schedule);
         if (out.ok) { granted.push(studentId); firstSittings += 1; }
         else failed.push({ student_id: studentId, message: out.message });
         continue;
       }
       const out = await callController(grantResit, req, {
-        assessment_id: session.e_assessment_id, student_id: studentId, score_policy,
-      });
+        assessment_id: session.e_assessment_id, student_id: studentId, score_policy, ...window,
+      }, { resitSchedule: schedule });
       if (out.status < 300 && out.body?.success) granted.push(studentId);
       else failed.push({ student_id: studentId, message: out.body?.message || "Could not grant" });
     }
@@ -261,13 +273,14 @@ const grantReplay = async (req, res) => {
       action: "paper_replay_granted",
       actorId: req.user?.id,
       actorRole: req.user?.role,
-      details: { subject: session.subject, granted: granted.length, first_sittings: firstSittings, failed: failed.length, student_ids: granted, score_policy, all: wantAll, all_absent: wantAllAbsent },
+      details: { subject: session.subject, granted: granted.length, first_sittings: firstSittings, failed: failed.length, student_ids: granted, score_policy, all: wantAll, all_absent: wantAllAbsent, ...window },
     });
 
     res.json({
       success: granted.length > 0,
       granted: granted.length,
       failed,
+      ...window,
       message: granted.length
         ? `Replay granted to ${granted.length} student${granted.length === 1 ? "" : "s"}${failed.length ? ` (${failed.length} could not be granted)` : ""}.`
         : (failed[0]?.message || "Nothing was granted."),

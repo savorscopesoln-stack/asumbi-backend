@@ -595,6 +595,9 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       ["attempt_no", "INT NOT NULL CONSTRAINT DF_eaes_attempt_no DEFAULT 1"],
       ["resit_granted_at", "DATETIME NULL"],
       ["resit_granted_by", "INT NULL"],
+      ["resit_starts_at", "DATETIME2(3) NULL"],
+      ["resit_expires_at", "DATETIME2(3) NULL"],
+      ["resit_expired_at", "DATETIME2(3) NULL"],
       ["auto_submitted", "BIT NOT NULL CONSTRAINT DF_eaes_auto_submitted DEFAULT 0"],
       ["resit_policy", "NVARCHAR(20) NOT NULL CONSTRAINT DF_eaes_resit_policy DEFAULT 'replace'"],
     ]) {
@@ -607,6 +610,12 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
         ALTER TABLE e_assessment_exam_sessions ADD ${col} ${ddl}
       `);
     }
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'e_assessment_exam_sessions') AND name = N'IX_eaes_resit_expiry')
+        AND COL_LENGTH(N'e_assessment_exam_sessions', N'resit_expires_at') IS NOT NULL
+        CREATE NONCLUSTERED INDEX IX_eaes_resit_expiry ON e_assessment_exam_sessions (resit_expires_at, status)
+          INCLUDE (e_assessment_id, student_id) WHERE resit_allowed = 1 AND resit_expires_at IS NOT NULL
+    `);
 
     /* ---------------- e_assessment_question_setters ----------------
        Admin picks, at create/edit time, exactly which teacher(s) are

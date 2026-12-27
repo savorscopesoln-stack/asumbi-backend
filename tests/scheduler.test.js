@@ -96,7 +96,8 @@ test("active session past end_time: ends + deactivates + audits + emits, student
   // The only queries allowed on attempt tables are the auto-submit sweep (utils/examAttempts.js
   // finalizeExpiredAttempts), which only picks attempts whose duration + grace has already run out.
   const attemptSql = log.filter((l) => /e_assessment_exam_sessions|e_assessment_submissions/i.test(l.sql));
-  const sweep = (q) => /@grace/.test(q) || /WHERE id = @id AND status IN \('active','locked','issued'\)/.test(q) || /^\s*SELECT/i.test(q);
+  const sweep = (q) => /@grace/.test(q) || /WHERE id = @id AND status IN \('active','locked','issued'\)/.test(q) || /^\s*SELECT/i.test(q)
+    || /WHERE status = 'issued' AND activated_at IS NULL AND resit_allowed = 1\s+AND resit_expires_at IS NOT NULL AND resit_expires_at <= GETUTCDATE\(\)/.test(q);
   assert.ok(attemptSql.every((l) => sweep(l.sql)), "never touches in-progress student attempt data");
 });
 

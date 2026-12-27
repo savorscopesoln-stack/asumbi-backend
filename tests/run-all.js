@@ -58,6 +58,7 @@ require("./offlinePaperGate.test.js");
 require("./submitQueue.test.js");
 require("./examAutosaveLock.test.js");
 require("./examClock.test.js");
+require("./resitSchedule.test.js");
 require("./assessmentsRoutes.test.js");
 require("./registerRoutesAuth.test.js");
 require("./staffRoutesAuth.test.js");
