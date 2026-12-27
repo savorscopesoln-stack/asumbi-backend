@@ -1070,7 +1070,7 @@
   ===================================================================== */
   function chips() {
     var wrap = h("div", { class: "chips", id: "chips" });
-    wrap.appendChild(h("span", { class: "chip", "data-tone": !S.netChecked ? "info" : S.online ? (S.current ? "danger" : "warning") : "success", text: !S.netChecked ? "Checking internet" : S.online ? "Internet on" : lockOn() ? "Internet blocked by SEB" : "No internet" }));
+    wrap.appendChild(h("span", { class: "chip", "data-tone": !S.netChecked ? "info" : S.online ? (S.current ? "danger" : "warning") : "success", text: !S.netChecked ? "Checking internet" : S.online ? "Internet on" : lockOn() ? (inKiosk() ? "Internet blocked by Doravo Kiosk" : "Internet blocked by SEB") : "No internet" }));
     if (useRoom()) wrap.appendChild(h("span", { class: "chip", "data-tone": roomLinked() ? "success" : "info", text: roomLinked() ? "Invigilator connected" : "Invigilator not connected" }));
     if (!ROOM_MODE && S.mode.exam_rooms && S.mode.exam_rooms.length) wrap.appendChild(h("span", { class: "chip", "data-tone": "info", text: "Exam room: " + S.mode.exam_rooms.join(", ") }));
     return wrap;

@@ -332,7 +332,10 @@ test("main exam: timetable time, duration, venue and instructions are used; unpu
   const out = await S.studentPack(null, repo, { tenant: "kisumu", student: db.students[0], assessmentId: 20, deviceId: "d1", loadImage, now: NOW7 });
   const content = C.decryptPack(out.pack, "Chem#2026");
   assert.match(content.instructions, /index number[\s\S]*Answer all questions/, "timetable instructions first, then the paper's");
-  assert.equal(C.verifyTicket(out.ticket).exp, Date.UTC(2026, 11, 1, 7, 0) + 14 * 86400000, "ticket follows the timetable end");
+  const ticketExpiry = Date.UTC(2026, 11, 1, 7, 0) + 14 * 86400000;
+  assert.equal(C.verifyTicket(out.ticket, NOW7).exp, ticketExpiry, "ticket follows the timetable end");
+  assert.equal(C.verifyTicket(out.ticket, ticketExpiry).exp, ticketExpiry, "ticket is valid at its expiry boundary");
+  assert.equal(C.verifyTicket(out.ticket, ticketExpiry + 1), null, "ticket is rejected after expiry");
 
   // the staff timetable view
   const v = await S.staffMainExam(null, repo, { mainExamId: 5 });
