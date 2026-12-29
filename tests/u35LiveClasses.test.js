@@ -405,6 +405,128 @@ test("room: a member gets a watch-only LiveKit token for a live lesson (and sees
   } finally { srv.close(); }
 });
 
+/* ---------------- upgrade: student cameras, suspensions, LMS link ---------------- */
+test("upgrade rules: LMS link is cleaned (lesson needs its course; public rooms ignore it) and media sources follow the grants", () => {
+  const aud = { audience: { classes: ["FORM 3"], studentIds: [] } };
+  let r = R.cleanRoom({ title: "Form 3 Physics live", subject: "Physics", ...aud, lms: { courseId: "12", lessonId: 5, courseTitle: "Physics F3", lessonTitle: "Waves" } }, { scope: "school", settings: SET });
+  assert.deepStrictEqual(r.problems, []);
+  assert.deepStrictEqual(r.room.lms, { courseId: 12, lessonId: 5, courseTitle: "Physics F3", lessonTitle: "Waves" });
+  r = R.cleanRoom({ title: "Form 3 Physics live", subject: "Physics", ...aud, lms: { lessonId: 5, lessonTitle: "Waves" } }, { scope: "school", settings: SET });
+  assert.ok(r.problems.some((p) => /LMS course first/.test(p)));
+  r = R.cleanRoom({ title: "KCSE Chemistry revision", subject: "Chemistry", price: 0, description: "x".repeat(50), lms: { courseId: 12 } }, { scope: "public", settings: SET });
+  assert.strictEqual(r.room.lms.courseId, null, "public classes carry no LMS link");
+  const camRoom = { settings: { studentCams: true } };
+  assert.deepStrictEqual(R.mediaSources(camRoom, { mic: false, cam: true }), ["camera"], "camera only: the student may share their camera without speaking");
+  assert.deepStrictEqual(R.mediaSources(camRoom, { mic: true, cam: true }), ["microphone", "camera"]);
+  assert.deepStrictEqual(R.mediaSources(camRoom, { mic: true, cam: false }), ["microphone"]);
+  assert.deepStrictEqual(R.mediaSources({ settings: { studentCams: false } }, { mic: true, cam: true }), ["microphone"], "cameras stay off when the classroom does not allow them");
+  assert.strictEqual(R.studentsMaySelfCamera(camRoom, "member"), true);
+  assert.strictEqual(R.studentsMaySelfCamera(camRoom, "observer"), false);
+  assert.ok(STATEMENTS.some((s) => s.includes("CREATE TABLE live_removals")), "suspensions table");
+  assert.ok(STATEMENTS.some((s) => s.includes("ALTER TABLE live_rooms ADD lms_course_id")), "LMS columns added to existing classrooms");
+});
+
+test("upgrade service: a suspension is recorded per lesson, blocks the member, and can be lifted; heartbeat reports the credited seconds", async () => {
+  const state = { removal: null };
+  const { pool } = makeMockPool([
+    ["DELETE FROM live_removals", () => { state.removal = null; return []; }],
+    ["INSERT INTO live_removals", (i) => { state.removal = { session_id: i.s, room_id: i.r, member_key: i.m, member_name: i.n, reason: i.re, removed_by: i.by, created_at: NOW }; return []; }],
+    ["FROM live_removals WHERE session_id = @s AND member_key = @m", (i) => (state.removal && i.m === "L:5" ? [state.removal] : [])],
+  ]);
+  const saved = await S.suspendMember(pool, { sessionId: 40, roomId: 7, memberKey: "L:5", memberName: "Amina", reason: "Removed by the teacher", by: "C:11" });
+  // suspendMember's upsert ends by reading the row back through the same pool
+  assert.ok(saved === null || saved.memberKey === "L:5");
+  assert.strictEqual((await S.removalFor(pool, 40, "L:5")).reason, "Removed by the teacher");
+  assert.strictEqual(await S.removalFor(pool, 40, "L:6"), null);
+  await S.clearRemoval(pool, 40, "L:5");
+  assert.strictEqual(await S.removalFor(pool, 40, "L:5"), null, "teacher allowed them back");
+  const hb = makeMockPool([
+    ["SELECT TOP 1 id, last_seen, seconds, joins FROM live_attendance", () => [{ id: 1, last_seen: new Date(Date.now() - 30000), seconds: 60, joins: 1 }]],
+    ["UPDATE live_attendance SET seconds", () => []],
+  ]).pool;
+  const r = await S.heartbeat(hb, { session: { id: 40, room_id: 7 }, memberKey: "L:5", name: "Amina", role: "member" });
+  assert.ok(r.credited >= 28 && r.credited <= 31, `credited ~30s, got ${r.credited}`);
+});
+
+test("upgrade room: student cameras are granted by token, the teacher can allow/stop camera and speaking separately, and removal suspends (no rejoin) until restored", async () => {
+  const lt = createRouter._test.signLearner({ id: 5 });
+  const state = { removed: null, perms: [], kicked: false };
+  const rRow = { id: 7, scope: "public", status: "open", contributor_id: 11, title: "Chem", price: 0, billing: "once", max_seats: 50, code: "X", audience_json: "{}", settings_json: JSON.stringify({ studentCams: true }), cohosts_json: "[]" };
+  const lk = { ...LK, setPermission: async (roomName, identity, perm) => { state.perms.push({ identity, perm }); }, removeParticipant: async () => { state.kicked = true; } };
+  const { pool } = makeMockPool([
+    ["SELECT TOP 1 * FROM live_learners WHERE id = @id", () => [{ id: 5, name: "Amina", phone: "254712345678", status: "active" }]],
+    ["SELECT TOP 1 * FROM live_sessions WHERE id = @id", () => [{ id: 40, room_id: 7, status: "live", starts_at: NOW, duration_min: 60, locked: false }]],
+    ["SELECT TOP 1 * FROM live_rooms WHERE id = @id", () => [rRow]],
+    ["FROM live_access WHERE room_id = @r AND member_key = @m", () => [{ id: 1, session_id: null, status: "active", source: "free", expires_at: null }]],
+    ["FROM live_notes WHERE room_id = @id", () => []],
+    ["DELETE FROM live_removals", () => { state.removed = null; return []; }],
+    ["INSERT INTO live_removals", (i) => { state.removed = { session_id: i.s, room_id: i.r, member_key: i.m, member_name: i.n, reason: i.re, removed_by: i.by, created_at: NOW }; return []; }],
+    ["FROM live_removals WHERE session_id = @s AND member_key = @m", () => (state.removed ? [state.removed] : [])],
+    ["INSERT INTO live_audit", () => []],
+    ["FROM live_settings", () => []],
+  ]);
+  const router = createRouter({ livePool: async () => pool, protect: (q, s) => s.status(401).end(), financeOnly: (q, s, n) => n(), reminders: false, env: LKENV, livekit: lk,
+    readContributorToken: (t) => (t === "creator-11" ? { cid: 11 } : null), marketService: { contributorById: async () => ({ id: 11, kind: "independent", status: "verified", display_name: "Mr Otieno" }) }, marketPool: async () => pool });
+  const { srv, call } = await serve(router);
+  try {
+    const m = await call("GET", "/room/40", { token: lt });
+    assert.strictEqual(m.status, 200);
+    assert.deepStrictEqual(m.data.media, { camera: true, microphone: false }, "students may publish their camera, not their microphone");
+    const g = jwt.verify(m.data.livekit.token, LKENV.LIVEKIT_API_SECRET).video;
+    assert.strictEqual(g.canPublish, true); assert.deepStrictEqual(g.canPublishSources, ["camera"]);
+    // teacher grants: camera only, mic+camera, then revoke mic (camera stays), then stop camera
+    assert.strictEqual((await call("POST", "/room/40/moderate", { token: "creator-11", body: { action: "allowCamera", identity: "L:5" } })).status, 200);
+    assert.deepStrictEqual(state.perms.at(-1).perm.sources, ["camera"]);
+    await call("POST", "/room/40/moderate", { token: "creator-11", body: { action: "allowSpeak", identity: "L:5" } });
+    assert.deepStrictEqual(state.perms.at(-1).perm.sources, ["microphone", "camera"]);
+    await call("POST", "/room/40/moderate", { token: "creator-11", body: { action: "revokeSpeak", identity: "L:5" } });
+    assert.deepStrictEqual(state.perms.at(-1).perm, { canPublish: true, sources: ["camera"] }, "ending the speaking turn keeps the student's own camera");
+    await call("POST", "/room/40/moderate", { token: "creator-11", body: { action: "revokeCamera", identity: "L:5", withMic: false } });
+    assert.deepStrictEqual(state.perms.at(-1).perm, { canPublish: false, sources: [] });
+    // removal suspends: room, heartbeat and token are all refused with the suspension code
+    const rem = await call("POST", "/room/40/moderate", { token: "creator-11", body: { action: "remove", identity: "L:5", name: "Amina", reason: "Removed by the teacher" } });
+    assert.strictEqual(rem.status, 200); assert.strictEqual(rem.data.suspended, true); assert.strictEqual(state.kicked, true); assert.strictEqual(state.removed.member_key, "L:5");
+    const blocked = await call("GET", "/room/40", { token: lt });
+    assert.strictEqual(blocked.status, 403); assert.strictEqual(blocked.data.code, "LESSON_SUSPENDED"); assert.ok(/suspended/.test(blocked.data.message));
+    assert.strictEqual((await call("POST", "/room/40/heartbeat", { token: lt, body: {} })).status, 403, "no heartbeat either: the suspension is hard");
+    // the teacher can allow them back
+    await call("POST", "/room/40/moderate", { token: "creator-11", body: { action: "restore", identity: "L:5" } });
+    assert.strictEqual((await call("GET", "/room/40", { token: lt })).status, 200, "restored students can rejoin");
+  } finally { srv.close(); }
+});
+
+test("upgrade LMS: heartbeat time in a linked lesson is credited to the student's LMS lesson progress (enrolled students only)", async () => {
+  const credited = [];
+  const tenant = makeMockPool([
+    ["FROM Students WHERE id = @id", () => [{ id: 9, name: "Kevin", studentClass: "FORM 3" }]],
+    ["FROM lms_course_enrolments", () => [{ status: "active" }]],
+  ]).pool;
+  const rRow = { id: 7, scope: "school", tenant: "asumbi", teacher_id: 3, status: "open", title: "Physics live", audience_json: JSON.stringify({ classes: ["FORM 3"], studentIds: [] }), settings_json: JSON.stringify({ studentCams: true }), cohosts_json: "[]", lms_course_id: 55, lms_lesson_id: 66, lms_course_title: "Physics F3", lms_lesson_title: "Waves" };
+  const live = makeMockPool([
+    ["SELECT TOP 1 * FROM live_sessions WHERE id = @id", () => [{ id: 40, room_id: 7, status: "live", starts_at: NOW, duration_min: 60, locked: false }]],
+    ["SELECT TOP 1 * FROM live_rooms WHERE id = @id", () => [rRow]],
+    ["FROM live_notes WHERE room_id = @id", () => []],
+    ["SELECT TOP 1 id, last_seen, seconds, joins FROM live_attendance", () => [{ id: 1, last_seen: new Date(Date.now() - 30000), seconds: 60, joins: 1 }]],
+    ["UPDATE live_attendance SET seconds", () => []],
+    ["FROM live_removals WHERE session_id = @s AND member_key = @m", () => []],
+    ["FROM live_settings", () => []],
+  ]).pool;
+  const router = createRouter({ livePool: async () => live, reminders: false, env: { NODE_ENV: "test" },
+    protect: (req, res, next) => { req.user = { id: 9, role: "student", username: "kevin", tenant: "asumbi" }; req.pool = tenant; req.tenant = "asumbi"; next(); },
+    financeOnly: (q, s, n) => n(), readContributorToken: () => null, marketService: { contributorById: async () => null }, marketPool: async () => live, moduleActive: async () => true,
+    lmsProgress: { recordView: async (pool, courseId, lessonId, studentId, body, tenantKey) => { credited.push({ courseId, lessonId, studentId, body, tenantKey }); return { ok: true }; } } });
+  const { srv, call } = await serve(router);
+  try {
+    const hb = await call("POST", "/room/40/heartbeat", { token: "school-token", body: {} });
+    assert.strictEqual(hb.status, 200, JSON.stringify(hb.data));
+    assert.strictEqual(credited.length, 1, "one LMS credit");
+    assert.strictEqual(credited[0].courseId, 55); assert.strictEqual(credited[0].lessonId, 66); assert.strictEqual(credited[0].studentId, 9); assert.strictEqual(credited[0].tenantKey, "asumbi");
+    assert.ok(credited[0].body.seconds >= 28 && credited[0].body.seconds <= 31, `seconds credited: ${credited[0].body.seconds}`);
+    const roomRes = await call("GET", "/room/40", { token: "school-token" });
+    assert.deepStrictEqual(roomRes.data.room.lms, { courseId: 55, lessonId: 66, courseTitle: "Physics F3", lessonTitle: "Waves" }, "the room carries its LMS link");
+  } finally { srv.close(); }
+});
+
 /* ---------------- M-Pesa hook ---------------- */
 test("hook: wrong token 404; a valid STK callback pays the order and tells the teacher; our failure -> 500 so Safaricom retries", async () => {
   const paid = [];

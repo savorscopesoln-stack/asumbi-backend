@@ -103,10 +103,39 @@ function cleanRoomSettings(s) {
     chat: src.chat !== false,
     studentsDraw: src.studentsDraw === true,
     notesDownload: src.notesDownload !== false,
-    studentCams: src.studentCams === true,   // allow students to switch on cameras when invited
+    studentCams: src.studentCams === true,   // students may switch on their own camera; the microphone still needs the teacher's invite
     lobbyMusic: false,
   };
 }
+/* The optional LMS link of a school classroom: which LMS course (and lesson) this classroom
+   belongs to. Titles are snapshots for display; the ids are the link. Public classes have no LMS. */
+function cleanLmsLink(body, scope) {
+  const b = body && typeof body === "object" ? body : {};
+  const src = b.lms && typeof b.lms === "object" ? b.lms : b;
+  const pos = (v) => { const n = Number(v); return Number.isInteger(n) && n > 0 ? n : null; };
+  if (scope !== "school") return { lms: { courseId: null, lessonId: null, courseTitle: "", lessonTitle: "" }, problems: [] };
+  const lms = {
+    courseId: pos(src.lmsCourseId != null ? src.lmsCourseId : src.courseId),
+    lessonId: pos(src.lmsLessonId != null ? src.lmsLessonId : src.lessonId),
+    courseTitle: str(src.lmsCourseTitle != null ? src.lmsCourseTitle : src.courseTitle, 200),
+    lessonTitle: str(src.lmsLessonTitle != null ? src.lmsLessonTitle : src.lessonTitle, 200),
+  };
+  const problems = [];
+  if (lms.lessonId && !lms.courseId) problems.push("Choose the LMS course first, then the lesson it belongs to.");
+  if (lms.lessonId && lms.courseId && !lms.lessonTitle) problems.push("Choose the LMS lesson for this classroom.");
+  return { lms, problems };
+}
+/* Which sources a student may publish, from the teacher's media grants.
+   The camera is the student's own switch (when the classroom allows student cameras);
+   the microphone is granted/revoked by the teacher. Pure, so the routes and tests share it. */
+function mediaSources(room, { mic = false, cam = false } = {}) {
+  const camsOn = !!(room && room.settings && room.settings.studentCams);
+  const out = [];
+  if (mic) out.push("microphone");
+  if (cam && camsOn) out.push("camera");
+  return out;
+}
+const studentsMaySelfCamera = (room, role) => role === "member" && !!(room && room.settings && room.settings.studentCams);
 /* Returns { room, problems[] }. scope decides which fields matter. */
 function cleanRoom(body, { scope, settings = DEFAULT_SETTINGS } = {}) {
   const b = body && typeof body === "object" ? body : {};
@@ -120,6 +149,9 @@ function cleanRoom(body, { scope, settings = DEFAULT_SETTINGS } = {}) {
     color: COLORS.includes(b.color) ? b.color : COLORS[0],
     settings: cleanRoomSettings(b.settings),
   };
+  const link = cleanLmsLink(b, scope);
+  room.lms = link.lms;
+  problems.push(...link.problems);
   if (room.title.length < 4) problems.push("Give the class a title (at least 4 letters).");
   if (!room.subject) problems.push("Choose the subject.");
   if (scope === "school") {
@@ -311,7 +343,7 @@ function dueReminders(sessions, now = new Date(), minutes = 15) {
 
 module.exports = {
   BILLING, BILLING_TEXT, LEVELS, ROOM_STATUS, SESSION_STATUS, COLORS, DEFAULT_SETTINGS, LIMITS, NOTE_TYPES,
-  mergeSettings, tenantKey, memberKey, parseKey, cleanAudience, cleanRoomSettings, cleanRoom, cleanSession, repeatWeekly,
+  mergeSettings, tenantKey, memberKey, parseKey, cleanAudience, cleanRoomSettings, cleanLmsLink, mediaSources, studentsMaySelfCamera, cleanRoom, cleanSession, repeatWeekly,
   accessLive, roleInRoom, joinDecision, grantFor, purchaseProblem, trialProblem, heartbeatSeconds, attendanceSummary, cleanRecap,
   priceText, joinCode, livekitRoomName, icsFor, dueReminders, money, msisdn, split, addDays, str, text, int, err,
   balances: MR.balances, payoutPlan: MR.payoutPlan, monthEnd: MR.monthEnd, monthKey: MR.monthKey, CURRICULA: MR.CURRICULA,

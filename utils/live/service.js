@@ -68,7 +68,12 @@ async function readNotices(pool, memberKey) {
 /* ---------------- rooms ---------------- */
 function hydrateRoom(row) {
   if (!row) return null;
-  return { ...row, audience: R.cleanAudience(parse(row.audience_json, {})), cohosts: (parse(row.cohosts_json, []) || []).filter(Number.isInteger), settings: R.cleanRoomSettings(parse(row.settings_json, {})) };
+  const lms = {
+    courseId: Number.isInteger(row.lms_course_id) && row.lms_course_id > 0 ? row.lms_course_id : null,
+    lessonId: Number.isInteger(row.lms_lesson_id) && row.lms_lesson_id > 0 ? row.lms_lesson_id : null,
+    courseTitle: row.lms_course_title || "", lessonTitle: row.lms_lesson_title || "",
+  };
+  return { ...row, audience: R.cleanAudience(parse(row.audience_json, {})), cohosts: (parse(row.cohosts_json, []) || []).filter(Number.isInteger), settings: R.cleanRoomSettings(parse(row.settings_json, {})), lms };
 }
 function roomView(row, { host = false, seatsTaken = null } = {}) {
   const r = row.audience ? row : hydrateRoom(row);
@@ -77,7 +82,7 @@ function roomView(row, { host = false, seatsTaken = null } = {}) {
     color: r.color || R.COLORS[0], ownerName: r.owner_name || "", schoolName: r.school_name || "", price: Number(r.price || 0), billing: r.billing,
     priceText: R.priceText(r), maxSeats: r.max_seats, trialFree: !!r.trial_free, status: r.status, code: r.code,
     rating: r.rating_count ? Math.round((r.rating_sum / r.rating_count) * 10) / 10 : null, ratingCount: r.rating_count || 0,
-    settings: r.settings, createdAt: iso(r.created_at),
+    settings: r.settings, lms: r.lms || { courseId: null, lessonId: null, courseTitle: "", lessonTitle: "" }, createdAt: iso(r.created_at),
   };
   if (seatsTaken != null) { out.seatsTaken = seatsTaken; out.seatsLeft = Math.max(0, r.max_seats - seatsTaken); }
   if (host) { out.audience = r.audience; out.cohosts = r.cohosts; out.statusNote = r.status_note || ""; out.tenant = r.tenant || null; out.teacherId = r.teacher_id || null; out.contributorId = r.contributor_id || null; }
@@ -120,9 +125,10 @@ async function createRoom(pool, owner, body, settings) {
         .input("de", sql.NVarChar(3000), room.description || null).input("co", sql.NVarChar(16), room.color)
         .input("au", sql.NVarChar(sql.MAX), JSON.stringify(room.audience)).input("se", sql.NVarChar(2000), JSON.stringify(room.settings))
         .input("pr", sql.Decimal(10, 2), room.price).input("bi", sql.NVarChar(10), room.billing).input("ms", sql.Int, room.maxSeats).input("tf", sql.Bit, room.trialFree ? 1 : 0)
+        .input("lc", sql.Int, room.lms.courseId).input("ll", sql.Int, room.lms.lessonId).input("lct", sql.NVarChar(200), room.lms.courseTitle || null).input("llt", sql.NVarChar(200), room.lms.lessonTitle || null)
         .input("st", sql.NVarChar(12), status).input("code", sql.NVarChar(12), R.joinCode());
-      const r = await q.query(`INSERT INTO live_rooms (scope, tenant, teacher_id, contributor_id, owner_name, school_name, title, subject, level, curriculum, description, color, audience_json, settings_json, price, billing, max_seats, trial_free, status, code)
-        OUTPUT INSERTED.id VALUES (@sc, @t, @tid, @cid, @on, @sn, @ti, @su, @lv, @cu, @de, @co, @au, @se, @pr, @bi, @ms, @tf, @st, @code)`);
+      const r = await q.query(`INSERT INTO live_rooms (scope, tenant, teacher_id, contributor_id, owner_name, school_name, title, subject, level, curriculum, description, color, audience_json, settings_json, price, billing, max_seats, trial_free, lms_course_id, lms_lesson_id, lms_course_title, lms_lesson_title, status, code)
+        OUTPUT INSERTED.id VALUES (@sc, @t, @tid, @cid, @on, @sn, @ti, @su, @lv, @cu, @de, @co, @au, @se, @pr, @bi, @ms, @tf, @lc, @ll, @lct, @llt, @st, @code)`);
       const id = r.recordset?.[0]?.id;
       await audit(pool, actorOf(owner), "room.created", "room", id, { scope, title: room.title, price: room.price });
       return roomView(await roomRow(pool, id), { host: true });
@@ -146,8 +152,9 @@ async function updateRoom(pool, owner, id, body, settings) {
     .input("cu", sql.NVarChar(40), room.curriculum || null).input("de", sql.NVarChar(3000), room.description || null).input("co", sql.NVarChar(16), room.color)
     .input("au", sql.NVarChar(sql.MAX), JSON.stringify(room.audience)).input("se", sql.NVarChar(2000), JSON.stringify(room.settings)).input("ch", sql.NVarChar(1000), JSON.stringify(cohosts))
     .input("pr", sql.Decimal(10, 2), room.price).input("bi", sql.NVarChar(10), room.billing).input("ms", sql.Int, room.maxSeats).input("tf", sql.Bit, room.trialFree ? 1 : 0)
+    .input("lc", sql.Int, room.lms.courseId).input("ll", sql.Int, room.lms.lessonId).input("lct", sql.NVarChar(200), room.lms.courseTitle || null).input("llt", sql.NVarChar(200), room.lms.lessonTitle || null)
     .query(`UPDATE live_rooms SET title = @ti, subject = @su, level = @lv, curriculum = @cu, description = @de, color = @co, audience_json = @au, settings_json = @se, cohosts_json = @ch,
-            price = @pr, billing = @bi, max_seats = @ms, trial_free = @tf, updated_at = SYSUTCDATETIME() WHERE id = @id`);
+            price = @pr, billing = @bi, max_seats = @ms, trial_free = @tf, lms_course_id = @lc, lms_lesson_id = @ll, lms_course_title = @lct, lms_lesson_title = @llt, updated_at = SYSUTCDATETIME() WHERE id = @id`);
   await audit(pool, actorOf(owner), "room.updated", "room", cur.id, { title: room.title, price: room.price, billing: room.billing });
   return roomView(await roomRow(pool, cur.id), { host: true });
 }
@@ -164,7 +171,7 @@ async function deleteRoom(pool, owner, id) {
   const paid = await pool.request().input("id", sql.Int, cur.id).query(`SELECT COUNT(1) AS n FROM live_orders WHERE room_id = @id AND status = 'paid'`);
   if ((paid.recordset?.[0]?.n || 0) > 0) throw err(409, "Learners have paid for this class, so it cannot be deleted. Close it instead.");
   await pool.request().input("id", sql.Int, cur.id).query(`DELETE FROM live_notes WHERE room_id = @id; DELETE FROM live_attendance WHERE room_id = @id; DELETE FROM live_access WHERE room_id = @id;
-    DELETE FROM live_sessions WHERE room_id = @id; DELETE FROM live_rooms WHERE id = @id`);
+    DELETE FROM live_removals WHERE room_id = @id; DELETE FROM live_sessions WHERE room_id = @id; DELETE FROM live_rooms WHERE id = @id`);
   await audit(pool, actorOf(owner), "room.deleted", "room", cur.id, cur.title);
 }
 const actorOf = (o) => (o ? (o.kind === "teacher" ? `teacher:${o.tenant}:${o.id}` : o.kind === "contributor" ? `contributor:${o.id}` : String(o)) : "system");
@@ -662,12 +669,12 @@ async function heartbeat(pool, { session, memberKey, name, role }, now = new Dat
         .input("ro", sql.NVarChar(10), role || "member").input("now", sql.DateTime2, now)
         .query(`INSERT INTO live_attendance (session_id, room_id, member_key, member_name, role, first_join, last_seen) VALUES (@s, @r, @m, @n, @ro, @now, @now)`);
     } catch (e) { if (!/UX_live_attendance|duplicate key/i.test(e.message || "")) throw e; }
-    return { seconds: 0, firstTime: true };
+    return { seconds: 0, credited: 0, firstTime: true };
   }
   const add = R.heartbeatSeconds(row.last_seen, now);
   await pool.request().input("id", sql.Int, row.id).input("a", sql.Int, add).input("j", sql.Int, add === 0 ? 1 : 0).input("now", sql.DateTime2, now)
     .query(`UPDATE live_attendance SET seconds = seconds + @a, joins = joins + @j, last_seen = @now WHERE id = @id`);
-  return { seconds: (row.seconds || 0) + add, firstTime: false };
+  return { seconds: (row.seconds || 0) + add, credited: add, firstTime: false };
 }
 async function wasInSession(pool, sessionId, memberKey) {
   const r = await pool.request().input("s", sql.Int, sessionId).input("m", sql.NVarChar(80), memberKey).query(`SELECT TOP 1 id FROM live_attendance WHERE session_id = @s AND member_key = @m`);
@@ -683,6 +690,36 @@ async function attendance(pool, sessionId) {
   const sum = R.attendanceSummary(r.recordset || [], s.duration_min);
   return { session: sessionView(s), ...sum, rows: sum.rows.map((x) => ({ ...x, firstJoin: iso(x.firstJoin), lastSeen: iso(x.lastSeen) })) };
 }
+/* ---------------- suspensions (teacher removed a student from this lesson) ---------------- */
+async function suspendMember(pool, { sessionId, roomId, memberKey, memberName = null, reason = null, by = null }) {
+  await pool.request().input("s", sql.Int, sessionId).input("r", sql.Int, roomId).input("m", sql.NVarChar(80), memberKey)
+    .input("n", sql.NVarChar(120), memberName || null).input("re", sql.NVarChar(300), reason || "Removed by the teacher").input("by", sql.NVarChar(120), by || null)
+    .query(`IF EXISTS (SELECT 1 FROM live_removals WHERE session_id = @s AND member_key = @m)
+              UPDATE live_removals SET member_name = COALESCE(@n, member_name), reason = @re, removed_by = @by, created_at = SYSUTCDATETIME() WHERE session_id = @s AND member_key = @m
+            ELSE
+              INSERT INTO live_removals (session_id, room_id, member_key, member_name, reason, removed_by) VALUES (@s, @r, @m, @n, @re, @by)`);
+  return removalFor(pool, sessionId, memberKey);
+}
+async function removalFor(pool, sessionId, memberKey) {
+  try {
+    const r = await pool.request().input("s", sql.Int, sessionId).input("m", sql.NVarChar(80), memberKey)
+      .query(`SELECT TOP 1 session_id, room_id, member_key, member_name, reason, removed_by, created_at FROM live_removals WHERE session_id = @s AND member_key = @m`);
+    const row = r.recordset?.[0];
+    return row ? { sessionId: row.session_id, roomId: row.room_id, memberKey: row.member_key, name: row.member_name || "", reason: row.reason || "", by: row.removed_by || "", at: iso(row.created_at) } : null;
+  } catch { return null; }
+}
+async function listRemovals(pool, sessionId) {
+  try {
+    const r = await pool.request().input("s", sql.Int, sessionId)
+      .query(`SELECT member_key, member_name, reason, removed_by, created_at FROM live_removals WHERE session_id = @s ORDER BY id DESC`);
+    return (r.recordset || []).map((x) => ({ memberKey: x.member_key, name: x.member_name || x.member_key, reason: x.reason || "", by: x.removed_by || "", at: iso(x.created_at) }));
+  } catch { return []; }
+}
+async function clearRemoval(pool, sessionId, memberKey) {
+  await pool.request().input("s", sql.Int, sessionId).input("m", sql.NVarChar(80), memberKey)
+    .query(`DELETE FROM live_removals WHERE session_id = @s AND member_key = @m`);
+}
+
 async function roomMembers(pool, roomId, now = new Date()) {
   const r = await pool.request().input("r", sql.Int, roomId).query(`SELECT member_key, member_name, member_phone, source, session_id, expires_at, status, created_at FROM live_access WHERE room_id = @r ORDER BY id DESC`);
   return (r.recordset || []).map((a) => ({ memberKey: a.member_key, name: a.member_name || "", phone: a.member_phone ? `${String(a.member_phone).slice(0, 6)}***${String(a.member_phone).slice(-2)}` : "",
@@ -905,7 +942,7 @@ module.exports = {
   learnerView, learnerById, signupLearner, loginLearner, updateLearner,
   catalog, publicRoom, accessRows, memberState, grantAccess, enrolFree, leaveClass, claimTrial,
   startOrder, orderById, completePayment, handleStkCallback, orderStatus, memberOrders, myPublicClasses, schoolRoomsForStudent,
-  heartbeat, wasInSession, updatePeak, attendance, roomMembers, memberKeysOfRoom, rateRoom, earnings, schoolOverview,
+  heartbeat, wasInSession, updatePeak, attendance, suspendMember, removalFor, listRemovals, clearRemoval, roomMembers, memberKeysOfRoom, rateRoom, earnings, schoolOverview,
   deskOverview, deskRooms, suspendRoom, deskOrders, confirmOrder, refundOrder, payoutPreview, runPayouts, listPayouts, markPayoutPaid, cancelPayout, auditLog,
   claimReminders, RECEIPT_RE,
 };

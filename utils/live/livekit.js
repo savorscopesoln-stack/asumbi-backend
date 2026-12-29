@@ -32,6 +32,7 @@ const isConfigured = (env) => config(env).configured;
 const SOURCES_HOST = ["camera", "microphone", "screen_share", "screen_share_audio"];
 const SOURCES_SPEAKER = ["camera", "microphone"];
 const SOURCES_SPEAKER_AUDIO = ["microphone"];
+const SOURCES_CAMERA = ["camera"];
 
 function accessToken({ identity, name, room, metadata, canPublish = false, sources = [], canPublishData = true, roomAdmin = false, hidden = false, ttlSec = 6 * 3600 }, env) {
   const c = config(env);
@@ -90,4 +91,4 @@ async function muteAll(room, hostIdentities = [], o) {
 }
 
 module.exports = { config, isConfigured, accessToken, adminToken, roomService, listParticipants, removeParticipant, mutePublishedTrack, setPermission, deleteRoom, muteAll,
-  SOURCES_HOST, SOURCES_SPEAKER, SOURCES_SPEAKER_AUDIO };
+  SOURCES_HOST, SOURCES_SPEAKER, SOURCES_SPEAKER_AUDIO, SOURCES_CAMERA };

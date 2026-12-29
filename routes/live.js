@@ -67,6 +67,7 @@ function createLiveRouter(deps = {}) {
   const institutionOf = deps.institutionOf || (async (pool) => require("../utils/reportExport").getInstitutionHeader(pool));
   const notify = deps.notify || require("../utils/notify");
   const lk = deps.livekit || LK;
+  const lmsProgress = deps.lmsProgress || require("../utils/lmsProgress");
   const env = deps.env || process.env;
   const appUrl = () => String(env.FRONTEND_URL || env.APP_URL || "https://www.doravocore.co.ke").replace(/\/+$/, "");
   const router = express.Router();
@@ -78,7 +79,7 @@ function createLiveRouter(deps = {}) {
     try { await fn(req, res, next); } catch (e) {
       const st = e && e.status >= 400 && e.status < 600 ? e.status : (e && e.code === "LIMIT_FILE_SIZE" ? 413 : 500);
       if (st === 500) console.error("[live]", req.method, req.originalUrl, e);
-      if (!res.headersSent) res.status(st).json({ message: st === 500 ? "Something went wrong in Live Classes. Try again." : (e.code === "LIMIT_FILE_SIZE" ? "A note can be at most 15 MB." : e.message), ...(e.problems ? { problems: e.problems } : {}) });
+      if (!res.headersSent) res.status(st).json({ message: st === 500 ? "Something went wrong in Live Classes. Try again." : (e.code && e.code !== "LIMIT_FILE_SIZE" && ["LESSON_SUSPENDED"].includes(e.code) ? e.message : e.code === "LIMIT_FILE_SIZE" ? "A note can be at most 15 MB." : e.message), ...(e.code && e.code !== "LIMIT_FILE_SIZE" ? { code: e.code } : {}), ...(e.problems ? { problems: e.problems } : {}) });
     }
   };
   const settingsOf = (pool) => S.getSettings(pool);
@@ -158,6 +159,29 @@ function createLiveRouter(deps = {}) {
   });
   const hostOf = (who) => ({ kind: who.kind === "contributor" ? "contributor" : "teacher", tenant: who.tenant, id: who.id, name: who.name, schoolName: who.schoolName || "",
     contributorId: who.contributorId || null, contributorStatus: who.contributorStatus || null });
+  /* A school classroom may link to an LMS course/lesson the teacher is staff on (in the school's
+     own LMS database). Titles are always taken from the LMS, never trusted from the client. */
+  async function validateLmsLink(req, body) {
+    const { room, problems } = R.cleanRoom(body, { scope: "school", settings: await settingsOf(req.lpool) });
+    if (problems.length && problems.some((p) => /LMS/.test(p))) throw R.err(400, problems.find((p) => /LMS/.test(p)));
+    const lms = room.lms;
+    if (!lms.courseId) return;
+    if (!req.pool) throw R.err(400, "The linked LMS course was not found for your school.");
+    const t = R.tenantKey(req.who.tenant);
+    const staff = await req.pool.request().input("c", sql.Int, lms.courseId).input("s", sql.NVarChar(20), "Teachers").input("u", sql.Int, req.who.id)
+      .query(`SELECT TOP 1 c.title AS course_title FROM lms_courses c JOIN lms_course_staff st ON st.course_id = c.id
+              WHERE c.id = @c AND c.deleted_at IS NULL AND st.user_source = @s AND st.user_id = @u AND st.is_active = 1`);
+    const course = staff.recordset?.[0];
+    if (!course) throw R.err(400, "That LMS course is not one you teach. Choose a course from your LMS list.");
+    body.lms = { courseId: lms.courseId, lessonId: lms.lessonId, courseTitle: course.course_title, lessonTitle: "" };
+    if (lms.lessonId) {
+      const les = await req.pool.request().input("c", sql.Int, lms.courseId).input("l", sql.Int, lms.lessonId)
+        .query(`SELECT TOP 1 title FROM lms_lessons WHERE id = @l AND course_id = @c AND deleted_at IS NULL`);
+      if (!les.recordset?.[0]) throw R.err(400, "That LMS lesson does not belong to the chosen course.");
+      body.lms.lessonTitle = les.recordset[0].title;
+    }
+    void t;
+  }
   // school rooms need the module; public rooms do not
   const roomGate = async (req, room) => {
     if (room.scope !== "school") return;
@@ -312,7 +336,7 @@ function createLiveRouter(deps = {}) {
   router.get("/teach/rooms", host, wrap(async (req, res) => res.json({ rooms: await S.hostRooms(req.lpool, hostOf(req.who)) })));
   router.post("/teach/rooms", host, json, wrap(async (req, res) => {
     const body = req.body || {};
-    if (body.scope !== "public") { if (req.who.kind !== "teacher") throw R.err(403, "Only a school teacher can create a school classroom."); if (!(await moduleActive(req.pool, req.who.tenant))) throw R.err(403, "Live Classes is not part of your school's plan."); }
+    if (body.scope !== "public") { if (req.who.kind !== "teacher") throw R.err(403, "Only a school teacher can create a school classroom."); if (!(await moduleActive(req.pool, req.who.tenant))) throw R.err(403, "Live Classes is not part of your school's plan."); await validateLmsLink(req, body); }
     res.status(201).json({ room: await S.createRoom(req.lpool, hostOf(req.who), body, await settingsOf(req.lpool)) });
   }));
   router.get("/teach/rooms/:id", host, wrap(async (req, res) => {
@@ -389,6 +413,21 @@ function createLiveRouter(deps = {}) {
       if (ids.length) { try { const rq = pool.request(); ids.forEach((id, i) => rq.input(`i${i}`, sql.Int, id)); out.picked = ((await rq.query(`SELECT id, name, username, studentClass FROM Students WHERE id IN (${ids.map((_, i) => `@i${i}`).join(",")})`)).recordset || []).map((s) => ({ id: s.id, name: s.name, adm: s.username || "", className: s.studentClass || "" })); } catch { out.picked = []; } }
     }
     try { out.teachers = ((await pool.request().query(`SELECT TOP 500 id, name FROM Teachers ORDER BY name`)).recordset || []).filter((t) => t.id !== req.who.id).map((t) => ({ id: t.id, name: t.name })); } catch { /* optional */ }
+    // LMS courses this teacher is staff on (for linking the classroom), and the lessons of one course
+    try {
+      out.lmsCourses = ((await pool.request().input("u", sql.Int, req.who.id).query(`SELECT TOP 100 c.id, c.code, c.title, c.status FROM lms_courses c JOIN lms_course_staff st ON st.course_id = c.id
+        WHERE st.user_source = 'Teachers' AND st.user_id = @u AND st.is_active = 1 AND c.deleted_at IS NULL ORDER BY c.title`)).recordset || [])
+        .map((c) => ({ id: c.id, code: c.code || "", title: c.title || "", status: c.status || "" }));
+    } catch { /* LMS not set up for this school: no courses to link */ }
+    const lmsCourseId = toId(req.query.courseId);
+    if (lmsCourseId) {
+      try {
+        const staffed = out.lmsCourses.some((c) => c.id === lmsCourseId) || ((await pool.request().input("c", sql.Int, lmsCourseId).input("u", sql.Int, req.who.id)
+          .query(`SELECT TOP 1 id FROM lms_course_staff WHERE course_id = @c AND user_source = 'Teachers' AND user_id = @u AND is_active = 1`)).recordset || []).length > 0;
+        if (staffed) out.lmsLessons = ((await pool.request().input("c", sql.Int, lmsCourseId).query(`SELECT TOP 300 id, title FROM lms_lessons WHERE course_id = @c AND deleted_at IS NULL ORDER BY sort_order, id`)).recordset || [])
+          .map((l) => ({ id: l.id, title: l.title || "" }));
+      } catch { /* optional */ }
+    }
     res.json(out);
   }));
 
@@ -408,6 +447,10 @@ function createLiveRouter(deps = {}) {
     if (!room) throw R.err(404, "Lesson not found.");
     const role = await roleFor(req, room, s);
     if (!role) throw R.err(403, room.scope === "public" ? "Enrol in this class first." : "This lesson is not for your class.");
+    if (role !== "host") {
+      const removal = await S.removalFor(req.lpool, s.id, identityOf(req.who, role));
+      if (removal) throw R.err(403, "You have been suspended from this lesson by your teacher. You cannot rejoin it.", { code: "LESSON_SUSPENDED", reason: removal.reason || "" });
+    }
     await roomGate(req, room);
     return { s, room, role };
   }
@@ -417,24 +460,36 @@ function createLiveRouter(deps = {}) {
     const identity = identityOf(req.who, role);
     const alreadyIn = role !== "host" && s.locked ? await S.wasInSession(req.lpool, s.id, identity) : false;
     const d = R.joinDecision({ room, session: s, role, settings, alreadyIn });
+    const selfCamera = R.studentsMaySelfCamera(room, role);
     const out = { session: S.sessionView(s), room: S.roomView(room, { host: role === "host" }), role, me: { identity, name: req.who.name, kind: req.who.kind },
+      media: { camera: role === "host" || selfCamera, microphone: role === "host" },
       notes: await S.listNotes(req.lpool, room.id), videoReady: lk.isConfigured(env), canJoin: d.ok, waiting: !!d.waiting, reason: d.ok ? "" : d.reason };
     if (d.ok && s.status === "live" && lk.isConfigured(env)) {
       const isHost = role === "host";
       out.livekit = {
         url: lk.config(env).url,
         token: lk.accessToken({ identity, name: req.who.name, room: R.livekitRoomName(s.id, env.LIVEKIT_API_SECRET), metadata: { role, kind: req.who.kind },
-          canPublish: isHost, sources: isHost ? lk.SOURCES_HOST : [], canPublishData: role !== "observer", roomAdmin: isHost, ttlSec: (s.duration_min + 180) * 60 }, env),
+          canPublish: isHost || selfCamera, sources: isHost ? lk.SOURCES_HOST : selfCamera ? lk.SOURCES_CAMERA : [], canPublishData: role !== "observer", roomAdmin: isHost, ttlSec: (s.duration_min + 180) * 60 }, env),
       };
     }
     res.json(out);
   }));
   router.post("/room/:id/heartbeat", anyone, json, wrap(async (req, res) => {
-    const { s, role } = await loadLesson(req);
+    const { s, room, role } = await loadLesson(req);
     if (s.status !== "live") return res.json({ ok: false, status: s.status });
     const identity = identityOf(req.who, role);
     const r = await S.heartbeat(req.lpool, { session: s, memberKey: identity, name: req.who.name, role });
     if (role === "host" && Number.isInteger(req.body && req.body.count)) await S.updatePeak(req.lpool, s.id, Math.max(0, Math.min(5000, req.body.count)));
+    // LMS link: a school student's time in a lesson linked to an LMS lesson counts toward that
+    // lesson's progress (only for students actively enrolled in the course; server-credited seconds).
+    const lms = room.lms || {};
+    if (role === "member" && req.who.kind === "student" && lms.courseId && lms.lessonId && req.pool && (r.firstTime || (r.credited || 0) > 0)) {
+      try {
+        const enr = await req.pool.request().input("c", sql.Int, lms.courseId).input("s", sql.Int, req.who.id)
+          .query(`SELECT TOP 1 status FROM lms_course_enrolments WHERE course_id = @c AND student_id = @s AND status = 'active'`);
+        if (enr.recordset?.length) await lmsProgress.recordView(req.pool, lms.courseId, lms.lessonId, req.who.id, { seconds: Math.min(r.credited || 0, 600) }, req.who.tenant);
+      } catch (e) { console.warn("[live] LMS progress credit failed:", e.message); }
+    }
     res.json({ ok: true, status: s.status, locked: !!s.locked, seconds: r.seconds });
   }));
   router.post("/room/:id/moderate", anyone, json, wrap(async (req, res) => {
@@ -446,14 +501,27 @@ function createLiveRouter(deps = {}) {
     const identity = R.str(b.identity, 90);
     if (b.action !== "muteAll" && !R.parseKey(identity)) throw R.err(400, "Choose a participant.");
     const o = { env };
-    if (b.action === "allowSpeak") await lk.setPermission(lkRoom, identity, { canPublish: true, sources: room.settings.studentCams ? lk.SOURCES_SPEAKER : lk.SOURCES_SPEAKER_AUDIO }, o);
-    else if (b.action === "revokeSpeak") await lk.setPermission(lkRoom, identity, { canPublish: false }, o);
+    const cams = !!room.settings.studentCams;
+    if (b.action === "allowSpeak") await lk.setPermission(lkRoom, identity, { canPublish: true, sources: R.mediaSources(room, { mic: true, cam: cams }) }, o);
+    else if (b.action === "revokeSpeak") await lk.setPermission(lkRoom, identity, { canPublish: cams, sources: R.mediaSources(room, { mic: false, cam: cams }) }, o);
+    else if (b.action === "allowCamera") await lk.setPermission(lkRoom, identity, { canPublish: true, sources: R.mediaSources(room, { mic: !!b.withMic, cam: true }) }, o);
+    else if (b.action === "revokeCamera") await lk.setPermission(lkRoom, identity, { canPublish: !!b.withMic, sources: R.mediaSources(room, { mic: !!b.withMic, cam: false }) }, o);
     else if (b.action === "mute") { if (!b.trackSid) throw R.err(400, "Which microphone?"); await lk.mutePublishedTrack(lkRoom, identity, R.str(b.trackSid, 60), true, o); }
-    else if (b.action === "remove") await lk.removeParticipant(lkRoom, identity, o);
+    else if (b.action === "remove") {
+      // record the suspension first, so the student cannot slip back in while being removed
+      await S.suspendMember(req.lpool, { sessionId: s.id, roomId: room.id, memberKey: identity, memberName: R.str(b.name, 120) || null, reason: R.str(b.reason, 300) || "Removed by the teacher", by: identityOf(req.who, "host") });
+      await lk.removeParticipant(lkRoom, identity, o);
+    }
+    else if (b.action === "restore") { await S.clearRemoval(req.lpool, s.id, identity); await S.audit(req.lpool, identityOf(req.who, "host"), "room.restore", "session", s.id, identity); return res.json({ ok: true, restored: true }); }
     else if (b.action === "muteAll") return res.json({ ok: true, muted: await lk.muteAll(lkRoom, [identityOf(req.who, "host")], o) });
     else throw R.err(400, "Unknown action.");
     await S.audit(req.lpool, identityOf(req.who, "host"), `room.${b.action}`, "session", s.id, identity);
-    res.json({ ok: true });
+    res.json({ ok: true, suspended: b.action === "remove" });
+  }));
+  router.get("/room/:id/suspended", anyone, wrap(async (req, res) => {
+    const { s, role } = await loadLesson(req);
+    if (role !== "host") throw R.err(403, "Only the teacher can see this list.");
+    res.json({ suspended: await S.listRemovals(req.lpool, s.id) });
   }));
   router.get("/room/:id/recap", anyone, wrap(async (req, res) => {
     const { s, room, role } = await loadLesson(req);

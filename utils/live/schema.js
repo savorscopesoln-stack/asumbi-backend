@@ -39,6 +39,10 @@ const STATEMENTS = [
      billing NVARCHAR(10) NOT NULL DEFAULT 'once',
      max_seats INT NOT NULL DEFAULT 100,
      trial_free BIT NOT NULL DEFAULT 0,
+     lms_course_id INT NULL,
+     lms_lesson_id INT NULL,
+     lms_course_title NVARCHAR(200) NULL,
+     lms_lesson_title NVARCHAR(200) NULL,
      status NVARCHAR(12) NOT NULL DEFAULT 'draft',
      status_note NVARCHAR(500) NULL,
      code NVARCHAR(12) NOT NULL,
@@ -53,6 +57,17 @@ const STATEMENTS = [
    CREATE INDEX IX_live_rooms_tenant ON live_rooms (tenant, scope, status)`,
   `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='IX_live_rooms_contributor' AND object_id=OBJECT_ID('live_rooms'))
    CREATE INDEX IX_live_rooms_contributor ON live_rooms (contributor_id, status)`,
+  // Live Classes upgrade: the optional LMS link (course/lesson ids in the school's own LMS database)
+  `IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('live_rooms') AND name = 'lms_course_id')
+   ALTER TABLE live_rooms ADD lms_course_id INT NULL`,
+  `IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('live_rooms') AND name = 'lms_lesson_id')
+   ALTER TABLE live_rooms ADD lms_lesson_id INT NULL`,
+  `IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('live_rooms') AND name = 'lms_course_title')
+   ALTER TABLE live_rooms ADD lms_course_title NVARCHAR(200) NULL`,
+  `IF NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('live_rooms') AND name = 'lms_lesson_title')
+   ALTER TABLE live_rooms ADD lms_lesson_title NVARCHAR(200) NULL`,
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='IX_live_rooms_lms' AND object_id=OBJECT_ID('live_rooms'))
+   CREATE INDEX IX_live_rooms_lms ON live_rooms (lms_course_id, lms_lesson_id)`,
 
   `IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='live_sessions' AND xtype='U')
    CREATE TABLE live_sessions (
@@ -236,6 +251,22 @@ const STATEMENTS = [
    )`,
   `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='IX_live_notices_member' AND object_id=OBJECT_ID('live_notices'))
    CREATE INDEX IX_live_notices_member ON live_notices (member_key, id)`,
+
+  // Students the teacher removed from a lesson: suspended from THAT lesson (they cannot rejoin it),
+  // shown the suspension screen, until the teacher allows them back.
+  `IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='live_removals' AND xtype='U')
+   CREATE TABLE live_removals (
+     id INT IDENTITY(1,1) PRIMARY KEY,
+     session_id INT NOT NULL,
+     room_id INT NOT NULL,
+     member_key NVARCHAR(80) NOT NULL,
+     member_name NVARCHAR(120) NULL,
+     reason NVARCHAR(300) NULL,
+     removed_by NVARCHAR(120) NULL,
+     created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+   )`,
+  `IF NOT EXISTS (SELECT * FROM sys.indexes WHERE object_id = OBJECT_ID(QUOTENAME(OBJECT_NAME(object_id))) AND name='UX_live_removals' AND object_id=OBJECT_ID('live_removals'))
+   CREATE UNIQUE INDEX UX_live_removals ON live_removals (session_id, member_key)`,
 
   `IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='live_audit' AND xtype='U')
    CREATE TABLE live_audit (
