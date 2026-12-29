@@ -515,6 +515,8 @@ require("./utils/lmsNotifications").register(); // LMS in-app notices (L4.4b): l
 app.use("/api/tenant", require("./routes/tenantLicense")); // trial countdown (read-only; protects internally)
 app.use("/api/billing", require("./routes/billing")()); // update 68: the school's own Subscription & payments (protects internally; always open, even when paused)
 app.use("/api/finance", financeRoutes); // already protects internally (protect + financeOnly — strict, no admin bypass, see middleware/financeAuth.js)
+app.use("/api/link-audit", require("./routes/linkAudit")); // public click/page-view beacon for the Finance link audit (best-effort, rate-limited)
+app.use("/api/referrals", require("./routes/referrals")); // referral codes: public resolve + a school's own code/stats
 app.use("/api/ai-marking-analytics", moduleGate("exams", { flag: "exams_ai" }), require("./routes/aiMarkingAnalytics")); // Phase 10, read-only; protects internally (protect + exact role check)
 app.use("/api/wallet", moduleGate("exams"), walletRoutes); // already protects internally (protect + requirePage("Wallet"))
 // Deliberately a distinct base path, not "/api/main-exams/student" — the

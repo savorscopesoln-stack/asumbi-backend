@@ -87,16 +87,54 @@ function createDocShopRouter(deps = {}) {
   router.post("/public/signup", express.json({ limit: "32kb" }), limiter(8, 15 * 60000), wrap(async (req, res) => {
     const store = await getStore();
     const c = await S.signup(store, req.body || {});
+    /* Finance link audit + referral sign-up (best-effort, server-recorded). */
+    try {
+      const b = req.body || {};
+      const audit = {
+        visitorId: b.visitorId, sessionId: b.sessionId, path: "/schemes",
+        attribution: b.attribution || undefined,
+        username: c.phone, name: c.name, role: "teacher", source: "doc_shop_customers",
+        actorKey: `customer:${c.id}`, detail: { via: "signup" },
+      };
+      require("../utils/linkAudit").recordLinkAuditHome({ ...audit, eventType: "login.success" }, req, { server: true }).catch(() => {});
+      const code = b.refCode || b.ref || (b.attribution && b.attribution.refCode);
+      if (code) require("../utils/referrals").attributeHome({
+        code, visitorId: b.visitorId, referredType: "teacher", referredKey: `customer:${c.id}`,
+        referredLabel: c.name, guardContact: c.phone,
+      }).catch(() => {});
+    } catch { /* audit/referrals are best-effort */ }
     res.status(201).json({ token: signCustomer(c), customer: R.customerView(c) });
   }));
   router.post("/public/login", express.json({ limit: "16kb" }), limiter(20, 15 * 60000), wrap(async (req, res) => {
     const store = await getStore();
     const c = await S.login(store, (req.body || {}).phone, (req.body || {}).password);
+    try {
+      const b = req.body || {};
+      require("../utils/linkAudit").recordLinkAuditHome({
+        eventType: "login.success",
+        visitorId: b.visitorId, sessionId: b.sessionId, path: "/schemes",
+        attribution: b.attribution || undefined,
+        username: c.phone, name: c.name, role: "teacher", source: "doc_shop_customers",
+        actorKey: `customer:${c.id}`, detail: { via: "login" },
+      }, req, { server: true }).catch(() => {});
+    } catch { /* audit is best-effort */ }
     res.json({ token: signCustomer(c), customer: R.customerView(c) });
   }));
 
   /* =================== CUSTOMER =================== */
   router.get("/app/me", customer, wrap(async (req, res) => res.json({ customer: R.customerView(req.customer) })));
+  /* Own referral code + stats (Account > Refer a teacher). */
+  router.get("/app/me/referral", customer, wrap(async (req, res) => {
+    const REF = require("../utils/referrals");
+    const { myReferrals } = require("../controllers/referralsFinance.controller");
+    const pool = await REF.homePool();
+    const data = await myReferrals(pool, {
+      ownerType: "teacher", ownerId: String(req.customer.id),
+      ownerLabel: req.customer.name || "", ownerContact: req.customer.phone || "",
+    });
+    if (!data) return res.status(500).json({ message: "Could not load your referral code." });
+    res.json(data);
+  }));
   router.put("/app/me", customer, json, wrap(async (req, res) => res.json({ customer: await S.updateProfile(req.store, req.customer.id, req.body || {}) })));
   router.post("/app/me/password", customer, json, wrap(async (req, res) => res.json(await S.changePassword(req.store, req.customer.id, req.body || {}))));
   router.get("/app/library", customer, wrap(async (req, res) => res.json({ designs: S.library(req.query.type || req.customer.school_type) })));

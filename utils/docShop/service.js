@@ -590,6 +590,19 @@ async function completePayment(store, orderId, { receipt, amount, paidAt, confir
     await store.audit(confirmedBy || "mpesa", "order.refund_due", "order", o.id, { doc: o.doc_id, amount: paid });
   }
   await store.audit(confirmedBy || "mpesa", "order.paid", "order", o.id, { receipt, amount: paid, doc: o.doc_id, ...(ids.length > 1 || credits ? { docs: ids, unlocked, credits } : {}) });
+  /* Referral conversion (best-effort): the referred teacher's first PAID document
+     earns the referrer a pending reward. Deduped in utils/referrals, and only
+     when this teacher actually arrived with a referral code at sign-up. */
+  if (paid > 0) {
+    try {
+      const cust = await store.customerById(o.customer_id);
+      await require("../referrals").attributeConversionHome({
+        referredType: "teacher", referredKey: `customer:${o.customer_id}`,
+        referredLabel: cust ? cust.name : "", guardContact: cust ? cust.phone : "",
+        detail: { via: "first_paid_doc", orderId: o.id, amount: paid },
+      });
+    } catch { /* referrals are best-effort */ }
+  }
   return { ok: true, already: false, orderId: o.id };
 }
 async function handleStkCallback(store, parsed, wallet = null) {

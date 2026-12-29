@@ -116,6 +116,18 @@ function createSignupRouter(deps = {}) {
     let cb; try { cb = callbackUrl(); } catch { cb = ""; }
     const configured = mpesa.isConfigured ? mpesa.isConfigured("market") : true;
     const out = await S.startSignup(await getStore(), req.body, ctx, { stkPush: configured ? (t, p) => mpesa.stkPush(t, p) : null, callbackUrl: cb });
+    /* Referral sign-up event (best-effort): remembered so the payment hook can
+       credit the referrer when this school pays, and Finance can count it. */
+    try {
+      const b = req.body || {};
+      const code = b.refCode || b.ref || (b.attribution && b.attribution.refCode);
+      if (code && out && out.key) {
+        require("../utils/referrals").attributeHome({
+          code, visitorId: b.visitorId, referredType: "school", referredKey: `school:${out.key}`,
+          referredLabel: b.schoolName || b.name, guardContact: b.phone,
+        }).catch(() => {});
+      }
+    } catch { /* referrals are best-effort */ }
     res.status(201).json(out);
   }));
   router.get("/order/:token", limiter(120, 60000), wrap(async (req, res) => {

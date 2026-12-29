@@ -3288,6 +3288,15 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       )
     `);
 
+    /* ---------------- doravo_link_audit ----------------
+       Platform-wide "who clicked the Doravo link / who logged in" trail,
+       read by the Finance desk (GET /finance/link-audit). The live rows
+       are written to the Finance HOME tenant only (utils/linkAudit.js),
+       but the table is created in every tenant so any deployment has it.
+       Paths are generalised (no shared-link secrets), visitor ids are
+       first-party random ids, and login events are server-written. */
+    await pool.request().query(require("./linkAudit").SCHEMA_SQL);
+
     /* ---------------- finance_invoices ----------------
        Invoices Doravo Finance raises against an institution for a
        purchase of examination credits. One invoice = one credit

@@ -18,6 +18,7 @@ const { signSession } = require("../utils/sessionToken");
 const AK = require("../utils/appKey");
 const { buildLogin } = require("../utils/loginSession");
 const { ensureTable } = require("./passkey");
+const LA = require("../utils/linkAudit"); // Finance link-click + login audit (best-effort)
 
 const router = express.Router();
 const SECRET = () => process.env.JWT_SECRET || "doravo_core_secret";
@@ -112,6 +113,19 @@ router.post("/login/verify", guard, async (req, res) => {
     if (!table) return fail(401, "Account not found.");
     const ur = await pool.request().input("id", sql.Int, row.accountId).query(`SELECT * FROM ${table} WHERE id=@id`);
     const out = await buildLogin({ tenant, source: row.source, user: ur.recordset[0] });
+    try {
+      const u = (out.body && out.body.user) || {};
+      const b = req.body || {};
+      const acc = ur.recordset[0] || {};
+      LA.recordLinkAuditHome({
+        eventType: out.status === 200 ? "login.success" : out.status === 401 ? "login.failed" : "login.denied",
+        visitorId: b.visitorId, sessionId: b.sessionId, path: "/login",
+        attribution: b.attribution || undefined,
+        username: u.username || acc.username, name: u.name || acc.name, role: u.role,
+        source: row.source, tenant, actorKey: `${row.source}:${u.id || row.accountId}`,
+        detail: { via: "app_key" },
+      }, req, { server: true }).catch(() => {});
+    } catch { /* audit is best-effort */ }
     if (out.status === 200) {
       await pool.request().input("id", sql.Int, row.id).query("UPDATE UserPasskeys SET lastUsedAt=GETDATE() WHERE id=@id");
     }

@@ -7,6 +7,7 @@ const { protect, requirePage } = require("../middleware/authMiddleware");
 const { verifyToken } = require("../utils/totp");
 const FA = require("../utils/financeAccount");
 const LL = require("../utils/loginLookup");
+const LA = require("../utils/linkAudit"); // Finance desk link-click + login audit (best-effort, never blocks a sign-in)
 const { signSession, pwvOf, isLongSessionRole, LONG_TTL_S, requireRecentAuth } = require("../utils/sessionToken");
 
 // Password every admin-reset account is set back to. Kept as one named
@@ -64,6 +65,7 @@ const loginGuard = (req, res, next) => {
     const unblockAt = Math.max(ipBlocked ? retryAt(ipFails, LOGIN_MAX_PER_IP) : 0, userBlocked ? retryAt(userFails, LOGIN_MAX_PER_USER) : 0);
     const retryAfter = Math.max(1, Math.ceil((unblockAt - now) / 1000));
     if (typeof res.setHeader === "function") res.setHeader("Retry-After", String(retryAfter));
+    auditLogin(req, "denied", { username: user || undefined, detail: { reason: "rate_limited" } });
     return res.status(429).json({ message: "Too many failed sign-in attempts. Please wait 10 minutes and try again, or ask an administrator to reset your password." });
   }
   res.on("finish", () => {
@@ -78,6 +80,36 @@ const loginGuard = (req, res, next) => {
   next();
 };
 router._loginFails = loginFails; // tests only
+
+/* Finance link audit: record each sign-in outcome server-side so the stats cannot be spoofed
+   by the client. The browser adds { visitorId, sessionId, path, attribution } to the login body;
+   we keep only ids/paths (paths are generalised again in utils/linkAudit.js). Failures are checked
+   once per sign-in outcome — the in-memory loginGuard outcome handler already reads status 401. */
+function auditLogin(req, outcome, extra = {}) {
+  try {
+    const b = req.body || {};
+    const attr = b.attribution && typeof b.attribution === "object" ? b.attribution : {};
+    const ev = LA.normaliseEvent({
+      eventType: `login.${outcome}`,
+      visitorId: b.visitorId || b.visitor_id || attr.visitorId,
+      sessionId: b.sessionId || b.session_id || b.linkSessionId || attr.sessionId,
+      path: String(b.path || attr.path || (req.path ? "/login" : "") || "/login"),
+      referrer: attr.referrer,
+      utmSource: attr.utmSource || attr.utm_source,
+      utmMedium: attr.utmMedium || attr.utm_medium,
+      utmCampaign: attr.utmCampaign || attr.utm_campaign,
+      refCode: attr.refCode || attr.ref_code || attr.ref,
+      username: extra.username || b.username,
+      actorKey: extra.actorKey,
+      name: extra.name,
+      role: extra.role,
+      source: extra.source,
+      tenant: extra.tenant,
+      detail: extra.detail,
+    }, req, { server: true });
+    if (ev) LA.recordLinkAuditHome(ev, req, { server: true }).catch(() => {});
+  } catch { /* audit is best-effort */ }
+}
 
 router.post("/login", loginGuard, async (req, res) => {
   try {
@@ -98,15 +130,18 @@ router.post("/login", loginGuard, async (req, res) => {
        school's tables, so a school cannot shadow it, and a wrong password never falls through. */
     if (FA.isFinanceUsername(username)) {
       if (!(await FA.checkPassword(username, password))) {
+        auditLogin(req, "failed", { username, role: "finance", source: "Env", tenant: FA.homeTenant(listTenantKeys()), detail: { reason: "bad_password" } });
         return res.status(401).json({ message: "Invalid username or password" });
       }
       const home = FA.homeTenant(listTenantKeys());
       if (FA.mfaRequired()) {
         const mfaToken = jwt.sign({ envFinance: true, tenant: home, mfaPending: true }, process.env.JWT_SECRET || "doravo_core_secret", { expiresIn: "5m" });
+        auditLogin(req, "mfa_challenged", { username, role: "finance", source: "Env", tenant: home, actorKey: `finance:${username}`, detail: { reason: "password_ok_mfa_required" } });
         return res.json({ mfaRequired: true, mfaToken });
       }
       const fu = FA.financeUser(home);
       const token = signSession({ id: null, username: fu.username, role: "finance", permissions: [], source: "Env", tenant: home, mustChangePassword: false, profileIncomplete: false }); // 1 day (finance)
+      auditLogin(req, "success", { username: fu.username, name: fu.name, role: "finance", source: "Env", tenant: home, actorKey: `finance:${fu.username}`, detail: { via: "password" } });
       return res.json({ token, user: fu });
     }
 
@@ -134,6 +169,7 @@ router.post("/login", loginGuard, async (req, res) => {
       username = username.slice(0, at);
       // update 60: a suspended school (e.g. a demo school whose days are over) says why
       if (REG.isSuspended && REG.isSuspended(wantedTenant)) {
+        auditLogin(req, "denied", { username, tenant: wantedTenant, detail: { reason: "school_suspended" } });
         return res.status(403).json({ message: (REG.suspendNote && REG.suspendNote(wantedTenant)) || "This school's account is suspended. Contact Doravo support." });
       }
     }
@@ -150,14 +186,25 @@ router.post("/login", loginGuard, async (req, res) => {
       if (found.status === 401 && PW.looksLikePhone(username)) {
         const out = await PW.passwordSignIn({ phone: username, password });
         if (out.status === 200) console.log("Parent sign-in:", { schools: out.body.sessions.length, mustChange: out.body.mustChangePassword });
+        const p0 = out.body && out.body.sessions && out.body.sessions[0] && out.body.sessions[0].parent;
+        auditLogin(req, out.status === 200 ? "success" : out.status === 401 ? "failed" : "denied", {
+          username, name: p0 && p0.name, role: "parent", source: "parent_accounts",
+          actorKey: p0 ? `parent:${p0.id}:${p0.phone}` : `parent:${username}`,
+          tenant: out.body && out.body.sessions && out.body.sessions[0] ? out.body.sessions[0].tenant : undefined,
+          detail: { via: "phone_password", schools: out.body && out.body.sessions ? out.body.sessions.length : 0 },
+        });
         return res.status(out.status).json(out.body);
       }
+      auditLogin(req, found.status === 401 ? "failed" : "denied", { username, detail: { reason: "no_matching_account", status: found.status } });
       return res.status(found.status).json({ message: found.message });
     }
     const chosen = found.chosen;
 
     user = await LL.loadAccount({ getPool, tenant: chosen.tenant, source: chosen.source, id: chosen.id });
-    if (!user) return res.status(401).json({ message: "Invalid username or password" });
+    if (!user) {
+      auditLogin(req, "failed", { username, source: chosen.source, tenant: chosen.tenant, detail: { reason: "account_not_loaded" } });
+      return res.status(401).json({ message: "Invalid username or password" });
+    }
     source = chosen.source;
     tenant = chosen.tenant;
     console.log("Lookup result:", { username, found: true, source, tenant, schools: allKeys.length, asked: found.asked, directory: REG.mode(), lookupMs, totalMs: Date.now() - t0 });
@@ -199,6 +246,7 @@ router.post("/login", loginGuard, async (req, res) => {
       // A Users row with role "finance" is NOT honoured any more: the finance account lives only
       // in the environment (utils/financeAccount.js), so a database edit can never create one.
       else if (dbRole === "finance") {
+        auditLogin(req, "failed", { username, name: user.name, role: "finance", source, tenant, actorKey: `${source}:${user.id}`, detail: { reason: "db_finance_row_rejected" } });
         return res.status(401).json({ message: "Invalid username or password" });
       }
 
@@ -240,6 +288,7 @@ router.post("/login", loginGuard, async (req, res) => {
        school or delete it (pages/DemoSchool.jsx); teachers, students and other staff are told it has ended. */
     const demoEnded = !!(REG.isLocked && REG.isLocked(tenant));
     if (demoEnded && !(role === "admin" && source === "Users")) {
+      auditLogin(req, "denied", { username: user.username, name: user.name, role, source, tenant, actorKey: `${source}:${user.id}`, detail: { reason: "demo_ended" } });
       return res.status(403).json({ code: "DEMO_ENDED", message: `${(REG.lockNote && REG.lockNote(tenant)) || "This demo school has ended."} Ask your school admin.` });
     }
 
@@ -248,7 +297,10 @@ router.post("/login", loginGuard, async (req, res) => {
       const B = require("../utils/billing/service");
       const st = await B.billing().stateOf(tenant, await getPool(tenant));
       const stop = B.loginDecision(st.stage, { role, isMaster: !!user.isMaster, source });
-      if (stop) return res.status(stop.status).json({ code: stop.code, message: stop.message });
+      if (stop) {
+        auditLogin(req, "denied", { username: user.username, name: user.name, role, source, tenant, actorKey: `${source}:${user.id}`, detail: { reason: "billing_paused", code: stop.code } });
+        return res.status(stop.status).json({ code: stop.code, message: stop.message });
+      }
     } catch { /* fails open */ }
 
     let setupRequired = false;
@@ -257,6 +309,7 @@ router.post("/login", loginGuard, async (req, res) => {
     }
 
     /* ================= RESPONSE ================= */
+    auditLogin(req, "success", { username: user.username, name: user.name, role, source, tenant, actorKey: `${source}:${user.id}`, detail: { via: "password", setupRequired: !!setupRequired, demoEnded: !!demoEnded } });
     return res.json({
       token,
       user: {
@@ -457,12 +510,15 @@ router.post("/finance-mfa/verify", loginGuard, async (req, res) => {
     try {
       decoded = jwt.verify(mfaToken, process.env.JWT_SECRET || "doravo_core_secret");
     } catch {
+      auditLogin(req, "failed", { role: "finance", source: "Env", detail: { reason: "mfa_challenge_expired" } });
       return res.status(401).json({ message: "MFA challenge expired — please log in again" });
     }
     if (!decoded?.mfaPending || !decoded?.envFinance || !decoded?.tenant || !FA.isConfigured() || !FA.mfaRequired()) {
+      auditLogin(req, "failed", { role: "finance", source: "Env", tenant: decoded?.tenant, detail: { reason: "mfa_challenge_invalid" } });
       return res.status(401).json({ message: "Invalid MFA challenge" });
     }
     if (!FA.checkMfaCode(code)) {
+      auditLogin(req, "failed", { role: "finance", source: "Env", tenant: decoded.tenant, detail: { reason: "mfa_code_wrong" } });
       return res.status(401).json({ message: "Incorrect or expired code" });
     }
 
@@ -470,6 +526,7 @@ router.post("/finance-mfa/verify", loginGuard, async (req, res) => {
     // this token came via the MFA step.
     const fu = FA.financeUser(decoded.tenant);
     const token = signSession({ id: null, username: fu.username, role: "finance", permissions: [], source: "Env", tenant: fu.tenant, mustChangePassword: false, profileIncomplete: false }); // 1 day (finance)
+    auditLogin(req, "success", { username: fu.username, name: fu.name, role: "finance", source: "Env", tenant: fu.tenant, actorKey: `finance:${fu.username}`, detail: { via: "mfa" } });
     return res.json({ token, user: fu });
   } catch (err) {
     console.log("FINANCE MFA VERIFY ERROR:", err);

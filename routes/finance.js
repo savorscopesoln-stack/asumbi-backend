@@ -36,6 +36,8 @@ const billingCtl = require("../controllers/financeBilling.controller"); // updat
 const { getModules, setModule, applyPlan, applyStandalone, setFeature } = require("../controllers/financeModules.controller");
 const { getPages, setPages } = require("../controllers/financePageAccess.controller");
 const analytics = require("../controllers/aiMarkingAnalytics.controller");
+const { getLinkAudit } = require("../controllers/linkAuditFinance.controller"); // link clicks & logins audit (platform-wide, finance only)
+const referralsCtl = require("../controllers/referralsFinance.controller"); // referral codes, events & rewards (finance only)
 const { finance: aiFinanceLimit } = require("../middleware/aiMarkingRateLimit");
 
 /* =========================================================================
@@ -58,6 +60,13 @@ const { finance: aiFinanceLimit } = require("../middleware/aiMarkingRateLimit");
 router.use(protect, financeOnly);
 
 router.get("/institutions", listInstitutions);
+router.get("/link-audit", getLinkAudit); // who opened/clicked the Doravo link, and who logged in (platform-wide)
+router.get("/referrals/overview", referralsCtl.getOverview);
+router.post("/referrals/codes", referralsCtl.createCode);
+router.post("/referrals/codes/:id/toggle", referralsCtl.toggleCode);
+router.post("/referrals/rewards/:id/approve", referralsCtl.approveReward);
+router.post("/referrals/rewards/:id/reject", referralsCtl.rejectReward);
+router.post("/referrals/rewards/:id/pay", referralsCtl.payReward);
 router.get("/institutions/:tenantKey/wallet", getInstitutionWallet);
 router.get("/institutions/:tenantKey/ledger", listLedger);
 router.get("/institutions/:tenantKey/payments", listPayments);

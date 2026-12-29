@@ -288,6 +288,15 @@ async function completePayment(store, id, { receipt, amount, confirmedBy } = {},
     if (e.code === "DUP") return { ok: false, reason: "that M-Pesa receipt was used for another payment" };
     throw e;
   }
+  /* Referral conversion (best-effort): a referred school that has PAID earns
+     its referrer a pending reward for Finance to approve. The code was
+     recorded on the sign-up event at /start; deduped inside utils/referrals. */
+  try {
+    await require("../referrals").attributeConversionHome({
+      referredType: "school", referredKey: `school:${r.tenant_key}`, referredLabel: r.school_name, guardContact: r.phone,
+      detail: { via: "signup_paid", amount: paid },
+    });
+  } catch { /* referrals are best-effort */ }
   const out = await provision(store, r.id, ctx, now);
   return { ok: true, id: r.id, provisioned: out.ok };
 }
@@ -567,6 +576,12 @@ async function finishConvert(store, id, { receipt, amount, by, note, agreed } = 
     const m = ctx.miniOf(r.tenant_key);
     if (m && ["locked", "suspended"].includes(m.status)) await ctx.setMiniStatus(r.tenant_key, "active").catch(() => {});
   }
+  try {
+    await require("../referrals").attributeConversionHome({
+      referredType: "school", referredKey: `school:${r.tenant_key}`, referredLabel: r.school_name, guardContact: r.phone,
+      detail: { via: "demo_converted", amount: paid },
+    });
+  } catch { /* referrals are best-effort */ }
   const sms = await notify(ctx, r.phone, `Doravo: ${r.school_name} is now a full Doravo school.${receipt ? ` Payment ${receipt} received.` : ""} Thank you.`);
   if (!sms.ok) await store.updateSignup(id, { sms_note: smsNote("the school", sms) });
   return { ok: true, id };

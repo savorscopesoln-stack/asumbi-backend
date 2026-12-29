@@ -38,6 +38,7 @@ const { protect } = require("../middleware/authMiddleware");
 const { signSession } = require("../utils/sessionToken");
 const { buildLogin } = require("../utils/loginSession");
 const { isAppCredential } = require("../utils/appKey");
+const LA = require("../utils/linkAudit"); // Finance link-click + login audit (best-effort)
 
 const router = express.Router();
 const SECRET = () => process.env.JWT_SECRET || "doravo_core_secret";
@@ -274,6 +275,18 @@ router.post("/login/verify", async (req, res) => {
     /* update 77: the same rules as the password login (utils/loginSession.js), now including an ended demo school
        and a school paused for an unpaid subscription, which this sign-in used to let through */
     const out = await buildLogin({ tenant, source: row.source, user });
+    try {
+      const u = (out.body && out.body.user) || {};
+      const b = req.body || {};
+      LA.recordLinkAuditHome({
+        eventType: out.status === 200 ? "login.success" : out.status === 401 ? "login.failed" : "login.denied",
+        visitorId: b.visitorId, sessionId: b.sessionId, path: "/login",
+        attribution: b.attribution || undefined,
+        username: u.username || user.username, name: u.name || user.name, role: u.role,
+        source: row.source, tenant, actorKey: `${row.source}:${u.id || row.accountId}`,
+        detail: { via: "passkey" },
+      }, req, { server: true }).catch(() => {});
+    } catch { /* audit is best-effort */ }
     res.status(out.status).json(out.body);
   } catch (err) {
     console.error("PASSKEY LOGIN VERIFY ERROR:", err);
