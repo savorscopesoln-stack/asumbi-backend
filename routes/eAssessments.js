@@ -6,6 +6,7 @@ const { getMyMarkingOption, listMarkingOptions, setMarkingOption } = require("..
 const { getMarkingDeadline, listMarkingDeadlines, setMarkingDeadline } = require("../controllers/markingDeadline.controller");
 const { getZeroMarked, pushBackZeroMarked } = require("../controllers/zeroMarkReturn.controller");
 const { grantResitBulk } = require("../controllers/resitBulk.controller");
+const { recordIntegrityEvent, getIntegrityReport, getRecentIntegrity } = require("../controllers/examIntegrity.controller");
 const { getSchoolSebSettings, putSchoolSebSettings } = require("../controllers/sebSchoolSettings.controller");
 const { getReportCardOptions, putReportCardSource } = require("../utils/reportCardSource");
 const { getReportFormSubjectsAdmin, putReportFormSubjectsAdmin } = require("../utils/reportFormSubjects");
@@ -269,6 +270,14 @@ router.post("/exam-session/heartbeat", protect, studentStrict, enforceExamClient
 router.post("/exam-session/status", protect, studentStrict, examSessionStatus);
 router.post("/exam-session/lock", protect, studentStrict, lockExamSession);
 router.post("/exam-session/end", protect, studentStrict, endExamSession);
+
+/* exam integrity (anti-cheat reporting): the student device records every
+   suspicious action against its exam session; at the assessment's limit the
+   server answers action:"submit" and the page submits at once. Admins read
+   per-student tallies + timelines, and the school-wide recent flags. */
+router.post("/exam-session/integrity", protect, studentStrict, enforceExamClient, recordIntegrityEvent);
+router.get("/admin/integrity-recent", protect, requirePage("E-Assessments"), getRecentIntegrity);
+router.get("/admin/:id/integrity", protect, requirePage("E-Assessments"), getIntegrityReport);
 
 /* camera violation photos — student uploads (fire-and-forget, evidence
    only, never a lock trigger), admin reviews per session */

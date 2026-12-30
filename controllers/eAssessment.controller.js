@@ -24,6 +24,7 @@ const eaMarkers = require("../utils/eaMarkers"); // update 83: who marks what fo
 const setterMarking = require("../utils/eaSetterMarking"); // update 83: the teacher who set an approved assessment marks it
 const lmsShare = require("../utils/lmsExamShare"); // LMS coursework share (final mark = paper % + LMS %), applied when marks are released
 const catShare = require("../utils/catExamShare"); // update 79: a teacher's assessment that counts towards a Main Examination
+const examIntegrity = require("../utils/examIntegrity"); // anti-cheat event tally + auto-submit limit
 const { notArchived } = require("../utils/archivedExams");
 
 /* A teacher may open a submission when it was assigned to them as a whole OR
@@ -4380,6 +4381,10 @@ const SECURITY_FIELDS = ["require_camera", "require_screen_share", "require_full
 const securityFromRow = (row) => {
   const out = {};
   for (const k of SECURITY_FIELDS) out[k] = row && row[k] != null ? !!row[k] : true;
+  // Anti-cheat auto-submit limit (NULL = default 3; 0 = record only).
+  out.integrity_max_serious = row && row.integrity_max_serious != null
+    ? Number(row.integrity_max_serious)
+    : examIntegrity.DEFAULT_MAX_SERIOUS;
   return out;
 };
 
@@ -4390,17 +4395,31 @@ const setSecuritySettings = async (req, res) => {
     if (!id) return res.status(400).json({ message: "Invalid assessment ID" });
 
     const updates = SECURITY_FIELDS.filter((k) => k in (req.body || {}));
-    if (!updates.length) return res.status(400).json({ message: "Send at least one of: " + SECURITY_FIELDS.join(", ") });
+    const hasThreshold = "integrity_max_serious" in (req.body || {});
+    if (!updates.length && !hasThreshold) return res.status(400).json({ message: "Send at least one of: " + SECURITY_FIELDS.join(", ") + ", integrity_max_serious" });
     for (const k of updates) {
       if (typeof req.body[k] !== "boolean") return res.status(400).json({ message: `\`${k}\` must be true or false` });
     }
+    let threshold;
+    if (hasThreshold) {
+      threshold = examIntegrity.cleanThreshold(req.body.integrity_max_serious);
+      if (threshold === "BAD") {
+        return res.status(400).json({ message: "`integrity_max_serious` must be a whole number from 0 (record only) to 20, or null for the default (3)" });
+      }
+    }
+    await examIntegrity.ensure(pool);
 
     const request = pool.request().input("id", sql.Int, id);
     updates.forEach((k) => request.input(k, sql.Bit, req.body[k] ? 1 : 0));
+    const clauses = updates.map((k) => `${k} = @${k}`);
+    if (hasThreshold) {
+      request.input("integrity_max_serious", sql.Int, threshold); // null resets to the default
+      clauses.push("integrity_max_serious = @integrity_max_serious");
+    }
     const r = await request.query(
-      `UPDATE e_assessments SET ${updates.map((k) => `${k} = @${k}`).join(", ")} WHERE id = @id;
+      `UPDATE e_assessments SET ${clauses.join(", ")} WHERE id = @id;
        SELECT @@ROWCOUNT AS n;
-       SELECT ${SECURITY_FIELDS.join(", ")} FROM e_assessments WHERE id = @id;`
+       SELECT ${SECURITY_FIELDS.join(", ")}, integrity_max_serious FROM e_assessments WHERE id = @id;`
     );
     if (!r.recordsets[0][0]?.n) return res.status(404).json({ message: "Assessment not found" });
 
@@ -4422,8 +4441,9 @@ const getSecuritySettings = async (req, res) => {
       return res.status(403).json({ message: "Not allowed for this assessment." });
     }
 
+    await examIntegrity.ensure(pool);
     const r = await pool.request().input("id", sql.Int, id)
-      .query(`SELECT ${SECURITY_FIELDS.join(", ")} FROM e_assessments WHERE id = @id`);
+      .query(`SELECT ${SECURITY_FIELDS.join(", ")}, integrity_max_serious FROM e_assessments WHERE id = @id`);
     if (!r.recordset.length) return res.status(404).json({ message: "Assessment not found" });
     const security = securityFromRow(r.recordset[0]);
     if (/\bDoravoExamKiosk\/\d/i.test(String(req.get("user-agent") || ""))) security.require_screen_share = false;

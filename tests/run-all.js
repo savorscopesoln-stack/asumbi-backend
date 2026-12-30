@@ -201,6 +201,7 @@ require("./u47ProfDocsRefs.test.js");
 require("./u48LinkAuditReferrals.test.js");
 require("./u49SystemSettings.test.js");
 require("./u50AllFourImprovements.test.js");
+require("./u84ExamIntegrity.test.js"); // exam integrity events, auto-submit limit, admin report
 require("./u51Festive.test.js");
 require("./u52Tenancy.test.js");
 require("./u53MiniSchools.test.js");
