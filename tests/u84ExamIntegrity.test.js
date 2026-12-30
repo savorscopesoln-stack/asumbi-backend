@@ -22,6 +22,17 @@ test("integrity rules: seriousness is decided by type, server-side", () => {
   assert.strictEqual(EI.actionFor(2, 3), "record");
   assert.strictEqual(EI.actionFor(3, 3), "submit");
   assert.strictEqual(EI.actionFor(9, 0), "record");
+  // The limit action is a real choice: submit OR lock, never both forced.
+  assert.strictEqual(EI.actionFor(3, 3, "lock"), "lock");
+  assert.strictEqual(EI.actionFor(3, 3, "submit"), "submit");
+  assert.strictEqual(EI.actionFor(2, 3, "lock"), "record");
+  assert.strictEqual(EI.cleanAction("lock"), "lock");
+  assert.strictEqual(EI.cleanAction("SUBMIT"), "submit");
+  assert.strictEqual(EI.cleanAction(null), null);
+  assert.strictEqual(EI.cleanAction("explode"), "BAD");
+  assert.strictEqual(EI.effectiveAction({}), "submit", "default action is submit");
+  assert.strictEqual(EI.effectiveAction({ integrity_action: "lock" }), "lock");
+  assert.strictEqual(EI.effectiveAction({ integrity_action: "nonsense" }), "submit");
 });
 
 test("integrity rules: threshold cleaning and effective limit", () => {
@@ -47,7 +58,7 @@ function integrityPool(state) {
   return makeMockPool([
     ["CREATE TABLE exam_integrity_events", () => []],
     ["FROM e_assessment_exam_sessions WHERE token = @token", () => (state.session ? [state.session] : [])],
-    ["SELECT lock_on_violations, integrity_max_serious FROM e_assessments", () => [state.security]],
+    ["SELECT lock_on_violations, integrity_max_serious, integrity_action FROM e_assessments", () => [state.security]],
     ["INSERT INTO exam_integrity_events", () => [{ id: 42 }]],
     ["SELECT COUNT(*) AS n FROM exam_integrity_events", () => [{ n: state.tally }]],
     ["UPDATE exam_integrity_events SET submit_now = 1", () => []],
@@ -79,6 +90,16 @@ test("record: reaching the limit flags submit_now and answers action submit", as
   assert.strictEqual(res.body.action, "submit");
   assert.strictEqual(res.body.threshold, 3);
   assert.ok(log.some((l) => l.matched === "UPDATE exam_integrity_events SET submit_now = 1" && l.inputs.id === 42), "the triggering event is marked submit_now");
+});
+
+test("record: with the lock action chosen, the limit answers lock (not submit) and flags the event", async () => {
+  const state = { session: { ...liveSession }, security: { lock_on_violations: 1, integrity_max_serious: 3, integrity_action: "lock" }, tally: 3 };
+  const { pool, log } = integrityPool(state);
+  const res = makeRes();
+  await IC.recordIntegrityEvent(makeReq({ pool, body: { token: "ABC123", type: "tab_hidden" }, user: { id: 7, name: "Amina" } }), res);
+  assert.strictEqual(res.body.action, "lock");
+  assert.strictEqual(res.body.threshold, 3);
+  assert.ok(log.some((l) => l.matched === "UPDATE exam_integrity_events SET submit_now = 1"), "the limit event is still marked");
 });
 
 test("record: minor events never submit, and a locked session only records", async () => {
@@ -116,13 +137,13 @@ test("record: unknown token 404s, another student's session is refused, ended se
 });
 
 /* ---------------- admin report ---------------- */
-test("report: per-student tallies, effective threshold and system-submitted marking", async () => {
+test("report: per-student tallies, effective threshold/action and submitted-vs-locked marking", async () => {
   const { pool } = makeMockPool([
     ["CREATE TABLE exam_integrity_events", () => []],
-    ["SELECT lock_on_violations, integrity_max_serious FROM e_assessments", () => [{ lock_on_violations: 1, integrity_max_serious: 4 }]],
+    ["SELECT lock_on_violations, integrity_max_serious, integrity_action FROM e_assessments", () => [{ lock_on_violations: 1, integrity_max_serious: 4, integrity_action: "lock" }]],
     ["GROUP BY e.student_id, e.student_name", () => [
-      { student_id: 7, student_name: "Amina Otieno", serious: 4, minor: 1, events: 5, last_at: "2026-12-25T10:00:00", system_submitted: 1 },
-      { student_id: 9, student_name: "Brian Mwangi", serious: 1, minor: 0, events: 1, last_at: "2026-12-25T09:00:00", system_submitted: 0 },
+      { student_id: 7, student_name: "Amina Otieno", serious: 4, minor: 1, events: 5, last_at: "2026-12-25T10:00:00", system_submitted: 0, limit_reached: 1 },
+      { student_id: 9, student_name: "Brian Mwangi", serious: 1, minor: 0, events: 1, last_at: "2026-12-25T09:00:00", system_submitted: 1, limit_reached: 1 },
     ]],
     ["FROM exam_integrity_events", () => [{ id: 5, student_id: 7, event_type: "tab_hidden", serious: 1 }]],
   ]);
@@ -130,9 +151,11 @@ test("report: per-student tallies, effective threshold and system-submitted mark
   await IC.getIntegrityReport(makeReq({ pool, params: { id: "5" } }), res);
   assert.strictEqual(res.statusCode, 200);
   assert.strictEqual(res.body.threshold, 4);
+  assert.strictEqual(res.body.action, "lock");
   assert.strictEqual(res.body.students.length, 2);
-  assert.strictEqual(res.body.students[0].system_submitted, true);
-  assert.strictEqual(res.body.students[1].serious, 1);
+  assert.strictEqual(res.body.students[0].system_submitted, false);
+  assert.strictEqual(res.body.students[0].limit_reached, true, "reached the limit -> locked at the limit");
+  assert.strictEqual(res.body.students[1].system_submitted, true);
   assert.strictEqual(res.body.events[0].event_type, "tab_hidden");
 });
 
@@ -170,7 +193,7 @@ function securityPool() {
               recordset: [],
               recordsets: [
                 [{ n: 1 }],
-                [{ require_camera: 1, require_screen_share: 1, require_fullscreen: 1, lock_on_violations: 1, integrity_max_serious: inputs.integrity_max_serious ?? null }],
+                [{ require_camera: 1, require_screen_share: 1, require_fullscreen: 1, lock_on_violations: 1, integrity_max_serious: inputs.integrity_max_serious ?? null, integrity_action: inputs.integrity_action ?? null }],
               ],
             };
           }
@@ -202,4 +225,18 @@ test("security settings: the threshold validates and round-trips; bad values are
   await EA.setSecuritySettings(makeReq({ pool, params: { id: "5" }, body: { require_camera: false } }), boolOnly);
   assert.strictEqual(boolOnly.statusCode, 200, "boolean-only updates still work");
   assert.strictEqual(boolOnly.body.security.integrity_max_serious, 3, "NULL stored threshold reads back as the default 3");
+  assert.strictEqual(boolOnly.body.security.integrity_action, "submit", "NULL stored action reads back as the default submit");
+
+  const badAction = makeRes();
+  const writesBefore = log.filter((l) => l.q.includes("UPDATE e_assessments")).length;
+  await EA.setSecuritySettings(makeReq({ pool, params: { id: "5" }, body: { integrity_action: "explode" } }), badAction);
+  assert.strictEqual(badAction.statusCode, 400);
+  assert.strictEqual(log.filter((l) => l.q.includes("UPDATE e_assessments")).length, writesBefore, "nothing written for a bad action");
+
+  const lockRes = makeRes();
+  await EA.setSecuritySettings(makeReq({ pool, params: { id: "5" }, body: { integrity_action: "lock" } }), lockRes);
+  assert.strictEqual(lockRes.statusCode, 200);
+  assert.strictEqual(lockRes.body.security.integrity_action, "lock");
+  const upd2 = log[log.length - 1];
+  assert.ok(upd2.q.includes("integrity_action = @integrity_action") && upd2.inputs.integrity_action === "lock", "action in the UPDATE");
 });

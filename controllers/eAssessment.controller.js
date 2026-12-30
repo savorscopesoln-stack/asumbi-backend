@@ -4385,6 +4385,8 @@ const securityFromRow = (row) => {
   out.integrity_max_serious = row && row.integrity_max_serious != null
     ? Number(row.integrity_max_serious)
     : examIntegrity.DEFAULT_MAX_SERIOUS;
+  // What happens at the limit: submit the attempt, or lock for the invigilator.
+  out.integrity_action = examIntegrity.effectiveAction(row);
   return out;
 };
 
@@ -4396,7 +4398,8 @@ const setSecuritySettings = async (req, res) => {
 
     const updates = SECURITY_FIELDS.filter((k) => k in (req.body || {}));
     const hasThreshold = "integrity_max_serious" in (req.body || {});
-    if (!updates.length && !hasThreshold) return res.status(400).json({ message: "Send at least one of: " + SECURITY_FIELDS.join(", ") + ", integrity_max_serious" });
+    const hasAction = "integrity_action" in (req.body || {});
+    if (!updates.length && !hasThreshold && !hasAction) return res.status(400).json({ message: "Send at least one of: " + SECURITY_FIELDS.join(", ") + ", integrity_max_serious, integrity_action" });
     for (const k of updates) {
       if (typeof req.body[k] !== "boolean") return res.status(400).json({ message: `\`${k}\` must be true or false` });
     }
@@ -4405,6 +4408,13 @@ const setSecuritySettings = async (req, res) => {
       threshold = examIntegrity.cleanThreshold(req.body.integrity_max_serious);
       if (threshold === "BAD") {
         return res.status(400).json({ message: "`integrity_max_serious` must be a whole number from 0 (record only) to 20, or null for the default (3)" });
+      }
+    }
+    let integrityAction;
+    if (hasAction) {
+      integrityAction = examIntegrity.cleanAction(req.body.integrity_action);
+      if (integrityAction === "BAD") {
+        return res.status(400).json({ message: "`integrity_action` must be \"submit\" or \"lock\", or null for the default (submit)" });
       }
     }
     await examIntegrity.ensure(pool);
@@ -4416,10 +4426,14 @@ const setSecuritySettings = async (req, res) => {
       request.input("integrity_max_serious", sql.Int, threshold); // null resets to the default
       clauses.push("integrity_max_serious = @integrity_max_serious");
     }
+    if (hasAction) {
+      request.input("integrity_action", sql.NVarChar(10), integrityAction); // null resets to the default
+      clauses.push("integrity_action = @integrity_action");
+    }
     const r = await request.query(
       `UPDATE e_assessments SET ${clauses.join(", ")} WHERE id = @id;
        SELECT @@ROWCOUNT AS n;
-       SELECT ${SECURITY_FIELDS.join(", ")}, integrity_max_serious FROM e_assessments WHERE id = @id;`
+       SELECT ${SECURITY_FIELDS.join(", ")}, integrity_max_serious, integrity_action FROM e_assessments WHERE id = @id;`
     );
     if (!r.recordsets[0][0]?.n) return res.status(404).json({ message: "Assessment not found" });
 
@@ -4443,7 +4457,7 @@ const getSecuritySettings = async (req, res) => {
 
     await examIntegrity.ensure(pool);
     const r = await pool.request().input("id", sql.Int, id)
-      .query(`SELECT ${SECURITY_FIELDS.join(", ")}, integrity_max_serious FROM e_assessments WHERE id = @id`);
+      .query(`SELECT ${SECURITY_FIELDS.join(", ")}, integrity_max_serious, integrity_action FROM e_assessments WHERE id = @id`);
     if (!r.recordset.length) return res.status(404).json({ message: "Assessment not found" });
     const security = securityFromRow(r.recordset[0]);
     if (/\bDoravoExamKiosk\/\d/i.test(String(req.get("user-agent") || ""))) security.require_screen_share = false;

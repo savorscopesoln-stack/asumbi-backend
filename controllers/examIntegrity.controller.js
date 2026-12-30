@@ -5,9 +5,10 @@
      The exam page (and the native kiosk apps through it) report every
      suspicious action here. The server decides seriousness from the type,
      stores the event against the exam session, tallies the session's
-     serious events and answers { action: "submit" } once the assessment's
-     limit is reached — the page then submits the attempt at once and the
-     submission is marked as system-submitted for the teacher.
+     serious events and answers the assessment's chosen action once the
+     limit is reached — "submit" (the page submits the attempt at once,
+     marked system-submitted for the teacher) or "lock" (the page locks
+     the device for the invigilator to unlock).
 
    GET /e-assessments/admin/:id/integrity       (E-Assessments page)
      Per-student tallies + the full event timeline for one assessment.
@@ -49,8 +50,9 @@ const recordIntegrityEvent = async (req, res) => {
 
     const sec = await pool.request()
       .input("id", sql.Int, session.e_assessment_id)
-      .query(`SELECT lock_on_violations, integrity_max_serious FROM e_assessments WHERE id = @id`);
+      .query(`SELECT lock_on_violations, integrity_max_serious, integrity_action FROM e_assessments WHERE id = @id`);
     const threshold = EI.effectiveThreshold(sec.recordset[0]);
+    const limitAction = EI.effectiveAction(sec.recordset[0]);
 
     const name = String(req.user?.name || req.user?.username || "").slice(0, 200) || null;
     const ins = await pool.request()
@@ -73,8 +75,9 @@ const recordIntegrityEvent = async (req, res) => {
         .query(`SELECT COUNT(*) AS n FROM exam_integrity_events WHERE session_id = @sess AND serious = 1`);
       tally = Number(c.recordset[0]?.n) || 0;
     }
-    const action = actionForSession(session.status, serious, tally, threshold);
-    if (action === "submit" && eventId) {
+    const action = actionForSession(session.status, serious, tally, threshold, limitAction);
+    if (action !== "record" && eventId) {
+      // submit_now marks "the limit event" (whichever action the exam chose).
       await pool.request()
         .input("id", sql.Int, eventId)
         .query(`UPDATE exam_integrity_events SET submit_now = 1 WHERE id = @id`);
@@ -87,10 +90,11 @@ const recordIntegrityEvent = async (req, res) => {
 };
 
 /* A locked session only records (the message is: you are already stopped);
-   an active one submits at the limit; minor events never submit. */
-function actionForSession(status, serious, tally, threshold) {
+   an active one acts at the limit (submit or lock, per the assessment);
+   minor events never act. */
+function actionForSession(status, serious, tally, threshold, action) {
   if (status !== "active" || !serious) return "record";
-  return EI.actionFor(tally, threshold);
+  return EI.actionFor(tally, threshold, action);
 }
 
 /* ------------------------------------------------------------ admin views */
@@ -103,7 +107,7 @@ const getIntegrityReport = async (req, res) => {
 
     const sec = await pool.request()
       .input("id", sql.Int, aid)
-      .query(`SELECT lock_on_violations, integrity_max_serious FROM e_assessments WHERE id = @id`);
+      .query(`SELECT lock_on_violations, integrity_max_serious, integrity_action FROM e_assessments WHERE id = @id`);
     if (!sec.recordset.length) return res.status(404).json({ message: "Assessment not found" });
 
     const sum = await pool.request()
@@ -114,7 +118,8 @@ const getIntegrityReport = async (req, res) => {
                SUM(CASE WHEN e.serious = 0 THEN 1 ELSE 0 END) AS minor,
                COUNT(*) AS events,
                MAX(e.created_at) AS last_at,
-               MAX(CASE WHEN e.event_type IN ('threshold_reached', 'auto_submitted') THEN 1 ELSE 0 END) AS system_submitted
+               MAX(CASE WHEN e.event_type = 'auto_submitted' THEN 1 ELSE 0 END) AS system_submitted,
+               MAX(CASE WHEN e.event_type = 'threshold_reached' THEN 1 ELSE 0 END) AS limit_reached
         FROM exam_integrity_events e
         WHERE e.e_assessment_id = @aid
         GROUP BY e.student_id, e.student_name
@@ -131,6 +136,7 @@ const getIntegrityReport = async (req, res) => {
       success: true,
       assessment_id: aid,
       threshold: EI.effectiveThreshold(sec.recordset[0]),
+      action: EI.effectiveAction(sec.recordset[0]),
       lock_on_violations: sec.recordset[0].lock_on_violations == null ? true : !!sec.recordset[0].lock_on_violations,
       students: sum.recordset.map((r) => ({
         student_id: r.student_id,
@@ -140,6 +146,7 @@ const getIntegrityReport = async (req, res) => {
         events: Number(r.events) || 0,
         last_at: r.last_at || null,
         system_submitted: !!Number(r.system_submitted),
+        limit_reached: !!Number(r.limit_reached),
       })),
       events: evs.recordset,
     });

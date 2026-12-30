@@ -16,12 +16,16 @@
    Seriousness is decided HERE, from the type, so a tampered page cannot
    talk its way out of a flag by relabelling an event.
 
-   Per-assessment setting (e_assessments.integrity_max_serious):
-     NULL  -> the default below
-     0     -> record only: warn the student, never auto-submit
-     2..20 -> submit automatically at that many serious events
+   Per-assessment settings (e_assessments.integrity_max_serious +
+   integrity_action):
+     limit  NULL -> the default below; 0 -> record only (warn + flag,
+            never act); 2..20 -> act at that many serious events.
+     action 'submit' (default) -> the attempt submits itself at the limit
+            and is flagged for review.
+            'lock' -> the device locks at the limit; the invigilator
+            unlocks it from Device locks when ready (the older behaviour).
    The older lock_on_violations switch still gates everything: OFF means
-   record only, whatever the number.
+   record only, whatever the limit/action.
 ========================================================================= */
 
 const DEFAULT_MAX_SERIOUS = 3;
@@ -72,11 +76,22 @@ function effectiveThreshold(row) {
   return Number.isInteger(n) && n >= 0 ? Math.min(n, MAX_SERIOUS_CAP) : DEFAULT_MAX_SERIOUS;
 }
 
+/* Clean a teacher-supplied action. null -> null (use default). */
+function cleanAction(v) {
+  if (v === null || v === undefined) return null;
+  const s = String(v).toLowerCase();
+  return s === "submit" || s === "lock" ? s : "BAD";
+}
+
+/* What happens at the limit for an assessment row (default: submit). */
+const effectiveAction = (row) => (row && row.integrity_action === "lock" ? "lock" : "submit");
+
 /* What should happen after recording an event, given the session's serious
-   tally (including the event just recorded) and the effective limit? */
-function actionFor(seriousCount, threshold) {
+   tally (including the event just recorded), the effective limit and the
+   assessment's chosen action: "submit" | "lock" | "record". */
+function actionFor(seriousCount, threshold, action) {
   const t = Number(threshold) || 0;
-  if (t > 0 && Number(seriousCount) >= t) return "submit";
+  if (t > 0 && Number(seriousCount) >= t) return action === "lock" ? "lock" : "submit";
   return "record";
 }
 
@@ -130,6 +145,8 @@ async function ensure(pool) {
     );
     IF COL_LENGTH(N'e_assessments', N'integrity_max_serious') IS NULL
       ALTER TABLE e_assessments ADD integrity_max_serious INT NULL;
+    IF COL_LENGTH(N'e_assessments', N'integrity_action') IS NULL
+      ALTER TABLE e_assessments ADD integrity_action NVARCHAR(10) NULL;
     IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name = N'IX_exam_integrity_assessment' AND object_id = OBJECT_ID(N'exam_integrity_events'))
     CREATE INDEX IX_exam_integrity_assessment ON exam_integrity_events (e_assessment_id, student_id, created_at);
   `);
@@ -143,7 +160,9 @@ module.exports = {
   MINOR_TYPES,
   isSeriousType,
   cleanThreshold,
+  cleanAction,
   effectiveThreshold,
+  effectiveAction,
   actionFor,
   labelFor,
   cleanType,

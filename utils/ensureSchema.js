@@ -350,14 +350,20 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       ALTER TABLE e_assessments ADD seb_quit_password NVARCHAR(100) NULL
     `);
 
-    /* ---------------- e_assessments.integrity_max_serious ----------------
-       Anti-cheat reporting limit: submit automatically after this many
-       serious integrity events (NULL = default 3, 0 = record only).
-       See utils/examIntegrity.js. */
+    /* ---------------- e_assessments.integrity_max_serious / integrity_action
+       Anti-cheat reporting: act after this many serious integrity events
+       (NULL = default 3, 0 = record only); at the limit either submit the
+       attempt ('submit', default) or lock the device for the invigilator
+       ('lock'). See utils/examIntegrity.js. */
     await pool.request().query(`
       IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessments' AND xtype='U')
       AND NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'integrity_max_serious' AND Object_ID = Object_ID(N'e_assessments'))
       ALTER TABLE e_assessments ADD integrity_max_serious INT NULL
+    `);
+    await pool.request().query(`
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='e_assessments' AND xtype='U')
+      AND NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'integrity_action' AND Object_ID = Object_ID(N'e_assessments'))
+      ALTER TABLE e_assessments ADD integrity_action NVARCHAR(10) NULL
     `);
 
     /* ---------------- e_assessment_seb_configs ----------------
