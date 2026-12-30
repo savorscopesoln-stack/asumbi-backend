@@ -18,8 +18,10 @@
  * NOTE: Daraja rejects callback URLs containing words like "mpesa"/"safaricom", which is why
  * our hook paths are /hooks/<school>/stk, /c2b-validate and /c2b-confirm.
  */
+const crypto = require("crypto");
 const { requestJson } = require("./http");
 const { tenantEnv } = require("../util");
+const SS = require("../../../utils/systemSettings");
 
 const tokenCache = new Map(); // tenant → { token, exp }
 
@@ -43,15 +45,19 @@ function isConfigured(tenant) {
 }
 
 async function getToken(tenant) {
+  await SS.warmTenantIfStale(tenant); // pick up values typed into Finance > Settings & keys
   const c = cfg(tenant);
-  const hit = tokenCache.get(tenant);
+  // Cache per credentials fingerprint, so saving new keys takes effect at once.
+  const fp = crypto.createHash("sha256").update(`${c.base}|${c.key}|${c.secret}`).digest("hex").slice(0, 16);
+  const cacheKey = `${tenant}|${fp}`;
+  const hit = tokenCache.get(cacheKey);
   if (hit && hit.exp > Date.now()) return hit.token;
   const auth = Buffer.from(`${c.key}:${c.secret}`).toString("base64");
   const data = await requestJson(`${c.base}/oauth/v1/generate?grant_type=client_credentials`, {
     headers: { Authorization: `Basic ${auth}` },
   });
   const ttl = (Number(data.expires_in) || 3599) - 60;
-  tokenCache.set(tenant, { token: data.access_token, exp: Date.now() + ttl * 1000 });
+  tokenCache.set(cacheKey, { token: data.access_token, exp: Date.now() + ttl * 1000 });
   return data.access_token;
 }
 
@@ -78,6 +84,7 @@ function password(c, ts) {
  * Returns { merchantRequestId, checkoutRequestId, customerMessage }.
  */
 async function stkPush(tenant, { phone, amount, accountRef, description, callbackUrl }) {
+  await SS.warmTenantIfStale(tenant);
   const c = cfg(tenant);
   if (!isConfigured(tenant)) {
     const e = new Error("M-Pesa is not set up for this school yet.");

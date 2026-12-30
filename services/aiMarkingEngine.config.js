@@ -71,8 +71,10 @@ function checkBaseUrl(raw, env) {
   return { url: u.toString().replace(/\/+$/, "") };
 }
 
-function resolveConfig(env = process.env, overrides = {}) {
-  const e = { ...env };
+function resolveConfig(env, overrides = {}) {
+  // Default source: server environment overlaid with Finance > Settings &
+  // keys values (utils/systemSettings.js). Callers may still pass env in.
+  const e = { ...(env || require("../utils/systemSettings").mergedEnv()) };
   for (const [k, v] of Object.entries(overrides || {})) if (v !== undefined) e[k] = v;
   const errors = [];
 

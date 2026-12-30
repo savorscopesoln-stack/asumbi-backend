@@ -2215,6 +2215,9 @@ async function startServer() {
   console.log("⏳ Waiting for tenant DB schema checks before accepting traffic...");
   // update 52: schools from the central school list are added alongside (never blocks boot for long)
   await Promise.allSettled([...schemaReadyPromises, tenantRegistry.start()]);
+  // Settings & keys typed into Finance (encrypted in the Finance home DB)
+  // override server environment values — warm the overlay before traffic.
+  await require("./utils/systemSettings").warmAll();
   console.log("✅ Schema checks settled — starting server.");
 
   server.listen(PORT, LISTEN_BACKLOG, () => {

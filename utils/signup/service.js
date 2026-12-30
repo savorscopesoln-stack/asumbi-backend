@@ -47,7 +47,7 @@ const DAY_MS = 86400000;
 const DEMO_PHONE_DAYS = 90; // one demo school per phone number in this many days
 const CONVERT_WAIT_MS = 3 * 60000; // an M-Pesa prompt for converting a demo is "in progress" this long
 const phone0 = (p) => (p ? `0${String(p).slice(-9)}` : "");
-const siteUrl = () => String(process.env.PUBLIC_SITE_URL || "www.doravocore.co.ke").replace(/^https?:\/\//, "").replace(/\/+$/, "");
+const siteUrl = () => String(require("../systemSettings").resolveSync("default", "PUBLIC_SITE_URL", process.env.PUBLIC_SITE_URL || "www.doravocore.co.ke")).replace(/^https?:\/\//, "").replace(/\/+$/, "");
 const half = (n) => Math.round((Number(n) || 0) * 50) / 100;
 const typeLabel = (t) => (P.isKnownType(t) ? P.getType(t).short || P.getType(t).label : t);
 const ksh = (n) => `KSh ${Number(n || 0).toLocaleString("en-KE", { maximumFractionDigits: 2 })}`;

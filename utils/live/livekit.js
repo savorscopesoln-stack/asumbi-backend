@@ -18,10 +18,13 @@
 ========================================================================= */
 const jwt = require("jsonwebtoken");
 
-function config(env = process.env) {
-  const url = String(env.LIVEKIT_URL || "").trim().replace(/\/+$/, "");
-  const apiKey = String(env.LIVEKIT_API_KEY || "").trim();
-  const apiSecret = String(env.LIVEKIT_API_SECRET || "").trim();
+function config(env) {
+  // Default source: server environment overlaid with the values typed into
+  // Finance > Settings & keys (utils/systemSettings.js). Tests pass env in.
+  const e = env || require("../systemSettings").mergedEnv();
+  const url = String(e.LIVEKIT_URL || "").trim().replace(/\/+$/, "");
+  const apiKey = String(e.LIVEKIT_API_KEY || "").trim();
+  const apiSecret = String(e.LIVEKIT_API_SECRET || "").trim();
   const httpUrl = url.replace(/^wss:/i, "https:").replace(/^ws:/i, "http:");
   return { url, httpUrl, apiKey, apiSecret, configured: !!(url && /^wss?:\/\//i.test(url) && apiKey && apiSecret) };
 }

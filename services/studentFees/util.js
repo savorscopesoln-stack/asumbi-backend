@@ -1,19 +1,16 @@
 const crypto = require("crypto");
+const SS = require("../../utils/systemSettings");
 
 /**
- * Per-school settings live in the environment so secrets never sit in the database.
- * A school-specific value wins over the shared one:
- *   MPESA_CONSUMER_KEY_ERIGI  (tenant "erigi")  →  falls back to  MPESA_CONSUMER_KEY
+ * Per-school settings: typed into Finance > Settings & keys (encrypted in
+ * the Finance home database — utils/systemSettings.js) win over the server
+ * environment, which still works as before:
+ *   saved for the school  →  MPESA_CONSUMER_KEY_ERIGI (tenant "erigi")
+ *   →  saved for the platform  →  MPESA_CONSUMER_KEY  →  fallback.
  * The default tenant uses the plain name.
  */
 function tenantEnv(tenant, key, fallback = "") {
-  const t = String(tenant || "default").toUpperCase().replace(/[^A-Z0-9]/g, "_");
-  if (t !== "DEFAULT") {
-    const v = process.env[`${key}_${t}`];
-    if (v !== undefined && v !== "") return v;
-  }
-  const v = process.env[key];
-  return v !== undefined && v !== "" ? v : fallback;
+  return SS.resolveSync(tenant, key, fallback);
 }
 
 /** Money is kept as a number with 2 decimals; anything else is rejected. */

@@ -199,6 +199,7 @@ require("./u45ApiSpeed.test.js");
 require("./u46ApiProxy.test.js");
 require("./u47ProfDocsRefs.test.js");
 require("./u48LinkAuditReferrals.test.js");
+require("./u49SystemSettings.test.js");
 require("./u51Festive.test.js");
 require("./u52Tenancy.test.js");
 require("./u53MiniSchools.test.js");

@@ -31,8 +31,10 @@ const cleanCode = (v) => clean(v, 60).toUpperCase().replace(/[^A-Z0-9_-]/g, "").
 const money = (v) => Math.round(Number(v || 0) * 100) / 100;
 
 function rewardAmounts() {
-  const school = Number(process.env.REFERRAL_SCHOOL_REWARD_KES || 1000);
-  const teacher = Number(process.env.REFERRAL_TEACHER_REWARD_KES || 100);
+  // Finance > Settings & keys values win over the environment (systemSettings).
+  const SS = require("./systemSettings");
+  const school = Number(SS.resolveSync("default", "REFERRAL_SCHOOL_REWARD_KES", "1000"));
+  const teacher = Number(SS.resolveSync("default", "REFERRAL_TEACHER_REWARD_KES", "100"));
   return {
     school: Number.isFinite(school) && school >= 0 ? money(school) : 1000,
     teacher: Number.isFinite(teacher) && teacher >= 0 ? money(teacher) : 100,
