@@ -39,6 +39,7 @@ const analytics = require("../controllers/aiMarkingAnalytics.controller");
 const { getLinkAudit } = require("../controllers/linkAuditFinance.controller"); // link clicks & logins audit (platform-wide, finance only)
 const referralsCtl = require("../controllers/referralsFinance.controller"); // referral codes, events & rewards (finance only)
 const sysSettingsCtl = require("../controllers/systemSettingsFinance.controller"); // Settings & keys filled in at the desk (no server env edits)
+const healthCtl = require("../controllers/healthFinance.controller"); // tenant DB pings, stuck M-Pesa intents, settings change history
 const { finance: aiFinanceLimit } = require("../middleware/aiMarkingRateLimit");
 
 /* =========================================================================
@@ -71,6 +72,8 @@ router.post("/referrals/rewards/:id/pay", referralsCtl.payReward);
 router.get("/settings", sysSettingsCtl.getSettings); // Settings & keys: env values typed at the desk, per school or platform-wide
 router.post("/settings", sysSettingsCtl.putSetting);
 router.post("/settings/test", sysSettingsCtl.testGroup);
+router.get("/health/overview", healthCtl.getOverview); // are tenants up, are M-Pesa prompts completing, who changed a key
+router.post("/health/stk-retry", healthCtl.retryStk); // re-ask Safaricom about one stuck STK intent
 router.get("/institutions/:tenantKey/wallet", getInstitutionWallet);
 router.get("/institutions/:tenantKey/ledger", listLedger);
 router.get("/institutions/:tenantKey/payments", listPayments);

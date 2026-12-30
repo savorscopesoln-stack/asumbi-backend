@@ -17,6 +17,8 @@ const { LOCKABLE_FEATURES } = require("../services/studentFees/locks");
 const { buildReceiptPdf } = require("../services/studentFees/receiptPdf");
 const { buildStatementPdf } = require("../services/studentFees/statementPdf");
 const { publicPayment } = require("../services/studentFees/service");
+const schoolKeysCtl = require("../controllers/schoolPaymentKeys.controller"); // school's own M-Pesa keys (Finance Settings & keys store)
+const parentMsg = require("../controllers/parentMessaging.controller"); // Message parents centre
 const { tenantEnv } = require("../services/studentFees/util");
 const { formatVerifyCode } = require("../services/studentFees/verifyCode");
 
@@ -136,6 +138,20 @@ function createStudentFeesRouter(deps = {}) {
   /* ======================= ADMIN ======================= */
   router.get("/admin/overview", ...admin, wrap((req) => svc(req).overview()));
   router.get("/admin/classes", ...admin, wrap((req) => svc(req).listClasses()));
+
+  /* The school's own M-Pesa (Daraja) keys — typed here by the bursar, stored
+     encrypted in the Finance home DB (utils/systemSettings.js). Saving a key
+     is critical: it needs a recent re-authentication like other money actions. */
+  router.get("/admin/payment-keys", ...admin, wrap((req) => schoolKeysCtl.listKeys(req)));
+  router.post("/admin/payment-keys", ...admin, requireRecentAuth("payment_keys"), wrap((req) => schoolKeysCtl.saveKey(req)));
+  router.post("/admin/payment-keys/test", ...admin, wrap((req) => schoolKeysCtl.testKeys(req)));
+
+  /* Message parents centre: templates over the fees balances + register. */
+  router.get("/admin/parent-msg/templates", ...admin, wrap(async () => ({ success: true, templates: parentMsg.TEMPLATES })));
+  router.get("/admin/parent-msg/quota", ...admin, wrap(async (req) => ({ success: true, quota: await parentMsg.quotaInfo(req.pool) })));
+  router.post("/admin/parent-msg/preview", ...admin, wrap((req) => parentMsg.preview(req.pool, schoolKeysCtl.tenantOf(req), req.body || {})));
+  router.post("/admin/parent-msg/send", ...admin, wrap((req) => parentMsg.send(req.pool, schoolKeysCtl.tenantOf(req), req.body || {}, actor(req))));
+  router.get("/admin/parent-msg/log", ...admin, wrap((req) => parentMsg.listLog(req.pool, req.query.limit)));
 
   router.get("/admin/students", ...admin, wrap((req) =>
     svc(req).balances({ search: String(req.query.search || "").slice(0, 80), studentClass: String(req.query.class || ""), filter: String(req.query.filter || "all") })));
