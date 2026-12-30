@@ -5,6 +5,7 @@
      GET  /status                 { required, done, complete, details, classes, subjects, teachers, learners, counts }
      GET  /status?brief=1         { required }   (the admin menu checks this once per session)
      PUT  /details                { schoolName, shortName, motto, address, phone, email, website }
+     PUT  /assessment-mode        { assessmentMode: "online" | "paper" | "blend" }
      POST /classes                { names: [..] }        DELETE /classes/:id   (only when nothing uses it)
      POST /subjects               { names: [..] }        DELETE /subjects/:id
      POST /teacher                { name, staffId, phone, email, subject, teaches: [{ subjectId, classId }] }
@@ -43,6 +44,11 @@ function createSchoolSetupRouter(deps = {}) {
     const v = await S.saveDetails(req.pool, sql, req.tenant, req.body, Number.isInteger(req.user.id) ? req.user.id : null);
     changed(req);
     res.json({ details: v, message: "School details saved." });
+  }));
+  router.put("/assessment-mode", wrap(async (req, res) => {
+    const v = await S.saveAssessmentMode(req.pool, sql, req.tenant, req.body, Number.isInteger(req.user.id) ? req.user.id : null);
+    changed(req);
+    res.json({ ...v, message: "How exams are run saved. New examinations will start that way (each one can still be changed)." });
   }));
   router.post("/classes", wrap(async (req, res) => {
     const r = await S.addClasses(req.pool, sql, (req.body || {}).names);

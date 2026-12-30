@@ -9,12 +9,14 @@
                          starts with its host's details, so the admin must check and save them)
      2. Classes          at least one (Classes)
      3. Subjects         at least one (Subjects)
-     4. A teacher        at least one (Teachers; optional teaching assignments in TeacherSubjects)
-     5. A learner        at least one (Students)
+     4. Assessment mode  Online, Pen and paper or Blend (SchoolSettings.assessmentMode)
+     5. A teacher        at least one (Teachers; optional teaching assignments in TeacherSubjects)
+     6. A learner        at least one (Students)
    Existing schools have no row, so they are never interrupted. Nothing here deletes data except removing a
    class or subject added by mistake that nothing uses yet.
 ========================================================================= */
 const crypto = require("crypto");
+const AM = require("./assessmentMode"); // online / pen-and-paper / blend (setup step)
 
 const str = (v, max) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, max);
 const err = (status, message) => Object.assign(new Error(message), { status });
@@ -30,6 +32,8 @@ async function ensureSetupTable(pool) {
       created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME())`);
   // update 59: tables made by update 58 get the column too
   await pool.request().query("IF COL_LENGTH(N'school_setup', N'details_saved_at') IS NULL ALTER TABLE school_setup ADD details_saved_at DATETIME2 NULL");
+  // assessment-mode step: when the admin picked Online / Pen and paper / Blend in the setup
+  await pool.request().query("IF COL_LENGTH(N'school_setup', N'assessment_mode_saved_at') IS NULL ALTER TABLE school_setup ADD assessment_mode_saved_at DATETIME2 NULL");
 }
 
 /* The tables a blank school may be missing (a copy of an older parent): made in the school's own schema. */
@@ -127,7 +131,7 @@ async function markRequired(pool) {
   await ensureSetupTable(pool);
   // update 59: a trial copied from its host may bring the host's row along: start the setup afresh either way
   await pool.request().query(`IF EXISTS (SELECT 1 FROM school_setup WHERE id = 1)
-      UPDATE school_setup SET required = 1, completed_at = NULL, completed_by = NULL, details_saved_at = NULL WHERE id = 1
+      UPDATE school_setup SET required = 1, completed_at = NULL, completed_by = NULL, details_saved_at = NULL, assessment_mode_saved_at = NULL WHERE id = 1
     ELSE INSERT INTO school_setup (id, required) VALUES (1, 1)`);
 }
 
@@ -156,19 +160,26 @@ async function status(pool) {
   /* update 59: a trial mini school starts with its host's details (copied), so "filled in" is not enough —
      while the setup is required, the details count only once the admin has saved them in the setup. */
   let detailsSaved = true;
+  let assessmentModeSaved = true;
   if (required) {
     await ensureSetupTable(pool);
-    const [row] = await safeRows(pool, "SELECT TOP 1 details_saved_at AS saved FROM school_setup WHERE id = 1");
+    const [row] = await safeRows(pool, "SELECT TOP 1 details_saved_at AS saved, assessment_mode_saved_at AS amSaved FROM school_setup WHERE id = 1");
     detailsSaved = !!(row && row.saved);
+    assessmentModeSaved = !!(row && row.amSaved);
   }
+  const assessmentModeStored = AM.normalizeMode(s.assessmentMode);
   const done = {
     details: detailsSaved && !!(str(details.schoolName, 200) && str(details.phone, 40) && str(details.address, 300)),
     classes: classes.length > 0,
     subjects: subjects.length > 0,
+    /* Like the details step, a copied trial school inherits its host's picked mode, so while
+       the setup is required the step counts only once THIS school's admin saved it here. */
+    assessmentMode: required ? !!(assessmentModeSaved && assessmentModeStored) : true,
     teacher: Number((counts || {}).teachers || 0) > 0,
     learner: Number((counts || {}).learners || 0) > 0,
   };
   return { required, done, complete: Object.values(done).every(Boolean), details, classes, subjects, teachers, learners,
+    assessmentMode: { stored: assessmentModeStored, mode: AM.effectiveMode(assessmentModeStored), explicit: !!assessmentModeStored, saved: assessmentModeSaved },
     counts: { classes: classes.length, subjects: subjects.length, teachers: Number((counts || {}).teachers || 0), learners: Number((counts || {}).learners || 0) } };
 }
 
@@ -192,6 +203,19 @@ async function saveDetails(pool, sql, tenant, body, userId) {
   await ensureSetupTable(pool); // update 59: the setup's details step is now done
   await pool.request().query("UPDATE school_setup SET details_saved_at = SYSUTCDATETIME() WHERE id = 1");
   return v;
+}
+
+/* The assessment-mode step: how this school runs its exams — Online, Pen and paper, or Blend.
+   Saved to SchoolSettings.assessmentMode (the same place School Settings edits) and stamped
+   on the setup row so a copied trial school still has to pick for itself. */
+async function saveAssessmentMode(pool, sql, tenant, body, userId) {
+  const b = body || {};
+  const mode = AM.cleanModeOrThrow(b.assessmentMode !== undefined ? b.assessmentMode : b.mode);
+  await require("../routes/schoolSettings").ensureSchoolSettingsStorage(pool, sql, tenant);
+  await AM.saveAssessmentMode(pool, sql, mode, userId);
+  await ensureSetupTable(pool);
+  await pool.request().query("UPDATE school_setup SET assessment_mode_saved_at = SYSUTCDATETIME() WHERE id = 1");
+  return { assessmentMode: mode, mode };
 }
 
 const cleanNames = (list, max, limit = 60) => [...new Set((Array.isArray(list) ? list : [list]).map((x) => str(x, max)).filter((x) => x.length >= 1))].slice(0, limit);
@@ -389,7 +413,7 @@ async function importBatch(pool, sql, body, deps = {}) {
 
 async function finish(pool, sql, by) {
   const st = await status(pool);
-  const missing = Object.entries(st.done).filter(([, ok]) => !ok).map(([k]) => ({ details: "school details", classes: "a class", subjects: "a subject", teacher: "a teacher", learner: "a learner" })[k]);
+  const missing = Object.entries(st.done).filter(([, ok]) => !ok).map(([k]) => ({ details: "school details", classes: "a class", subjects: "a subject", assessmentMode: "how exams are run (Online, Pen and paper or Blend)", teacher: "a teacher", learner: "a learner" })[k]);
   if (missing.length) throw err(409, `Still needed: ${missing.join(", ")}.`);
   await ensureSetupTable(pool);
   await pool.request().input("b", sql.NVarChar(120), str(by, 120) || null)
@@ -398,7 +422,7 @@ async function finish(pool, sql, by) {
 }
 
 module.exports = {
-  ensureSetupTable, ensureCoreTables, markRequired, isRequired, status, saveDetails, addClasses, addSubjects,
+  ensureSetupTable, ensureCoreTables, markRequired, isRequired, status, saveDetails, saveAssessmentMode, addClasses, addSubjects,
   removeClass, removeSubject, addTeacher, addLearner, finish, oneTimePassword, importBatch, IMPORT_MAX_PEOPLE,
   yearFromClass, fillValue, requiredColumns, // update 66
 };

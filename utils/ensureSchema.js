@@ -2348,6 +2348,19 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       ALTER TABLE SchoolSettings ADD reportSubjects NVARCHAR(MAX) NULL
     `);
 
+    /* ---------------- SchoolSettings.assessmentMode ----------------
+       How the school runs its exams: 'online' | 'paper' | 'blend' (utils/assessmentMode.js),
+       picked during the school setup and changeable in School Settings. It only sets the
+       starting delivery of a new main examination — NULL (not picked yet) behaves as blend. */
+    await pool.request().query(`
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='SchoolSettings' AND xtype='U')
+      AND NOT EXISTS (
+        SELECT * FROM sys.columns
+        WHERE Name = N'assessmentMode' AND Object_ID = Object_ID(N'SchoolSettings')
+      )
+      ALTER TABLE SchoolSettings ADD assessmentMode NVARCHAR(20) NULL
+    `);
+
     /* ---------------- SchoolOfficials table ----------------
        Replaces the hand-typed "Dean of Curriculum" / "Chief Principal"
        names/titles that used to be scattered across result slips and

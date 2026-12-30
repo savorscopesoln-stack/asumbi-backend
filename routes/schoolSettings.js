@@ -7,6 +7,7 @@ const router = express.Router();
 const { protect, requirePage } = require("../middleware/authMiddleware");
 const { runWebsiteImageUpload, websiteImageUrlFor, deleteWebsiteImageByUrl } = require("../middleware/websitePhotoUpload");
 const { listReportThemes, DEFAULT_THEME_KEY } = require("../utils/reportThemes");
+const AM = require("../utils/assessmentMode"); // online / pen-and-paper / blend (setup + School Settings)
 
 /* =========================================================
    SCHOOL SETTINGS
@@ -78,6 +79,10 @@ async function ensureSchoolSettingsStorage(pool, sql, tenant) {
     -- Written by the school admin through PUT /curriculum; PUT / never touches it.
     IF NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'curriculumOptions' AND Object_ID = Object_ID(N'SchoolSettings'))
       ALTER TABLE SchoolSettings ADD curriculumOptions NVARCHAR(MAX) NULL;
+    -- Assessment mode (utils/assessmentMode.js): online | paper | blend, picked in the
+    -- school setup and changeable here. NULL = not picked yet = blend (the old behaviour).
+    IF NOT EXISTS (SELECT * FROM sys.columns WHERE Name = N'assessmentMode' AND Object_ID = Object_ID(N'SchoolSettings'))
+      ALTER TABLE SchoolSettings ADD assessmentMode NVARCHAR(20) NULL;
   `);
   await pool.request().query(`
     IF NOT EXISTS (SELECT 1 FROM SchoolSettings WHERE id = 1)
@@ -134,6 +139,9 @@ module.exports = (poolPromise, sql) => {
         settingsRow.institutionType = normaliseType(settingsRow.institutionType);
         settingsRow.institutionOptions = parseOptions(settingsRow.institutionType, settingsRow.institutionOptions);
         settingsRow.curriculumOptions = CO.normalise(settingsRow.institutionType, settingsRow.curriculumOptions);
+        // Assessment mode: the picked value, or null when the school has not picked yet
+        // (the frontend treats null as blend — see utils/assessmentMode.js).
+        settingsRow.assessmentMode = AM.normalizeMode(settingsRow.assessmentMode);
       }
 
       // Same LEFT JOIN pattern as officials above — a class teacher
@@ -171,6 +179,21 @@ module.exports = (poolPromise, sql) => {
      list of color swatches. */
   router.get("/report-themes", (req, res) => {
     res.json({ themes: listReportThemes(), default: DEFAULT_THEME_KEY });
+  });
+
+  /* ================= ASSESSMENT MODE (public, like GET / above) =================
+     How this school runs exams: online, pen and paper, or blend. Public (no
+     secrets in it) so the exam screens can read the school's starting choice
+     before/without a settings fetch. Written during school setup and on the
+     School Settings page (PUT / below). */
+  router.get("/assessment-mode", cacheResponse({ ttl: 60, shared: true }), async (req, res) => {
+    try {
+      const { stored, mode, explicit } = await AM.loadAssessmentMode(req.pool, sql);
+      res.json({ assessmentMode: stored, mode, explicit, ...AM.info(stored) });
+    } catch (err) {
+      console.log("ASSESSMENT MODE GET ERROR:", err.message);
+      res.json({ assessmentMode: null, mode: AM.DEFAULT_MODE, explicit: false, ...AM.info(null) });
+    }
   });
 
   /* ================= CURRICULUM SETUP (admin) =================
@@ -226,8 +249,16 @@ module.exports = (poolPromise, sql) => {
       const {
         schoolName, shortName, motto, centreCode,
         address, phone, email, website, numberOfClasses, logoUrl, governmentLogoUrl, stampUrl,
-        reportTheme, reportSubjects, finalYear,
+        reportTheme, reportSubjects, finalYear, assessmentMode,
       } = req.body || {};
+
+      // Assessment mode: only changed when the form sends a usable value (older
+      // screens that don't send it keep the saved choice, like finalYear below).
+      const cleanAssessmentMode = assessmentMode === undefined || assessmentMode === null || assessmentMode === ""
+        ? null : AM.normalizeMode(assessmentMode);
+      if (assessmentMode !== undefined && assessmentMode !== null && assessmentMode !== "" && !cleanAssessmentMode) {
+        return res.status(400).json({ message: "Pick how your school runs its exams: Online, Pen and paper, or Blend (a mix)." });
+      }
 
       if (!schoolName || !String(schoolName).trim()) {
         return res.status(400).json({ message: "School name is required" });
@@ -267,6 +298,8 @@ module.exports = (poolPromise, sql) => {
         .input("reportSubjects", sql.NVarChar(sql.MAX), cleanReportSubjects)
         // D17: only written when the form sends it (1–8); older screens that don't send it keep the saved value.
         .input("finalYear", sql.Int, finalYear === undefined || finalYear === "" || finalYear === null ? null : require("../utils/promoteYear").cleanFinalYear(finalYear))
+        // Assessment mode: same only-when-sent rule as finalYear (COALESCE below keeps the saved pick).
+        .input("assessmentMode", sql.NVarChar(20), cleanAssessmentMode)
         .input("updatedBy", sql.Int, req.user?.id || null)
         .query(`
           UPDATE SchoolSettings SET
@@ -285,6 +318,7 @@ module.exports = (poolPromise, sql) => {
             reportTheme = @reportTheme,
             reportSubjects = @reportSubjects,
             finalYear = COALESCE(@finalYear, finalYear),
+            assessmentMode = COALESCE(@assessmentMode, assessmentMode),
             updatedAt = GETDATE(),
             updatedBy = @updatedBy
           WHERE id = 1
@@ -309,6 +343,7 @@ module.exports = (poolPromise, sql) => {
         savedSettings.institutionType = normaliseType(savedSettings.institutionType);
         savedSettings.institutionOptions = parseOptions(savedSettings.institutionType, savedSettings.institutionOptions);
         savedSettings.curriculumOptions = CO.normalise(savedSettings.institutionType, savedSettings.curriculumOptions);
+        savedSettings.assessmentMode = AM.normalizeMode(savedSettings.assessmentMode);
       }
       res.json({ success: true, settings: savedSettings });
     } catch (err) {

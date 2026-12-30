@@ -80,8 +80,8 @@ test("setup: finish refuses while a step is missing", async () => {
     [/AS teachers/, () => ({ recordset: [{ teachers: 1, learners: 0 }] })],
   ]);
   const st = await SS.status(pool);
-  assert.deepStrictEqual(st.done, { details: true, classes: true, subjects: false, teacher: true, learner: false });
-  await assert.rejects(SS.finish(pool, require("mssql"), "admin"), /a subject, a learner/);
+  assert.deepStrictEqual(st.done, { details: true, classes: true, subjects: false, assessmentMode: false, teacher: true, learner: false });
+  await assert.rejects(SS.finish(pool, require("mssql"), "admin"), /a subject, how exams are run \(Online, Pen and paper or Blend\), a learner/);
 });
 
 /* ---------------- registry: the sign-up password and the setup mark ---------------- */
@@ -127,10 +127,13 @@ test("registry: a school opened online uses the owner's password hash, is marked
 
 test("setup (update 59): copied details do not count until the admin saves them; marking starts afresh", async () => {
   let saved = null;
+  let amSaved = null;
   const settings = { schoolName: "Asumbi TTC", phone: "0712345678", address: "Homa Bay" }; // copied from the host
   const pool = fakePool([
     [/IF OBJECT_ID\(N'school_setup', N'U'\) IS NULL SELECT/, () => ({ recordset: [{ req: true }] })],
-    [/details_saved_at AS saved/, () => ({ recordset: [{ saved }] })],
+    [/details_saved_at AS saved/, () => ({ recordset: [{ saved, amSaved }] })],
+    [/UPDATE school_setup SET assessment_mode_saved_at/, () => { amSaved = new Date(); return { recordset: [] }; }],
+    [/UPDATE SchoolSettings SET assessmentMode/, (v) => { settings.assessmentMode = v.m; return { recordset: [], rowsAffected: [1] }; }],
     [/UPDATE school_setup SET details_saved_at/, () => { saved = new Date(); return { recordset: [] }; }],
     [/FROM SchoolSettings/, () => ({ recordset: [settings] })],
     [/FROM Classes/, () => ({ recordset: [{ id: 1, name: "Year 1" }] })],
@@ -139,11 +142,16 @@ test("setup (update 59): copied details do not count until the admin saves them;
   ]);
   let st = await SS.status(pool);
   assert.strictEqual(st.done.details, false, "the host's details are shown, but must be saved");
-  assert.deepStrictEqual({ ...st.done, details: true }, { details: true, classes: true, subjects: true, teacher: true, learner: true });
+  assert.deepStrictEqual({ ...st.done, details: true }, { details: true, classes: true, subjects: true, assessmentMode: false, teacher: true, learner: true });
   await assert.rejects(SS.finish(pool, require("mssql"), "admin"), /school details/);
   await SS.saveDetails(pool, require("mssql"), "trial2", { schoolName: "Hillside Trial School", phone: "0712 000 111", address: "Kisumu" }, 1);
   st = await SS.status(pool);
   assert.strictEqual(st.done.details, true);
+  assert.strictEqual(st.complete, false, "the assessment-mode step is still missing");
+  await assert.rejects(SS.finish(pool, require("mssql"), "admin"), /how exams are run/);
+  await SS.saveAssessmentMode(pool, require("mssql"), "trial2", { assessmentMode: "blend" }, 1);
+  st = await SS.status(pool);
+  assert.strictEqual(st.done.assessmentMode, true);
   assert.strictEqual(st.complete, true);
   // older setup tables get the new column; a copied (finished) row is reset when the school is made
   assert.ok(pool.seen.some((x) => /COL_LENGTH\(N'school_setup', N'details_saved_at'\) IS NULL ALTER TABLE school_setup ADD details_saved_at/.test(x.q)));
