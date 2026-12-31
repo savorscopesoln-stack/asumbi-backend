@@ -1,18 +1,18 @@
 const express = require("express");
 const router = express.Router();
 const { sql, poolPromise } = require("../config/db");
-const { authorize } = require("../middleware/authMiddleware");
+const { requirePage } = require("../middleware/authMiddleware");
 
-// Same staff group that already manages the leave-out workflow this
-// gate code comes from — Gate is just the physical checkpoint side of
-// that same feature, so it shares its access list.
-const GATE_STAFF_ROLES = ["admin", "sub_admin", "sub_admin_2"];
+/* Page-gated ("Gate"): premade gate accounts and teachers holding the
+   Gate role work this desk; the leave itself still comes from the
+   leave-out workflow. */
 
 const getActorDisplayName = async (pool, user) => {
   try {
-    const r = await pool.request().input("id", sql.Int, user.id).query(`SELECT name, username FROM Users WHERE id=@id`);
+    const table = (user?.source === "Teachers" || String(user?.role || "").toLowerCase() === "teacher") ? "Teachers" : "Users";
+    const r = await pool.request().input("id", sql.Int, user.id).query(`SELECT name, username FROM ${table} WHERE id=@id`);
     const row = r.recordset[0];
-    return row?.name || row?.username || user.username || `User ${user.id}`;
+    return row?.name || row?.username || user.username || `${table === "Teachers" ? "Teacher" : "User"} ${user.id}`;
   } catch {
     return user?.username || "Unknown";
   }
@@ -33,7 +33,7 @@ const getActorDisplayName = async (pool, user) => {
    otherwise a student could exit before anyone signed off on their
    request just because they already have a code in hand.
 ========================================================= */
-router.post("/verify", authorize(...GATE_STAFF_ROLES), async (req, res) => {
+router.post("/verify", requirePage("Gate"), async (req, res) => {
   try {
     const pool = req.pool; // tenant-resolved by server.js DB middleware
     const code = String(req.body.code || "").trim();
@@ -224,7 +224,7 @@ router.post("/verify", authorize(...GATE_STAFF_ROLES), async (req, res) => {
    and the printable end-of-day report for any past day; the frontend
    just points the date picker at whichever day it wants.
 ========================================================= */
-router.get("/report", authorize(...GATE_STAFF_ROLES), async (req, res) => {
+router.get("/report", requirePage("Gate"), async (req, res) => {
   try {
     const pool = req.pool; // tenant-resolved by server.js DB middleware
     const date = req.query.date || new Date().toISOString().slice(0, 10);
@@ -257,7 +257,7 @@ router.get("/report", authorize(...GATE_STAFF_ROLES), async (req, res) => {
    update 90: SAFE PICK-UP — POST /api/gate/pickup-code { code }
    Sends a 6-digit pick-up code by SMS to the parent phones recorded at admission.
 ========================================================= */
-router.post("/pickup-code", authorize(...GATE_STAFF_ROLES), async (req, res) => {
+router.post("/pickup-code", requirePage("Gate"), async (req, res) => {
   try {
     const out = await require("../services/gate/pickup").sendPickupCode(req.pool, { gateCode: req.body && req.body.code, tenant: req.tenant || "default" });
     res.status(out.status).json(out.body);
@@ -276,7 +276,7 @@ router.post("/pickup-code", authorize(...GATE_STAFF_ROLES), async (req, res) => 
 // update 95: the visitor book is its own licensed module ("visitors"); the Gate page keeps it only while it is licensed
 router.use("/visitors", (req, res, next) => require("../middleware/moduleGate").moduleGate("visitors")(req, res, next));
 
-router.get("/visitors", authorize(...GATE_STAFF_ROLES), async (req, res) => {
+router.get("/visitors", requirePage("Gate"), async (req, res) => {
   try {
     res.setHeader("Cache-Control", "no-store");
     res.json(await require("../services/gate/visitors").listVisitors(req.pool, { date: req.query.date }));
@@ -286,7 +286,7 @@ router.get("/visitors", authorize(...GATE_STAFF_ROLES), async (req, res) => {
   }
 });
 
-router.post("/visitors", authorize(...GATE_STAFF_ROLES), async (req, res) => {
+router.post("/visitors", requirePage("Gate"), async (req, res) => {
   try {
     const out = await require("../services/gate/visitors").signIn(req.pool, req.body, await getActorDisplayName(req.pool, req.user));
     res.status(out.status).json(out.body);
@@ -296,7 +296,7 @@ router.post("/visitors", authorize(...GATE_STAFF_ROLES), async (req, res) => {
   }
 });
 
-router.put("/visitors/:id/out", authorize(...GATE_STAFF_ROLES), async (req, res) => {
+router.put("/visitors/:id/out", requirePage("Gate"), async (req, res) => {
   try {
     const out = await require("../services/gate/visitors").signOut(req.pool, req.params.id, await getActorDisplayName(req.pool, req.user));
     res.status(out.status).json(out.body);

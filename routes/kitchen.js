@@ -1,15 +1,17 @@
 const express = require("express");
 const router = express.Router();
 const { sql, poolPromise } = require("../config/db");
-const { authorize } = require("../middleware/authMiddleware");
+const { requirePage } = require("../middleware/authMiddleware");
 
-const KITCHEN_STAFF_ROLES = ["admin", "sub_admin", "sub_admin_2"];
+/* Page-gated ("Kitchen"): premade kitchen accounts and teachers holding
+   the Kitchen role reach this desk; other staff roles do not. */
 
 const getActorDisplayName = async (pool, user) => {
   try {
-    const r = await pool.request().input("id", sql.Int, user.id).query(`SELECT name, username FROM Users WHERE id=@id`);
+    const table = (user?.source === "Teachers" || String(user?.role || "").toLowerCase() === "teacher") ? "Teachers" : "Users";
+    const r = await pool.request().input("id", sql.Int, user.id).query(`SELECT name, username FROM ${table} WHERE id=@id`);
     const row = r.recordset[0];
-    return row?.name || row?.username || user.username || `User ${user.id}`;
+    return row?.name || row?.username || user.username || `${table === "Teachers" ? "Teacher" : "User"} ${user.id}`;
   } catch {
     return user?.username || "Unknown";
   }
@@ -23,7 +25,7 @@ const getActorDisplayName = async (pool, user) => {
    can never be verified a second time, matching "the code can only
    be used once".
 ========================================================= */
-router.post("/verify", authorize(...KITCHEN_STAFF_ROLES), async (req, res) => {
+router.post("/verify", requirePage("Kitchen"), async (req, res) => {
   try {
     const pool = req.pool; // tenant-resolved by server.js DB middleware
     const code = String(req.body.code || "").trim();
@@ -96,7 +98,7 @@ router.post("/verify", authorize(...KITCHEN_STAFF_ROLES), async (req, res) => {
    Every current student with allergies on their health record, for the
    kitchen's allergy list (the meal scan also shows the warning).
 ========================================================= */
-router.get("/allergies", authorize(...KITCHEN_STAFF_ROLES), async (req, res) => {
+router.get("/allergies", requirePage("Kitchen"), async (req, res) => {
   try {
     res.setHeader("Cache-Control", "no-store");
     res.json({ rows: await require("../services/care/sickbay").healthList(req.pool, { allergiesOnly: true }) });
@@ -112,7 +114,7 @@ router.get("/allergies", authorize(...KITCHEN_STAFF_ROLES), async (req, res) => 
    whether used or not — a simple live activity feed for kitchen
    staff, not a full report (no printing requested for this page).
 ========================================================= */
-router.get("/log", authorize(...KITCHEN_STAFF_ROLES), async (req, res) => {
+router.get("/log", requirePage("Kitchen"), async (req, res) => {
   try {
     const pool = req.pool; // tenant-resolved by server.js DB middleware
     const date = req.query.date || new Date().toISOString().slice(0, 10);

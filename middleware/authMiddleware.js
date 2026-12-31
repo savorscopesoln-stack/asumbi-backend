@@ -137,6 +137,13 @@ const protect = (req, res, next) => {
         ? decoded.permissions
         : [],
 
+      /* TEACHER-HELD EXTRA ROLES (premade templates on a teacher login):
+         template keys + the role objects (pages/dates/duty week) merged
+         into this session at sign-in/refresh. Empty for ordinary accounts. */
+      secondaryRoles: Array.isArray(decoded?.secondaryRoles) ? decoded.secondaryRoles : [],
+      accountRoles: Array.isArray(decoded?.accountRoles) ? decoded.accountRoles : [],
+      accountTemplate: decoded?.accountTemplate || null,
+
       source: decoded?.source || null,
 
       /*
@@ -381,7 +388,7 @@ const requirePage = (pageKey) => {
         : [];
 
       if (
-        (userRole === "sub_admin" || userRole === "sub_admin_2" || userRole === "module_admin") &&
+        (userRole === "sub_admin" || userRole === "sub_admin_2" || userRole === "module_admin" || userRole === "teacher") &&
         permissions.includes(pageKey)
       ) {
         return next();

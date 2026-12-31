@@ -98,7 +98,9 @@ module.exports = (poolPromise, sql, deps = {}) => {
   };
 
   /* ================= AUTO-APPROVE LIST HELPER =================
-     Is this student pre-approved for automatic Sub-Admin 2 sign-off?
+     Is this student on the health desk's emergency list — the only
+     students whose accounts even show the Emergency leave option, and
+     whose emergency requests are auto-approved on submission?
      Checked at Emergency Leave submission time only — see POST /. */
   const isAutoApproveStudent = async (pool, studentId) => {
     try {
@@ -178,11 +180,20 @@ module.exports = (poolPromise, sql, deps = {}) => {
       const type = VALID_LEAVE_TYPES.includes(leave_type) ? leave_type : "short_stay";
       const finalDuration = duration || DEFAULT_DURATION_BY_TYPE[type];
 
-      // Emergency requests from a student on Sub-Admin 2's auto-approve
-      // list bypass the entire review workflow — created already fully
-      // 'approved', gate code active immediately, no manual step for
-      // anyone. This is a full auto-approval, not just a skipped stage.
-      const autoApproved = type === "emergency" && await isAutoApproveStudent(pool, student_id);
+      // Emergency leave is the special option shown ONLY in the accounts
+      // of students on the health desk's emergency list (accounts with
+      // health-records / sick-bay access keep that list — see the
+      // AUTO-APPROVE LIST section below). A listed student's emergency
+      // request bypasses the review workflow entirely: created already
+      // fully 'approved', gate code active immediately, no manual step
+      // for anyone. Every other student gets the normal leave types
+      // (short stay / long) — an emergency submission from them is
+      // refused here on the server, not just hidden in the UI.
+      const onEmergencyList = type === "emergency" && await isAutoApproveStudent(pool, student_id);
+      if (type === "emergency" && !onEmergencyList) {
+        return res.status(403).json({ message: "Emergency leave is not available on your account. Please choose Short stay or Long leave instead." });
+      }
+      const autoApproved = onEmergencyList;
 
       // Update 90: with "Parents approve long-stay leave first" on (Parents ▸ Settings) and a guardian phone on
       // the admission record, a long-stay request first waits for the parent in the parent portal.
@@ -287,13 +298,22 @@ module.exports = (poolPromise, sql, deps = {}) => {
     }
   });
 
-  /* ================= AUTO-APPROVE LIST (Sub-Admin 2) =================
-     Sub-Admin 2's pre-approved list — Admin can manage it too. Any
-     student on this list has their Emergency Leave requests skip the
-     Sub-Admin 2 review stage automatically (see isAutoApproveStudent
-     in POST / above). Resolved against Students here so the frontend
-     gets a ready-to-render name/admissionNo, not just a bare id. */
-  router.get("/auto-approve-list", authorize("sub_admin_2", "admin"), async (req, res) => {
+  /* ================= AUTO-APPROVE LIST (health desk) =================
+     The emergency leave list is kept by accounts that can access the
+     HEALTH RECORDS — the Sick bay page (canSickBay: the principal, or an
+     office account granted the "Sick bay" page). It is managed from the
+     Sick Bay page's Health records tab. Students on this list are the
+     only ones whose accounts show the Emergency leave option, and their
+     emergency requests are auto-approved on submission (see
+     isAutoApproveStudent in POST / above). Resolved against Students
+     here so the frontend gets a ready-to-render name/admissionNo. */
+  const { canSickBay } = require("../services/care/access");
+  const healthDesk = (req, res, next) =>
+    canSickBay(req.user)
+      ? next()
+      : res.status(403).json({ message: "Only accounts with health-records (sick bay) access can manage the emergency leave list." });
+
+  router.get("/auto-approve-list", healthDesk, async (req, res) => {
     try {
       const pool = req.pool; // tenant-resolved by server.js DB middleware
       const result = await pool.request().query(`
@@ -310,7 +330,7 @@ module.exports = (poolPromise, sql, deps = {}) => {
     }
   });
 
-  router.post("/auto-approve-list", authorize("sub_admin_2", "admin"), async (req, res) => {
+  router.post("/auto-approve-list", healthDesk, async (req, res) => {
     try {
       const pool = req.pool; // tenant-resolved by server.js DB middleware
       const studentId = Number(req.body.student_id);
@@ -342,7 +362,7 @@ module.exports = (poolPromise, sql, deps = {}) => {
     }
   });
 
-  router.delete("/auto-approve-list/:studentId", authorize("sub_admin_2", "admin"), async (req, res) => {
+  router.delete("/auto-approve-list/:studentId", healthDesk, async (req, res) => {
     try {
       const pool = req.pool; // tenant-resolved by server.js DB middleware
       await pool.request()
@@ -352,6 +372,23 @@ module.exports = (poolPromise, sql, deps = {}) => {
     } catch (err) {
       console.log("AUTO-APPROVE REMOVE ERROR:", err.message);
       res.status(500).json({ message: "Failed to remove from auto-approve list" });
+    }
+  });
+
+  /* ================= EMERGENCY ELIGIBILITY (student) =================
+     Tells the signed-in student's own account whether to show the
+     special Emergency leave (auto-approved) option at all. Only
+     students on the health desk's list get `true`; everyone else keeps
+     the normal leave types. */
+  router.get("/emergency-eligibility", studentStrict, async (req, res) => {
+    try {
+      const pool = req.pool; // tenant-resolved by server.js DB middleware
+      const ok = await isAutoApproveStudent(pool, req.user.id);
+      res.setHeader("Cache-Control", "no-store");
+      res.json({ emergencyAutoApprove: ok });
+    } catch (err) {
+      console.log("EMERGENCY ELIGIBILITY ERROR:", err.message);
+      res.json({ emergencyAutoApprove: false });
     }
   });
 

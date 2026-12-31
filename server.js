@@ -484,6 +484,8 @@ app.use("/api/library-shelf", protect, moduleGate("library"), featureGate("libra
 app.use("/api/stores", protect, moduleGate("stores"), featureGate("stores", "stores"), require("./routes/stores")());
 app.use("/api/visitors", protect, moduleGate("visitors"), featureGate("visitors", "visitors"), require("./routes/visitors")()); // update 95: the visitor book on its own page (module "visitors")
 app.use("/api/id-cards", protect, moduleGate("idcards"), featureGate("idcards", "cards"), require("./routes/idCards")()); // update 95: ID cards (services/idcards/*) // update 93: stores, meal cost, asset register (Stores page; services/stores/*)
+app.use("/api/staff-roles", protect, require("./routes/staffRoles")); // premade account templates, teacher extra roles, duty roster
+app.use("/api/live-events", protect, require("./routes/liveEvents")); // live event streaming (nominated broadcasters, everyone watches)
 app.use("/api/kitchen", protect, moduleGate("boarding"), featureGate("boarding", "kitchen"), kitchenRoutes);
 app.use("/api/attendance", protect, moduleGate("attendance"), attendanceRoutes);
 // QR + face check-in, RFID card scanning and class reports with face photos (protects internally).
@@ -2150,8 +2152,10 @@ app.get("/api/teachers", protect, async (req, res) => {
 app.get("/api/users", protect, requirePage("Users"), async (req, res) => {
   try {
     const pool = req.pool;
+    const hasTpl = await pool.request().query(`SELECT CASE WHEN COL_LENGTH(N'Users', N'account_template') IS NULL THEN 0 ELSE 1 END AS has_tpl`);
+    const tplSelect = hasTpl.recordset?.[0]?.has_tpl ? ", account_template" : ", NULL AS account_template";
     const result = await pool.request().query(`
-      SELECT id, username, email, role, permissions FROM Users WHERE ISNULL(isMaster, 0) = 0
+      SELECT id, username, email, role, permissions${tplSelect} FROM Users WHERE ISNULL(isMaster, 0) = 0
     `);
 
     const rows = (result.recordset || []).map((row) => {

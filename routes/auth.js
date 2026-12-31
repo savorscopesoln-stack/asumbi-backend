@@ -21,6 +21,15 @@ const SOURCE_TABLE = {
   Teachers: "Teachers",
 };
 
+/* A teacher's effective extra roles (premade overlays + TOD duty week),
+   recomputed from the DB at sign-in and on every token reissue, so the
+   TOD role appears the week the roster says and overlay pages follow
+   assignments without a separate login. Fails open to no roles. */
+async function teacherRolesFor(pool, id) {
+  try { return await require("../services/staffRoles/service").activeRolesForTeacher(pool, id); }
+  catch { return { roles: [], pages: [] }; }
+}
+
 /* =========================================================
    LOGIN (ALL USERS - MULTI-TENANT)
    ─────────────────────────────────────────────────────────
@@ -267,6 +276,14 @@ router.post("/login", loginGuard, async (req, res) => {
        forced password change. */
     const mustChangePassword = !!user.mustChangePassword;
     const profileIncomplete = source === "Students" && !user.profileCompleted;
+    let secondaryRoles = [];
+    let accountRoles = [];
+    if (source === "Teachers") {
+      const eff = await teacherRolesFor(await getPool(tenant), user.id);
+      permissions = eff.pages || [];
+      secondaryRoles = (eff.roles || []).map((r) => r.key);
+      accountRoles = eff.roles || [];
+    }
 
     // Students and teachers: 30-day sliding sign-in (the installed app); everyone else: 1 day. utils/sessionToken.js
     const token = signSession({
@@ -274,6 +291,8 @@ router.post("/login", loginGuard, async (req, res) => {
       username: user.username,
       role,
       permissions,
+      secondaryRoles,
+      accountRoles,
       source,
       tenant,
       mustChangePassword,
@@ -318,6 +337,8 @@ router.post("/login", loginGuard, async (req, res) => {
         name: user.name || "",
         role,
         permissions,
+        secondaryRoles,
+        accountRoles,
         source,
         tenant,
         subject: user.subject || null,
@@ -606,13 +627,24 @@ router.put("/change-password", protect, async (req, res) => {
        students) so the frontend can swap it in immediately. */
     const profileIncomplete =
       req.user.source === "Students" && !account.profileCompleted;
+    let effPermissions = req.user.permissions;
+    let effSecondaryRoles = req.user.secondaryRoles || [];
+    let effAccountRoles = req.user.accountRoles || [];
+    if (req.user.source === "Teachers") {
+      const eff = await teacherRolesFor(pool, account.id);
+      effPermissions = eff.pages || [];
+      effSecondaryRoles = (eff.roles || []).map((r) => r.key);
+      effAccountRoles = eff.roles || [];
+    }
 
     // The old password was just typed, so this also counts as a fresh confirmation (auth_time = now).
     const newToken = signSession({
       id: account.id,
       username: account.username,
       role: req.user.role,
-      permissions: req.user.permissions,
+      permissions: effPermissions,
+      secondaryRoles: effSecondaryRoles,
+      accountRoles: effAccountRoles,
       source: req.user.source,
       tenant: req.user.tenant,
       mustChangePassword: false,
@@ -634,7 +666,9 @@ router.put("/change-password", protect, async (req, res) => {
         username: account.username,
         name: account.name || "",
         role: req.user.role,
-        permissions: req.user.permissions,
+        permissions: effPermissions,
+        secondaryRoles: effSecondaryRoles,
+        accountRoles: effAccountRoles,
         source: req.user.source,
         tenant: req.user.tenant,
         subject: account.subject || null,
@@ -679,11 +713,20 @@ router.post("/refresh", protect, async (req, res) => {
     }
     const mustChangePassword = !!account.mustChangePassword;
     const profileIncomplete = u.source === "Students" && !account.profileCompleted;
+    let effPermissions = u.permissions;
+    let effSecondaryRoles = u.secondaryRoles || [];
+    let effAccountRoles = u.accountRoles || [];
+    if (u.source === "Teachers") {
+      const eff = await teacherRolesFor(req.pool, u.id);
+      effPermissions = eff.pages || [];
+      effSecondaryRoles = (eff.roles || []).map((r) => r.key);
+      effAccountRoles = eff.roles || [];
+    }
     const token = signSession({
-      id: u.id, username: u.username, role: u.role, permissions: u.permissions, source: u.source,
+      id: u.id, username: u.username, role: u.role, permissions: effPermissions, secondaryRoles: effSecondaryRoles, accountRoles: effAccountRoles, source: u.source,
       tenant: u.tenant, mustChangePassword, profileIncomplete, isMaster: !!u.isMaster, pwv,
     }, { authTime: u.auth_time });
-    return res.json({ token, authTime: u.auth_time, expiresIn: LONG_TTL_S });
+    return res.json({ token, authTime: u.auth_time, expiresIn: LONG_TTL_S, permissions: effPermissions, secondaryRoles: effSecondaryRoles, accountRoles: effAccountRoles });
   } catch (err) {
     console.log("REFRESH ERROR:", err);
     return res.status(500).json({ message: "Server error" });
@@ -728,11 +771,20 @@ router.post("/reauth", protect, async (req, res) => {
       return res.status(400).json({ code: "WRONG_PASSWORD", message: "That password is not correct." });
     }
     loginFails.delete(key);
+    let effPermissions = u.permissions;
+    let effSecondaryRoles = u.secondaryRoles || [];
+    let effAccountRoles = u.accountRoles || [];
+    if (u.source === "Teachers" && req.pool) {
+      const eff = await teacherRolesFor(req.pool, u.id);
+      effPermissions = eff.pages || [];
+      effSecondaryRoles = (eff.roles || []).map((r) => r.key);
+      effAccountRoles = eff.roles || [];
+    }
     const token = signSession({
-      id: u.id, username: u.username, role: u.role, permissions: u.permissions, source: u.source,
+      id: u.id, username: u.username, role: u.role, permissions: effPermissions, secondaryRoles: effSecondaryRoles, accountRoles: effAccountRoles, source: u.source,
       tenant: u.tenant, mustChangePassword: u.mustChangePassword, profileIncomplete: u.profileIncomplete, isMaster: !!u.isMaster, pwv,
     });
-    return res.json({ token, authTime: Math.floor(Date.now() / 1000) });
+    return res.json({ token, authTime: Math.floor(Date.now() / 1000), permissions: effPermissions, secondaryRoles: effSecondaryRoles, accountRoles: effAccountRoles });
   } catch (err) {
     console.log("REAUTH ERROR:", err);
     return res.status(500).json({ message: "Server error" });

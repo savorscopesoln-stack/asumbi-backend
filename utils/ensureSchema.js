@@ -910,6 +910,19 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
       ALTER TABLE Users ADD permissions NVARCHAR(MAX) NULL
     `);
 
+    /* ---------------- Users.account_template ----------------
+       The premade template this account was created from (kitchen, gate,
+       tod_office, nurse, counselling, custom, full_admin) — see
+       utils/accountTemplates.js. NULL on accounts created before templates. */
+    await pool.request().query(`
+      IF EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='Users' AND xtype='U')
+      AND NOT EXISTS (
+        SELECT * FROM sys.columns
+        WHERE Name = N'account_template' AND Object_ID = Object_ID(N'Users')
+      )
+      ALTER TABLE Users ADD account_template NVARCHAR(50) NULL
+    `);
+
     /* ---------------- Retire the old "staff" role ----------------
        The system used to have a flat "staff" role with no configurable
        access. Any existing accounts of that role become "sub_admin"
@@ -1404,6 +1417,90 @@ async function ensureSchema(pool, sql, tenantKey = "default") {
         added_by_name NVARCHAR(200) NULL,
         added_at DATETIME NOT NULL DEFAULT GETDATE(),
         CONSTRAINT UQ_leave_auto_approve_student UNIQUE (student_id)
+      )
+    `);
+
+    /* ---------------- teacher_account_roles + duty roster ----------------
+       Extra premade roles held ON a teacher's own login (no separate
+       account): one row per teacher + template, with its own page subset.
+       The duty roster puts a small team on duty for a whole week plus week
+       supervisors; a teacher inside their roster week gains the TOD role
+       automatically (services/staffRoles/service.js). */
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='teacher_account_roles' AND xtype='U')
+      CREATE TABLE teacher_account_roles (
+        id INT IDENTITY(1,1) PRIMARY KEY,
+        teacher_id INT NOT NULL,
+        template_key NVARCHAR(50) NOT NULL,
+        pages_json NVARCHAR(MAX) NULL,
+        starts_on DATE NULL,
+        ends_on DATE NULL,
+        is_active BIT NOT NULL DEFAULT 1,
+        assigned_by_id INT NULL,
+        assigned_by_name NVARCHAR(200) NULL,
+        created_at DATETIME NOT NULL DEFAULT GETDATE(),
+        updated_at DATETIME NOT NULL DEFAULT GETDATE(),
+        CONSTRAINT UQ_teacher_account_roles_teacher_template UNIQUE (teacher_id, template_key)
+      )
+    `);
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='duty_roster_weeks' AND xtype='U')
+      CREATE TABLE duty_roster_weeks (
+        id INT IDENTITY(1,1) PRIMARY KEY,
+        week_start DATE NOT NULL,
+        week_end DATE NOT NULL,
+        created_by_id INT NULL,
+        created_by_name NVARCHAR(200) NULL,
+        created_at DATETIME NOT NULL DEFAULT GETDATE(),
+        CONSTRAINT UQ_duty_roster_weeks_start UNIQUE (week_start)
+      )
+    `);
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='duty_roster_assignments' AND xtype='U')
+      CREATE TABLE duty_roster_assignments (
+        id INT IDENTITY(1,1) PRIMARY KEY,
+        week_id INT NOT NULL,
+        teacher_id INT NOT NULL,
+        teacher_name NVARCHAR(200) NULL,
+        staff_id NVARCHAR(50) NULL,
+        subject NVARCHAR(200) NULL,
+        role_type NVARCHAR(20) NOT NULL,
+        sort_order INT NOT NULL DEFAULT 0,
+        created_at DATETIME NOT NULL DEFAULT GETDATE()
+      )
+    `);
+
+    /* ---------------- live_broadcasts + live_nominations ----------------
+       Live event streaming: nominated teachers/students broadcast (the
+       browser records short chunks that are uploaded here), everyone
+       signed in watches. Segments live on disk under
+       uploads/<tenant>/livestreams/<broadcast id>/; the row is the index. */
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='live_broadcasts' AND xtype='U')
+      CREATE TABLE live_broadcasts (
+        id INT IDENTITY(1,1) PRIMARY KEY,
+        title NVARCHAR(200) NOT NULL,
+        host_source NVARCHAR(20) NOT NULL,
+        host_id INT NOT NULL,
+        host_name NVARCHAR(200) NULL,
+        status NVARCHAR(20) NOT NULL DEFAULT 'live',
+        mime NVARCHAR(120) NULL,
+        segment_count INT NOT NULL DEFAULT 0,
+        created_at DATETIME NOT NULL DEFAULT GETDATE(),
+        ended_at DATETIME NULL
+      )
+    `);
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE id=OBJECT_ID(QUOTENAME(name)) AND name='live_nominations' AND xtype='U')
+      CREATE TABLE live_nominations (
+        id INT IDENTITY(1,1) PRIMARY KEY,
+        user_source NVARCHAR(20) NOT NULL,
+        user_id INT NOT NULL,
+        user_name NVARCHAR(200) NULL,
+        is_active BIT NOT NULL DEFAULT 1,
+        nominated_by_name NVARCHAR(200) NULL,
+        created_at DATETIME NOT NULL DEFAULT GETDATE(),
+        CONSTRAINT UQ_live_nominations_user UNIQUE (user_source, user_id)
       )
     `);
 

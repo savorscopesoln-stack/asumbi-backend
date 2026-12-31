@@ -25,8 +25,14 @@ function officeHasPage(user, page) {
   return OFFICE_ROLES.includes(role) && permsOf(user).includes(page);
 }
 
-const canCounsel = (user) => officeHasPage(user, PAGES.counselling);
-const canSickBay = (user) => officeHasPage(user, PAGES.sickbay);
+const secondaryRolesOf = (user) => (Array.isArray(user && user.secondaryRoles) ? user.secondaryRoles.map((r) => String(r).toLowerCase()) : []);
+/* A teacher holding a premade overlay role (School Nurse / Guidance &
+   Counselling) reaches exactly that section on their own teacher login. */
+const hasTeacherRolePage = (user, templateKey, page) =>
+  roleOf(user) === "teacher" && secondaryRolesOf(user).includes(templateKey) && permsOf(user).includes(page);
+const canCounsel = (user) => officeHasPage(user, PAGES.counselling) || hasTeacherRolePage(user, "counselling", PAGES.counselling);
+const canSickBay = (user) => officeHasPage(user, PAGES.sickbay) || hasTeacherRolePage(user, "nurse", PAGES.sickbay);
+const hasTodOffice = (user) => roleOf(user) === "teacher" && secondaryRolesOf(user).includes("tod_office") && permsOf(user).includes(PAGES.discipline);
 
 /* Classes this teacher is class teacher of (upper-case, trimmed). */
 async function classTeacherClasses(pool, teacherId) {
@@ -82,6 +88,17 @@ async function invigilationDuty(pool, teacherId, now = Date.now()) {
 async function disciplineScope(pool, user, now = Date.now()) {
   if (officeHasPage(user, PAGES.discipline)) return { office: true, classes: [] };
   if (roleOf(user) === "teacher") {
+    if (hasTodOffice(user)) return { office: true, classes: [] };
+    try {
+      const today = require("./common").todayKe(now);
+      const r = await pool.request()
+        .input("tid", sql.Int, Number.parseInt(user.id, 10))
+        .input("day", sql.Date, new Date(`${today}T00:00:00Z`))
+        .query(`IF OBJECT_ID(N'duty_roster_assignments', N'U') IS NOT NULL
+                SELECT TOP 1 1 AS ok FROM duty_roster_assignments a JOIN duty_roster_weeks w ON w.id = a.week_id
+                WHERE a.teacher_id = @tid AND @day BETWEEN w.week_start AND w.week_end`);
+      if ((r.recordset || []).length) return { office: true, classes: [] }; // TOD this week: discipline for any student
+    } catch { /* roster not generated yet */ }
     const [classes, duty] = await Promise.all([classTeacherClasses(pool, user.id), invigilationDuty(pool, user.id, now)]);
     return classes.length || duty ? { office: false, classes, invigilator: !!duty, me: user.id } : null;
   }
@@ -107,6 +124,8 @@ async function whatCanISee(pool, user, now = Date.now()) {
     invigilator: !!(d && d.invigilator),
     counselling: canCounsel(user),
     sickbay: canSickBay(user),
+    todOffice: hasTodOffice(user),
+    tod: roleOf(user) === "teacher" && (secondaryRolesOf(user).includes("tod") || hasTodOffice(user)),
   };
 }
 

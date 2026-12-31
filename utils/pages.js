@@ -20,6 +20,7 @@ const PAGE_KEYS = [
   "E-Assessments",
   "Practicum",
   "Timetable",
+  "Duty Roster", // premade TOD-office / teacher-on-duty roster
   "Professional Documents",
   "Registration",
   "Users",
@@ -42,6 +43,7 @@ const PAGE_KEYS = [
   "Invigilator",
   "Marketplace", // update 33: buy exams, assignments and question sets from Doravo contributors
   "Live Classes", // update 35: the school's live classrooms, lessons and attendance (Live Classes module)
+  "Live Events", // nominated teachers/students stream events; everyone signed in can watch
   "Parents", // update 90: the parent portal — parent messages, notices to parents and portal settings
   // update 91: student care — discipline cases, private counselling notes (counsellor + principal only), the sick bay
   "Discipline",

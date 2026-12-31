@@ -7,6 +7,7 @@ const { protect, adminOnly, requirePage } = require("../middleware/authMiddlewar
 // "Registration" page. Runs before the photo upload, so a refused call never writes a file.
 const canRegister = [protect, requirePage("Registration")];
 const { PAGE_KEYS, sanitizePermissions } = require("../utils/pages");
+const { getTemplate, sanitizeForTemplate } = require("../utils/accountTemplates");
 const { photoUrlFor, deletePhotoByUrl, runPhotoUpload } = require("../middleware/photoUpload");
 
 /* =========================================================
@@ -207,7 +208,7 @@ router.post("/teacher", ...canRegister, async (req, res) => {
 router.post("/user", protect, adminOnly, async (req, res) => {
   try {
     const pool = req.pool;
-    const { username, role, email } = req.body;
+    const { username, role, email, account_template } = req.body;
     let { permissions } = req.body;
 
     if (!username || !role) {
@@ -229,11 +230,25 @@ router.post("/user", protect, adminOnly, async (req, res) => {
       });
     }
 
+    // Premade template (kitchen/gate/tod office/nurse/counselling/custom):
+    // the granted pages are intersected with the template's hard limit on
+    // the server, so a tampered request cannot widen an account. The TOD
+    // teacher template is never a standalone login — it arrives via roster.
+    const requestedTemplate = getTemplate(account_template || req.body.template_key || req.body.templateKey);
+    if (requestedTemplate && requestedTemplate.standalone === false && normalizedRole !== "admin") {
+      return res.status(400).json({ message: "That account type is added automatically (Teacher on Duty comes from the duty roster)." });
+    }
+    const effectiveTemplateKey = normalizedRole === "admin" ? "full_admin" : (requestedTemplate ? requestedTemplate.key : "custom");
+
     // Admins always have full access; every page-scoped role needs a
     // permissions list, and it must contain at least one page —
     // otherwise the account would be created with nowhere to go.
     if (PAGE_SCOPED_ROLES.includes(normalizedRole)) {
-      permissions = sanitizePermissions(permissions);
+      permissions = sanitizeForTemplate(effectiveTemplateKey, permissions);
+      if (permissions.length === 0) {
+        const tpl = getTemplate(effectiveTemplateKey);
+        permissions = tpl ? sanitizeForTemplate(effectiveTemplateKey, tpl.suggestedPages) : [];
+      }
 
       if (permissions.length === 0) {
         return res.status(400).json({
@@ -262,9 +277,10 @@ router.post("/user", protect, adminOnly, async (req, res) => {
       .input("email", email || null)
       .input("password", hashedPassword)
       .input("permissions", JSON.stringify(permissions))
+      .input("accountTemplate", effectiveTemplateKey)
       .query(`
-        INSERT INTO Users (username, role, email, password, mustChangePassword, permissions)
-        VALUES (@username, @role, @email, @password, 1, @permissions)
+        INSERT INTO Users (username, role, email, password, mustChangePassword, permissions, account_template)
+        VALUES (@username, @role, @email, @password, 1, @permissions, @accountTemplate)
       `);
 
     res.status(201).json({
@@ -273,6 +289,7 @@ router.post("/user", protect, adminOnly, async (req, res) => {
         username,
         password: plainPassword, // 🔥 send back plain password ONCE
         role: normalizedRole,
+        account_template: effectiveTemplateKey,
         permissions,
       },
     });

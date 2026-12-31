@@ -62,7 +62,7 @@ test("access: discipline scope — office with the page sees all; a class teache
   assert.strictEqual(A.scopeCovers(scope, "Form 2 East"), true);
   assert.strictEqual(A.scopeCovers(scope, "Form 3 West"), false);
   const me = await A.whatCanISee(pool, teacher);
-  assert.deepStrictEqual(me, { discipline: "class", classes: ["FORM 2 EAST"], invigilator: false, counselling: false, sickbay: false });
+  assert.deepStrictEqual(me, { discipline: "class", classes: ["FORM 2 EAST"], invigilator: false, counselling: false, sickbay: false, todOffice: false, tod: false });
 });
 
 /* ---------- update 92: invigilators ---------- */
@@ -373,7 +373,7 @@ test("sick bay: health record — blood group checked; only sent fields saved (i
 test("kitchen: the meal scan shows allergies and there is an allergy list", () => {
   const src = read("routes/kitchen.js");
   assert.ok(src.includes('require("../services/care/sickbay").allergiesOf(pool, row.student_id)'));
-  assert.ok(src.includes('router.get("/allergies", authorize(...KITCHEN_STAFF_ROLES)'));
+  assert.ok(src.includes('router.get("/allergies", requirePage("Kitchen")'), "kitchen desk is page-gated so premade/teacher Kitchen roles work");
 });
 
 /* ---------- gate ---------- */
